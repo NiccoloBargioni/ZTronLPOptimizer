@@ -1,0 +1,26 @@
+// A probe of the session (2026-12-25), not a test of the package: what the passes had done when a
+// run over a family of the closing review of group PRE-14 ended, under the two readings of rule P8.
+import Testing
+@testable import ZTronLPCore
+import ZTronLPInteriorPoint
+import ZTronLPSimplex
+import ZTronLPTestSupport
+
+@Suite struct ZZLeftStepsProbe {
+    @Test func whatTheRunDidBeforeItsVerdict() {
+        let seeds: [UInt64] = [23, 420, 617, 930, 984, 1026, 1194, 1316, 1398]
+        for seed in seeds {
+            let lp = ReviewPRE14GroupFamilies.lp(seed)
+            for reading in [Presolve.Options.NearDuplicateColumns.acceptedInsideRange, .left] {
+                var withoutP7 = ReviewPRE14GroupFamilies.withoutP7
+                withoutP7.nearDuplicateColumns = reading
+                for (label, options) in [("default rules", Presolve.Options(nearDuplicateColumns: reading)), ("without P7", withoutP7)] {
+                    var ws = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: options)
+                    let halt = ws.runPasses(stop: { false })
+                    let proved = ws.rowsAdmitNoPoint(stop: { false })
+                    print("STEPS|seed \(seed)|\(reading)|\(label)|halt \(String(describing: halt))|steps \(ws.steps)|reads rounded numbers \(ws.readsRoundedNumbers), in whole numbers \(ws.isInWholeNumbers), rows admit no point \(String(describing: proved))|columns active \(ws.columnActive), rows active \(ws.rowActive)")
+                }
+            }
+        }
+    }
+}

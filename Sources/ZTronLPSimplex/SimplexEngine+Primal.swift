@@ -29,6 +29,14 @@ enum RatioStep {
     /// No numerically acceptable pivot for this entering column.
     case blocked
 
+    /// How far the entering column goes; `nil` without a step.
+    var length: Double? {
+        switch self {
+        case .flip(let theta), .pivot(_, let theta, _): return theta
+        case .unbounded, .blocked: return nil
+        }
+    }
+
     /// True when no entry above the pivot tolerance limited the step.
     var isBlockedOrUnbounded: Bool {
         switch self {
@@ -36,6 +44,16 @@ enum RatioStep {
         default: return false
         }
     }
+}
+
+/// One breakpoint of the long-step ratio test of the primal method's phase 1: the step `t` at
+/// which the basic variable of position `row` reaches a bound, the magnitude of its rate, and
+/// whether the bound is the upper one.
+struct PrimalBreakpoint {
+    var t: Double
+    var row: Int32
+    var magnitude: Double
+    var atUpper: Bool
 }
 
 extension SimplexEngine {
@@ -209,19 +227,30 @@ extension SimplexEngine {
         }
         guard let scanner else { return nil }
 
-        var eligibility = [UInt8](repeating: PricingEligibility.none, count: n)
-        for j in 0..<n where pos[j] < 0 && !taboo[j] {
-            switch status[j] {
-            case .atLower: eligibility[j] = PricingEligibility.increase
-            case .atUpper: eligibility[j] = PricingEligibility.decrease
-            case .free: eligibility[j] = PricingEligibility.either
-            default: break
-            }
+        // What the kernel is handed is written into the engine's buffers, n entries each: the
+        // values are those of the arrays that were made here at every scan until SPX-01.7.
+        if scanEligibility.count != n {
+            scanEligibility = [UInt8](repeating: PricingEligibility.none, count: n)
+            scanCosts = [Double](repeating: 0, count: n)
+            scanWeights = [Double](repeating: 1, count: n)
         }
-        // d_j = c_j − a_jᵀy holds in both phases as long as the phase's costs are passed.
-        let costs = phase1Pricing ? [Double](repeating: 0, count: n) : Array(cost[0..<n])
+        for j in 0..<n {
+            var code = PricingEligibility.none
+            if pos[j] < 0 && !taboo[j] {
+                switch status[j] {
+                case .atLower: code = PricingEligibility.increase
+                case .atUpper: code = PricingEligibility.decrease
+                case .free: code = PricingEligibility.either
+                default: break
+                }
+            }
+            scanEligibility[j] = code
+            // d_j = c_j − a_jᵀy holds in both phases as long as the phase's costs are passed.
+            scanCosts[j] = phase1Pricing ? 0 : cost[j]
+            scanWeights[j] = devex[j]
+        }
         guard let candidates = await scanner.scan(
-            costs: costs, duals: y, weights: Array(devex[0..<n]), eligibility: eligibility,
+            costs: scanCosts, duals: y, weights: scanWeights, eligibility: scanEligibility,
             limit: KernelThresholds.reducedCostCandidates)
         else { return nil }
 
@@ -288,8 +317,7 @@ extension SimplexEngine {
     /// tolerance; pass 2 picks, among candidates whose unrelaxed ratio is at most that step,
     /// the one with the largest |α_r|.
     func phase2RatioTest(q: Int, sigma: Double, pivotFactor: Double = 1) -> RatioStep {
-        let alphaMax = Vec.maxAbs(alpha)
-        let pivotTolerance = Swift.max(pivotFactor * tol.pivot * alphaMax, 1e-12)
+        let pivotTolerance = phase2PivotTolerance(factor: pivotFactor)
         let harris = tol.harris
         let range = status[q] == .free ? Double.infinity : upper[q] - lower[q]
 
@@ -360,19 +388,38 @@ extension SimplexEngine {
         return .pivot(r: r, theta: theta, atUpper: atUpper)
     }
 
-    /// Long-step ratio test for the composite phase 1: the step passes through breakpoints
-    /// while the slope of the infeasibility sum stays negative.
-    func phase1RatioTest(q: Int, sigma: Double, pivotFactor: Double = 1) -> RatioStep {
-        struct Breakpoint {
-            var t: Double
-            var row: Int32
-            var magnitude: Double
-            var atUpper: Bool
+    /// Up to this size an entry of the entering column is no pivot of phase 2, and
+    /// `phase2RatioTest` leaves it out: `factor` times the pivot tolerance, relative to the largest
+    /// entry, and at least 1e-12.
+    func phase2PivotTolerance(factor: Double = 1) -> Double {
+        Swift.max(factor * tol.pivot * Vec.maxAbs(alpha), 1e-12)
+    }
+
+    /// Whether the step of length `theta` along the entering column takes a basic variable past a
+    /// bound, by more than the feasibility tolerance, whose entry `phase2RatioTest` left out.
+    func carriesALeftOutVariableOut(sigma: Double, theta: Double) -> Bool {
+        let pivotTolerance = phase2PivotTolerance()
+        for i in 0..<m where alpha[i] != 0 && Swift.abs(alpha[i]) <= pivotTolerance {
+            let j = Int(head[i])
+            let move = -sigma * theta * alpha[i]
+            let value = x[j] + move
+            if move < 0 ? value < lower[j] - tol.primalFeasibility : value > upper[j] + tol.primalFeasibility { return true }
         }
+        return false
+    }
+
+    /// Long-step ratio test for the composite phase 1: the step passes through breakpoints
+    /// while the slope of the infeasibility sum stays negative. The breakpoints are written
+    /// into the engine's `primalBreakpoints` (SPX-01.7), which is why the test mutates; what
+    /// it computes and how it orders them is as before: sorted by the step alone.
+    mutating func phase1RatioTest(q: Int, sigma: Double, pivotFactor: Double = 1) -> RatioStep {
         let alphaMax = Vec.maxAbs(alpha)
         let pivotTolerance = Swift.max(pivotFactor * tol.pivot * alphaMax, 1e-12)
         let feasibility = tol.primalFeasibility
-        var breakpoints: [Breakpoint] = []
+        // A row has at most two breakpoints. Room for that many from the first test on, so
+        // that no later test allocates for them.
+        if primalBreakpoints.capacity < 2 * m { primalBreakpoints.reserveCapacity(2 * m) }
+        primalBreakpoints.removeAll(keepingCapacity: true)
         for i in 0..<m {
             let rate = -sigma * alpha[i]
             let magnitude = Swift.abs(rate)
@@ -384,39 +431,39 @@ extension SimplexEngine {
             if rate > 0 {
                 if v < lo - feasibility {
                     // Infeasible below and rising: feasible at lo, infeasible again past up.
-                    breakpoints.append(Breakpoint(t: (lo - v) / magnitude, row: Int32(i), magnitude: magnitude, atUpper: false))
+                    primalBreakpoints.append(PrimalBreakpoint(t: (lo - v) / magnitude, row: Int32(i), magnitude: magnitude, atUpper: false))
                     if up < .infinity {
-                        breakpoints.append(Breakpoint(t: (up - v) / magnitude, row: Int32(i), magnitude: magnitude, atUpper: true))
+                        primalBreakpoints.append(PrimalBreakpoint(t: (up - v) / magnitude, row: Int32(i), magnitude: magnitude, atUpper: true))
                     }
                 } else if v <= up + feasibility {
                     if up < .infinity {
-                        breakpoints.append(Breakpoint(t: Swift.max(up - v, 0) / magnitude, row: Int32(i), magnitude: magnitude, atUpper: true))
+                        primalBreakpoints.append(PrimalBreakpoint(t: Swift.max(up - v, 0) / magnitude, row: Int32(i), magnitude: magnitude, atUpper: true))
                     }
                 }
                 // Above the upper bound and rising: the infeasibility only grows; no breakpoint.
             } else {
                 if v > up + feasibility {
-                    breakpoints.append(Breakpoint(t: (v - up) / magnitude, row: Int32(i), magnitude: magnitude, atUpper: true))
+                    primalBreakpoints.append(PrimalBreakpoint(t: (v - up) / magnitude, row: Int32(i), magnitude: magnitude, atUpper: true))
                     if lo > -.infinity {
-                        breakpoints.append(Breakpoint(t: (v - lo) / magnitude, row: Int32(i), magnitude: magnitude, atUpper: false))
+                        primalBreakpoints.append(PrimalBreakpoint(t: (v - lo) / magnitude, row: Int32(i), magnitude: magnitude, atUpper: false))
                     }
                 } else if v >= lo - feasibility {
                     if lo > -.infinity {
-                        breakpoints.append(Breakpoint(t: Swift.max(v - lo, 0) / magnitude, row: Int32(i), magnitude: magnitude, atUpper: false))
+                        primalBreakpoints.append(PrimalBreakpoint(t: Swift.max(v - lo, 0) / magnitude, row: Int32(i), magnitude: magnitude, atUpper: false))
                     }
                 }
             }
         }
         let range = status[q] == .free ? Double.infinity : upper[q] - lower[q]
-        if breakpoints.isEmpty {
+        if primalBreakpoints.isEmpty {
             return range == .infinity ? .blocked : .flip(theta: range)
         }
-        breakpoints.sort { $0.t < $1.t }
+        primalBreakpoints.sort { $0.t < $1.t }
 
         // The slope of the infeasibility sum starts at −|d_q| and gains |rate| at every breakpoint.
         var slope = -Swift.abs(d[q])
         var chosen = -1
-        for (k, breakpoint) in breakpoints.enumerated() {
+        for (k, breakpoint) in primalBreakpoints.enumerated() {
             if breakpoint.t >= range { return .flip(theta: range) }
             slope += breakpoint.magnitude
             if slope >= -1e-12 {
@@ -428,24 +475,24 @@ extension SimplexEngine {
             if range < .infinity { return .flip(theta: range) }
             // Entries below the pivot tolerance were left out, so the slope never turned.
             // Stop at the last breakpoint: the sum has decreased all the way there.
-            chosen = breakpoints.count - 1
+            chosen = primalBreakpoints.count - 1
         }
         // Among breakpoints at (numerically) the same step, leave on the largest pivot.
         var best = chosen
-        let pivotStep = breakpoints[chosen].t
+        let pivotStep = primalBreakpoints[chosen].t
         let window = tol.harris * (1 + pivotStep)
         var k = chosen - 1
-        while k >= 0, pivotStep - breakpoints[k].t <= window {
-            if breakpoints[k].magnitude > breakpoints[best].magnitude { best = k }
+        while k >= 0, pivotStep - primalBreakpoints[k].t <= window {
+            if primalBreakpoints[k].magnitude > primalBreakpoints[best].magnitude { best = k }
             k -= 1
         }
         k = chosen + 1
-        while k < breakpoints.count, breakpoints[k].t - pivotStep <= window {
-            if breakpoints[k].magnitude > breakpoints[best].magnitude { best = k }
+        while k < primalBreakpoints.count, primalBreakpoints[k].t - pivotStep <= window {
+            if primalBreakpoints[k].magnitude > primalBreakpoints[best].magnitude { best = k }
             k += 1
         }
         if blandRemaining > 0 { best = chosen }
-        return .pivot(r: Int(breakpoints[best].row), theta: breakpoints[best].t, atUpper: breakpoints[best].atUpper)
+        return .pivot(r: Int(primalBreakpoints[best].row), theta: primalBreakpoints[best].t, atUpper: primalBreakpoints[best].atUpper)
     }
 
     // MARK: - Updates
@@ -522,9 +569,11 @@ extension SimplexEngine {
 
     /// Exchanges column q for the basic variable at position r and records the eta.
     /// Returns false when the factorization refused the update; the basis has changed
-    /// regardless and must be refactored.
+    /// regardless and must be refactored. The pivot is folded into `pivotTraceHash`, also
+    /// when the update is refused: the basis has changed.
     mutating func exchange(q: Int, r: Int, leavingStatus: BasisStatus) -> Bool {
         let p = Int(head[r])
+        pivotTraceHash = Self.foldPivot(pivotTraceHash, entering: q, leaving: p)
         if status[q] == .atUpper { basisHash ^= upperToken(q) }
         basisHash ^= basicToken(q) ^ basicToken(p)
         head[r] = Int32(q)
@@ -720,6 +769,13 @@ extension SimplexEngine {
         var lastDrift = iterations
         var tabooResets = 0
         var forceRefactor = false
+        // A conclusion on kept factors (`Simplex.Conclusion.onKeptFactors`), as in the dual
+        // loop: whether the next pass computes the iterate through the factorization as it is,
+        // and the iteration count at which that was last done. A pivot and a flip both move
+        // the count on, so in a pass with `keptAt == iterations` the iterate is the one
+        // computed through the kept factors.
+        var recomputeOnKeptFactors = false
+        var keptAt = -1
         bestProgressValue = .infinity
         lastProgressIteration = iterations
         clearCycleHistory()
@@ -730,11 +786,25 @@ extension SimplexEngine {
 
             if forceRefactor || !hasFactor || factor.needsRefactor {
                 forceRefactor = false
+                recomputeOnKeptFactors = false
                 try refactorize()
                 computePrimals()
                 _ = try checkResidual()
                 if phase == 2 { await computeDualsAsync() }
-            } else if iterationsSinceResidualCheck >= 50 {
+            } else if recomputeOnKeptFactors {
+                // What follows a factorization above, through the factorization as it is, with
+                // its updates: the values, their residual check, which builds the factorization
+                // afresh when it fails, and in phase 2 the duals (in HiGHS, the rebuild that
+                // does not reinvert, `HEkkPrimal::rebuild`). The phase is decided below on
+                // these values, as in every pass.
+                recomputeOnKeptFactors = false
+                computePrimals()
+                _ = try checkResidual()
+                if phase == 2 { await computeDualsAsync() }
+                keptAt = iterations
+            } else if residualCheckDue {
+                // A check a small pivot made due (§6.3). Until SPX-01.7 this loop also checked
+                // every 50 iterations, as the dual loop did until SPX-01.6.
                 if try checkResidual(), phase == 2 { await computeDualsAsync() }
             }
 
@@ -790,9 +860,22 @@ extension SimplexEngine {
                 // "infeasible" needs a dual ray that passes the certificate check. A
                 // refactorization sets the update count to 0, so every further pass through here
                 // follows a pivot: the run's iteration limit bounds them.
-                if factor.updatesSinceRefactor > 0 && (verifications < 8 || (phase == 2 && !residualIsAcceptable())) {
+                //
+                // With `Simplex.Conclusion.onKeptFactors` a verification computes the iterate
+                // through the factorization as it is when its solve error allows
+                // (`keepsFactorsToConclude`; in HiGHS, `HEkkPrimal::solvePhase1` and
+                // `solvePhase2` with `HEkk::rebuildRefactor`), once per iteration count: in the
+                // pass that follows, `keptAt == iterations`, nothing is verified again, and what
+                // is concluded is concluded on that iterate, in phase 2 only with an acceptable
+                // residual, as on updated ones; without one the factorization is built afresh.
+                let verify = verifications < 8 && keptAt != iterations
+                if factor.updatesSinceRefactor > 0 && (verify || (phase == 2 && !residualIsAcceptable())) {
                     verifications += 1
-                    forceRefactor = true
+                    if verify && keepsFactorsToConclude() {
+                        recomputeOnKeptFactors = true
+                    } else {
+                        forceRefactor = true
+                    }
                     continue
                 }
                 if tabooCount > 0 && tabooResets < 3 {
@@ -829,6 +912,21 @@ extension SimplexEngine {
                     fragile = true
                 }
             }
+            // An entry below the pivot tolerance makes a poor pivot; that does not say that the step
+            // leaves its variable where it is. A long step can carry it out of its bounds, the next
+            // pass goes back to phase 1 for it, and phase 2 takes the same step again: on a model of
+            // 6 columns and 5 rows an entry of 5.9e-8 beside 1.14, with a step of 673, until the
+            // returns ran out. So once a run has come back from phase 2, such an entry gets the
+            // same look as where nothing else limits the step. A run that never came back takes the
+            // steps it always took.
+            if phase == 2, phaseReturns > 0, fragilePivots < fragilePivotLimit, let theta = step.length,
+               carriesALeftOutVariableOut(sigma: sigma, theta: theta) {
+                let second = phase2RatioTest(q: q, sigma: sigma, pivotFactor: Self.fragilePivotFactor)
+                if case .pivot(let r, _, _) = second {
+                    step = second
+                    fragile = Swift.abs(alpha[r]) <= tol.pivot * Vec.maxAbs(alpha)
+                }
+            }
             switch step {
             case .blocked:
                 markTaboo(q)
@@ -840,10 +938,16 @@ extension SimplexEngine {
                     continue
                 }
                 // As for "optimal" above: updated values are trusted only with an acceptable
-                // residual once the verifications are spent.
-                if factor.updatesSinceRefactor > 0 && (verifications < 8 || !residualIsAcceptable()) {
+                // residual once the verifications are spent, and values computed through the
+                // kept factors only with one.
+                let verify = verifications < 8 && keptAt != iterations
+                if factor.updatesSinceRefactor > 0 && (verify || !residualIsAcceptable()) {
                     verifications += 1
-                    forceRefactor = true
+                    if verify && keepsFactorsToConclude() {
+                        recomputeOnKeptFactors = true
+                    } else {
+                        forceRefactor = true
+                    }
                     continue
                 }
                 lastPrimalRay = primalRay(q: q, sigma: sigma)
@@ -853,7 +957,6 @@ extension SimplexEngine {
                 applyFlip(q: q, sigma: sigma, theta: theta)
                 iterations += 1
                 if phase == 1 { phase1Iterations += 1 }
-                iterationsSinceResidualCheck += 1
                 if fragile { fragilePivots += 1 }
 
             case .pivot(let r, let theta, let atUpper):
@@ -885,13 +988,14 @@ extension SimplexEngine {
                 if phase == 2 { updateDuals(q: q, r: r, leaving: p) }
                 updatePricingWeights(q: q, r: r, leaving: p)
                 if !exchange(q: q, r: r, leavingStatus: atUpper ? .atUpper : .atLower) { forceRefactor = true }
+                // The exchange was made without the dual steepest-edge weights.
+                dualWeightsStale = true
                 iterations += 1
                 if phase == 1 { phase1Iterations += 1 }
-                iterationsSinceResidualCheck += 1
                 if tabooCount > 0 { clearTaboo() }
                 if blandRemaining > 0 { blandRemaining -= 1 }
                 // A small pivot is checked right away (§6.3).
-                if Swift.abs(alphaR) < 1e-7 { iterationsSinceResidualCheck = 50 }
+                if Swift.abs(alphaR) < Self.smallPivot { residualCheckDue = true }
                 if fragile {
                     fragilePivots += 1
                     forceRefactor = true

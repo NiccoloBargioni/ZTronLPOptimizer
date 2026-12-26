@@ -113,17 +113,16 @@ extension PresolveWorkspace {
     /// column), and it stops at the second entry; no allocation.
     func slackEntry(column j: Int) -> (row: Int, coefficient: Double)? {
         // `c[j] == 0` is false for a NaN and true for −0.0.
-        guard columnActive[j], !isInteger[j], c[j] == 0 else { return nil }
-        let a = lp.a
+        guard columnActive[j], allows(.slackColumns, column: j), c[j] == 0 else { return nil }
         var row = -1
         var coefficient = 0.0
-        for p in a.range(ofColumn: j) {
-            let i = Int(a.rowIndex[p])
+        for entry in entries(ofColumn: j) {
+            let i = Int(entry.row)
             // `!(v == 0)`: a NaN is an entry.
-            guard rowActive[i], !(a.values[p] == 0) else { continue }
+            guard rowActive[i], !(entry.value == 0) else { continue }
             if row >= 0 { return nil }
             row = i
-            coefficient = a.values[p]
+            coefficient = entry.value
         }
         guard row >= 0, coefficient.isFinite else { return nil }
         return (row, coefficient)
@@ -147,7 +146,6 @@ extension PresolveWorkspace {
     /// One firing is one column removed. O(stored entries of the active columns) per pass.
     mutating func slackColumns() -> String? {
         guard removing, rules.contains(.slackColumns) else { return nil }
-        let a = lp.a
         for j in 0..<lp.n where columnActive[j] {
             guard let (row, coefficient) = slackEntry(column: j) else { continue }
             // The column's own bounds are judged before it is taken (`project_crossed_column`).
@@ -166,10 +164,10 @@ extension PresolveWorkspace {
             }
             let rowLower = rl[row]
             let rowUpper = ru[row]
-            for p in a.range(ofColumn: j) where rowActive[Int(a.rowIndex[p])] {
-                if a.values[p] == 0 {
+            for entry in entries(ofColumn: j) where rowActive[Int(entry.row)] {
+                if entry.value == 0 {
                     // A stored zero: the row loses the entry from its count and nothing else.
-                    substitute(row: Int(a.rowIndex[p]), coefficient: 0, value: 0)
+                    substitute(row: Int(entry.row), coefficient: 0, value: 0)
                 } else {
                     widen(row: row, coefficient: coefficient, lower: xl[j], upper: xu[j])
                 }

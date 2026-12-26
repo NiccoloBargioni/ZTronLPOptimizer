@@ -3,8 +3,11 @@
 // The rule. A column whose cost does not ask it to rise (c_j ≥ 0) and that no row keeps from
 // falling (no down-lock: for every active row with a_ij > 0 the working rl_i is −∞, with
 // a_ij < 0 the working ru_i is +∞) is fixed at its lower bound and removed; the mirror, for
-// c_j ≤ 0 and no up-lock, at its upper bound. Mode `.full` only (`removing`): in
-// `.boundsOnly` the rule does nothing (M2, the fixing through the bounds, is a later group's).
+// c_j ≤ 0 and no up-lock, at its upper bound. That is mode `.full` (`removing`). In mode
+// `.boundsOnly` no column is removed: there `dominatedColumns()` hands over to
+// `dominatedColumnsAsBounds()` (`PresolveRules+MILP.swift`, M2 of §7.3, group PRE-22), which
+// fixes the column through its bounds and keeps it; it reads the same test,
+// `dominance(column:)`.
 //
 // What the rule reads: the working costs `c` (not the problem's: a later rule, P6, changes
 // them), the working row bounds `rl`, `ru` over the active rows, the working column bounds
@@ -111,12 +114,11 @@ extension PresolveWorkspace {
     /// The count of both lock functions: `down` chooses the side.
     private func locks(column j: Int, down: Bool) -> Int {
         guard columnActive[j] else { return 0 }
-        let a = lp.a
         var count = 0
-        for p in a.range(ofColumn: j) {
-            let i = Int(a.rowIndex[p])
+        for entry in entries(ofColumn: j) {
+            let i = Int(entry.row)
             guard rowActive[i] else { continue }
-            let coefficient = a.values[p]
+            let coefficient = entry.value
             // Moving x_j lowers the row's activity when the entry and the move have opposite
             // signs, and then the row's lower side is the one that can be violated.
             if coefficient > 0 {
@@ -128,59 +130,120 @@ extension PresolveWorkspace {
         return count
     }
 
+    /// What P4's test says of one column (`dominance(column:)`).
+    enum Dominance: Sendable, Equatable {
+        /// The rule does not take the column: a cost of the wrong sign or not a number, a
+        /// lock, or no finite bound to take.
+        case notDominated
+        /// The column is dominated at `value`: its working upper bound when `atUpper`, else its
+        /// lower one, or the end that this bound was moved out from (`placed(column:atUpper:)`).
+        case bound(value: Double, atUpper: Bool)
+        /// The bounds of a column the rule was about to take cross: the reason of
+        /// `normalizeBounds`.
+        case infeasible(String)
+    }
+
+    /// P4's judgement of the active column `column`, the one both forms of the rule read
+    /// (`dominatedColumns()` where the column is removed, `dominatedColumnsAsBounds()` where
+    /// it is kept). In this order:
+    ///
+    /// - the test, on signs and on "finite or not" alone: the column may fall when its
+    ///   working cost is ≥ 0 and it has no down-lock, and may rise when the cost is ≤ 0 and
+    ///   it has no up-lock (`downLocks(column:)`, `upLocks(column:)`: the working row
+    ///   bounds). A NaN cost passes neither. A column that may do neither is
+    ///   `.notDominated`, and its bounds are not looked at;
+    /// - the column's own bounds, before it is taken (`normalizeBounds(column)`; the
+    ///   proof's S8: with bounds that cross, a fixed column hides an infeasible problem).
+    ///   The singleton rows of the pass can have made them cross. It rounds an integer
+    ///   column's bounds first where `.integerRounding` is among the rules; bounds that
+    ///   cross by no more than the tolerance become one value; beyond it the answer is
+    ///   `.infeasible` with the reason. Where the bounds changed, `changed` is set;
+    /// - the bound, the lower-bound case first (a cost of 0 or −0.0 passes both): the lower
+    ///   bound when the column may fall and it is finite, else the upper bound when the
+    ///   column may rise and it is finite;
+    /// - no finite bound to take. With a cost, the bound the column is pushed to is infinite
+    ///   and nothing guards it: the column improves forever (`improves_forever_unbounded`,
+    ///   `improves_forever_up_unbounded`; on working row bounds
+    ///   `relax_improves_forever_unbounded`; for the mixed-integer problem
+    ///   `mimproves_forever_unbounded`, `mimproves_forever_up_unbounded` in
+    ///   `verification/lean/BoundRulesAsBounds.lean`). It is recorded in `unboundedColumn`,
+    ///   `unboundedDirection` like rule 4's empty column, the first one wins whichever rule
+    ///   recorded it, and the column stays in the problem. Not a firing: no step, no count,
+    ///   no `changed` (nothing changed, and the same column would be found again on every
+    ///   pass). Without a cost the rule does not apply. The answer is `.notDominated`. A cost
+    ///   that rule P6 has left and that is no more than rounding is no cost
+    ///   (`dropRoundedCost(column:)`): it is written as 0 and the column is judged again.
+    ///
+    /// O(stored entries of the column).
+    ///
+    /// - Precondition: the column is active.
+    mutating func dominance(column j: Int) -> Dominance {
+        let cost = c[j]
+        // Signs and nothing else. A NaN cost passes neither test.
+        let mayFall = cost >= 0 && downLocks(column: j) == 0
+        let mayRise = cost <= 0 && upLocks(column: j) == 0
+        guard mayFall || mayRise else { return .notDominated }
+        let before = (xl[j], xu[j])
+        if let reason = normalizeBounds(j) { return .infeasible(reason) }
+        if before != (xl[j], xu[j]) { changed = true }
+        if mayFall && xl[j].isFinite { return .bound(value: placed(column: j, atUpper: false), atUpper: false) }
+        if mayRise && xu[j].isFinite { return .bound(value: placed(column: j, atUpper: true), atUpper: true) }
+        let fallsForever = mayFall && cost > 0 && xl[j] == -.infinity
+        let risesForever = mayRise && cost < 0 && xu[j] == .infinity
+        // A cost that is no more than rounding improves nothing: the column is judged without it.
+        if fallsForever || risesForever, dropRoundedCost(column: j) { return dominance(column: j) }
+        if (fallsForever || risesForever) && unboundedColumn == nil {
+            unboundedColumn = j
+            unboundedDirection = fallsForever ? -1 : 1
+        }
+        return .notDominated
+    }
+
     /// Rule P4 over the active columns (the header of this file has the rule, its proof and
     /// its limits): a column with c_j ≥ 0, no down-lock and a finite lower bound is fixed
     /// there and removed; else one with c_j ≤ 0, no up-lock and a finite upper bound, there.
-    /// Nothing to do where columns are kept. Returns a reason on failure: the bounds of a
-    /// column the rule was about to take cross (`normalizeBounds`).
+    /// Returns a reason on failure: the bounds of a column the rule was about to take cross
+    /// (`normalizeBounds`).
+    ///
+    /// An integer column leaves at a whole value only (MPR-01.4, `leavingValue`): at a
+    /// bound that is not within `integerSnap` of a whole number the column is not taken
+    /// and stays in the problem, no firing (`leave_alone_keeps_opt` in
+    /// `verification/lean/BoundRulesAsBounds.lean`; fixing it there loses the optimum,
+    /// `fix_at_fractional_l_loses_optimum`); within the snap it leaves at the whole
+    /// number. A continuous column, and every column of a linear program, as before.
+    ///
+    /// - Gate: `rules` holds `.dominatedColumns`. Where columns may be removed (mode `.full`)
+    ///   the rule is as said here; where they may not (mode `.boundsOnly`) this function
+    ///   calls `dominatedColumnsAsBounds()` and returns what it returns: the column is fixed
+    ///   through its bounds and stays, no step is recorded (PRE-22.5).
     ///
     /// One firing is one column removed. O(stored entries of the active columns) per pass.
     mutating func dominatedColumns() -> String? {
-        guard removing, rules.contains(.dominatedColumns) else { return nil }
-        let a = lp.a
+        guard removing else { return dominatedColumnsAsBounds() }
+        guard rules.contains(.dominatedColumns) else { return nil }
         for j in 0..<lp.n where columnActive[j] {
             let cost = c[j]
-            // Signs and nothing else. A NaN cost passes neither test.
-            let mayFall = cost >= 0 && downLocks(column: j) == 0
-            let mayRise = cost <= 0 && upLocks(column: j) == 0
-            guard mayFall || mayRise else { continue }
-            // The column's own bounds are judged before it is taken (the proof's S8: with
-            // bounds that cross, a removed column hides an infeasible problem). The singleton
-            // rows of this pass can have made them cross, and the next look at them, at the
-            // start of the next pass, is at active columns only. Rounds an integer column's
-            // bounds first, where that rule is on; bounds that cross by noise become one value.
-            let before = (xl[j], xu[j])
-            if let reason = normalizeBounds(j) { return reason }
-            if before != (xl[j], xu[j]) { changed = true }
-            // The lower-bound case first (a cost of 0 or −0.0 passes both).
             let value: Double
             let atUpper: Bool
-            if mayFall && xl[j].isFinite {
-                value = xl[j]
-                atUpper = false
-            } else if mayRise && xu[j].isFinite {
-                value = xu[j]
-                atUpper = true
-            } else {
-                // No finite bound to take. With a cost, the bound the column is pushed to is
-                // infinite and nothing guards it: the column improves forever
-                // (`improves_forever_unbounded`, `improves_forever_up_unbounded`; on working
-                // row bounds `relax_improves_forever_unbounded`). Recorded like rule 4's empty
-                // column, the first one wins whichever rule recorded it; the column stays in
-                // the problem. Not a firing: no step, no count, no `changed` (nothing changed,
-                // and the same column would be found again on every pass). Without a cost
-                // the rule does not apply.
-                let fallsForever = mayFall && cost > 0 && xl[j] == -.infinity
-                let risesForever = mayRise && cost < 0 && xu[j] == .infinity
-                if (fallsForever || risesForever) && unboundedColumn == nil {
-                    unboundedColumn = j
-                    unboundedDirection = fallsForever ? -1 : 1
-                }
-                continue
+            // How far the value lies from the working bound it is taken for.
+            let moved: Double
+            switch dominance(column: j) {
+            case .infeasible(let reason): return reason
+            case .notDominated: continue
+            case .bound(let bound, let upper):
+                // MPR-01.4: an integer column is not taken at a bound that is not whole
+                // (`leavingValue`) and stays in the problem, as `dominatedColumnsAsBounds()`
+                // leaves it; within the snap it leaves at the whole number.
+                guard let leaving = leavingValue(column: j, bound) else { continue }
+                value = leaving
+                atUpper = upper
+                moved = isInteger[j] ? 0 : (leaving - (upper ? xu[j] : xl[j])).magnitude
             }
             // As `forcingRows()` removes a forced column: no `setBounds` to the value first.
-            for p in a.range(ofColumn: j) where rowActive[Int(a.rowIndex[p])] {
-                substitute(row: Int(a.rowIndex[p]), coefficient: a.values[p], value: value)
+            // The rows know that the column could stand at its working bound: a row that holds
+            // there and not at `value` is a row with that much rounding in its sides.
+            for entry in entries(ofColumn: j) where rowActive[Int(entry.row)] {
+                substitute(row: Int(entry.row), coefficient: entry.value, value: value, valueRounding: moved)
             }
             c0 += cost * value
             deactivate(column: j)

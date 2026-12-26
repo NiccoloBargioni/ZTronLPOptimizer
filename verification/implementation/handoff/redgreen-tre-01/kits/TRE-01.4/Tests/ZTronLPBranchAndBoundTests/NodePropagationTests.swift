@@ -1,0 +1,413 @@
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+/// Group TRE-01 (specification v0.2 §8.8): propagation at the nodes of the search, behind
+/// `SearchOptions.nodePropagation`, which is off by default. The proofs the steps stand on are
+/// `verification/lean/NodePropagation.lean` (N1 to N8).
+@Suite struct NodePropagationTests {
+    static let inf = Double.infinity
+
+    /// A problem in the minimization form from its rows, each entry (column, coefficient).
+    static func problem(
+        c: [Double], xl: [Double], xu: [Double], integers: [Int32],
+        rows: [(entries: [(Int, Double)], lower: Double, upper: Double)]
+    ) -> CompiledLP {
+        let triplets = rows.enumerated().flatMap { i, row in row.entries.map { (row: i, col: $0.0, value: $0.1) } }
+        return CompiledLP(
+            a: SparseCSC.fromTriplets(rows: rows.count, cols: c.count, triplets), c: c, xl: xl, xu: xu,
+            rl: rows.map(\.lower), ru: rows.map(\.upper), integerColumns: integers)
+    }
+
+    // MARK: - TRE-01.1: the options of the search
+
+    /// Row TRE-01.1. Every flag is off by default, in the type and in both initializers of the
+    /// search; the parameter stands just before `gap:` and is stored as given.
+    @Test func searchOptionsDefaultToOff() {
+        #expect(BranchAndBound().search == .none)
+        #expect(BranchAndBound(engine: Simplex(.dual)).search == .none)
+        let none = SearchOptions.none
+        #expect(!none.nodePropagation && !none.dualProofs && !none.restarts && !none.symmetry)
+        #expect(SearchOptions() == .none)
+
+        let on = SearchOptions(nodePropagation: true)
+        #expect(on.nodePropagation && !on.dualProofs && !on.restarts && !on.symmetry)
+        #expect(on != .none)
+        #expect(BranchAndBound(presolve: .boundsOnly, search: on, gap: Gap()).search == on)
+        #expect(BranchAndBound(engine: Simplex(.dual), presolve: .boundsOnly, search: on, gap: Gap()).search == on)
+        // Four flags, each its own: `Hashable` tells them apart.
+        let each: Set<SearchOptions> = [
+            .none, on, SearchOptions(dualProofs: true), SearchOptions(restarts: true), SearchOptions(symmetry: true),
+        ]
+        #expect(each.count == 5)
+    }
+
+    /// `dualProofs`, `restarts` and `symmetry` have no code behind them (groups TRE-02, TRE-04,
+    /// SYM): a search with one of them set is the search of `.none`, to the bit and to the event.
+    @Test func theFlagsWithoutCodeBehindThemChangeNothing() async throws {
+        let lp = InstanceGenerator.randomMILP(rows: 6, columns: 16, seed: 3, upper: 2)
+        let base = try await DeterminismAcrossThreadsTests.fingerprint(
+            BranchAndBound(deterministic: true), lp, threads: 1)
+        #expect(base.first == "status optimal")
+        for options in [SearchOptions(dualProofs: true), SearchOptions(restarts: true), SearchOptions(symmetry: true)] {
+            let other = try await DeterminismAcrossThreadsTests.fingerprint(
+                BranchAndBound(search: options, deterministic: true), lp, threads: 1)
+            #expect(other == base, "\(options)")
+        }
+    }
+
+    // MARK: - TRE-01.2: the global bounds of the tree
+
+    /// A tree of `lower.count` columns that starts from the given global bounds.
+    static func tree(lower: [Double], upper: [Double], objectiveStep: Double = 0) -> SearchTree<Basis> {
+        SearchTree<Basis>(
+            columns: lower.count, selection: .bestBound, deterministic: true, gap: Gap(), nodeLimit: nil,
+            memoryBudget: .max, objectiveStep: objectiveStep, started: Deadline.now, lower: lower, upper: upper)
+    }
+
+    /// Row TRE-01.2. A looser bound changes nothing and keeps the version; a tighter one raises
+    /// it by 1; a stale version gets the snapshot, the current one `nil`.
+    @Test func globalBoundsOnlyTighten() async {
+        let inf = Self.inf
+        let tree = Self.tree(lower: [0, 0, -inf], upper: [10, 10, inf])
+        #expect(await tree.globalLower == [0, 0, -inf])
+        #expect(await tree.globalUpper == [10, 10, inf])
+        #expect(await tree.globalVersion == 0)
+        #expect(await tree.globalBounds(ifNewerThan: 0) == nil)
+        #expect(
+            await tree.globalBounds(ifNewerThan: -1)
+                == GlobalBounds(lower: [0, 0, -inf], upper: [10, 10, inf], version: 0))
+
+        // A looser bound, the bound in place, a NaN, no bound and no such column: nothing.
+        #expect(await tree.tightenGlobal(column: 0, lower: -1, upper: 11) == false)
+        #expect(await tree.tightenGlobal(column: 0, lower: 0, upper: 10) == false)
+        #expect(await tree.tightenGlobal(column: 1, lower: .nan, upper: .nan) == false)
+        #expect(await tree.tightenGlobal(column: 2, lower: -inf, upper: inf) == false)
+        #expect(await tree.tightenGlobal(column: 3, lower: 1, upper: 1) == false)
+        #expect(await tree.tightenGlobal(column: -1, lower: 1, upper: 1) == false)
+        #expect(await tree.globalVersion == 0)
+        #expect(await tree.globalBounds(ifNewerThan: 0) == nil)
+
+        // A tighter one raises the version by 1: one call, whichever sides moved.
+        #expect(await tree.tightenGlobal(column: 0, lower: -5, upper: 3))
+        #expect(await tree.globalVersion == 1)
+        #expect(await tree.tightenGlobal(column: 1, lower: 1, upper: 2))
+        #expect(await tree.globalVersion == 2)
+        // A NaN side is no bound; the other side counts.
+        #expect(await tree.tightenGlobal(column: 2, lower: .nan, upper: 7))
+        #expect(await tree.globalVersion == 3)
+        #expect(await tree.globalLower == [0, 1, -inf])
+        #expect(await tree.globalUpper == [3, 2, 7])
+        // The same bounds again are not tighter.
+        #expect(await tree.tightenGlobal(column: 1, lower: 1, upper: 2) == false)
+        #expect(await tree.globalVersion == 3)
+
+        // A stale version gets the snapshot, the current one `nil`.
+        let stale = await tree.globalBounds(ifNewerThan: 1)
+        #expect(stale == GlobalBounds(lower: [0, 1, -inf], upper: [3, 2, 7], version: 3))
+        #expect(await tree.globalBounds(ifNewerThan: 3) == nil)
+
+        // A snapshot is a value: what the tree tightens later is not in it.
+        #expect(await tree.tightenGlobal(column: 0, lower: 2, upper: 3))
+        #expect(stale?.lower == [0, 1, -inf])
+        #expect(await tree.globalBounds(ifNewerThan: 3)?.lower == [2, 1, -inf])
+        #expect(await tree.globalBounds(ifNewerThan: 3)?.version == 4)
+    }
+
+    /// Nothing is clamped and nothing is refused: bounds that pass each other are kept as they
+    /// are, as the propagator keeps them, and the version rises. Who ends the search then is
+    /// the propagation of the nodes (step 5).
+    @Test func globalBoundsThatPassEachOtherAreKept() async {
+        let tree = Self.tree(lower: [0], upper: [10])
+        #expect(await tree.tightenGlobal(column: 0, lower: 7, upper: 10))
+        #expect(await tree.tightenGlobal(column: 0, lower: 7, upper: 4))
+        #expect(await tree.globalLower == [7])
+        #expect(await tree.globalUpper == [4])
+        #expect(await tree.globalVersion == 2)
+    }
+
+    /// A tree made without bounds, as every call site before the group makes it, has none.
+    @Test func aTreeMadeWithoutBoundsHasNone() async {
+        let tree = SearchTree<Basis>(
+            columns: 2, selection: .bestBound, deterministic: false, gap: Gap(), nodeLimit: nil,
+            memoryBudget: .max, objectiveStep: 0, started: Deadline.now)
+        #expect(await tree.globalLower == [-Self.inf, -Self.inf])
+        #expect(await tree.globalUpper == [Self.inf, Self.inf])
+        #expect(await tree.globalVersion == 0)
+        // Bounds of another length than the columns are not taken.
+        let other = SearchTree<Basis>(
+            columns: 2, selection: .bestBound, deterministic: false, gap: Gap(), nodeLimit: nil,
+            memoryBudget: .max, objectiveStep: 0, started: Deadline.now, lower: [0], upper: [1, 1])
+        #expect(await other.globalLower == [-Self.inf, -Self.inf])
+        #expect(await other.globalUpper == [Self.inf, Self.inf])
+    }
+
+    // MARK: - TRE-01.3: propagation at the root
+
+    static let on = SearchOptions(nodePropagation: true)
+
+    /// Row TRE-01.3, its first half. `2x + 3y ≤ 6` over integers in [0, 10] gives the global
+    /// upper bounds 3 and 2 before the first node (`NodePropagation.lean`, `N3_example`).
+    @Test func rootPropagationTightensGlobalBounds() async throws {
+        let lp = Self.problem(
+            c: [-1, -1], xl: [0, 0], xu: [10, 10], integers: [0, 1], rows: [([(0, 2), (1, 3)], -Self.inf, 6)])
+        let tree = Self.tree(lower: lp.xl, upper: lp.xu)
+        let result = await BranchAndBound<Simplex>.propagateRoot(lp, tolerances: .default, into: tree)
+        #expect(result == .consistent)
+        #expect(await tree.globalUpper == [3, 2])
+        #expect(await tree.globalLower == [0, 0])
+        #expect(await tree.globalVersion == 2)
+        #expect(await tree.nodesProcessed == 0)
+        // The search with the option on has the optimum of the search without it.
+        let off = try await BranchAndBound(deterministic: true).solve(lp, context: SolveContext())
+        let with = try await BranchAndBound(search: Self.on, deterministic: true).solve(lp, context: SolveContext())
+        #expect(with.status == .optimal)
+        #expect(with.status == off.status)
+        #expect(with.objectiveValue == off.objectiveValue)
+    }
+
+    /// Row TRE-01.3, its second half. x + y = 1.5 over two binaries has a relaxation with a
+    /// point and no integer point; the row gives x ≥ 1 and y ≥ 1 by rounding, and then its
+    /// activity is 2. The root presolve is switched off so that the search meets the model
+    /// (rules M1 and M3 decide it otherwise). Without the option the tree finds it; with it
+    /// the answer comes before the tree: no node, no LP iteration of the search, the root
+    /// analysis of the root LP, which was optimal, and a warning that names the propagation.
+    @Test func aModelInfeasibleByActivityIsAnsweredBeforeTheTree() async throws {
+        let lp = Self.problem(
+            c: [-1, -1], xl: [0, 0], xu: [1, 1], integers: [0, 1], rows: [([(0, 1), (1, 1)], 1.5, 1.5)])
+        let off = try await BranchAndBound(deterministic: true, presolveRules: [])
+            .solve(lp, context: SolveContext())
+        #expect(off.status == .infeasible)
+        #expect(off.nodesProcessed > 0)
+        let with = try await BranchAndBound(search: Self.on, deterministic: true, presolveRules: [])
+            .solve(lp, context: SolveContext())
+        #expect(with.status == .infeasible)
+        #expect(with.nodesProcessed == 0)
+        #expect(with.nodesOpen == 0)
+        #expect(with.lpIterations == 0)
+        #expect(with.incumbents == 0)
+        #expect(with.root.status == .optimal)
+        #expect(with.base.warnings.contains { $0.contains("propagation at the root") }, "\(with.base.warnings)")
+        // An infeasible propagation writes nothing into the tree's bounds.
+        let tree = Self.tree(lower: lp.xl, upper: lp.xu)
+        let result = await BranchAndBound<Simplex>.propagateRoot(lp, tolerances: .default, into: tree)
+        #expect(result == .infeasible(row: 0))
+        #expect(await tree.globalVersion == 0)
+    }
+
+    /// A propagation that its work limit ends has found fewer bounds, each valid
+    /// (`NodePropagation.lean`, `N8a_stopped_anywhere`): they go to the tree and the search goes
+    /// on. `2x + 2y = −9` with x ≤ 4 and y ≥ −2 moves a bound by one unit a pass without end.
+    @Test func aRootPropagationEndedByItsWorkLimitKeepsWhatItFound() async {
+        let inf = Self.inf
+        let lp = Self.problem(
+            c: [0, 0], xl: [-inf, -2], xu: [4, inf], integers: [0, 1], rows: [([(0, 2), (1, 2)], -9, -9)])
+        let tree = Self.tree(lower: lp.xl, upper: lp.xu)
+        let result = await BranchAndBound<Simplex>.propagateRoot(lp, tolerances: .default, into: tree)
+        #expect(result == .limit)
+        #expect(await tree.globalVersion == 2)
+        // Every point of the relaxation's line x + y = −4.5 with x ≤ −3 and y ≥ −1 is kept:
+        // the bounds found are the row's, rounded, and no tighter than a pass can give.
+        let (lower, upper) = (await tree.globalLower, await tree.globalUpper)
+        #expect(upper[0] <= -3 && upper[0] > -inf, "\(upper)")
+        #expect(lower[1] >= -1 && lower[1] < inf, "\(lower)")
+        #expect(lower[0] == -inf && upper[1] == inf)
+    }
+
+    // MARK: - TRE-01.4: reduced-cost fixing into the global bounds
+
+    /// The root of a search on `lp` as a worker sees it: the root LP solved by the dual
+    /// simplex, the tree with the problem's bounds, and the `TreeSearch` that holds the root's
+    /// state. Nothing is presolved and no node exists.
+    struct Rig {
+        let lp: CompiledLP
+        let tree: SearchTree<Basis>
+        let search: TreeSearch<Simplex>
+        let root: NodeLPResult<Basis>
+        /// The root LP's objective, as the engine reported it.
+        let objective: Double
+    }
+
+    struct RootNotOptimal: Error {}
+
+    /// What the root's state carries as its checked bound.
+    enum RootBound {
+        /// As the search computes it: min(objective, the root LP's checked bound).
+        case checked
+        /// The reported objective, which is no bound (`N5_reported_rule_cuts_the_optimum`).
+        case reportedObjective
+        case none
+    }
+
+    static func rig(
+        _ lp: CompiledLP, options: SearchOptions = on, objectiveStep: Double = 0, rootBound: RootBound = .checked
+    ) async throws -> Rig {
+        let engine = Simplex(.dual)
+        var worker = engine.makeWorker(lp: lp, context: SolveContext())
+        var gate = WorkGate(deadline: .none)
+        let root = try await engine.solveRoot(&worker, gate: &gate)
+        guard case .optimal(let objective, let x, let d) = root.outcome else { throw RootNotOptimal() }
+        let bound: Double?
+        switch rootBound {
+        case .checked: bound = root.dualBound.map { Swift.min(objective, $0) }
+        case .reportedObjective: bound = objective
+        case .none: bound = nil
+        }
+        let state = NodeState(
+            state: root.state, objective: objective, reducedCosts: Array(d.prefix(lp.n)),
+            values: Array(x.prefix(lp.n)), checkedBound: bound)
+        let tree = SearchTree<Basis>(
+            columns: lp.n, selection: .bestBound, deterministic: true, gap: Gap(), nodeLimit: nil,
+            memoryBudget: .max, objectiveStep: objectiveStep, started: Deadline.now, lower: lp.xl, upper: lp.xu)
+        let search = TreeSearch(
+            engine: engine, lp: lp, isInteger: lp.integerMask(), branching: .mostFractional, heuristics: .none,
+            gap: Gap(), objectiveStep: objectiveStep, integrality: 1e-6, feasibility: 1e-7,
+            nodeIterationLimit: 1_000, tree: tree, sink: EventSink(nil), deadline: .none, rootState: state,
+            budget: ConcurrencyBudget(threads: 1), context: SolveContext(), evaluator: nil, seed: 0, flip: 1,
+            options: options)
+        return Rig(lp: lp, tree: tree, search: search, root: root, objective: objective)
+    }
+
+    /// A knapsack in the minimization form: 5 items of profit 10 and weight 3, 30 items of
+    /// profit 1 and weight 1, capacity 10. The relaxation takes three of the first and a third
+    /// of a fourth, 33⅓; against that critical item the 30 have the reduced cost 7/3 each. The
+    /// optimum is 31: three of the first and one of the 30.
+    static func knapsack() -> CompiledLP {
+        let c = [Double](repeating: -10, count: 5) + [Double](repeating: -1, count: 30)
+        let row = (0..<5).map { ($0, 3.0) } + (5..<35).map { ($0, 1.0) }
+        return problem(
+            c: c, xl: [Double](repeating: 0, count: 35), xu: [Double](repeating: 1, count: 35),
+            integers: (0..<35).map { Int32($0) }, rows: [(row, -inf, 10)])
+    }
+
+    /// The optimum of `knapsack()`: three items of the first kind and the first of the 30.
+    static var knapsackOptimum: [Double] {
+        var point = [Double](repeating: 0, count: 35)
+        for j in [0, 1, 2, 5] { point[j] = 1 }
+        return point
+    }
+
+    /// Row TRE-01.4. On a knapsack with 30 items far worse than the critical one, the first
+    /// incumbent raises `globalVersion` and fixes those 30 columns at 0. The incumbent itself
+    /// has one of them at 1: it has the value of the cutoff's incumbent, not a better one, and
+    /// is kept apart from the global bounds (`NodePropagation.lean`, `N1_minimum`).
+    @Test func aBetterIncumbentTightensGlobalBounds() async throws {
+        let lp = Self.knapsack()
+        let rig = try await Self.rig(lp, objectiveStep: 1)
+        let point = Self.knapsackOptimum
+        #expect(IncumbentRule.admits(point, on: lp, feasibility: 1e-7))
+        #expect(lp.internalObjective(at: point) == -31)
+        #expect(await rig.tree.globalVersion == 0)
+
+        await rig.search.offer(objective: -31, x: point, node: 0, source: "lp")
+        #expect(await rig.tree.globalVersion == 30)
+        let (lower, upper) = (await rig.tree.globalLower, await rig.tree.globalUpper)
+        #expect(lower == [Double](repeating: 0, count: 35))
+        #expect(Array(upper[..<5]) == [1, 1, 1, 1, 1])
+        #expect(Array(upper[5...]) == [Double](repeating: 0, count: 30))
+        // The incumbent stands outside the global bounds and is still the incumbent.
+        #expect(point[5] > upper[5])
+        #expect(await rig.tree.incumbent.x == point)
+        #expect(await rig.tree.incumbent.objective == -31)
+        // The snapshot says under which cutoff its bounds hold: the cutoff of the nodes.
+        #expect(await rig.tree.globalBounds(ifNewerThan: -1)?.cutoff == rig.search.cutoff(for: -31))
+        // An offer that does not improve fixes nothing more.
+        await rig.search.offer(objective: -31, x: point, node: 0, source: "lp")
+        #expect(await rig.tree.globalVersion == 30)
+    }
+
+    /// With the option off an incumbent tightens nothing.
+    @Test func withTheOptionOffAnIncumbentTightensNothing() async throws {
+        let rig = try await Self.rig(Self.knapsack(), options: .none, objectiveStep: 1)
+        await rig.search.offer(objective: -31, x: Self.knapsackOptimum, node: 0, source: "lp")
+        #expect(await rig.tree.incumbent.objective == -31)
+        #expect(await rig.tree.globalVersion == 0)
+        #expect(await rig.tree.globalBounds(ifNewerThan: -1)?.cutoff == Self.inf)
+    }
+
+    /// The rule is measured from the checked bound of the root LP, not from its reported
+    /// objective (`N5_safe_rule` against `N5_reported_rule_cuts_the_optimum`). The model of
+    /// §13.17 item 45 (c): min −1e-10·x + z, 0 ≤ x ≤ 1e9, z binary. The engine ends at x = 0
+    /// with the objective 0, and the minimum is −0.1. Under the incumbent (0, 1) with 1 the
+    /// point (1e9, 1) with 0.9 is worth having, and z stays free. The control shows what the
+    /// reported objective does with the same call: z is fixed at 0 and the point is lost.
+    @Test func theGlobalFixingStartsFromTheCheckedBound() async throws {
+        let lp = Self.problem(
+            c: [-1e-10, 1], xl: [0, 0], xu: [1e9, 1], integers: [1], rows: [([(0, 1), (1, 1)], -Self.inf, 2e9)])
+        let rig = try await Self.rig(lp)
+        #expect(abs(rig.objective) <= 1e-12)
+        #expect((rig.search.rootState.checkedBound ?? 0) <= -0.1 + 1e-9, "\(String(describing: rig.search.rootState.checkedBound))")
+        let better = [1e9, 1.0]
+        #expect(lp.internalObjective(at: better) < rig.search.cutoff(for: 1))
+
+        await rig.search.offer(objective: 1, x: [0, 1], node: 0, source: "lp")
+        #expect(await rig.tree.incumbent.objective == 1)
+        #expect(await rig.tree.globalUpper == [1e9, 1])
+        #expect(await rig.tree.globalVersion == 0)
+
+        let unsafe = try await Self.rig(lp, rootBound: .reportedObjective)
+        await unsafe.search.offer(objective: 1, x: [0, 1], node: 0, source: "lp")
+        #expect(await unsafe.tree.globalUpper == [1e9, 0])
+    }
+
+    /// A root without a checked bound (an engine that gives none; the last re-solve of the cut
+    /// loop) gives the rule no number to start from, and the rule is skipped.
+    @Test func withoutACheckedBoundNothingIsFixed() async throws {
+        let rig = try await Self.rig(Self.knapsack(), objectiveStep: 1, rootBound: .none)
+        await rig.search.offer(objective: -31, x: Self.knapsackOptimum, node: 0, source: "lp")
+        #expect(await rig.tree.incumbent.objective == -31)
+        #expect(await rig.tree.globalVersion == 0)
+        #expect(rig.search.rootFixings(below: rig.search.cutoff(for: -31)).isEmpty)
+    }
+
+    /// Once the rule has written into the global bounds they hold only for points better than
+    /// its cutoff, and the tree claims no more than that cutoff for what they shut out
+    /// (`N6c_final_claim`; `+∞` would overclaim: `N6c_infinity_overclaims`). The tree here has
+    /// no node, so its proven bound is the claim alone: the cutoff with the option on, the
+    /// incumbent's objective without it.
+    @Test func theTreeClaimsNoMoreThanTheCutoffOfTheFixing() async throws {
+        let rig = try await Self.rig(Self.knapsack())
+        await rig.search.offer(objective: -31, x: Self.knapsackOptimum, node: 0, source: "lp")
+        #expect(await rig.tree.globalVersion == 30)
+        #expect(await rig.tree.provenBound == rig.search.cutoff(for: -31))
+        #expect(rig.search.cutoff(for: -31) < -31)
+
+        let off = try await Self.rig(Self.knapsack(), options: .none)
+        await off.search.offer(objective: -31, x: Self.knapsackOptimum, node: 0, source: "lp")
+        #expect(await off.tree.provenBound == -31)
+    }
+
+    /// A bound of an integer column that is not whole is not fixed from: ⌊room⌋ added to it
+    /// cuts off a point (`N4_fractional_bound_cuts_a_point`). min x over the integer column
+    /// x in [0.5, 3]: the root ends at 0.5 with the reduced cost 1, and under a cutoff of 1.2
+    /// the rule as the nodes apply it gives x ≤ 0.5, which loses x = 1 with the value 1.
+    @Test func aBoundThatIsNotWholeIsNotFixedFrom() async throws {
+        let fractional = try await Self.rig(
+            Self.problem(c: [1], xl: [0.5], xu: [3], integers: [0], rows: [([(0, 1)], -Self.inf, 10)]))
+        var raw: [BoundChange] = []
+        fractional.search.applyReducedCostFixing(
+            fractional.search.rootState, into: &raw, cutoff: 1.2, skipping: nil)
+        #expect(raw == [BoundChange(column: 0, lower: 0.5, upper: 0.5)])
+        #expect(fractional.search.rootFixings(below: 1.2).isEmpty)
+        // Control: from a whole bound the rule fixes.
+        let whole = try await Self.rig(
+            Self.problem(c: [1], xl: [0], xu: [3], integers: [0], rows: [([(0, 1)], -Self.inf, 10)]))
+        #expect(whole.search.rootFixings(below: 0.7) == [BoundChange(column: 0, lower: 0, upper: 0)])
+    }
+
+    /// The whole search with the option on returns the optimum, whose point stands outside the
+    /// global bounds of its own cutoff, and its bound is not above the optimum.
+    @Test func theSearchReturnsAnIncumbentOutsideTheGlobalBounds() async throws {
+        let lp = Self.knapsack()
+        let off = try await BranchAndBound(deterministic: true).solve(lp, context: SolveContext())
+        let with = try await BranchAndBound(search: Self.on, deterministic: true).solve(lp, context: SolveContext())
+        #expect(off.status == .optimal && off.objectiveValue == -31)
+        #expect(with.status == .optimal)
+        #expect(with.objectiveValue == -31)
+        #expect((with.primal ?? []).suffix(30).reduce(0, +) == 1)
+        #expect((with.bound ?? Self.inf) <= -31 + 1e-9)
+    }
+}

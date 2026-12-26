@@ -56,14 +56,21 @@ import ZTronLPTestSupport
 
     /// Gap 3: why the infeasible plant survives presolve. `a + 2b ≤ 1` with a, b ≥ 0 implies
     /// a ≤ 1 and b ≤ 1/2, and then `a + b ≤ 3/2 < 3`: one pass of bound tightening decides the
-    /// plant. It survives because `Presolve.Options.Rules.boundTightening` is reserved and
-    /// not among the default rules (and P1's activity test reads the bounds as given, where
-    /// a + b is unbounded above). The day the rule joins `.all`, the tests of PRE-18.2 and
-    /// 18.4 go through presolve's own "infeasible" instead of the rule they test; this test
-    /// turns red first and says why. (The unbounded plant has no such dependence: its rows
-    /// u − v ≤ 5, v − w ≤ 5, w − u ≤ 5 imply no finite bound on u, v or w.)
-    @Test func theInfeasiblePlantSurvivesOnlyWithoutBoundTightening() {
-        #expect(!Presolve.Options.Rules.all.contains(.boundTightening))
+    /// plant. It survives the presolve of an LP (mode `.full`) because bound tightening by
+    /// activity (rule M1, `Presolve.Options.Rules.boundTightening`) runs only in mode
+    /// `.boundsOnly`, where every row stays (and P1's activity test reads the bounds as
+    /// given, where a + b is unbounded above). Brought up to date in PRE-21.6, 2026-12-14:
+    /// until then the rule was reserved and not among the default rules, this test expected
+    /// `.all` without it and was written to turn red the day the rule joined, since the
+    /// tests of PRE-18.2 and 18.4 would then go through presolve's own "infeasible" instead
+    /// of the rule they test. The rule is among `.all` now and they do not: M1 does nothing
+    /// in mode `.full`, so the default run still answers `.reduced`. In mode `.boundsOnly`
+    /// the presolve does decide the plant (measured: infeasible, "row c10 cannot hold: its
+    /// activity is at most 1.5, below its lower bound 3.0"). (The unbounded plant has no
+    /// such dependence: its rows u − v ≤ 5, v − w ≤ 5, w − u ≤ 5 imply no finite bound on
+    /// u, v or w.)
+    @Test func theInfeasiblePlantSurvivesTheLPPresolveBecauseM1RunsOnlyWhereRowsStay() {
+        #expect(Presolve.Options.Rules.all.contains(.boundTightening))
         let plant = InstanceGenerator.plantedInfeasible(InstanceGenerator.certificateBase(0), seed: 0)
         let lp = plant.lp
         let (a, b) = (plant.columns[0], plant.columns[1])
@@ -80,5 +87,7 @@ import ZTronLPTestSupport
         #expect(entry(first, a) == 1 && entry(first, b) == 1 && lp.rl[first] == 3)
         #expect(impliedA + impliedB < lp.rl[first])
         #expect(Presolve.run(lp).outcome == .reduced)
+        let boundsOnly = Presolve.run(lp, mode: .boundsOnly).outcome
+        if case .infeasible = boundsOnly {} else { Issue.record("mode .boundsOnly: \(boundsOnly), not infeasible") }
     }
 }

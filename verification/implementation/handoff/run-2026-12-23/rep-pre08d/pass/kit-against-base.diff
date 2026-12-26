@@ -1,0 +1,1534 @@
+--- base/Sources/ZTronLPCore/Constants.swift	2026-12-25 15:48:35
++++ kits/REP-1/Sources/ZTronLPCore/Constants.swift	2026-12-25 16:41:53
+@@ -138,6 +138,16 @@
+     /// column, relative to max(1, |the bound the column is fixed at|).
+     /// Protects: P3 from fixing a column whose range, not only its row, is more than rounding.
+     static let forcingRangeRatio = 1e-10
++
++    /// `Presolve.allowedForcedLoss(objective:)`: how much better than an answer the optimum may be, by
++    /// what the answer's own duals make of the slack that forcing rows gave up (rule P3 of §7.2), over
++    /// max(1, |objective|), before the problem is solved again without the rule. It is what the
++    /// checker of §13.4 allows an objective: an answer within it is an optimum by that rule. Measured on
++    /// 2026-12-25: the 4,315 forcing rows of the 1,986 planted problems that solve make at most 2.3e-12 of
++    /// the objective, those of the netlib problems nothing, and the row of the finding makes 18.54 of 0.
++    /// Protects: an optimum from a row that multiplies the rounding of another one, and a healthy
++    /// answer from a second solve.
++    static let forcedLossTolerance = 1e-6
+ 
+     /// `PresolveWorkspace.duplicateKeyBits`: the significant bits of a normalized value that
+     /// enter the key of a row in the duplicate-row detection (rule P7 of §7.2).
+--- base/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-25 15:48:35
++++ kits/REP-1/Sources/ZTronLPCore/Model/Presolve.swift	2026-12-25 16:41:53
+@@ -74,7 +74,9 @@
+     public enum Outcome: Sendable, Hashable {
+         /// Solve `reduced`, then postsolve.
+         case reduced
+-        /// Every row and column was removed; `expandPrimal([])` is an optimal solution.
++        /// Every row and column was removed; `expandPrimal([])` is an optimal solution. Not for certain
++        /// where the package's `forcedFloor` is set: forcing rows gave up a slack that is worth more
++        /// than rounding there, and the engines solve the problem as given again.
+         case solved
+         /// The model has no feasible point; the string says why.
+         case infeasible(String)
+@@ -594,6 +596,14 @@
+     /// (`Options.keepsSnapshots`) and could: mode `.full`, steps × (m + n) within
+     /// `CoreConstants.snapshotBudget`, no doubleton equation among the steps.
+     package var snapshots: [Snapshot]? = nil
++    /// Set for an answer of `.solved` that is to be asked again (§13.17 item 101): the least objective, in the
++    /// minimization form, that the duals of the run with rule P3 leave open, where the slack that its
++    /// forcing rows gave up is worth more than `allowedForcedLoss(objective:)`. This presolve is then the
++    /// run without the rule, if that run solved the problem alone too and its objective is the nearer one to this
++    /// floor (`isNearer(_:than:to:)`), and the run with it otherwise. Neither is known to be the optimum: the
++    /// run without the rule computes the same slack as a difference of rounded numbers, and is off
++    /// by a part of it. `nil` for every other result.
++    package var forcedFloor: Double? = nil
+     /// The number of steps the rules recorded; the postsolve undoes them last first.
+     package var stepCount: Int { steps.count }
+ 
+@@ -950,7 +960,9 @@
+     /// rule P2 freed is no longer implied by the final bounds (the repair of group PRE-22's
+     /// review). A run that finds the problem infeasible is the answer, except where that rests
+     /// on numbers the rules computed, and neither the rows as given nor a run without those
+-    /// rules say the same: the problem is then handed on as it was given (`verdict`).
++    /// rules say the same: the problem is then handed on as it was given (`verdict`). A run in mode
++    /// `.full` that solves the problem alone on forcing rows whose slack its duals value at more than
++    /// rounding runs once more without rule P3 (`askedWithoutForcingRows`).
+     public static func run(
+         _ lp: CompiledLP, tolerances: Tolerances = .default, mode: Mode = .full,
+         options: Options = Options(), stop: () -> Bool
+@@ -1023,6 +1035,44 @@
+         var result = workspace.assemble(withCliqueTable: true)
+         result.postsolveFault = options.postsolveFault
+         result.snapshots = workspace.snapshots()
++        return mode == .full
++            ? askedWithoutForcingRows(result, tolerances: tolerances, options: options, stop: stop) : result
++    }
++
++    /// `solved`, the result of a run in mode `.full`, asked for what its forcing rows gave up (rule P3; the
++    /// postsolve part of `PresolveRules+ForcingRows.swift` says what that is).
++    ///
++    /// Where the run solved the problem alone, and its duals value the slack of these rows at more than
++    /// `allowedForcedLoss(objective:)` (`floorOfForcedRows(at:duals:)`), the passes run once more without the rule.
++    /// The result is that run, if it solved the problem alone too and ended nearer to the floor that the
++    /// duals leave (`isNearer(_:than:to:)`), and `solved` otherwise. Both have the floor in `forcedFloor`, and an
++    /// engine then solves the problem as given from the basis of the answer (`Simplex.withWhatForcingRowsGaveUp`).
++    /// Where the second run leaves columns to an engine it is not handed on in the place of `solved`: the
++    /// engine would start from nothing, while the basis of `solved` is one that uses the slack, and there
++    /// would be no answer left if it failed.
++    ///
++    /// Every other result comes back as it is: `.reduced`, whose duals an engine has yet to find; `.infeasible`,
++    /// which `verdict` has asked; and one with a column that improves without bound, which is no claim about an
++    /// objective. `nil` when `stop` said yes. Beside the second run it costs a postsolve of the point and the
++    /// duals, for an answer on forcing rows.
++    private static func askedWithoutForcingRows(
++        _ solved: Presolve, tolerances: Tolerances, options: Options, stop: () -> Bool
++    ) -> Presolve? {
++        guard case .solved = solved.outcome, solved.unboundedColumn == nil,
++              solved.statistics.fired(.forcingRows) > 0
++        else { return solved }
++        let lp = solved.original
++        let x = solved.expandPrimal([])
++        guard let floor = solved.floorOfForcedRows(at: x, duals: solved.expandDual([])) else { return solved }
++        var without = options
++        without.rules.remove(.forcingRows)
++        guard let again = run(lp, tolerances: tolerances, mode: .full, options: without, stop: stop) else { return nil }
++        var result = solved
++        if case .solved = again.outcome, again.unboundedColumn == nil,
++           isNearer(lp.internalObjective(at: again.expandPrimal([])), than: lp.internalObjective(at: x), to: floor) {
++            result = again
++        }
++        result.forcedFloor = floor
+         return result
+     }
+ 
+--- base/Sources/ZTronLPCore/Model/PresolveRules+ForcingRows.swift	2026-12-25 15:48:35
++++ kits/REP-1/Sources/ZTronLPCore/Model/PresolveRules+ForcingRows.swift	2026-12-25 16:49:15
+@@ -110,7 +110,8 @@
+ //
+ // Any other row with slack stays for the engine. What this still gives up is a slack of the size
+ // of rounding that the data do state, beside numbers that can have been rounded; it can be multiplied
+-// (`aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt`, a failing test). It makes no
++// (`aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt`), and an answer that stands on such a
++// row is asked again by its duals (the postsolve's part below, "Where that gap is no rounding"). It makes no
+ // problem infeasible in mode `.full`: a run that took a row with slack has that verdict checked
+ // without this rule (`handsOnComputedEnds`, `Presolve.verdict`).
+ //
+@@ -932,6 +933,21 @@
+ // the mapping. What holds in any case: a mapped ray that no longer certifies loses the
+ // answer and never gives a wrong certificate, because `farkasCheck` judges the ray on the
+ // numbers of the original problem. (§7.5 does not require this mapping.)
++//
++// Where that gap is no rounding (§13.17 item 101; `lossOfForcedRows(at:duals:)`). ρ bounds the gap by the
++// reduced cost d⁰_j, and another row of column j can make d⁰_j as large as its coefficient: with
++// `0.1·x + y ≤ 100.00000000000004`, x ≥ 1000, and `v ≤ 5e14·y` behind it, `min −v` has d⁰_y = −5e14, and the
++// slack of 3.7e-14 is 18.54 between the two objectives. The point holds every bound and the duals every sign,
++// so no measure of feasibility sees it, and the optimum of the problem is 18.54 better than the
++// point. The rule cannot tell such a row from one that is forcing as written (the first header, "A
++// slack that the data state"); the duals can, once they are there. By weak duality no point of the problem is
++// better than the objective less Σ_i |y_i|·s_i over the forcing rows (`the_floor_of_an_answer` in
++// `verification/lean/ForcedLoss.lean`), and a problem can have one that much better
++// (`the_floor_is_reached`) or none at all (`a_loss_can_be_none`). So an answer with more than
++// `allowedForcedLoss(objective:)` in that sum is asked again, without the rule: by `Presolve.run` where
++// it solved the problem alone, and by the engine, which starts from the basis of the answer, in every
++// case (`Simplex.withWhatForcingRowsGaveUp`). In that basis the attaining column is basic and the row
++// nonbasic, so its vertex is the one that uses the slack.
+ //
+ // What the minimum runs over (`forcingDual`): the forced columns of the step. A stored
+ // zero of the row is not among them (the rule fixes no column by it), and a coefficient 0
+@@ -1129,5 +1145,101 @@
+             }
+         }
+         return (dual, attaining)
++    }
++
++    // MARK: What the slack of forcing rows is worth
++
++    /// What the forcing rows of this presolve can have cost the answer `x` with the row duals `y`, both of
++    /// the original problem: Σ_i |y_i|·s_i over the rows that rule P3 removed, s_i the slack that `x` leaves on
++    /// the side the row was forcing at. 0 for a presolve without such a row. The signs of `y` are not read.
++    ///
++    /// Where the rest of the pair is complementary, that sum is what lies between its two objectives, and no
++    /// point of the problem is better than `x` by more (`the_floor_of_an_answer` in
++    /// `verification/lean/ForcedLoss.lean`). It need not be lost: another row can stand in the way
++    /// (`a_loss_can_be_none` there), and the duals do not say.
++    ///
++    /// The rule may have taken a row that stands for another one, and the slack is then not on the row
++    /// itself. Where a row had been merged into it (rule P7) and gave the side, the dual is on that row, and
++    /// it is read too. Where a slack column had been taken out of it (rule P5), that column makes up the
++    /// slack in the answer, and the row is read with the column at the bound that its side counted with.
++    ///
++    /// The slack is of the size of the rounding of the row's terms, so it is summed as one sum that starts
++    /// with the side and keeps what each step rounds away: as the difference of the side and a rounded
++    /// activity it would be right to no digit. It counts only where it is there as well when the terms are
++    /// taken from the side in plain doubles, as an engine computes it. A slack that is not there then is in the
++    /// rounding of a product, and the row is forcing as written: 0.7·1000 is 700 in doubles, and
++    /// `0.7·x + y ≤ 700` leaves y nothing at x = 1000, though the double that 0.7 is stored as is less than 0.7 and
++    /// makes a slack of 4.4e-14. HiGHS 1.16.1 answers so too, whatever row stands behind y.
++    /// O(stored entries + rows + steps), and O(1) for a presolve without a forcing row.
++    package func lossOfForcedRows(at x: [Double], duals y: [Double]) -> Double {
++        // An answer that does not fit the problem is none of it, and is not measured.
++        guard statistics.fired(.forcingRows) > 0, x.count == original.n, y.count == original.m else { return 0 }
++        var x = x
++        // The side that a row leans on: 1 the upper, −1 the lower one, 0 a row that none of this is about.
++        var side = [Double](repeating: 0, count: original.m)
++        for step in steps.reversed() {
++            switch step {
++            case .forcingRow(let row, let atUpper, _):
++                side[row] = atUpper ? 1 : -1
++            case .duplicateRow(let kept, let removed, let ratio, _, _) where side[kept] != 0:
++                side[removed] = ratio > 0 ? side[kept] : -side[kept]
++            case .slackColumn(let column, let row, let coefficient, let lower, let upper, _, _) where side[row] != 0:
++                x[column] = side[row] * coefficient > 0 ? lower : upper
++            default:
++                break
++            }
++        }
++        var place = [Int32](repeating: -1, count: original.m)
++        var forced: [(row: Int, left: CompensatedSum, inDoubles: Double)] = []
++        for i in 0..<original.m where side[i] != 0 && y[i] != 0 {
++            let bound = side[i] > 0 ? original.ru[i] : original.rl[i]
++            guard bound.isFinite else { continue }
++            var left = CompensatedSum()
++            left.add(bound)
++            place[i] = Int32(forced.count)
++            forced.append((i, left, bound))
++        }
++        guard !forced.isEmpty else { return 0 }
++        let a = original.a
++        for j in 0..<original.n where x[j] != 0 {
++            for p in a.colStart[j]..<a.colStart[j + 1] {
++                let k = Int(place[Int(a.rowIndex[p])])
++                guard k >= 0 else { continue }
++                forced[k].left.add(-a.values[p], times: x[j])
++                forced[k].inDoubles -= a.values[p] * x[j]
++            }
++        }
++        var loss = 0.0
++        for (row, left, inDoubles) in forced where side[row] * inDoubles > 0 {
++            loss += Swift.abs(y[row]) * Swift.max(0, side[row] * left.value)
++        }
++        return loss
+     }
++
++    /// The `lossOfForcedRows(at:duals:)` up to which an answer with the objective `objective` stands as it is:
++    /// `CoreConstants.forcedLossTolerance` times max(1, |objective|).
++    package static func allowedForcedLoss(objective: Double) -> Double {
++        CoreConstants.forcedLossTolerance * Swift.max(1, Swift.abs(objective))
++    }
++
++    /// The least objective, in the minimization form, that the row duals `y` of the answer `x` leave open, where
++    /// `x` is worse than that by more than `allowedForcedLoss(objective:)`; `nil` where the answer stands. Where
++    /// a run of this presolve found one already, that one (`forcedFloor`).
++    package func floorOfForcedRows(at x: [Double], duals y: [Double]) -> Double? {
++        if let forcedFloor { return forcedFloor }
++        let loss = lossOfForcedRows(at: x, duals: y)
++        // Less than this is allowed at any objective: nearly every answer ends here.
++        guard loss > CoreConstants.forcedLossTolerance else { return nil }
++        let objective = original.internalObjective(at: x)
++        return loss > Self.allowedForcedLoss(objective: objective) ? objective - loss : nil
++    }
++
++    /// Whether an answer with the objective `second` takes the place of one with `first`, whose duals leave
++    /// `floor` open (`floorOfForcedRows(at:duals:)`; all three in the minimization form): it is nearer to the floor by
++    /// more than `allowedForcedLoss(objective:)`. So a second answer that is no better changes nothing, and
++    /// neither does one that is farther beyond the floor than the first is above it: no point is beyond the
++    /// floor, and an engine finds one there only within its tolerances.
++    package static func isNearer(_ second: Double, than first: Double, to floor: Double) -> Bool {
++        Swift.abs(second - floor) + allowedForcedLoss(objective: first) < Swift.abs(first - floor)
++    }
+ }
+--- base/Sources/ZTronLPInteriorPoint/InteriorPoint+CertifiedPostsolve.swift	2026-12-25 15:48:35
++++ kits/REP-1/Sources/ZTronLPInteriorPoint/InteriorPoint+CertifiedPostsolve.swift	2026-12-25 16:41:53
+@@ -1,6 +1,7 @@
+ // The certified postsolve of the interior point (specification v0.2 §13.1, defense D1, step
+ // DEF-01.6): the measure of step DEF-01.3 and the repair of step DEF-01.4, as the simplex has
+-// them (`Simplex.certifiedAfterPostsolve`), for the answers of `InteriorPoint.solve`.
++// them (`Simplex.certifiedAfterPostsolve`), for the answers of `InteriorPoint.solve`. After them, as there,
++// what the presolve's forcing rows gave up (§13.17 item 101; `Simplex.withWhatForcingRowsGaveUp`).
+ 
+ import ZTronLPCore
+ import ZTronLPNumerics
+@@ -124,6 +125,88 @@
+         return SolveRecord(status: .numericalFailure(reason), warnings: second.warnings, defenses: second.defenses)
+     }
+ 
++    /// `answer`, what this solve would return, as the measure and the repair of the certified postsolve leave it
++    /// (`certifiedByTheMeasure`), and asked for what the presolve's forcing rows gave up
++    /// (`withWhatForcingRowsGaveUp`): what holds by the measure can be short of the optimum by that.
++    func certifiedAfterPostsolve(
++        _ answer: InteriorPointAnalysis, basis: Basis? = nil, reducedRun: SimplexOutcome? = nil,
++        presolve pre: Presolve, on original: CompiledLP, context: SolveContext, sink: EventSink, started: UInt64
++    ) async throws -> InteriorPointAnalysis {
++        let certified = try await certifiedByTheMeasure(
++            answer, basis: basis, reducedRun: reducedRun, presolve: pre, on: original, context: context, sink: sink,
++            started: started)
++        return try await withWhatForcingRowsGaveUp(
++            certified, expanded: answer, basis: basis, presolve: pre, on: original, context: context, sink: sink,
++            started: started)
++    }
++
++    /// `answer`, with the optimum that the presolve's forcing rows gave up where there is one, as
++    /// `Simplex.withWhatForcingRowsGaveUp` asks for it: only an optimal answer that is still the postsolve's,
++    /// `expanded`, and whose duals leave more open than the checker allows an objective
++    /// (`Presolve.floorOfForcedRows(at:duals:)`). `original` is then solved again by the dual simplex at this
++    /// solve's tolerances, in the time that it has left.
++    ///
++    /// Where there is a vertex, the crossover's or that of a model which presolve solved alone (`basis`), the run
++    /// starts from its basis and without presolve. An answer without one is no start for that: a run that has
++    /// to make a basis from the point ends where the tolerance on these rows lets it, on the finding's rows at
++    /// five times what their slack is worth. There the simplex starts from `.primalPoint` with its own
++    /// presolve, which takes it to a vertex, and asks this question again itself.
++    ///
++    /// Its answer is taken where it is the better one (`Simplex.endingShortOf`), and is then this one's
++    /// `crossover`, beside the iteration figures of the interior point; `answer` stands as it is in every other
++    /// case. Either way the record has one warning and one `.postsolveRepaired` event of this step, beside
++    /// those of the run it took.
++    private func withWhatForcingRowsGaveUp(
++        _ answer: InteriorPointAnalysis, expanded: InteriorPointAnalysis, basis: Basis?, presolve pre: Presolve,
++        on original: CompiledLP, context: SolveContext, sink: EventSink, started: UInt64
++    ) async throws -> InteriorPointAnalysis {
++        guard case .optimal = answer.status, let x = answer.primal, let y = answer.dual, x == expanded.primal,
++            y == expanded.dual, let floor = pre.floorOfForcedRows(at: x, duals: y)
++        else { return answer }
++        let original = original.withoutScaleFactors
++        var vertex = basis
++        if let crossed = answer.crossover, crossed.status == .optimal, crossed.primal == x { vertex = crossed.basis }
++        var nested = context.nested()
++        nested.warmStart = vertex.map { WarmStart.incremental(parent: $0, changes: []) } ?? .primalPoint(x)
++        nested.timeLimit = context.timeLimit.map { Swift.max(0, $0 - secondsSince(started)) }
++        let second = try await Simplex(.dual, presolve: vertex == nil, tolerances: tolerances)
++            .solve(original, context: nested)
++
++        let ending = Simplex.endingShortOf(floor, second, after: x, on: original)
++        let (objective, open) = (original.objective(at: x), original.reportedObjective(floor))
++        let text = Simplex.forcedRowsWarning(
++            objective: objective, floor: open,
++            by: vertex == nil
++                ? "by the dual simplex, from the point of that answer"
++                : "by the dual simplex without presolve, from the basis of that answer",
++            repairEnded: ending)
++        var log = DefenseLog()
++        log.record(
++            .postsolveRepaired,
++            Simplex.forcedRowsEvent(
++                objective: objective, floor: open, firedRules: pre.statistics.firedRules, repairEnded: ending))
++        await sink.warn(text)
++
++        var base = ending == nil ? second.base : answer.base
++        base.warnings = answer.warnings + [text]
++        base.defenses = answer.defenses
++        if ending == nil {
++            base.warnings += second.warnings.filter { !answer.warnings.contains($0) }
++            base.defenses += second.defenses
++        }
++        base.warnings += log.warnings
++        base.defenses += log.events
++        base.seconds = secondsSince(started)
++        var result = InteriorPointAnalysis(
++            base: base, iterations: answer.iterations, finalMu: answer.finalMu,
++            primalResidual: answer.primalResidual, dualResidual: answer.dualResidual,
++            crossover: ending == nil ? second : answer.crossover)
++        result.postsolveChecks = answer.postsolveChecks
++        result.postsolveViolation = answer.postsolveViolation
++        result.postsolveRepairs = answer.postsolveRepairs
++        return result
++    }
++
+     /// The measure and the repair of an answer of this solve. `answer` is what the solve
+     /// would return, `basis` the basis of a model that presolve solved alone, and `pre` the
+     /// presolve.
+@@ -156,8 +239,8 @@
+     /// the vertex or the ray, beside the iteration figures of the interior point. Each way the
+     /// record gets one warning and one `.postsolveRepaired` event that names the rules that
+     /// fired, and `postsolveRepairs` is 1.
+-    func certifiedAfterPostsolve(
+-        _ answer: InteriorPointAnalysis, basis: Basis? = nil, reducedRun: SimplexOutcome? = nil,
++    private func certifiedByTheMeasure(
++        _ answer: InteriorPointAnalysis, basis: Basis?, reducedRun: SimplexOutcome?,
+         presolve pre: Presolve, on original: CompiledLP, context: SolveContext, sink: EventSink, started: UInt64
+     ) async throws -> InteriorPointAnalysis {
+         var first = answer
+--- base/Sources/ZTronLPSimplex/Simplex+UnscaledCheck.swift	2026-12-25 15:48:35
++++ kits/REP-1/Sources/ZTronLPSimplex/Simplex+UnscaledCheck.swift	2026-12-25 16:41:54
+@@ -561,8 +561,128 @@
+         answer.postsolveViolation = violation
+         answer.postsolveRepairs = 1
+         return answer
++    }
++
++    // MARK: - What forcing rows gave up
++
++    /// The warning of a solve whose postsolved answer, with the objective `objective`, was asked again because what
++    /// forcing rows gave up as rounding leaves `floor` open, both in the model's own sense: the problem was solved
++    /// again by `solver`, and that run gave the answer, or ended `ending` and the first answer stands.
++    package static func forcedRowsWarning(
++        objective: Double, floor: Double, by solver: String = "without presolve, from the basis of that answer",
++        repairEnded ending: String?
++    ) -> String {
++        "the presolve took rows that hold their columns at their bounds, and gave up as rounding what is left on their "
++            + "sides: by the duals of the answer, whose objective is \(objective), that can be worth an objective of "
++            + "\(floor). The problem was solved again \(solver), and "
++            + (ending.map { "that run ended \($0), which is no better; the answer is the postsolve's, as it was" }
++                ?? "the answer is that run's")
++    }
++
++    /// The event of the same: what the duals left open, beside the rules that fired, and which answer was `taken`.
++    package static func forcedRowsEvent(
++        objective: Double, floor: Double, firedRules: String, repairEnded ending: String?
++    ) -> String {
++        "presolve rules that fired: \(firedRules); what forcing rows gave up as rounding can be worth an objective of "
++            + "\(floor) where the postsolved answer has \(objective); "
++            + (ending == nil ? "the second solve's answer was taken" : "the postsolved answer was kept")
++    }
++
++    /// How `second`, another solve of `original`, ended where its answer does not take the place of the optimal one
++    /// with the point `x`, whose duals leave the objective `floor` open (in the minimization form); `nil` where it
++    /// does. It does where it is optimal, its objective is the nearer one to `floor`
++    /// (`Presolve.isNearer(_:than:to:)`), and its point misses no bound and no row by more than the checker of
++    /// §13.4 allows, or than `x` does.
++    package static func endingShortOf(
++        _ floor: Double, _ second: SimplexAnalysis, after x: [Double], on original: CompiledLP
++    ) -> String? {
++        guard case .optimal = second.status, let point = second.primal else { return "\(second.status)" }
++        let miss = missByTheCheck(point, on: original)
++        guard miss.isFinite, miss <= Swift.max(1, missByTheCheck(x, on: original)) else {
++            return "optimal at a point that misses a bound or a row by \(miss) times what the checker allows"
++        }
++        let objective = original.internalObjective(at: point)
++        return Presolve.isNearer(objective, than: original.internalObjective(at: x), to: floor)
++            ? nil : "optimal with an objective of \(original.reportedObjective(objective))"
+     }
+ 
++    /// `answer`, with the optimum that the presolve's forcing rows gave up where there is one (§13.17 item 101;
++    /// `PresolveRules+ForcingRows.swift`, the postsolve, says what that is). `expanded` is the postsolved answer as
++    /// it came, and `answer` what `certifiedAfterPostsolve` made of it.
++    ///
++    /// Rule P3 takes a row that leaves its columns no room but a slack of the size of the rounding of its
++    /// terms. Where another row multiplies that slack the optimum can be far from the answer, whose point and duals
++    /// hold by every measure all the same. The duals of the answer tell: `Presolve.floorOfForcedRows(at:duals:)`
++    /// is what they leave open, and where that is no more than the checker allows an objective, or `answer`
++    /// is not the postsolve's any more, `answer` comes back as it is and nothing else runs.
++    ///
++    /// Otherwise `original` is solved again without presolve, as a solve without presolve is made, from the
++    /// basis of the answer. That basis is the one of a vertex that uses the slack: each of these rows is nonbasic
++    /// in it, on its side, and the column that takes the slack is basic. So the run ends where it starts as a rule.
++    /// A run with the rule off and the others on does not do as well: they compute the slack as a difference of
++    /// rounded numbers, and on 254 of the 1,024 seeded models of `GivenUpSlackTests` its answer is off by more than
++    /// 1e-6, up to nearly all of what was lost, where the run without presolve is right on every one and takes no
++    /// iteration (measured on 2026-12-25). It runs under the same deadline and takes at most
++    /// `checkedRunIterations` iterations, or as many as the first solve did if that is more.
++    ///
++    /// Its answer is taken only where it is the better one (`endingShortOf`). In every other case, a limit or a
++    /// failure among them, `answer` stands as it is: a second solve takes no answer away. Each way has one warning
++    /// and one `.postsolveRepaired` event, the record counts the work of both solves, and `forcedRowRepairs` is 1.
++    func withWhatForcingRowsGaveUp(
++        _ answer: SimplexAnalysis, expanded: SimplexAnalysis, presolve pre: Presolve, on original: CompiledLP,
++        context: SolveContext, sink: EventSink, started: UInt64, deadline: Deadline
++    ) async throws -> SimplexAnalysis {
++        guard case .optimal = answer.status, let x = answer.primal, let y = answer.dual, x == expanded.primal,
++            y == expanded.dual, let floor = pre.floorOfForcedRows(at: x, duals: y)
++        else { return answer }
++        let original = original.withoutScaleFactors
++        let strategy = Simplex(
++            method, pricing: pricing, factorization: factorization, perturbation: perturbation,
++            maxIterations: Swift.min(
++                Swift.max(SimplexConstants.checkedRunIterations, answer.iterations),
++                iterationCap(rows: original.m, columns: original.n)),
++            presolve: false, scaling: scaling, tolerances: tolerances,
++            infeasiblePointViolation: infeasiblePointViolation, conclusion: conclusion,
++            rebuildSolveErrorTolerance: rebuildSolveErrorTolerance)
++        // A node's start: under `Perturbation.automatic` its costs are not moved at the start, and a basis that
++        // is optimal is found to be.
++        var fromTheBasis = context
++        fromTheBasis.warmStart = .incremental(parent: answer.basis, changes: [])
++        let second = try await strategy.solveReduced(
++            original: original, pre: .identity(original), warmStart: fromTheBasis.warmStart, context: fromTheBasis,
++            sink: sink, started: started, deadline: deadline, warnings: [])
++
++        let ending = Self.endingShortOf(floor, second, after: x, on: original)
++        let (objective, open) = (original.objective(at: x), original.reportedObjective(floor))
++        let text = Self.forcedRowsWarning(objective: objective, floor: open, repairEnded: ending)
++        var log = DefenseLog()
++        log.record(
++            .postsolveRepaired,
++            Self.forcedRowsEvent(
++                objective: objective, floor: open, firedRules: pre.statistics.firedRules, repairEnded: ending))
++        await sink.warn(text)
++
++        let taken = ending == nil ? second : answer
++        // What the first record says of the rows its point missed is not said of another point.
++        let said = ending == nil
++            ? Self.roundingFloorWarning(
++                for: x, violation: answer.violation, on: original, tolerances: tolerances, presolve: pre) : nil
++        var base = taken.base
++        base.seconds = secondsSince(started)
++        base.warnings = answer.warnings.filter { $0 != said } + [text] + second.warnings + log.warnings
++        base.defenses = answer.defenses + second.defenses + log.events
++        var result = SimplexAnalysis(
++            base: base, method: taken.method, basis: taken.basis, iterations: answer.iterations + second.iterations,
++            phase1Iterations: answer.phase1Iterations + second.phase1Iterations,
++            refactorizations: answer.refactorizations + second.refactorizations, degeneracy: taken.degeneracy,
++            primalRay: taken.primalRay, dualRay: taken.dualRay)
++        result.postsolveChecks = answer.postsolveChecks
++        result.postsolveViolation = answer.postsolveViolation
++        result.postsolveRepairs = answer.postsolveRepairs
++        result.forcedRowRepairs = 1
++        return result
++    }
++
+     // MARK: - An optimal answer whose point the checker refuses
+ 
+     /// What the checker of specification v0.2 §13.4 allows beyond the bound `bound`.
+@@ -949,6 +1069,7 @@
+         result.postsolveChecks = answer.postsolveChecks
+         result.postsolveViolation = answer.postsolveViolation
+         result.postsolveRepairs = answer.postsolveRepairs
++        result.forcedRowRepairs = answer.forcedRowRepairs
+         return result
+     }
+ 
+--- base/Sources/ZTronLPSimplex/Simplex.swift	2026-12-25 15:48:35
++++ kits/REP-1/Sources/ZTronLPSimplex/Simplex.swift	2026-12-25 16:41:54
+@@ -365,8 +365,13 @@
+             let certified = try await certifiedAfterPostsolve(
+                 solved, reducedRun: nil, presolve: pre, on: original, context: context, sink: sink,
+                 started: started, deadline: deadline, warnings: warnings)
++            // §13.17 item 101: a point that holds can still be short of the optimum by what a forcing row
++            // gave up as rounding, where another row multiplies it.
++            let whole = try await withWhatForcingRowsGaveUp(
++                certified, expanded: solved, presolve: pre, on: original, context: context, sink: sink,
++                started: started, deadline: deadline)
+             let checked = try await withinTheCheck(
+-                certified, on: original, context: context, sink: sink, started: started, deadline: deadline)
++                whole, on: original, context: context, sink: sink, started: started, deadline: deadline)
+             return try await pastTheCertificate(
+                 checked, on: original, context: context, sink: sink, started: started, deadline: deadline)
+         case .reduced:
+@@ -390,8 +395,9 @@
+             phase1Iterations: 0, refactorizations: 0, degeneracy: 0, primalRay: nil, dualRay: nil)
+     }
+ 
+-    /// Scales and solves the presolved problem, then maps everything back to `original`.
+-    private func solveReduced(
++    /// Scales and solves the presolved problem, then maps everything back to `original`. Called too for
++    /// a solve of `original` from a basis, with the identity presolve (`withWhatForcingRowsGaveUp`).
++    func solveReduced(
+         original: CompiledLP, pre: Presolve, warmStart: WarmStart, context: SolveContext,
+         sink: EventSink, started: UInt64, deadline: Deadline, warnings: [String],
+         defenses: DefenseLog = DefenseLog()
+@@ -535,11 +541,16 @@
+         let certified = try await certifiedAfterPostsolve(
+             analysis, reducedRun: outcome, presolve: pre, on: original, context: context, sink: sink,
+             started: started, deadline: deadline, warnings: warnings)
++        // Measured for what no feasibility shows (§13.17 item 101): the slack that forcing rows gave up as
++        // rounding, where the duals value it at more than that. Solved again from the basis of the answer then.
++        let whole = try await withWhatForcingRowsGaveUp(
++            certified, expanded: analysis, presolve: pre, on: original, context: context, sink: sink,
++            started: started, deadline: deadline)
+         // An optimal answer holds by the engine's tolerances, which grow with the terms of a row, and
+         // so does the point of an "unbounded". Where the checker of §13.4, whose limit does not,
+         // refuses the point, a nearer one is looked for.
+         let checked = try await withinTheCheck(
+-            certified, on: original, context: context, sink: sink, started: started, deadline: deadline)
++            whole, on: original, context: context, sink: sink, started: started, deadline: deadline)
+         // An "infeasible" whose certificate leaves a column out proves how far out a point has to be,
+         // and not that there is none, and one that has no certificate proves nothing and ended the solve
+         // in a failure: the solve goes on from there.
+@@ -1358,6 +1369,10 @@
+     /// answer did not hold and the problem as given was solved again without presolve,
+     /// whichever of the two answers came back; 0 otherwise.
+     package var postsolveRepairs = 0
++    /// 1 where the problem as given was solved again because the slack that forcing rows gave up is worth
++    /// more to the postsolved answer than `Presolve.allowedForcedLoss(objective:)` (§13.17 item 101),
++    /// whichever of the two answers came back; 0 otherwise.
++    package var forcedRowRepairs = 0
+ 
+     public init(
+         base: SolveRecord, method: Simplex.Method, basis: Basis, iterations: Int, phase1Iterations: Int,
+--- /dev/null	2026-12-25 17:30:59
++++ kits/REP-1/Tests/ZTronLPBranchAndBoundTests/GivenUpSlackSearchTests.swift	2026-12-25 16:41:54
+@@ -0,0 +1,30 @@
++// A confirmation beside the finding of GivenUpSlackFindingTests.swift (ZTronLPSimplexTests; specification v0.2 §13.17
++// item 101), asked of the search. The root presolve of a search runs rule P3 too, in the modes `.boundsOnly` and
++// `.reduceMILP`, and there no duals are asked what the slack of a forcing row is worth. On the finding's rows
++// nothing is lost: this was green before the repair, which has no part in it. Target: ZTronLPBranchAndBoundTests.
++
++import Testing
++import ZTronLPBranchAndBound
++import ZTronLPCore
++import ZTronLPNumerics
++
++@Suite struct GivenUpSlackSearchTests {
++    /// The finding's rows, `0.1·x + y ≤ 100.00000000000004` with x ≥ 1000 and `v ≤ 5e14·y`, beside `k ≤ 1.5` with
++    /// k integer: `min −v − k`. The slack of the first row is 3.7e-14, v is 18.54 of it, and the optimum of
++    /// these doubles is −19.54. The search ends there with `.boundsOnly`, and at −22.32 with `.reduce`, whose rules
++    /// take the slack as the difference of rounded numbers, 4.3e-14. So does HiGHS 1.16.1 without its presolve; with
++    /// it, HiGHS ends at −1.
++    @Test(arguments: [(MILPPresolve.boundsOnly, -19.54), (.reduce, -22.32)])
++    func theSearchKeepsASlackThatARowMultiplies(_ presolve: MILPPresolve, _ expected: Double) async throws {
++        let inf = Double.infinity
++        let entries: [(row: Int, col: Int, value: Double)] = [
++            (0, 0, 0.1), (0, 1, 1), (1, 1, 5e14), (1, 2, -1), (2, 3, 1)]
++        let lp = CompiledLP(
++            a: SparseCSC.fromTriplets(rows: 3, cols: 4, entries), c: [0, 0, -1, -1], xl: [1000, 0, 0, 0],
++            xu: [2000, 1, 100, 2], rl: [-inf, 0, -inf], ru: [100.00000000000004, inf, 1.5], integerColumns: [3])
++        #expect(lp.maxViolation(at: [1000, 3.7e-14, 18.5, 1]) == (0, 0))
++        let answer = try await BranchAndBound(presolve: presolve).solve(lp, context: SolveContext())
++        #expect(answer.status == .optimal, "\(answer.status)")
++        #expect(abs((answer.objectiveValue ?? .nan) - expected) < 0.01, "\(String(describing: answer.objectiveValue))")
++    }
++}
+--- /dev/null	2026-12-25 17:30:59
++++ kits/REP-1/Tests/ZTronLPCoreTests/GivenUpSlackAloneFindingTests.swift	2026-12-25 16:49:15
+@@ -0,0 +1,27 @@
++// What the repair of the slack that forcing rows give up leaves at the level of `Presolve.run` (specification v0.2
++// §13.17 item 112; added by the session at the audit of the kit). A bare failing test, red on purpose. Target:
++// ZTronLPCoreTests.
++
++import Testing
++@testable import ZTronLPCore
++import ZTronLPTestSupport
++
++@Suite struct GivenUpSlackAloneFindingTests {
++    /// MEDIUM by the session's grade (the solves that call the presolve are repaired: they read the package's flag
++    /// `forcedFloor` and solve the problem as given again; by the letter of the scale a wrong `.solved` of a public
++    /// function is high). `Presolve.run` is public, and `.solved` says that `expandPrimal([])` is an optimal
++    /// solution. On the models of `GivenUpSlackModel` that the presolve solves alone its point is short of the
++    /// optimum of the doubles as stored by more than 1e-6 of it, with rule P3 and after the second run without it,
++    /// and a caller outside the package cannot read the flag that says so.
++    @Test func thePresolveAloneDoesNotCallAPointOptimalThatIsShortOfTheOptimum() {
++        var alone = 0, short: [Int] = []
++        for k in 0..<1024 {
++            let model = GivenUpSlackModel(k)
++            let pre = Presolve.run(model.lp)
++            guard pre.outcome == .solved else { continue }
++            alone += 1
++            if model.loss(at: pre.expandPrimal([])) > 1e-6 { short.append(k) }
++        }
++        #expect(short.isEmpty, "\(short.count) of \(alone) answers of the presolve alone are short of the optimum")
++    }
++}
+--- /dev/null	2026-12-25 17:30:59
++++ kits/REP-1/Tests/ZTronLPCoreTests/GivenUpSlackFamily.swift	2026-12-25 16:41:54
+@@ -0,0 +1,125 @@
++// The seeded family of the finding that rule P3 gives up a slack of the size of rounding which other rows
++// multiply (specification v0.2 §13.17 item 101). The same file, to the letter, is in ZTronLPCoreTests,
++// ZTronLPSimplexTests and ZTronLPInteriorPointTests (GivenUpSlack…Tests.swift).
++
++import Foundation
++import ZTronLPCore
++import ZTronLPNumerics
++import ZTronLPTestSupport
++
++/// `min −v` over `a·x + y ≤ b` with x ≥ x0 and b one to four units in the last place of a·x0 above it, and behind
++/// it `v ≤ M·y` for an M from 1e10 to 1e16: y takes what the side leaves, and v is M times that. What the side
++/// leaves is known exactly here, and with it the optimum of the doubles as they are stored.
++struct GivenUpSlackModel {
++    /// What is different in a model, by the bits of its number.
++    struct Shape: OptionSet {
++        let rawValue: Int
++        /// `w ≤ m1·y` and `v ≤ m2·w` with m1·m2 = M in the place of `v ≤ M·y`.
++        static let chain = Shape(rawValue: 1)
++        /// Two columns and two rows of their own beside it, whose optimum is −11 and which a presolve leaves to an
++        /// engine.
++        static let beside = Shape(rawValue: 2)
++        /// The first row is written with ≥.
++        static let mirrored = Shape(rawValue: 4)
++        /// The objective is maximized, with its sign turned.
++        static let maximized = Shape(rawValue: 8)
++        /// The cost of x leads up from its bound, so that no rule but P3 puts it there.
++        static let pulled = Shape(rawValue: 16)
++        /// The first row has a column more, which a row of its own holds at 0: rule P3 finds the first row forcing in
++        /// its second pass, after the rules behind it have had their turn. The cost of x leads up then too, or
++        /// rule P4 puts x on its bound in the first pass and leaves nothing to rule P3.
++        static let late = Shape(rawValue: 32)
++        /// The first row is an equation with a slack column. Rule P5 takes the column out where the row is late.
++        static let equation = Shape(rawValue: 64)
++        /// The first row has 1 more on its side, and twice that row is beside it with the side that counts. Rule P7
++        /// merges the two where they are late.
++        static let twice = Shape(rawValue: 128)
++    }
++
++    let lp: CompiledLP
++    let shape: Shape
++    /// In the minimization form.
++    let optimum: Double
++    /// What y takes of the side.
++    let slack: Double
++    /// M, by which the rows behind y multiply it.
++    let multiplier: Double
++
++    init(_ k: Int) {
++        var shape = Shape(rawValue: k & 255)
++        if shape.contains(.late) { shape.insert(.pulled) }
++        var rng = SeededGenerator(seed: 90_000 + UInt64(k))
++        let a = [0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9][rng.integer(in: 0...7)]
++        let x0 = Double(rng.integer(in: 100...5000))
++        let product = a * x0
++        let b = product + Double(rng.integer(in: 1...4)) * product.ulp
++        // b − a·x0 without a rounding: the difference of the two doubles is exact, and so is what the product rounds.
++        let slack = (b - product) - (-product).addingProduct(a, x0)
++        let exponent = rng.uniform(in: 10...16)
++        let multiplier = pow(10, exponent)
++        let first = shape.contains(.chain) ? pow(10, exponent * rng.uniform(in: 0.25...0.75)) : multiplier
++
++        let inf = Double.infinity
++        var (c, xl, xu) = ([Double](), [Double](), [Double]())
++        func column(_ cost: Double, _ lower: Double, _ upper: Double) -> Int {
++            c.append(cost)
++            xl.append(lower)
++            xu.append(upper)
++            return c.count - 1
++        }
++        var (rl, ru) = ([Double](), [Double]())
++        var entries: [(row: Int, col: Int, value: Double)] = []
++        func row(_ terms: [(column: Int, value: Double)], _ lower: Double, _ upper: Double) {
++            entries += terms.map { (rl.count, $0.column, $0.value) }
++            rl.append(lower)
++            ru.append(upper)
++        }
++        let (x, y, v) = (column(shape.contains(.pulled) ? -1e-3 : 0, x0, 2 * x0), column(0, 0, 1), column(-1, 0, 1e6))
++        var terms: [(column: Int, value: Double)] = [(x, a), (y, 1)]
++        /// `factor` times `terms ≤ bound`, written as the shape says.
++        func side(_ factor: Double, _ bound: Double) {
++            let signed: Double = shape.contains(.mirrored) ? -factor : factor
++            var written = terms.map { (column: $0.column, value: signed * $0.value) }
++            if shape.contains(.equation) {
++                written.append((signed < 0 ? column(0, -inf, 0) : column(0, 0, inf), 1))
++                row(written, signed * bound, signed * bound)
++            } else {
++                row(written, signed < 0 ? signed * bound : -inf, signed < 0 ? inf : signed * bound)
++            }
++        }
++        if shape.contains(.late) {
++            let held = column(0, -1, 1)
++            terms.append((held, 1))
++            row([(held, 1)], 0, 0)
++        }
++        side(1, shape.contains(.twice) ? b + 1 : b)
++        if shape.contains(.twice) { side(2, b) }
++        if shape.contains(.chain) {
++            let w = column(0, 0, 1e6)
++            row([(y, first), (w, -1)], 0, inf)
++            row([(v, -1), (w, multiplier / first)], 0, inf)
++        } else {
++            row([(y, multiplier), (v, -1)], 0, inf)
++        }
++        if shape.contains(.beside) {
++            let (u, t) = (column(-3, 0, 3), column(-2, 0, 3))
++            row([(u, 1), (t, 1)], -inf, 4)
++            row([(u, 1), (t, 3)], -inf, 7)
++        }
++        self.lp = CompiledLP(
++            a: SparseCSC.fromTriplets(rows: rl.count, cols: c.count, entries), c: c,
++            sense: shape.contains(.maximized) ? .maximize : .minimize, xl: xl, xu: xu, rl: rl, ru: ru)
++        self.shape = shape
++        self.optimum = (shape.contains(.pulled) ? -1e-3 * x0 : 0) - Swift.min(1e6, multiplier * slack)
++            - (shape.contains(.beside) ? 11 : 0)
++        self.slack = slack
++        self.multiplier = multiplier
++    }
++
++    /// How much worse than the optimum an answer with the point `x` is, relative to max(1, |optimum|);
++    /// negative where a tolerance lets it be better.
++    func loss(at x: [Double]?) -> Double {
++        guard let x, x.count == lp.n else { return .infinity }
++        return (lp.internalObjective(at: x) - optimum) / Swift.max(1, Swift.abs(optimum))
++    }
++}
+--- /dev/null	2026-12-25 17:30:59
++++ kits/REP-1/Tests/ZTronLPCoreTests/GivenUpSlackPresolveTests.swift	2026-12-25 16:41:54
+@@ -0,0 +1,149 @@
++// What forcing rows gave up as rounding, measured by the duals of the answer, and the second run of a presolve
++// that solves a model alone (specification v0.2 §13.17 item 101; `Presolve.lossOfForcedRows(at:duals:)`): the
++// repair of `PresolveReviewFindingTests/aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt`.
++// Target: ZTronLPCoreTests.
++
++import Testing
++@testable import ZTronLPCore
++import ZTronLPNumerics
++import ZTronLPTestSupport
++
++@Suite struct GivenUpSlackPresolveTests {
++    /// The passes of a run in mode `.full`, once: what the run is before it asks what its forcing rows gave up.
++    static func passes(_ lp: CompiledLP) -> Presolve {
++        var workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: Presolve.Options())
++        _ = workspace.runPasses(stop: { false })
++        return workspace.assemble(withCliqueTable: true)
++    }
++
++    /// `min −v` over the finding's rows, `a·x + y ≤ side` with x ≥ 1000 and `v ≤ multiplier·y`.
++    static func finding(_ a: Double = 0.1, _ side: Double = 100.00000000000004, _ multiplier: Double = 5e14) -> CompiledLP {
++        denseLP(
++            rows: [[a, 1, 0], [0, multiplier, -1]], rl: [-inf, 0], ru: [side, inf], c: [0, 0, -1], xl: [1000, 0, 0],
++            xu: [2000, 1, 100])
++    }
++
++    /// The measure on the finding: the side is 100 + 4.263e-14, 0.1·1000 is 100 + 5.55e-15, the slack is 3.708e-14, and
++    /// the dual of the row is −5e14: 18.54. Nothing where the dual is 0, where the row is met or missed, for an
++    /// answer of another problem, and for a presolve that took no such row.
++    @Test func whatAForcingRowGaveUpIsItsDualTimesItsSlack() {
++        let lp = Self.finding()
++        let pre = Self.passes(lp)
++        #expect(pre.outcome == .solved && pre.statistics.fired(.forcingRows) == 1)
++        let (x, y) = (pre.expandPrimal([]), pre.expandDual([]))
++        #expect(x == [1000, 0, 0] && y == [-5e14, 1], "\(x), \(y)")
++        let slack = (100.00000000000004 - 100) - (-100.0).addingProduct(0.1, 1000)
++        let loss = pre.lossOfForcedRows(at: x, duals: y)
++        #expect(Swift.abs(loss - 5e14 * slack) <= 1e-12 * loss && Swift.abs(loss - 18.54) < 0.01, "\(loss)")
++        #expect(pre.floorOfForcedRows(at: x, duals: y) == -loss)
++        #expect(pre.lossOfForcedRows(at: x, duals: [0, 1]) == 0)
++        #expect(pre.lossOfForcedRows(at: [1000, 1, 0], duals: y) == 0)
++        #expect(pre.lossOfForcedRows(at: [1000, 0], duals: y) == 0)
++        #expect(Presolve.identity(lp).lossOfForcedRows(at: x, duals: y) == 0)
++    }
++
++    /// The seeded proof for a presolve that solves the model alone: 512 of the 1,024 models of `GivenUpSlackModel`
++    /// have nothing beside them. Every one is answered by `.solved`, and either with the optimum of the doubles as
++    /// stored, to 1e-6, or with the floor beside it that says that it is to be asked again, and that floor is that
++    /// optimum. The answer is never farther from it than the one of the run with rule P3, which was off on every
++    /// model.
++    @Test func noAnswerThatGaveUpASlackComesWithoutAWord() {
++        var alone = 0, flagged = 0, worse = 0, better = 0
++        for k in 0..<1024 {
++            let model = GivenUpSlackModel(k)
++            let pre = Presolve.run(model.lp)
++            guard pre.outcome == .solved else {
++                #expect(model.shape.contains(.beside) && pre.outcome == .reduced && pre.forcedFloor == nil, "\(k)")
++                continue
++            }
++            alone += 1
++            let loss = model.loss(at: pre.expandPrimal([]))
++            let before = model.loss(at: Self.passes(model.lp).expandPrimal([]))
++            #expect(Swift.abs(loss) <= Swift.abs(before), "\(k): \(loss), \(before)")
++            if loss > 1e-6 { worse += 1 }
++            if loss < -1e-6 { better += 1 }
++            if let floor = pre.forcedFloor {
++                flagged += 1
++                #expect(Swift.abs(floor - model.optimum) <= 1e-9 * Swift.max(1, Swift.abs(model.optimum)), "\(k): \(floor)")
++            } else {
++                #expect(Swift.abs(loss) <= 1e-6, "\(k): \(loss)")
++            }
++        }
++        #expect(alone == 512 && flagged == 512, "\(alone) solved alone, \(flagged) flagged, \(worse) worse, \(better) beyond")
++    }
++
++    /// Healthy: rows that are forcing as typed, `a·x + y ≤ 1000·a` with x ≥ 1000, are not asked again, whatever is
++    /// behind them. Of the eight the doubles of three leave y a slack, up to 4.4e-14, and the products as doubles
++    /// leave none.
++    @Test func aRowThatIsForcingAsWrittenIsNotAskedAgain() {
++        var short = 0
++        for a in [0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9] {
++            let side = (a * 10).rounded() * 100
++            if (-side).addingProduct(a, 1000) < 0 { short += 1 }
++            for multiplier in [1e6, 5e14] {
++                let pre = Presolve.run(Self.finding(a, side, multiplier))
++                #expect(pre.outcome == .solved && pre.statistics.fired(.forcingRows) == 1 && pre.forcedFloor == nil, "\(a)")
++                #expect(pre.expandPrimal([]) == [1000, 0, 0], "\(a)")
++                #expect(pre.lossOfForcedRows(at: pre.expandPrimal([]), duals: pre.expandDual([])) == 0, "\(a)")
++            }
++        }
++        #expect(short == 3, "\(short)")
++    }
++
++    /// The row that rule P3 took can stand for others, and the slack is found there too: the finding's row twice over
++    /// with the side that counts on one copy, which rule P7 merges, and the row as an equation with a slack
++    /// column, which rule P5 takes out. A column that a row of its own holds at 0 makes P3 take the row after them.
++    @Test func aSlackIsFoundOnTheRowsThatTheForcingRowStandsFor() {
++        for (k, name) in [(32 + 16, "the row itself"), (128 + 32 + 16, "a merged row"), (64 + 32 + 16, "a slack column")] {
++            let model = GivenUpSlackModel(k)
++            let pre = Self.passes(model.lp)
++            let (x, y) = (pre.expandPrimal([]), pre.expandDual([]))
++            var forced: Int?, merged = 0, columns = 0
++            for step in pre.steps.reversed() {  // the row that was taken is the last of these steps
++                switch step {
++                case .forcingRow(let row, _, _): forced = row
++                case .duplicateRow(let kept, _, _, _, _) where kept == forced: merged += 1
++                case .slackColumn(_, let row, _, _, _, _, _) where row == forced: columns += 1
++                default: break
++                }
++            }
++            #expect(pre.outcome == .solved && forced != nil, "\(name)")
++            #expect((merged > 0) == (k & 128 > 0) && (columns > 0) == (k & 64 > 0), "\(name): \(merged), \(columns)")
++            let loss = pre.lossOfForcedRows(at: x, duals: y)
++            let lost = model.multiplier * model.slack
++            #expect(Swift.abs(loss - lost) <= 1e-9 * lost, "\(name): \(loss), \(lost)")
++        }
++    }
++
++    /// The second run is a run: it asks whether to stop, and a run that is told to is `nil`, wherever in the two it is.
++    @Test func aStopInTheSecondRunStopsTheRun() {
++        let lp = Self.finding()
++        var calls = 0
++        let whole = Presolve.run(lp, stop: { calls += 1; return false })
++        #expect(whole?.outcome == .solved && whole?.forcedFloor != nil)
++        let total = calls
++        calls = 0
++        var workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: Presolve.Options())
++        _ = workspace.runPasses(stop: { calls += 1; return false })
++        #expect(total > calls, "\(total) times asked, \(calls) in the first run")
++        for last in 0..<total {
++            var count = 0
++            let stopped = Presolve.run(lp, stop: { count += 1; return count > last })
++            #expect(stopped == nil, "\(last) of \(total)")
++        }
++    }
++
++    /// What is compared: an answer is replaced by one that is nearer to the floor by more than the checker's 1e-6 of
++    /// the objective, on either side of the floor, and by no other.
++    @Test func anAnswerGivesWayToANearerOneOnly() {
++        #expect(Presolve.isNearer(-18.54, than: 0, to: -18.54))
++        #expect(Presolve.isNearer(-21.3, than: 0, to: -18.54))
++        #expect(Presolve.isNearer(-18.54, than: -21.3, to: -18.54))
++        #expect(!Presolve.isNearer(0, than: 0, to: -18.54))
++        #expect(!Presolve.isNearer(-37.1, than: 0, to: -18.54))
++        #expect(!Presolve.isNearer(-0.9e-6, than: 0, to: -18.54))
++        #expect(!Presolve.isNearer(-1e9 - 999.9, than: -1e9, to: -1e9 - 999.9))
++        #expect(Presolve.isNearer(-1e9 - 1001, than: -1e9, to: -1e9 - 1001))
++        #expect(!Presolve.isNearer(.nan, than: 0, to: -18.54) && !Presolve.isNearer(-1, than: 0, to: -.infinity))
++    }
++}
+--- /dev/null	2026-12-25 17:30:59
++++ kits/REP-1/Tests/ZTronLPCoreTests/SubstitutedSideFindingTests.swift	2026-12-25 16:41:54
+@@ -0,0 +1,24 @@
++// A finding met while the slack that forcing rows give up was repaired (specification v0.2 §13.17 item 101): a side
++// loses its last digits where a fixed column is put into it, and another row multiplies what it lost. Rule P3 has no
++// part in it. Target: ZTronLPCoreTests.
++
++import Testing
++@testable import ZTronLPCore
++import ZTronLPNumerics
++import ZTronLPTestSupport
++
++@Suite struct SubstitutedSideFindingTests {
++    /// MEDIUM (HiGHS 1.16.1 answers the same, with its presolve and without it). `min −v` over
++    /// `0.7·x + y ≤ 700.0000000000002` with x fixed at 1000 and `v ≤ 5e14·y`. The side is two units in the last
++    /// place above 700 and 0.7·1000 is 4.4e-14 below it, so the doubles leave y 2.72e-13, and the optimum is
++    /// −135.89. The presolve takes the product from the side as it is rounded, 700, which leaves 2.27e-13, and
++    /// answers −113.69: a point that holds, 22.2 short of the optimum.
++    @Test func whatASideLosesToAFixedColumnIsNotMultiplied() {
++        let lp = denseLP(
++            rows: [[0.7, 1, 0], [0, 5e14, -1]], rl: [-inf, 0], ru: [700.0000000000002, inf], c: [0, 0, -1],
++            xl: [1000, 0, 0], xu: [1000, 1, 1000])
++        #expect(lp.maxViolation(at: [1000, 2.71e-13, 135.5]) == (0, 0))
++        let pre = Presolve.run(lp)
++        #expect(pre.outcome != .solved || lp.internalObjective(at: pre.expandPrimal([])) <= -135.8)  // today: solved, −113.69
++    }
++}
+--- /dev/null	2026-12-25 17:30:59
++++ kits/REP-1/Tests/ZTronLPInteriorPointTests/GivenUpSlackFamily.swift	2026-12-25 16:41:54
+@@ -0,0 +1,125 @@
++// The seeded family of the finding that rule P3 gives up a slack of the size of rounding which other rows
++// multiply (specification v0.2 §13.17 item 101). The same file, to the letter, is in ZTronLPCoreTests,
++// ZTronLPSimplexTests and ZTronLPInteriorPointTests (GivenUpSlack…Tests.swift).
++
++import Foundation
++import ZTronLPCore
++import ZTronLPNumerics
++import ZTronLPTestSupport
++
++/// `min −v` over `a·x + y ≤ b` with x ≥ x0 and b one to four units in the last place of a·x0 above it, and behind
++/// it `v ≤ M·y` for an M from 1e10 to 1e16: y takes what the side leaves, and v is M times that. What the side
++/// leaves is known exactly here, and with it the optimum of the doubles as they are stored.
++struct GivenUpSlackModel {
++    /// What is different in a model, by the bits of its number.
++    struct Shape: OptionSet {
++        let rawValue: Int
++        /// `w ≤ m1·y` and `v ≤ m2·w` with m1·m2 = M in the place of `v ≤ M·y`.
++        static let chain = Shape(rawValue: 1)
++        /// Two columns and two rows of their own beside it, whose optimum is −11 and which a presolve leaves to an
++        /// engine.
++        static let beside = Shape(rawValue: 2)
++        /// The first row is written with ≥.
++        static let mirrored = Shape(rawValue: 4)
++        /// The objective is maximized, with its sign turned.
++        static let maximized = Shape(rawValue: 8)
++        /// The cost of x leads up from its bound, so that no rule but P3 puts it there.
++        static let pulled = Shape(rawValue: 16)
++        /// The first row has a column more, which a row of its own holds at 0: rule P3 finds the first row forcing in
++        /// its second pass, after the rules behind it have had their turn. The cost of x leads up then too, or
++        /// rule P4 puts x on its bound in the first pass and leaves nothing to rule P3.
++        static let late = Shape(rawValue: 32)
++        /// The first row is an equation with a slack column. Rule P5 takes the column out where the row is late.
++        static let equation = Shape(rawValue: 64)
++        /// The first row has 1 more on its side, and twice that row is beside it with the side that counts. Rule P7
++        /// merges the two where they are late.
++        static let twice = Shape(rawValue: 128)
++    }
++
++    let lp: CompiledLP
++    let shape: Shape
++    /// In the minimization form.
++    let optimum: Double
++    /// What y takes of the side.
++    let slack: Double
++    /// M, by which the rows behind y multiply it.
++    let multiplier: Double
++
++    init(_ k: Int) {
++        var shape = Shape(rawValue: k & 255)
++        if shape.contains(.late) { shape.insert(.pulled) }
++        var rng = SeededGenerator(seed: 90_000 + UInt64(k))
++        let a = [0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9][rng.integer(in: 0...7)]
++        let x0 = Double(rng.integer(in: 100...5000))
++        let product = a * x0
++        let b = product + Double(rng.integer(in: 1...4)) * product.ulp
++        // b − a·x0 without a rounding: the difference of the two doubles is exact, and so is what the product rounds.
++        let slack = (b - product) - (-product).addingProduct(a, x0)
++        let exponent = rng.uniform(in: 10...16)
++        let multiplier = pow(10, exponent)
++        let first = shape.contains(.chain) ? pow(10, exponent * rng.uniform(in: 0.25...0.75)) : multiplier
++
++        let inf = Double.infinity
++        var (c, xl, xu) = ([Double](), [Double](), [Double]())
++        func column(_ cost: Double, _ lower: Double, _ upper: Double) -> Int {
++            c.append(cost)
++            xl.append(lower)
++            xu.append(upper)
++            return c.count - 1
++        }
++        var (rl, ru) = ([Double](), [Double]())
++        var entries: [(row: Int, col: Int, value: Double)] = []
++        func row(_ terms: [(column: Int, value: Double)], _ lower: Double, _ upper: Double) {
++            entries += terms.map { (rl.count, $0.column, $0.value) }
++            rl.append(lower)
++            ru.append(upper)
++        }
++        let (x, y, v) = (column(shape.contains(.pulled) ? -1e-3 : 0, x0, 2 * x0), column(0, 0, 1), column(-1, 0, 1e6))
++        var terms: [(column: Int, value: Double)] = [(x, a), (y, 1)]
++        /// `factor` times `terms ≤ bound`, written as the shape says.
++        func side(_ factor: Double, _ bound: Double) {
++            let signed: Double = shape.contains(.mirrored) ? -factor : factor
++            var written = terms.map { (column: $0.column, value: signed * $0.value) }
++            if shape.contains(.equation) {
++                written.append((signed < 0 ? column(0, -inf, 0) : column(0, 0, inf), 1))
++                row(written, signed * bound, signed * bound)
++            } else {
++                row(written, signed < 0 ? signed * bound : -inf, signed < 0 ? inf : signed * bound)
++            }
++        }
++        if shape.contains(.late) {
++            let held = column(0, -1, 1)
++            terms.append((held, 1))
++            row([(held, 1)], 0, 0)
++        }
++        side(1, shape.contains(.twice) ? b + 1 : b)
++        if shape.contains(.twice) { side(2, b) }
++        if shape.contains(.chain) {
++            let w = column(0, 0, 1e6)
++            row([(y, first), (w, -1)], 0, inf)
++            row([(v, -1), (w, multiplier / first)], 0, inf)
++        } else {
++            row([(y, multiplier), (v, -1)], 0, inf)
++        }
++        if shape.contains(.beside) {
++            let (u, t) = (column(-3, 0, 3), column(-2, 0, 3))
++            row([(u, 1), (t, 1)], -inf, 4)
++            row([(u, 1), (t, 3)], -inf, 7)
++        }
++        self.lp = CompiledLP(
++            a: SparseCSC.fromTriplets(rows: rl.count, cols: c.count, entries), c: c,
++            sense: shape.contains(.maximized) ? .maximize : .minimize, xl: xl, xu: xu, rl: rl, ru: ru)
++        self.shape = shape
++        self.optimum = (shape.contains(.pulled) ? -1e-3 * x0 : 0) - Swift.min(1e6, multiplier * slack)
++            - (shape.contains(.beside) ? 11 : 0)
++        self.slack = slack
++        self.multiplier = multiplier
++    }
++
++    /// How much worse than the optimum an answer with the point `x` is, relative to max(1, |optimum|);
++    /// negative where a tolerance lets it be better.
++    func loss(at x: [Double]?) -> Double {
++        guard let x, x.count == lp.n else { return .infinity }
++        return (lp.internalObjective(at: x) - optimum) / Swift.max(1, Swift.abs(optimum))
++    }
++}
+--- /dev/null	2026-12-25 17:30:59
++++ kits/REP-1/Tests/ZTronLPInteriorPointTests/GivenUpSlackInteriorPointFindingTests.swift	2026-12-25 16:41:54
+@@ -0,0 +1,34 @@
++// The finding of GivenUpSlackFindingTests.swift (ZTronLPSimplexTests), asked of the interior point: rule P3
++// gives up a slack of the size of rounding, and another row multiplies it (specification v0.2 §13.17
++// item 101). Repaired on 2026-12-25. Target: ZTronLPInteriorPointTests.
++
++import Testing
++@testable import ZTronLPCore
++@testable import ZTronLPInteriorPoint
++import ZTronLPSimplex
++import ZTronLPTestSupport
++
++@Suite struct GivenUpSlackInteriorPointFindingTests {
++    /// HIGH. The model of `aSlackOfRoundingThatARowMultipliesIsNotLostBehindTheEngine`, whose optimum is −29.54,
++    /// by the interior point with a crossover and without one, and the finding's own model, which the presolve
++    /// solves alone, whose optimum is −18.54.
++    @Test(arguments: [InteriorPoint.Crossover.lite, InteriorPoint.Crossover.none], [true, false])
++    func aSlackOfRoundingThatARowMultipliesIsNotLost(_ crossover: InteriorPoint.Crossover, _ beside: Bool) async throws {
++        let inf = Double.infinity
++        var entries: [(row: Int, col: Int, value: Double)] = [(0, 0, 0.1), (0, 1, 1), (1, 1, 5e14), (1, 2, -1)]
++        var (c, xl, xu) = ([0.0, 0, -1], [1000.0, 0, 0], [2000.0, 1, 100])
++        var (rl, ru) = ([-inf, 0], [100.00000000000004, inf])
++        if beside {
++            entries += [(2, 3, 1), (2, 4, 1), (3, 3, 1), (3, 4, 3)]
++            (c, xl, xu) = (c + [-3, -2], xl + [0, 0], xu + [3, 3])
++            (rl, ru) = (rl + [-inf, -inf], ru + [4, 7])
++        }
++        let lp = CompiledLP(
++            a: SparseCSC.fromTriplets(rows: rl.count, cols: c.count, entries), c: c, xl: xl, xu: xu, rl: rl, ru: ru)
++        #expect(lp.maxViolation(at: [1000, 3.7e-14, 18.5] + (beside ? [3, 1] : [])) == (0, 0))
++        let answer = try await InteriorPoint(crossover: crossover).solve(lp, context: SolveContext())
++        #expect(answer.status == .optimal, "\(answer.status)")
++        // before the repair: −11 and 0
++        #expect((answer.objectiveValue ?? .nan) <= (beside ? -29.499 : -18.499), "\(String(describing: answer.objectiveValue))")
++    }
++}
+--- /dev/null	2026-12-25 17:30:59
++++ kits/REP-1/Tests/ZTronLPInteriorPointTests/GivenUpSlackInteriorPointTests.swift	2026-12-25 16:41:54
+@@ -0,0 +1,58 @@
++// What forcing rows gave up as rounding, asked again by the interior point (specification v0.2 §13.17 item 101;
++// `InteriorPoint.certifiedAfterPostsolve`): the repair of the finding
++// `GivenUpSlackInteriorPointFindingTests/aSlackOfRoundingThatARowMultipliesIsNotLost`.
++// Target: ZTronLPInteriorPointTests.
++
++import Testing
++@testable import ZTronLPCore
++@testable import ZTronLPInteriorPoint
++import ZTronLPNumerics
++@testable import ZTronLPSimplex
++import ZTronLPTestSupport
++
++@Suite struct GivenUpSlackInteriorPointTests {
++    /// The seeded proof: the first 256 models of `GivenUpSlackModel`, one of each shape, with the crossover and
++    /// without. Every answer is the optimum of the doubles as they are stored, to 1e-6, it is a vertex of the dual
++    /// simplex (`crossover`), and the checker accepts its point. Before the repair none of them was.
++    @Test(arguments: [InteriorPoint.Crossover.lite, InteriorPoint.Crossover.none], 0..<4)
++    func noSlackThatRowsMultiplyIsLost(_ crossover: InteriorPoint.Crossover, _ slice: Int) async throws {
++        var lost: [Int] = [], beyond: [Int] = [], asked = 0
++        for k in 0..<256 where (k / 8) % 4 == slice {
++            let model = GivenUpSlackModel(k)
++            let answer = try await InteriorPoint(crossover: crossover).solve(model.lp, context: SolveContext())
++            let loss = answer.status == .optimal ? model.loss(at: answer.primal) : .infinity
++            if loss > 1e-6 { lost.append(k) }
++            if loss < -1e-6 { beyond.append(k) }
++            if answer.defenses.contains(where: { $0.detail.contains("what forcing rows gave up") }) { asked += 1 }
++            #expect(answer.crossover?.primal == answer.primal && answer.postsolveRepairs == 0, "\(k)")
++            #expect(Simplex.missBeyondTheCheck(answer.primal ?? [], on: model.lp) == 0, "\(k)")
++        }
++        #expect(lost.isEmpty, "\(lost.count) of 64 answers are worse than the optimum: \(lost)")
++        #expect(beyond.isEmpty, "\(beyond.count) of 64 answers are beyond the optimum: \(beyond)")
++        #expect(asked == 64, "\(asked) of 64 were asked again")
++    }
++
++    /// Healthy, and not lost: `v ≤ z` and `z + u ≤ 0` hold v at 0 beside `v ≤ 5e14·y`, and the dual that the
++    /// postsolve gives the first row says that its slack is worth 18.54. The dual simplex ends no better, and the
++    /// answer stands as it was, with one warning. A row that is forcing as typed, `0.7·x + y ≤ 700`, is not asked
++    /// at all.
++    @Test(arguments: [InteriorPoint.Crossover.lite, InteriorPoint.Crossover.none])
++    func aRightAnswerStands(_ crossover: InteriorPoint.Crossover) async throws {
++        let inf = Double.infinity
++        func problem(_ entries: [(row: Int, col: Int, value: Double)], ru: [Double]) -> CompiledLP {
++            CompiledLP(
++                a: SparseCSC.fromTriplets(rows: 4, cols: 5, entries), c: [0, 0, -1, 0, 0], xl: [1000, 0, 0, 0, 0],
++                xu: [2000, 1, 100, 5, 5], rl: [-inf, 0, 0, -inf], ru: ru)
++        }
++        let rest: [(row: Int, col: Int, value: Double)] = [(0, 1, 1), (1, 2, -1), (2, 2, -1), (2, 3, 1), (3, 3, 1), (3, 4, 1)]
++        let held = try await InteriorPoint(crossover: crossover).solve(
++            problem([(0, 0, 0.1), (1, 1, 5e14)] + rest, ru: [100.00000000000004, inf, inf, 0]), context: SolveContext())
++        #expect(held.status == .optimal && held.objectiveValue == 0 && held.primal == [1000, 0, 0, 0, 0], "\(held.status)")
++        #expect(held.warnings.filter { $0.contains("which is no better; the answer is the postsolve's") }.count == 1, "\(held.warnings)")
++        #expect(held.defenses.map(\.kind) == [.postsolveRepaired], "\(held.defenses)")
++        let written = try await InteriorPoint(crossover: crossover).solve(
++            problem([(0, 0, 0.7), (1, 1, 5e14)] + rest, ru: [700, inf, inf, 0]), context: SolveContext())
++        #expect(written.status == .optimal && written.objectiveValue == 0, "\(written.status)")
++        #expect(written.warnings.isEmpty && written.defenses.isEmpty, "\(written.warnings)")
++    }
++}
+--- /dev/null	2026-12-25 17:30:59
++++ kits/REP-1/Tests/ZTronLPSimplexTests/GivenUpSlackFamily.swift	2026-12-25 16:41:55
+@@ -0,0 +1,125 @@
++// The seeded family of the finding that rule P3 gives up a slack of the size of rounding which other rows
++// multiply (specification v0.2 §13.17 item 101). The same file, to the letter, is in ZTronLPCoreTests,
++// ZTronLPSimplexTests and ZTronLPInteriorPointTests (GivenUpSlack…Tests.swift).
++
++import Foundation
++import ZTronLPCore
++import ZTronLPNumerics
++import ZTronLPTestSupport
++
++/// `min −v` over `a·x + y ≤ b` with x ≥ x0 and b one to four units in the last place of a·x0 above it, and behind
++/// it `v ≤ M·y` for an M from 1e10 to 1e16: y takes what the side leaves, and v is M times that. What the side
++/// leaves is known exactly here, and with it the optimum of the doubles as they are stored.
++struct GivenUpSlackModel {
++    /// What is different in a model, by the bits of its number.
++    struct Shape: OptionSet {
++        let rawValue: Int
++        /// `w ≤ m1·y` and `v ≤ m2·w` with m1·m2 = M in the place of `v ≤ M·y`.
++        static let chain = Shape(rawValue: 1)
++        /// Two columns and two rows of their own beside it, whose optimum is −11 and which a presolve leaves to an
++        /// engine.
++        static let beside = Shape(rawValue: 2)
++        /// The first row is written with ≥.
++        static let mirrored = Shape(rawValue: 4)
++        /// The objective is maximized, with its sign turned.
++        static let maximized = Shape(rawValue: 8)
++        /// The cost of x leads up from its bound, so that no rule but P3 puts it there.
++        static let pulled = Shape(rawValue: 16)
++        /// The first row has a column more, which a row of its own holds at 0: rule P3 finds the first row forcing in
++        /// its second pass, after the rules behind it have had their turn. The cost of x leads up then too, or
++        /// rule P4 puts x on its bound in the first pass and leaves nothing to rule P3.
++        static let late = Shape(rawValue: 32)
++        /// The first row is an equation with a slack column. Rule P5 takes the column out where the row is late.
++        static let equation = Shape(rawValue: 64)
++        /// The first row has 1 more on its side, and twice that row is beside it with the side that counts. Rule P7
++        /// merges the two where they are late.
++        static let twice = Shape(rawValue: 128)
++    }
++
++    let lp: CompiledLP
++    let shape: Shape
++    /// In the minimization form.
++    let optimum: Double
++    /// What y takes of the side.
++    let slack: Double
++    /// M, by which the rows behind y multiply it.
++    let multiplier: Double
++
++    init(_ k: Int) {
++        var shape = Shape(rawValue: k & 255)
++        if shape.contains(.late) { shape.insert(.pulled) }
++        var rng = SeededGenerator(seed: 90_000 + UInt64(k))
++        let a = [0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9][rng.integer(in: 0...7)]
++        let x0 = Double(rng.integer(in: 100...5000))
++        let product = a * x0
++        let b = product + Double(rng.integer(in: 1...4)) * product.ulp
++        // b − a·x0 without a rounding: the difference of the two doubles is exact, and so is what the product rounds.
++        let slack = (b - product) - (-product).addingProduct(a, x0)
++        let exponent = rng.uniform(in: 10...16)
++        let multiplier = pow(10, exponent)
++        let first = shape.contains(.chain) ? pow(10, exponent * rng.uniform(in: 0.25...0.75)) : multiplier
++
++        let inf = Double.infinity
++        var (c, xl, xu) = ([Double](), [Double](), [Double]())
++        func column(_ cost: Double, _ lower: Double, _ upper: Double) -> Int {
++            c.append(cost)
++            xl.append(lower)
++            xu.append(upper)
++            return c.count - 1
++        }
++        var (rl, ru) = ([Double](), [Double]())
++        var entries: [(row: Int, col: Int, value: Double)] = []
++        func row(_ terms: [(column: Int, value: Double)], _ lower: Double, _ upper: Double) {
++            entries += terms.map { (rl.count, $0.column, $0.value) }
++            rl.append(lower)
++            ru.append(upper)
++        }
++        let (x, y, v) = (column(shape.contains(.pulled) ? -1e-3 : 0, x0, 2 * x0), column(0, 0, 1), column(-1, 0, 1e6))
++        var terms: [(column: Int, value: Double)] = [(x, a), (y, 1)]
++        /// `factor` times `terms ≤ bound`, written as the shape says.
++        func side(_ factor: Double, _ bound: Double) {
++            let signed: Double = shape.contains(.mirrored) ? -factor : factor
++            var written = terms.map { (column: $0.column, value: signed * $0.value) }
++            if shape.contains(.equation) {
++                written.append((signed < 0 ? column(0, -inf, 0) : column(0, 0, inf), 1))
++                row(written, signed * bound, signed * bound)
++            } else {
++                row(written, signed < 0 ? signed * bound : -inf, signed < 0 ? inf : signed * bound)
++            }
++        }
++        if shape.contains(.late) {
++            let held = column(0, -1, 1)
++            terms.append((held, 1))
++            row([(held, 1)], 0, 0)
++        }
++        side(1, shape.contains(.twice) ? b + 1 : b)
++        if shape.contains(.twice) { side(2, b) }
++        if shape.contains(.chain) {
++            let w = column(0, 0, 1e6)
++            row([(y, first), (w, -1)], 0, inf)
++            row([(v, -1), (w, multiplier / first)], 0, inf)
++        } else {
++            row([(y, multiplier), (v, -1)], 0, inf)
++        }
++        if shape.contains(.beside) {
++            let (u, t) = (column(-3, 0, 3), column(-2, 0, 3))
++            row([(u, 1), (t, 1)], -inf, 4)
++            row([(u, 1), (t, 3)], -inf, 7)
++        }
++        self.lp = CompiledLP(
++            a: SparseCSC.fromTriplets(rows: rl.count, cols: c.count, entries), c: c,
++            sense: shape.contains(.maximized) ? .maximize : .minimize, xl: xl, xu: xu, rl: rl, ru: ru)
++        self.shape = shape
++        self.optimum = (shape.contains(.pulled) ? -1e-3 * x0 : 0) - Swift.min(1e6, multiplier * slack)
++            - (shape.contains(.beside) ? 11 : 0)
++        self.slack = slack
++        self.multiplier = multiplier
++    }
++
++    /// How much worse than the optimum an answer with the point `x` is, relative to max(1, |optimum|);
++    /// negative where a tolerance lets it be better.
++    func loss(at x: [Double]?) -> Double {
++        guard let x, x.count == lp.n else { return .infinity }
++        return (lp.internalObjective(at: x) - optimum) / Swift.max(1, Swift.abs(optimum))
++    }
++}
+--- /dev/null	2026-12-25 17:30:59
++++ kits/REP-1/Tests/ZTronLPSimplexTests/GivenUpSlackFindingTests.swift	2026-12-25 16:41:55
+@@ -0,0 +1,32 @@
++// The finding that the third pass over finding 1 of the closing review of group PRE-08 left
++// (specification v0.2 §13.17 item 101), asked of a whole solve: rule P3 gives up a slack of the size of
++// rounding, and another row multiplies it. The finding's own test reaches a presolve that solves the model
++// alone (`PresolveReviewFindingTests/aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt`).
++// Here the presolve leaves two columns to the engine, and the answer comes back through the postsolve.
++// Repaired on 2026-12-25; GivenUpSlackTests.swift has the seeded proof. Target: ZTronLPSimplexTests.
++
++import Testing
++@testable import ZTronLPCore
++import ZTronLPNumerics
++@testable import ZTronLPSimplex
++import ZTronLPTestSupport
++
++@Suite struct GivenUpSlackFindingTests {
++    /// HIGH. `min −v − 3u − 2t` over the finding's rows, `0.1·x + y ≤ 100.00000000000004` with x ≥ 1000 and
++    /// `v ≤ 5e14·y`, and beside them `u + t ≤ 4`, `u + 3t ≤ 7`, whose optimum is 11. The slack of the first row
++    /// is 3.7e-14, y takes it, and v is 18.54: the optimum of these doubles is −29.54. The presolve puts y
++    /// at 0, the engine solves the rest, and the answer that comes back holds every bound and every
++    /// sign: no measure of feasibility sees 3.7e-14. The dual of the first row is −5e14.
++    @Test(arguments: [Simplex.Method.dual, .primal])
++    func aSlackOfRoundingThatARowMultipliesIsNotLostBehindTheEngine(_ method: Simplex.Method) async throws {
++        let lp = denseLP(
++            c: [0, 0, -1, -3, -2],
++            rows: [[0.1, 1, 0, 0, 0], [0, 5e14, -1, 0, 0], [0, 0, 0, 1, 1], [0, 0, 0, 1, 3]],
++            rl: [-inf, 0, -inf, -inf], ru: [100.00000000000004, inf, 4, 7], xl: [1000, 0, 0, 0, 0], xu: [2000, 1, 100, 3, 3])
++        #expect(lp.maxViolation(at: [1000, 3.7e-14, 18.5, 3, 1]) == (0, 0))
++        #expect(Presolve.run(lp).outcome == .reduced)
++        let answer = try await Simplex(method).solve(lp, context: SolveContext())
++        #expect(answer.status == .optimal, "\(answer.status)")
++        #expect((answer.objectiveValue ?? .nan) <= -29.5, "\(String(describing: answer.objectiveValue))")  // before: −11
++    }
++}
+--- /dev/null	2026-12-25 17:30:59
++++ kits/REP-1/Tests/ZTronLPSimplexTests/GivenUpSlackStepTests.swift	2026-12-25 16:41:55
+@@ -0,0 +1,49 @@
++// The step that asks an answer for what forcing rows gave up as rounding, by itself (specification v0.2 §13.17
++// item 101; `Simplex.withWhatForcingRowsGaveUp`). What a whole solve does is in GivenUpSlackTests.swift.
++// Target: ZTronLPSimplexTests.
++
++import Testing
++@testable import ZTronLPCore
++import ZTronLPNumerics
++@testable import ZTronLPSimplex
++import ZTronLPTestSupport
++
++@Suite struct GivenUpSlackStepTests {
++    /// The engine's answer of the presolved problem, postsolved: what a solve asks about its forcing rows.
++    static func postsolved(_ lp: CompiledLP, by pre: Presolve) async throws -> SimplexAnalysis {
++        var engine = Simplex().engine(
++            on: Scaler.scale(pre.reduced, mode: .none), given: pre.reduced, context: SolveContext(), sink: nil)
++        var gate = WorkGate(deadline: .none)
++        let run = try await engine.run(method: .dual, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
++        return Simplex.postsolved(run, presolve: pre, original: lp, seconds: 0, warnings: [])
++    }
++
++    /// A second solve takes no answer away: where the time is over before it starts, the answer comes back as it was,
++    /// bit for bit, with its status and a warning. With time left the same call ends at the optimum. And an answer
++    /// that is not the postsolve's any more, here one with other duals, is not asked.
++    @Test func aSecondSolveThatIsStoppedTakesNothingAway() async throws {
++        let lp = GivenUpSlackTests.rows(0.1, 1000, 100.00000000000004, 5e14)
++        let pre = Presolve.run(lp)
++        let first = try await Self.postsolved(lp, by: pre)
++        #expect(first.status == .optimal && first.objectiveValue == -11, "\(String(describing: first.objectiveValue))")
++        func asked(_ deadline: Deadline, expanded: SimplexAnalysis) async throws -> SimplexAnalysis {
++            try await Simplex().withWhatForcingRowsGaveUp(
++                first, expanded: expanded, presolve: pre, on: lp, context: SolveContext(), sink: EventSink(nil),
++                started: Deadline.now, deadline: deadline)
++        }
++        let stopped = try await asked(.after(seconds: 0), expanded: first)
++        #expect(stopped.status == .optimal && stopped.objectiveValue == first.objectiveValue && stopped.bound == first.bound)
++        #expect(stopped.primal == first.primal && stopped.dual == first.dual && stopped.reducedCosts == first.reducedCosts)
++        #expect(stopped.basis == first.basis && stopped.forcedRowRepairs == 1)
++        #expect(stopped.warnings.contains { $0.contains("timeLimit") && $0.contains("no better") }, "\(stopped.warnings)")
++        let whole = try await asked(.none, expanded: first)
++        #expect(whole.status == .optimal && (whole.objectiveValue ?? .nan) <= -29.5, "\(String(describing: whole.objectiveValue))")
++        var other = first.base
++        other.dual = [0, 0, 0, 0]
++        let replaced = SimplexAnalysis(
++            base: other, method: first.method, basis: first.basis, iterations: 0, phase1Iterations: 0,
++            refactorizations: 0, degeneracy: 0, primalRay: nil, dualRay: nil)
++        let untouched = try await asked(.none, expanded: replaced)
++        #expect(untouched.objectiveValue == -11 && untouched.forcedRowRepairs == 0 && untouched.warnings.isEmpty)
++    }
++}
+--- /dev/null	2026-12-25 17:30:59
++++ kits/REP-1/Tests/ZTronLPSimplexTests/GivenUpSlackTests.swift	2026-12-25 16:41:55
+@@ -0,0 +1,173 @@
++// What forcing rows gave up as rounding, asked again (specification v0.2 §13.17 item 101): the repair of the
++// finding `GivenUpSlackFindingTests/aSlackOfRoundingThatARowMultipliesIsNotLostBehindTheEngine`, by the answers
++// of a whole solve. The step by itself is in GivenUpSlackStepTests.swift. Target: ZTronLPSimplexTests.
++
++import Foundation
++import Testing
++@testable import ZTronLPCore
++import ZTronLPNumerics
++@testable import ZTronLPSimplex
++import ZTronLPTestSupport
++
++@Suite struct GivenUpSlackTests {
++    /// The finding's rows with the numbers `a·x + y ≤ side`, x ≥ x0 and `v ≤ multiplier·y`, and beside them two
++    /// columns with an optimum of −11, which the presolve leaves to the engine.
++    static func rows(_ a: Double, _ x0: Double, _ side: Double, _ multiplier: Double) -> CompiledLP {
++        denseLP(
++            c: [0, 0, -1, -3, -2],
++            rows: [[a, 1, 0, 0, 0], [0, multiplier, -1, 0, 0], [0, 0, 0, 1, 1], [0, 0, 0, 1, 3]],
++            rl: [-inf, 0, -inf, -inf], ru: [side, inf, 4, 7], xl: [x0, 0, 0, 0, 0], xu: [2 * x0, 1, 100, 3, 3])
++    }
++
++    /// Whether the problem was solved again for what its forcing rows gave up, by the events of the record.
++    static func askedAgain(_ answer: SimplexAnalysis) -> Bool {
++        answer.defenses.contains { $0.kind == .postsolveRepaired && $0.detail.contains("what forcing rows gave up") }
++    }
++
++    /// What the rows that rule P3 takes of `lp` are worth to `answer`, measured by the test itself: Σ |y_i|·s_i, the
++    /// slack of the row on the side it was forcing at as one sum that loses nothing; and how many rows these are.
++    static func worth(_ answer: SimplexAnalysis, on lp: CompiledLP) -> (loss: Double, rows: Int) {
++        guard let x = answer.primal, let y = answer.dual else { return (0, 0) }
++        var (loss, rows) = (0.0, 0)
++        for case .forcingRow(let row, let atUpper, _) in Presolve.run(lp).steps {
++            rows += 1
++            let sign: Double = atUpper ? 1 : -1
++            var left = ZTronLPNumerics.CompensatedSum()
++            left.add(atUpper ? lp.ru[row] : -lp.rl[row])
++            for j in 0..<lp.n {
++                for p in lp.a.colStart[j]..<lp.a.colStart[j + 1] where Int(lp.a.rowIndex[p]) == row {
++                    left.addProduct(-sign * lp.a.values[p], x[j])
++                }
++            }
++            loss += Swift.abs(y[row]) * Swift.max(0, left.value)
++        }
++        return (loss, rows)
++    }
++
++    /// The defect, fixed: 1,024 seeded models (`GivenUpSlackModel`) in which rows multiply by 1e10 to 1e16 what a
++    /// side one to four units in the last place away leaves, one row or a chain of two, each with both methods.
++    /// Every answer is the optimum of the doubles as they are stored, to 1e-6 of max(1, |optimum|), and every point
++    /// one that the checker accepts. Before the repair no answer was: all 1,024 models ended worse, 479 of them by
++    /// more than half.
++    @Test(arguments: 0..<8) func noSlackThatRowsMultiplyIsLost(_ slice: Int) async throws {
++        var lost: [Int] = [], beyond: [Int] = [], asked = 0
++        for k in 0..<1024 where (k / 8) % 8 == slice {
++            let model = GivenUpSlackModel(k)
++            for method in [Simplex.Method.dual, .primal] {
++                let answer = try await Simplex(method).solve(model.lp, context: SolveContext())
++                if Self.askedAgain(answer) { asked += 1 }
++                let loss = answer.status == .optimal ? model.loss(at: answer.primal) : .infinity
++                if loss > 1e-6 { lost.append(k) }
++                if loss < -1e-6 { beyond.append(k) }
++                #expect(Simplex.missBeyondTheCheck(answer.primal ?? [], on: model.lp) == 0, "\(k)")
++            }
++        }
++        #expect(lost.isEmpty, "\(lost.count) of 256 answers are worse than the optimum: \(lost)")
++        #expect(beyond.isEmpty, "\(beyond.count) of 256 answers are beyond the optimum: \(beyond)")
++        #expect(asked == 256, "\(asked) of 256 were asked again")
++    }
++
++    /// The healthy case, not asked again: of the 1,995 wide planted problems (`ReviewDEF01Group.healthy`) 1,986 end
++    /// optimal, with 4,315 rows that rule P3 takes, 286 of them with a slack at the answer, and none is solved
++    /// again for one. The most that such slacks are worth is 2.3e-12 of max(1, |objective|), on problem 337, where
++    /// 1e-6 is let pass. And 218 of them are solved again for the reasons that there were before, no one more: a
++    /// defense that asks a healthy problem twice costs a solve.
++    @Test(arguments: zip(0..<8, [32, 34, 34, 24, 27, 19, 22, 26]))
++    func noPlantedProblemIsAskedAgainForItsForcingRows(_ slice: Int, _ before: Int) async throws {
++        var rows = 0, asked: [Int] = [], again = 0, worst = 0.0
++        for k in 0..<3334 where (k / 5) % 5 >= 2 && (k / 25) % 8 == slice {
++            let lp = ReviewDEF01Group.healthy(k).lp
++            let answer = try await Simplex().solve(lp, context: SolveContext())
++            if Self.askedAgain(answer) { asked.append(k) }
++            guard answer.status == .optimal, let x = answer.primal else { continue }
++            if answer.warnings.contains(where: { $0.contains("solved again") }) { again += 1 }
++            let worth = Self.worth(answer, on: lp)
++            rows += worth.rows
++            worst = Swift.max(worst, worth.loss / Swift.max(1, Swift.abs(lp.internalObjective(at: x))))
++        }
++        #expect(asked.isEmpty, "solved again for their forcing rows: \(asked)")
++        #expect(again <= before, "\(again) solved again, \(before) before")
++        #expect(rows > 400 && worst < 1e-11, "\(rows) forcing rows, the most a slack is worth \(worst)")
++    }
++
++    /// The healthy case, as typed: `0.7·x + y ≤ 700` with x ≥ 1000 is forcing as written in decimals. The double
++    /// next to 0.7 is below it, and the doubles as they are stored leave y 4.4e-14, which 5e14 behind it makes 22.2
++    /// of. But 0.7·1000 is 700 in doubles too, and the answer is the one of the numbers as typed, −11, as before,
++    /// without a word and without a second solve, whatever is behind the row. HiGHS 1.16.1 answers −11 on these
++    /// rows, with its presolve and without it.
++    @Test(arguments: [0.3, 0.6, 0.7], [1e6, 1e10, 5e14])
++    func aRowThatIsForcingAsWrittenIsNotAskedAgain(_ a: Double, _ multiplier: Double) async throws {
++        let side = (a * 10).rounded() * 100
++        let slack = -(-side).addingProduct(a, 1000)
++        #expect(side - a * 1000 == 0 && slack > 1e-14, "\(slack)")
++        let answer = try await Simplex().solve(Self.rows(a, 1000, side, multiplier), context: SolveContext())
++        #expect(answer.status == .optimal && answer.objectiveValue == -11, "\(String(describing: answer.objectiveValue))")
++        #expect(answer.warnings.isEmpty && answer.defenses.isEmpty, "\(answer.warnings)")
++    }
++
++    /// Where the doubles of a row that is forcing as typed do leave a slack, in their own products too, they are
++    /// what the answer is measured by: 0.7·700 is one unit in the last place below 490 in doubles,
++    /// `0.7·x + y ≤ 490` with x ≥ 700 leaves y 3.1e-14, and 5e14 behind it makes 15.54 of that. The numbers as
++    /// typed have −11, the doubles as stored −26.54; HiGHS 1.16.1 has −39.42, with its presolve and without it,
++    /// which is the slack that the rounded product leaves. Before the repair the answer was −11. Rows like it are
++    /// not to be told from the finding's by their numbers.
++    @Test(arguments: [Simplex.Method.dual, .primal])
++    func theDoublesDecideWhereTheyLeaveARowAsTypedASlack(_ method: Simplex.Method) async throws {
++        let slack = (490 - 0.7 * 700) - (-(0.7 * 700)).addingProduct(0.7, 700)
++        #expect(490 - 0.7 * 700 == 490.0.ulp && Swift.abs(slack - 3.1e-14) < 1e-15, "\(slack)")
++        let answer = try await Simplex(method).solve(Self.rows(0.7, 700, 490, 5e14), context: SolveContext())
++        #expect(answer.status == .optimal && Self.askedAgain(answer), "\(answer.status), \(answer.defenses)")
++        #expect(Swift.abs((answer.objectiveValue ?? .nan) + 11 + 5e14 * slack) < 1e-6, "\(String(describing: answer.objectiveValue))")
++    }
++
++    /// The same row with a slack that its side does state, too little to matter: one unit in the last place, 1.1e-13,
++    /// which 1e6 behind it makes 1.6e-7 of beside an objective of 11. Nothing runs again and nothing is said.
++    @Test func aSlackThatIsWorthLessThanTheCheckerAllowsIsNotAskedFor() async throws {
++        let lp = Self.rows(0.7, 1000, 700.0.nextUp, 1e6)
++        let answer = try await Simplex().solve(lp, context: SolveContext())
++        let worth = Self.worth(answer, on: lp)
++        #expect(answer.status == .optimal && answer.objectiveValue == -11, "\(String(describing: answer.objectiveValue))")
++        #expect(worth.rows == 1 && worth.loss > 1e-7 && worth.loss < 2e-7, "\(worth)")
++        #expect(answer.warnings.isEmpty && answer.defenses.isEmpty, "\(answer.warnings)")
++    }
++
++    /// The slack need not be lost. `v ≤ z` and `z + u ≤ 0` hold v at 0 beside `v ≤ 5e14·y`, and the postsolve gives the
++    /// dual to the row that it met first: by it the slack is worth 18.54, and it is worth nothing. The run without
++    /// presolve ends no better, and the answer is the one that the presolve gave, with a word on that run.
++    @Test(arguments: [Simplex.Method.dual, .primal])
++    func theAnswerStandsWhereTheSlackIsWorthNothing(_ method: Simplex.Method) async throws {
++        let lp = denseLP(
++            c: [0, 0, -1, 0, 0],
++            rows: [[0.1, 1, 0, 0, 0], [0, 5e14, -1, 0, 0], [0, 0, -1, 1, 0], [0, 0, 0, 1, 1]], rl: [-inf, 0, 0, -inf],
++            ru: [100.00000000000004, inf, inf, 0], xl: [1000, 0, 0, 0, 0], xu: [2000, 1, 100, 5, 5])
++        let answer = try await Simplex(method).solve(lp, context: SolveContext())
++        #expect(answer.status == .optimal && answer.objectiveValue == 0, "\(String(describing: answer.objectiveValue))")
++        #expect(answer.primal == [1000, 0, 0, 0, 0], "\(String(describing: answer.primal))")
++        #expect((answer.dual ?? []).first == -5e14, "\(String(describing: answer.dual))")
++        #expect(Self.askedAgain(answer) && answer.defenses.count == 1, "\(answer.defenses)")
++        #expect(answer.warnings.contains { $0.contains("which is no better; the answer is the postsolve's") }, "\(answer.warnings)")
++    }
++
++    /// The record of an answer that was asked again: one warning, which the listener hears once, one event
++    /// that names the rules, the work of both solves and the count; and the answer that comes back is
++    /// one of the problem as given, with duals that prove it to the checker's 1e-6.
++    @Test func theRecordSaysThatTheProblemWasSolvedAgain() async throws {
++        let lp = Self.rows(0.1, 1000, 100.00000000000004, 5e14)
++        let (heard, hears) = AsyncStream.makeStream(of: String.self)
++        var context = SolveContext()
++        context.progress = { event in if case .warning(let text) = event { hears.yield(text) } }
++        let answer = try await Simplex().solve(lp, context: context)
++        let said = answer.warnings.filter { $0.contains("gave up as rounding what is left on their sides") }
++        #expect(said.count == 1 && said.first?.hasSuffix("the answer is that run's") == true, "\(answer.warnings)")
++        hears.finish()
++        var times = 0
++        for await text in heard where text == said.first { times += 1 }
++        #expect(times == 1, "heard \(times) times")
++        #expect(answer.defenses.map(\.kind) == [.postsolveRepaired], "\(answer.defenses)")
++        #expect(answer.defenses.first?.detail.contains(Presolve.run(lp).statistics.firedRules) == true, "\(answer.defenses)")
++        #expect(answer.postsolveRepairs == 0 && answer.postsolveChecks == 1)
++        #expect(Simplex.postsolveViolation(of: answer, on: lp, tolerances: .default) == nil)
++        #expect(Self.worth(answer, on: lp).loss < 1e-6, "\(String(describing: answer.primal))")
++    }
++}
++

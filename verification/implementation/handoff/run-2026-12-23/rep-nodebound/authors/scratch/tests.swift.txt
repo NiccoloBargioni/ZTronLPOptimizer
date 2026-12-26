@@ -1,0 +1,260 @@
+
+// MARK: - The nodes the finding is about
+
+/// The four node LPs that the review's audit called "bound above the node's LP alone" (its files
+/// `nodes/*_above*.mps`), as the column bounds that make them out of the review's models, with the
+/// bound the engine handed over and the exact optimum.
+///
+/// `optimum` holds the two neighbouring doubles that the optimum lies between. It was computed
+/// on 2026-12-24 from the files, every number read as the double it is and taken as that fraction,
+/// by a dual simplex in fractions with no tolerance (`exactlp.py` of the repair pass, kept
+/// with its papers): the last basis has a point that misses nothing and multipliers whose
+/// weak-duality bound is the point's cost, both as fractions. That of the first node, for one, is a
+/// fraction of 729 bits over 721. `multipliers` are those multipliers rounded to doubles; what they
+/// still prove without rounding is in `noPointOfAFlaggedNodeCostsLessThanItsBound`.
+struct NodeBoundFlaggedNode: Sendable, CustomTestStringConvertible {
+    let kind: String
+    let seed: Int
+    let handedOver: Double
+    let optimum: (below: Double, above: Double)
+    /// The columns' lower bounds that are not 0, and all their upper bounds.
+    let lower: [Int: Double]
+    let upper: [Double]
+    let multipliers: [Double]
+
+    var testDescription: String { "\(kind) \(seed), bound \(handedOver)" }
+
+    var lp: CompiledLP {
+        let model = ReviewSPX01GroupSearchModel.hard(kind, seed).relaxed()
+        return model.withColumnBounds(xl: (0..<model.n).map { lower[$0] ?? 0 }, xu: upper)
+    }
+
+    private static let inf = Double.infinity
+
+    static let all: [NodeBoundFlaggedNode] = [
+@@CERTIFICATES@@
+    ]
+}
+
+// MARK: - The tests
+
+@Suite struct NodeBoundExactTests {
+    typealias S = ReviewDEF01GroupSearches
+
+    // MARK: The judge
+
+    /// The sum keeps what doubles lose, over the whole range of a product of three.
+    @Test func theSumOfTheJudgeRoundsNothing() {
+        var sum = NodeBoundExactSum()
+        for (x, y, z) in [(1e16, 1.0, 1.0), (1, 1, 1), (-1e16, 1, 1)] { sum.add(x, y, z) }
+        #expect(sum.sign == 1 && sum.rounded == 1)
+        sum.add(-1)
+        #expect(sum.sign == 0 && sum.rounded == 0)
+        // The ends of the range: the least double cubed, beside the largest squared.
+        let least = Double.leastNonzeroMagnitude, most = Double.greatestFiniteMagnitude
+        sum.add(least, -least, least)
+        #expect(sum.sign == -1)
+        sum.add(most, most, most)
+        #expect(sum.sign == 1)
+        sum.add(-most, most, most)
+        #expect(sum.sign == -1)
+        sum.add(least, least, least)
+        #expect(sum.sign == 0)
+        // (a + b)·c·d − a·c·d − b·c·d: nothing is left.
+        var rng = SeededGenerator(seed: 20_261_224)
+        for _ in 0..<200 {
+            let scale = scalbn(1.0, rng.integer(in: -300...300))
+            // Two doubles of 24 digits at one scale: their sum is a double.
+            let a = Double(Float(rng.uniform(in: 0.5...1))) * scale, b = Double(Float(rng.uniform(in: 0.5...1))) * scale
+            let whole = a + b
+            let c = rng.uniform(in: -1...1) * scalbn(1.0, rng.integer(in: -300...300)), d = rng.uniform(in: -3...3)
+            var left = NodeBoundExactSum()
+            left.add(whole, c, d)
+            left.add(-a, c, d)
+            left.add(-c, b, d)
+            #expect(left.sign == 0, "\(whole) \(a) \(b) \(c) \(d)")
+            left.add(Double.leastNonzeroMagnitude)
+            #expect(left.sign == 1)
+        }
+    }
+
+    /// The judge passes a bound at the optimum and sees one that is a single last place above it,
+    /// with the column bounds there and with one that only the objective gives.
+    @Test(arguments: [4.0, Double.infinity]) func theJudgeSeesABoundAboveTheOptimum(upper: Double) throws {
+        // min x + y with x + 2y ≥ 3 over x in [0, upper], y in [0, upper]: 3/2 at (0, 3/2).
+        let lp = CompiledLP(
+            a: SparseCSC.fromTriplets(rows: 1, cols: 2, [(row: 0, col: 0, value: 1.0), (row: 0, col: 1, value: 2.0)]),
+            c: [1, 1], xl: [0, 0], xu: [upper, upper], rl: [3], ru: [.infinity])
+        #expect(NodeBoundProof.excess(of: 1.5, on: lp, y: [0.5]) == 0)
+        #expect(NodeBoundProof.excess(of: 1.5.nextDown, on: lp, y: [0.5]) == -1.5.nextDown.ulp)
+        #expect(NodeBoundProof.excess(of: 1.5.nextUp, on: lp, y: [0.5]) == 1.5.ulp)
+        // Multipliers that are off prove less, by what the wrong reduced cost (−2^-20 on y) costs up
+        // to the column's bound; without one, up to where y alone costs as much as the target.
+        let off = try #require(NodeBoundProof.excess(of: 1.5, on: lp, y: [0.5 + 0x1p-21]))
+        let reach = upper.isFinite ? upper : 1.5
+        #expect(abs(off - (reach * 0x1p-20 - 3 * 0x1p-21)) <= 1e-7 * 0x1p-20, "\(off)")
+        // A multiplier on a side the row does not have counts as 0: what is left proves 0.
+        #expect(NodeBoundProof.excess(of: 1.5, on: lp, y: [-0.5]) == 1.5)
+        // The point's side of it.
+        #expect(NodeBoundProof.miss(of: [0, 1.5], on: lp).by == 0)
+        #expect(NodeBoundProof.miss(of: [0, 1.5.nextDown], on: lp).by == 2 * 1.5.nextDown.ulp)
+        #expect(NodeBoundProof.miss(of: [-0x1p-1074, 1.5], on: lp).by > 0)
+    }
+
+    // MARK: The finding
+
+    /// The corrected twin of `ReviewDEF01GroupFindingTests.noBoundOfAnOptimalNodeIsAboveTheNodesOptimum`
+    /// for the numbers it quotes: no point of the node costs less than the bound that was handed
+    /// over. The proof is weak duality of the pinned multipliers without rounding, and needs no
+    /// solve. The finding's reference for the first node, 185.32783814839317, is 0.18 below what
+    /// the same multipliers prove; the bound is 4.9e-6 below the exact optimum.
+    ///
+    /// The pinned multipliers are a proof of the optimum itself to 3.1e-6, and nothing proves a
+    /// bound above the optimum: raised to the double above the optimum the judge refuses it.
+    @Test(arguments: NodeBoundFlaggedNode.all) func noPointOfAFlaggedNodeCostsLessThanItsBound(_ node: NodeBoundFlaggedNode) throws {
+        let lp = node.lp
+        let excess = try #require(NodeBoundProof.excess(of: node.handedOver, on: lp, y: node.multipliers))
+        #expect(excess <= 0, "\(excess)")
+        #expect(node.handedOver < node.optimum.below)
+        #expect(node.optimum.above == node.optimum.below.nextUp)
+        let short = try #require(NodeBoundProof.excess(of: node.optimum.above, on: lp, y: node.multipliers))
+        #expect(short > 0 && short < 3.1e-6, "\(short)")
+    }
+
+    /// What the finding compared the bound with. Each flagged node is solved alone, without
+    /// presolve, by both methods, as the finding's test does. A point that costs less than the
+    /// pinned multipliers prove is no point of the node: measured without rounding it misses a row
+    /// or a bound. It does so by less than the tolerance, so the solves are right to call it
+    /// optimal and wrong as a judge of the bound.
+    ///
+    /// Measured on 2026-12-24, both methods alike: 185.32783814839317 where the optimum is
+    /// 185.50860766 (row c22 is missed by 1.4e-9), 222.24068651356671 for 222.29180435 (c16, 1.6e-8),
+    /// 222.68858098102396 for 222.69988131 (c16, 3.1e-9), 223.918237356543 for 223.91877591 (c13,
+    /// 4.1e-11). HiGHS's last basis on the first node misses c21, the other row of that pair, by
+    /// 1.4e-9 and is worth 185.32783814838075.
+    @Test(arguments: NodeBoundFlaggedNode.all) func aPointBelowTheBoundOfAFlaggedNodeIsOutsideTheNode(_ node: NodeBoundFlaggedNode) async throws {
+        let lp = node.lp
+        for method in [Simplex.Method.primal, .dual] {
+            let alone = try await Simplex(method, maxIterations: 3000, presolve: false).solve(lp, context: SolveContext())
+            #expect(alone.status == .optimal, "\(method): \(alone.status)")
+            let x = try #require(alone.primal)
+            let cost = lp.internalObjective(at: x), miss = NodeBoundProof.miss(of: x, on: lp)
+            print("NodeBoundExact: \(node.testDescription) alone by \(method): \(cost), exact optimum \(node.optimum.below), misses \(miss.at) by \(miss.by)")
+            if cost < node.handedOver - 1e-9 { #expect(miss.by > 0, "\(method): \(cost)") }
+        }
+    }
+
+    /// The node engine by itself on each flagged node, from the all-logical basis and without a
+    /// search: whichever vertex it stops on, the bound it hands over is not above the optimum.
+    @Test(arguments: NodeBoundFlaggedNode.all) func aNodeEngineAloneHandsOverNoMoreThanTheOptimum(_ node: NodeBoundFlaggedNode) async throws {
+        let lp = node.lp
+        for method in [Simplex.Method.primal, .dual] {
+            var worker = Simplex(method).makeWorker(lp: lp, context: SolveContext())
+            var gate = WorkGate(deadline: .none)
+            let result = try await Simplex(method).solveRoot(&worker, gate: &gate)
+            guard case .optimal(let objective, _, _) = result.outcome else {
+                Issue.record("\(method): \(result.outcome)")
+                continue
+            }
+            let last = worker.lastOutcome
+            let bound = try #require(result.dualBound)
+            let y = try #require(last).y
+            print("NodeBoundExact: \(node.testDescription) as a root by \(method): optimum \(objective), bound \(bound), exact optimum \(node.optimum.below)")
+            #expect(bound <= node.optimum.above, "\(method): \(bound)")
+            let excess = try #require(NodeBoundProof.excess(of: bound, on: lp, y: y))
+            #expect(excess <= bound.ulp, "\(method): \(excess)")
+        }
+    }
+
+    /// A node that is stopped early hands over what its multipliers prove, and not the cost of the
+    /// point it stands on, which is above the optimum as soon as the point is feasible. Each
+    /// flagged node is stopped after 1, 2, 3, … iterations by both methods, and as a branching
+    /// probe, until it ends by itself.
+    @Test(arguments: NodeBoundFlaggedNode.all) func aNodeThatIsStoppedEarlyHandsOverNoMoreThanTheOptimum(_ node: NodeBoundFlaggedNode) async throws {
+        let lp = node.lp, start = Basis.allLogical(for: lp)
+        for method in [Simplex.Method.primal, .dual] {
+            let engine = Simplex(method)
+            var bounds = 0, costsAbove = 0
+            var highest = -Double.infinity
+            for limit in 1...100 {
+                var worker = engine.makeWorker(lp: lp, context: SolveContext())
+                var gate = WorkGate(deadline: .none)
+                let result = try await engine.solveNode(
+                    &worker, changes: [], parent: start, cutoff: nil, iterationLimit: limit, gate: &gate)
+                let last = worker.lastOutcome
+                if let bound = result.dualBound {
+                    #expect(bound <= node.optimum.above, "\(method), stopped after \(limit): \(bound)")
+                    bounds += 1
+                    highest = Swift.max(highest, bound)
+                    if let last, last.objective > node.optimum.above { costsAbove += 1 }
+                }
+                let probe = try await engine.countedProbe(
+                    &worker, changes: [], parent: start, iterationLimit: limit, gate: &gate)
+                if let bound = probe.bound { #expect(bound <= node.optimum.above, "probe, stopped after \(limit): \(bound)") }
+                guard case .limit = result.outcome else { break }
+            }
+            print("NodeBoundExact: \(node.testDescription) stopped early by \(method): \(bounds) bounds, the highest \(highest), \(costsAbove) at points that cost more than the optimum \(node.optimum.below)")
+            #expect(bounds >= 5, "\(method): \(bounds)")
+            // The primal method walks down to the optimum: this is where the two differ.
+            if method == .primal { #expect(costsAbove >= 1, "\(method): \(costsAbove)") }
+        }
+    }
+
+    /// The corrected twin of the finding's test: its own search and the one of the second node it
+    /// names, every bound against what the engine's multipliers prove of the node without rounding.
+    @Test(arguments: [("parallel", Simplex.Method.primal), ("both8Parallel", .dual)])
+    func noBoundOfAnOptimalNodeIsAboveTheNodesExactOptimum(kind: String, method: Simplex.Method) async throws {
+        let search = S.Search(kind: kind, seed: 35, hard: true, method: method, cuts: false, threads: 1)
+        let record = NodeBoundRecord()
+        let analysis = try await Self.run(search, record)
+        print("NodeBoundExact: \(search.tag): \(analysis.status), judged \(record.counts), largest excess \(record.largest) relative")
+        #expect(record.above.isEmpty, "\(record.above.prefix(6).map(\.line))")
+        #expect(record.unjudged.isEmpty, "\(record.unjudged.prefix(6).map(\.line))")
+        #expect(record.counts["node optimal", default: 0] >= 10, "\(record.counts)")
+    }
+
+    /// Over all 640 searches of the review (496 on ill-conditioned models and 144 on healthy mixed
+    /// ones; both node engines, with and without the default cuts, 1 and 3 workers): how many
+    /// bounds are above what the engine's multipliers prove. None of 54,866 on 2026-12-24.
+    /// The roots, the nodes that ended optimal or at the cutoff, the branching probes and the
+    /// nodes solved whole are judged, every one. The bounds of the cut loop's rounds are not: no
+    /// node engine makes them.
+    ///
+    /// The 13,689 bounds of the 160 searches with one worker and without cuts were compared that
+    /// day with the exact optimum of their LPs as well, by the solver in fractions: none is above.
+    @Test(arguments: 0..<8) func noBoundOfTheReviewsSearchesIsAboveWhatItsMultipliersProve(chunk: Int) async throws {
+        var searches = 0
+        var counts: [String: Int] = [:]
+        var above: [String] = [], unjudged: [String] = []
+        var largest = -Double.infinity
+        let started = DispatchTime.now().uptimeNanoseconds
+        let all = S.all
+        for index in stride(from: chunk, to: all.count, by: 8) {
+            let record = NodeBoundRecord()
+            _ = try await Self.run(all[index], record)
+            searches += 1
+            counts.merge(record.counts, uniquingKeysWith: +)
+            largest = Swift.max(largest, record.largest)
+            above += record.above.map { "\(all[index].tag): \($0.line)" }
+            unjudged += record.unjudged.map { "\(all[index].tag): \($0.line)" }
+        }
+        let seconds = Double(DispatchTime.now().uptimeNanoseconds - started) * 1e-9
+        print("NodeBoundExact: chunk \(chunk): \(searches) searches, \(counts.values.reduce(0, +)) bounds judged \(counts.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }), above \(above.count), without a proof either way \(unjudged.count), largest excess \(largest) relative; \(seconds) s")
+        for line in above.prefix(20) { print("NodeBoundExact: chunk \(chunk) ABOVE: \(line)") }
+        for line in unjudged.prefix(5) { print("NodeBoundExact: chunk \(chunk) UNJUDGED: \(line)") }
+        #expect(above.isEmpty, "\(above.count): \(above.prefix(6))")
+        #expect(unjudged.isEmpty, "\(unjudged.count): \(unjudged.prefix(6))")
+        #expect(searches == 80)
+        #expect(counts["node optimal", default: 0] >= 500 && counts["node cutoff", default: 0] >= 50, "\(counts)")
+    }
+
+    static func run(_ search: S.Search, _ record: NodeBoundRecord) async throws -> BranchAndBoundAnalysis<SimplexAnalysis> {
+        var context = SolveContext()
+        context.threads = search.threads
+        context.timeLimit = 60
+        return try await BranchAndBound(
+            engine: NodeBoundJudgedSimplex(inner: Simplex(search.method), record: record),
+            cuts: search.cuts ? .default : .none, nodeLimit: 60, deterministic: true
+        ).solve(search.lp, context: context)
+    }
+}

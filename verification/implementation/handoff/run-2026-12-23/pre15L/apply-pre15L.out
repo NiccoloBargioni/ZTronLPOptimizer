@@ -1,0 +1,25 @@
+apply-pre15L starts 06:10:35 UTC
+applied 19 files; Sources and Tests of the checkout are those of the lane, file for file [06:10:36 UTC]
+checkout built in 156 s [06:13:12]
+release runner built in 100 s [06:14:52]
+checkout-filter: ” Test run with 1 test in 1 suite passed after 1.051 seconds. | red names 4: aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) severalNearMultiplesIntoOneColumnStayInsideTheRowToleranceWhereTheyAreTaken(_:)  [168 s, 06:17:50]
+NEARDEFAULT primal: by the default, inside range, without presolve: not optimal [72, 55, 72], optimal above the planted point [3, 19, 3], by more than a thousandth [0, 19, 0], largest [4.097387484394857e-06, 0.7435043021557372, 4.097387484394857e-06]; P8 fired 0 by the default and 1786 inside range on 378 problems; apart from the answer without presolve: by the default 0 [], inside range 222, of them optima more than a hundredth apart 153; optimal inside range and not by the default 31 (2 of them above the planted point), the other way 14
+NEARDEFAULT dual: by the default, inside range, without presolve: not optimal [75, 53, 75], optimal above the planted point [3, 19, 3], by more than a thousandth [0, 19, 0], largest [4.097387484394857e-06, 0.7435043021557372, 4.097387484394857e-06]; P8 fired 0 by the default and 1786 inside range on 378 problems; apart from the answer without presolve: by the default 0 [], inside range 224, of them optima more than a hundredth apart 151; optimal inside range and not by the default 36 (1 of them above the planted point), the other way 14
+NEARDEFAULT the wide planted problems: 4327 merges inside range, 4108 by the default, 219 not made: 208 by the test of the costs alone (58 of multiples as written, 150 of columns that became multiples, 149 of them no multiples as written), 10 with a column gone
+NEARDEFAULT interior point: by the default, inside range, without presolve: not optimal [21, 6, 21], optimal above the planted point [2, 18, 2], by more than a thousandth [0, 18, 0], largest [4.097387484394857e-06, 0.7435043021557372, 4.097387484394857e-06]; apart from the answer without presolve: by the default 0 [], inside range 225, of them optima more than a hundredth apart 174; optimal inside range and not by the default 16 (0 of them above the planted point), the other way 1
+ROUNDEDCOSTS of 1200 problems, terms that cancel false: 0 record a column that improves forever
+ROUNDEDCOSTS of 1200 problems, terms that cancel true: 0 record a column that improves forever
+ROUNDEDCOSTS of 1200 problems, terms that cancel false: 0 record a column that improves forever
+ROUNDEDCOSTS of 1200 problems, terms that cancel true: 0 record a column that improves forever
+ROUNDEDCOSTS 369 costs above 0, the largest 0.892607983972203 of what the numbers and the updates account for
+ROUNDEDCOSTS terms that cancel: 641 of 1200 costs are not 0, 136 beyond the roundings without the sum's
+MPR-01.4 aLinearProgramIsNotAskedForWholeValues: the fingerprint of the 50 planted LPs is 14298396319440483243
+MPR-03.6 the fingerprint of the 50 planted LPs with the rule is 9855838984288743104; the rule fires 16 times, on 12 of the 50
+MPR-03.6 the fingerprint of probing's families with the rule is 10438927013596968295; the rule fires on 35 of 420
+ROUNDEDCOSTS of the 1995 wide planted problems 0 record a column; 41436 columns leave (41671 behind the reading .acceptedInsideRange, 0 records)
+ReviewPRE14GroupMeasurementTests: verdicts 337, only with the rule 313, second solves of the dual simplex 313, interior point differs 13
+   the filter in the checkout against the lane's: GONE  | NEW 
+checkout-integration: ˜ Test run with 50 tests in 12 suites failed after 278.219 seconds with 22 issues (including 2 kno | red names 8: anUnsetVariableLeavesTheInitializersDefault() branchAndBoundWithBothStrategies(_:) keptCutsHoldAtTheKnownOptimum(_:) keptDualRootCutsHoldAtTheKnownOptimum(_:) miplib3OptimaHoldOnTheReducedProblem(_:) miplib3WithCutsDualNodes(_:) miplib3WithCutsPrimalNodes(_:) strategiesWithoutCutsCarryNoCutsField()  [281 s, 06:22:36]
+lint: before 91 lines, after 91; lines that are new:
+done-apply-pre15L 06:22:43 UTC
+exit 0

@@ -56,6 +56,7 @@ def load(name, file):
 
 
 watchdog = load("watchdog", "watchdog.py")
+verdict = load("verdict", "verdict.py")  # the verdict rules and the checker's answer (DEF-04.7)
 
 
 def done_jobs():
@@ -105,7 +106,7 @@ def run(name, mps, opts):
                 r = json.loads(line)
             except ValueError:
                 continue
-            append(r)
+            append(verdict.checked(r, mps, getattr(opts, "points", None)))  # with the checker's answer on its point
             if "strategy" in r:
                 seen.add(r["strategy"])
         proc.wait()

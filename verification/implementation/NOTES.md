@@ -1549,16 +1549,24 @@ Report with the session's corrections: `handoff/review-pre15/group/report.md`. T
 ### The switch `Presolve.Options.nearDuplicateColumns` (built 2026-12-14 on the owner's word; §13.17 item 35)
 
 - Three readings of "which pairs of duplicate columns does P8 act on": `.accepted` (every
-  pair of the detection; no residual is computed), `.acceptedInsideRange` (the default: a
-  rounded multiple, or a near multiple whose fixed column's range keeps every row inside
-  its removal tolerance), `.left` (a rounded multiple only).
+  pair of the detection; no residual is computed), `.acceptedInsideRange` (the default
+  until 2026-12-25: a rounded multiple, or a near multiple whose fixed column's range keeps
+  every row inside its removal tolerance), `.left` (a rounded multiple only; **the default
+  since 2026-12-25**, specification §13.17 item 106).
+- Since the turn a test that asks what a reading does names the reading, and a test that
+  pins a number of the default pins the other reading's number beside it. The engines hold
+  their presolve options at package level, so only a caller of `Presolve.run` gets another
+  reading than the default.
 - Read by `duplicateColumns()` (the domination) and by PRE-16's merge. A new reduction of
   P8 must read it too: the three readings are compared on real models at the sweep, and a
   reduction that ignores the switch spoils the comparison.
 - On the 100 planted instances the three readings take the same steps: that family cannot
   decide the choice.
-- Tests: `PRE15SwitchTests` (green). The red tests of `PRE15FindingTests` and
-  `ReviewPRE15GroupFindingTests` run on the default reading and are unchanged.
+- Tests: `PRE15SwitchTests` (green), `DefaultLeavesNearMultiplesTests` (the seeded family
+  that tells the readings apart, and what the default does not merge on healthy input).
+  The red tests of the closing review's findings name the readings whose findings they are
+  since 2026-12-25; the review's test of finding A is not edited and is green on the
+  default. The far-out multiple of `PRE15FindingTests` is red under every reading.
 
 ## Bounds that cross, and a row with one column (built 2026-12-14, before PRE-16.6) — for PRE-17 onward, every step that tightens a bound, the engines, the owner
 
@@ -1645,8 +1653,8 @@ the step `.mergedColumn(kept:removed:ratio:keptLower:keptUpper:removedLower:remo
 
 **The four tests of a merge, in the order they are asked** (all must hold; the switch
 `nearDuplicateColumns` reads the first and the last): the costs (a rounded product
-`|c_k − fl(λ·c_j)| ≤ 4·2⁻⁵³·max`, or under the default reading within
-`dualFeasibility·min(1, |λ|)`); a merged range exists; a merged column without any bound
+`|c_k − fl(λ·c_j)| ≤ 4·2⁻⁵³·max`, or under the reading `.acceptedInsideRange`, the default
+until 2026-12-25, within `dualFeasibility·min(1, |λ|)`); a merged range exists; a merged column without any bound
 only where the split of 0 leaves both columns on a bound (or at 0 where a column has none);
 the columns (the residual test of PRE-15 with `max(|xl_k|, |xu_k|)` in the place of the
 range). `normalizeBounds` runs on both columns of a proportional pair before the tests, also
@@ -6556,6 +6564,8 @@ back; the group's review has not been run.**
   "infeasible" on models feasible within the tolerance, one lost optimum) and six tests
   whose situation the root presolve removes. §13.17 item 42 has the causes and what is
   offered.
+- **Superseded on 2026-12-20:** the rule was repaired and step 6 applied; read "Bound
+  tightening by activity among the default rules" near the end of this file.
 
 ## The cover cuts and the cut pool after their closing reviews (CUT-09.6, CUT-10.1 to CUT-10.5) — for CUT-11, CUT-12, CUT-18, MPR-02, DEF-02, the owner
 
@@ -7474,3 +7484,670 @@ the comparison and the handbook section of step 5, 61,598 tokens and 1.8 minutes
 (Opus 5.5 · high). The five steps took 551 s on the journal's clock (79, 108, 34, 70, 260); the
 agent of step 3 ran before its step was opened in the journal, and its 11 minutes are over the
 8 of a step.
+
+## The trail and undo (PRP-02.1 to PRP-02.4) and its review — for PRB-01, FPR-01, HEU-02, TRE-01, the owner
+
+Built, applied and reviewed on 2026-12-19 (the owner: "Build prerequisites", the answer to what
+CUT-23 stands on). Records: `handoff/redgreen-prp02/README.md`, `handoff/review-prp02/`.
+§13.17 item 53.
+
+**What there is** (`Sources/ZTronLPCore/Model/Propagation.swift`, section "The trail and undo
+(PRP-02)"):
+
+- `trail: [(column: Int32, lower: Double, upper: Double)]`, public, read-only: one entry for
+  every change of a column's working bounds, with both bounds as they were. One change is one
+  entry whichever sides moved (a `fix` strictly inside the bounds is one entry). A call that
+  changes nothing leaves none. The columns changed since a mark are those of `trail[mark...]`
+  (a column can be there more than once); their bounds now are in `lower` and `upper`.
+- `mutating mark() -> Int`: the height. Mutating because, with rows queued, it saves the queue.
+- `mutating undo(to:)`: bounds, activities (written back as saved, bit for bit, the error
+  allowances included), the count of crossed columns and the queue are those of the mark;
+  only `work` is not (it grows by the stored entries of the columns put back).
+- `RowActivity.SavedRow`, `saved(row:)`, `restore(row:to:)` (internal).
+
+**How to call it (read before PRB-01.2, FPR-01.5, HEU-02.1):**
+
+1. **Propagate to `.consistent`, then mark.** A mark taken with rows queued (a new
+   propagator, after `setBounds` alone, after `.limit` or `.infeasible`) is safe: the rows come
+   back with every undo to it. But they come back ahead of the rows of the next probe, and a
+   propagation with a work limit can spend the limit on them every time
+   (`aMarkTakenWithRowsQueuedPutsThemAheadOfEveryProbe`). The saved queue goes away only when
+   a propagation ends `.consistent` at that very height.
+2. **Hand `undo(to:)` only what `mark()` returned, and not a spent mark** (one whose height
+   the trail has been undone below). Since 2026-12-22 the code checks it (item 53 (a),
+   repaired: a stack of the live marks' heights) and stops the process for anything else.
+   `trail.count` is not a mark unless `mark()` was called at that height.
+3. A mark can be undone to any number of times (both values of a binary).
+4. After `.infeasible` an undo to a mark from before the crossing gives a propagator that
+   propagates again. The row named can be stale in one corner (item 53 (e)).
+5. A copy of the propagator copies the trail and the saved rows on its first write; the
+   reviewer measured a probe by mark and undo at 7 µs against 20 to 77 µs on a copy.
+
+**Open (each a failing test in `PropagationReviewFindingTests`, section "Group PRP-02"):**
+item 53 (b), medium: a propagator that never
+marks keeps the whole trail and the saved rows (the cut loop's and the presolve's use);
+(e), low: the stale crossing row. Item 53 (a), the high one, was repaired on 2026-12-22 at the
+owner's word: `handoff/redgreen-prp02/repair-53a/README.md`.
+
+**The checks, and what each showed:** each step red against a stub and green with its code
+(13, 34 and 1,836 issues; 85, 93, 95, 96 tests of the filter `PropagationTests`); after the
+settlement 100 of 100 in that filter (debug, the checkout; release, a scratch copy on the
+same bytes), and 8 tests of `PropagationReviewFindingTests` fail on purpose (3 of PRP-01, 5
+of this group; 10 issues). Mutants in a scratch copy: the saved queue not put back (5 tests
+fail); the reviewer's three survivors against the new tests (the saved queue used up by an
+undo, the bounds written back oldest first, the activities derived again): all three fail
+now. A build with warnings as errors of the scratch copy: see the README. Lint: no line of
+the group's files. **Not run:** the whole test suite; the cut loop's and the presolve's
+tests, whose propagator now keeps a trail it does not use; any MIPLIB model.
+
+**Costs of the agents:** the test of step 4, 75,663 tokens and 5.7 minutes (Sonnet 5.5 ·
+high); the review of the group, 220,609 tokens and 20.0 minutes (Opus 5.5 · high). The four
+steps took 784 s on the journal's clock (61, 60, 104, 559).
+
+**What CUT-23 still stands on:** PRE-21.6 (held back on §13.17 item 42), then PRE-22, MPR-01,
+MPR-02, PRB-01, PRB-02: 37 steps less these 4. FPR-01 needs PRP-02 alone and could start.
+
+## Bound tightening by activity among the default rules (PRE-21.6, 2026-12-20) — for PRE-22, MPR-01, PRB-01, every test that builds a `BranchAndBound`, the cuts lane, the owner
+
+On the owner's word of 2026-12-20 ("Resume PRE-21.6 … There were 4 problems from MIPS
+failing. If that can be fixed now … it should be"). Rule M1 was repaired first, then step 6
+put it among `Presolve.Options.Rules.all`. **Every default `BranchAndBound` now tightens
+bounds by M1 in its root presolve.** Nothing committed but the Lean section.
+
+What a later step has to know:
+
+- **The rounding.** `PresolveWorkspace.boundTighteningSnap(value)` is the largest of the
+  run's feasibility tolerance, `integerSnap(value)` and two units in the last place of the
+  value; an integer column's implied bound is `floor(v + snap)` above and `ceil(v − snap)`
+  below. The tolerance term is HiGHS's pick. It is the *run's* tolerance: a search over an
+  engine with scaled tolerances rounds with the scaled one. The constant
+  `boundTighteningIntegerSnap` no longer exists.
+- **Rows of one column are not M1's** where the singleton-row rule runs:
+  `boundTightening()` skips a row with `rowCount == 1`. `tighten(row:column:)` called by
+  hand still takes any row. A rule that runs after M1 in the pass (PRE-22.5) meets such a
+  row untouched by M1.
+- **`BranchAndBound(presolveRules:)`**, default `.all`. A test that needs a model the root
+  presolve must not decide passes `Presolve.Options.Rules.all.subtracting(.boundTightening)`;
+  eleven older tests do. Before writing a test on a small model, ask whether M1 decides it:
+  `2x + y ≤ 1` with x binary becomes x ≤ 0 at the root and the search never branches.
+  `BranchAndBound.rootCuts` has a presolve call of its own that does not take the
+  parameter.
+- **A rule that joins the default rules has to be rehearsed on the whole suite as it is
+  that day.** The rehearsal of 2026-12-15 found ten tests; the one of 2026-12-20 found five
+  more in the cut loop's tests, which did not exist then, and two runs with cuts on that now
+  end by item 48's failure.
+- **Two whole suites side by side are not a fair baseline:** five corpus tests (`stein27`,
+  `egout` under a time limit) failed in both runs that shared the machine and pass in a run
+  alone. Compare by cause, not by count.
+- **A search on several workers is not a witness of a step.**
+  `egoutWithTheDefaultCutsAndDualNodes` (item 48's failure) was red before step 6, green in
+  the whole suite after it, red in the next whole suite and green four times of four alone.
+  Read such a test over several runs, or take the one-worker test beside it
+  (`egoutWithCutsDeterministicIsOptimal`, red in every run since the step).
+- **The mirror of a model for M1 has to keep the row's size.** `1000·z + f ≥ 1001.000001`
+  with z ≤ 1 reaches M1; `1000·z + f ≤ 0.999999` with z ≥ 0 does not: its activities are of
+  size 1, and the activity test P1, whose tolerance grows with what the row sums, ends the
+  run first, with M1 and without. The mirror that reaches M1 is z in [1, 2] with
+  `1000·z + f ≤ 1000.999999` (`aCrossingWithinTheToleranceTakesTheRowsValue`,
+  `aRowTheActivityTestRefusesIsRefusedWithoutM1Too`).
+- **Read the last line of a filter run, not only the names looked for.** The session filed a
+  log as green in which a test of its own had failed; the whole suite showed it.
+
+- **A crossing within the tolerance takes the row's value** (after the group's review,
+  finding 1): in `tighten`, where one end was replaced and lies beyond the column's other
+  end by no more than the feasibility tolerance, a continuous column is fixed at the
+  replaced end. A later rule therefore meets a column whose bounds can lie outside the
+  model's own bound by up to the tolerance, as after the singleton-row rule. The midpoint
+  of `normalizeBounds` is left for two ends replaced by the same call.
+
+The group's review (Opus 5.5 · high): critical 0, high 1 (repaired), medium 1, low 1.
+Open, each a failing test or a sentence of §13.17 item 42: the tolerance is read in the
+column's units (a point within the row's tolerance behind a coefficient below 1 is cut off;
+HiGHS does the same; `BoundTighteningSmallCoefficientFindingTests`); at large magnitudes the
+snap is far below what the incumbent rule admits on a row, and M1 calls a model infeasible
+that the search without it solves (`BoundTighteningLargeMagnitudeFindingTests`; HiGHS
+splits the same way); the terms of the snap do not add up; `rootCuts` does not take
+`presolveRules`; the root presolve costs about ten times as much with M1; with cuts on,
+item 48's failure moved onto `egout` with one worker and "aggregation 11" (the reviewer
+checked on "aggregation 11" that M1's bounds lose no point of the model). Records:
+`handoff/redgreen-pre21/repair-2026-12-20/README.md`, `handoff/review-pre21/group/report.md`.
+
+### The switch of M1's tolerance (2026-12-20, the owner: "Build the switch")
+
+`Presolve.Options.boundTighteningTolerance` (`.column` by default, `.row`) and
+`BranchAndBound(boundTighteningTolerance:)`. What a later step has to know:
+
+- **`.row` is the propagator.** `boundTighteningByTheRowsAllowance()` makes a
+  `LinearPropagator` over the problem as given, hands it the working bounds, propagates, and
+  writes the bounds of integer columns back. It adds no arithmetic of its own; whoever
+  changes the propagator's allowance changes this reading. PRB-01 and MPR-01, which read
+  bounds after the root presolve, meet integer bounds that may be one unit wider than with
+  `.column` and continuous bounds that M1 has not touched.
+- **A bound with an allowance must not be written next to the row it comes from.** The
+  first form wrote the propagator's bounds on continuous columns: 4e-11 beyond the row on
+  `3150·x ≤ 6070.4`, the engine stops at the bound, misses the row by 1.27e-7, the incumbent
+  rule (1.13e-7) refuses the point and no integer column is left to branch on. 3 to 8 of
+  300 mixed models were lost that way. The same holds for any future rule that writes a
+  widened bound on a continuous column while the row stays.
+- **The switch decides nothing.** The two findings of the default stay red. With `.row` the
+  search answers as without M1 on both, and on the 300 mixed models but one (seed 191, where
+  neither answers: an iteration limit, at the root with `.row`, at a node without M1; the
+  default solves it).
+- **The benchmark runner chooses the reading by `ZTRONLP_M1_TOLERANCE=column|row`** (its
+  records carry `m1Tolerance`); `Automatic()` and `rootCuts` cannot.
+- **Rebuild the runner before a whole suite** (`swift build -c release --package-path
+  Scripts/miplib`): its tests run against the binary that is there. On 2026-12-20 it was a
+  day old, so no whole suite of that day saw M1 in the runner; rebuilt,
+  `theRootBoundsAreRecorded` failed (M1 decides its model at the root, no round of cuts)
+  and was given a model of four pairs. **The fixed-charge model of three pairs (row
+  CUT-20.6: `x₁ + x₂ + x₃ ≥ 5`, `x_i ≤ 2y_i`) is no model for the cut loop behind the
+  default presolve:** each x_i ≥ 1, each y_i rounds to 1. Four pairs are.
+
+Records: `handoff/redgreen-pre21/switch-2026-12-20/README.md`.
+
+## P2, P3 and P4 as bound changes (PRE-22.1 to PRE-22.5, 2026-12-20) and their review — for PRE-23, PRE-24, MPR-01, PRB-01, the sweep, the owner
+
+In mode `.boundsOnly` (branch and bound's root presolve) a redundant row is freed, a forcing
+row fixes its columns through their bounds, a dominated column is fixed through its bounds.
+Nothing is removed, no step is recorded. The three members were in `Rules.all` already, so
+since step 5 the default search runs them. What a later step has to know:
+
+- **The default search gives two wrong answers on constructed models, and both are open**
+  (§13.17 item 57 (a) and (b), failing tests in `ReviewPRE22SearchFindingTests`). P3 fixes
+  an integer column a whole step short where the rounding-size slack of `forcingSide` is a
+  whole step (|bound| ≥ 1e10 with |coefficient| ≤ 1e-7). A row freed by P2 is missed once
+  the singleton-row rule, later in the same pass, moves a column out of its bound within
+  the tolerance. Whoever builds on the root presolve's bounds (PRB-01, MPR-01, M3, M4)
+  inherits both until they are decided.
+- **A freed row is gone for everyone after P2.** The incumbent rule runs on the presolved
+  problem, so it does not check a freed row either (item 57 (c)). A rule that widens a
+  column after P2 (the singleton rows, M1's midpoint on a crossing) breaks the ground P2
+  stood on. The proof names the place: `redundant_lost_when_box_grows`.
+- **The pass order is M1, P2, P3, singleton rows, P4, and only the reviewer's tests hold
+  it** (`m1RunsBeforeP2InThePass`, `theKind3ChainIsM1ThenP2ThenP4ThenP2`). The group's own
+  tests pass with P2 before M1.
+- **Behind M1, P3 almost never fires.** M1 tightens the columns of a forcing row to their
+  forced values and P2 frees the row. To test P3 in a run, take `.boundTightening` out
+  (`m1WithoutM2`, `neitherM1NorM2` and `m2` are the helpers in `PresolveMILPTests`).
+- **After P4 the root presolve no longer keeps every feasible point, only an optimum.**
+  Tests that count points (`tighteningKeepsEveryIntegerPoint` and the "every point" tests
+  of the M1 files) now run without `.dominatedColumns`. Any later claim "the bounds of the
+  root lose no point" needs the same care; the doc of `rootCuts` still says "all of the
+  feasible ones".
+- **P3 leaves two kinds of rows alone that mode `.full` does not**: a row with a column
+  whose working bounds cross (Lean refuted the fixing there) and a row that would fix an
+  integer column at a fraction. HiGHS fixes in the second case and finds the infeasibility
+  later; the package leaves it to the search.
+- **One default answer changed and is kept**: `merge(5e-8)` with integer columns, from
+  "infeasible" to "optimal" with a violation of 5e-8 (`PresolveM2AnswerTests`; HiGHS says
+  optimal too).
+- **`assemble()` hands the unbounded column and direction out of a `.boundsOnly` run.**
+  Nothing reads them yet.
+- **The runner cannot be built inside a scratch copy named otherwise** (`unknown package
+  'ZTronLPOptimizer'`): name the scratch folder `ZTronLPOptimizer`, or rebuild the runner
+  on the checkout after applying and run `ZTronLPIntegrationTests` there, as was done.
+- **`names.sh` (in the hand-off folder) reads both "failed after" and "recorded an issue"
+  lines.** The first form missed 9 names. The baseline of failing names before the group
+  is 281; after it 281 (one new, one gone), plus the review's 4 finding tests.
+
+Costs: Lean (Opus 5.5 · high) 182,295 tokens, 10.8 min; author of steps 1 to 3 (Fable 5.2 ·
+high) 296,479 tokens, 19.9 min, and of step 5, the same agent continued, 235,958 tokens,
+24.1 min; author of step 4 (Sonnet 5.5 · high) 91,474 tokens, 2.9 min; review (Opus 5.5 ·
+high) 341,629 tokens, 20.4 min. The authors' minutes are far beyond the rows' 5; most of
+it was building and running the targets.
+
+Records: `handoff/redgreen-pre22/README.md`.
+
+## The repair of PRE-22's review (§13.17 item 57 (a), (b), 2026-12-22) — for MPR-01, PRB-01, PRE-23, the sweep, the owner
+
+The owner, 2026-12-20: "Repair both now"; paused that evening; taken up on 2026-12-22 on the
+owner's "Yes, continue". Proofs: `verification/lean/BoundRulesAsBounds.lean`, sections E and
+F. Records: `handoff/redgreen-pre22/repair/README.md`.
+
+**What a caller of the presolve reads differently now**
+
+1. `Presolve.run` in mode `.boundsOnly` can make its passes up to **three times** (in mode
+   `.full` twice, as since PRE-12.3). `stop` is asked in each as in the first. The
+   **statistics of the result are the last run's**: on a model where a freed row is kept in
+   the second run the result reports P2's firings of that run, not of the first.
+2. **A forcing row no longer fixes every column in mode `.boundsOnly`.** An integer column
+   whose step the row's distance can reach (`|a_ij| ≤ |d| + E`) keeps its bounds; the row
+   stays; it is a firing only where a bound was replaced. Whoever reads "after P3 the
+   columns of a forcing row are fixed" (M3, M4, PRB-01's implications) reads it per column.
+3. **In mode `.full`, on a problem with an integer column,** a forcing row with such a
+   column is left alone. A linear program takes the path it took (the question is asked
+   only where `lp.hasIntegerColumns`).
+4. Every side `redundantRowsAsBounds()` frees is in `freedSides`; a row in
+   `rowsKeptFromFreeing` is never freed; `freesRedundantRows == false` frees nothing. All
+   three are internal to the workspace.
+
+**For MPR-01 (mode `.reduceMILP`), before its step 1.** The end check runs only where
+`removing` is false. `.reduceMILP` removes rows by P2 as `.full` does, on problems with
+integer columns, and P4 then fixes columns that the removed row no longer holds. The loss of
+item 57 (b) is the same chain (a row judged redundant, a column moved out of the box by a
+crossing inside the tolerance, P4 fixing through the missing row) and nothing guards it in a
+removing mode. On a linear program in mode `.full` the postsolve and the engine's clean-up
+own that case; on a mixed-integer problem nobody does. MPR-01's author gets this as a test
+to write first (the reviewer's model of (b) through `.reduceMILP`), and what it shows
+decides whether `redefining removing` is enough.
+
+**Not checked:** no review of the repair, no mutant; the whole suite (the Core, the
+branch-and-bound and the Simplex targets were run and compared by failing names); the cost
+of the end check and of a second and third run on a large model; any MIPLIB model.
+
+## Mode `.reduceMILP` (MPR-01.1 to MPR-01.6, 2026-12-22) and its review — for MPR-02, MPR-03, PRE-23, PRE-24, PRB-01, the sweep, the owner
+
+Built while the owner was away; the choices are §13.17 item 58, told there once. Proofs:
+`verification/lean/MILPReduction.lean`. Papers: `handoff/redgreen-mpr-01`, `handoff/review-mpr-01`.
+
+**How to call it.** `Presolve.run(lp, mode: .reduceMILP, options: .init(rules: .milp))`.
+The result is used with `expandPrimal` only. `hasDualPostsolve` is false; `expandDual` and
+`expandBasis` still answer (m duals, m basic entries) and are not optimal for the model
+where M1 fired: a start for an engine at best.
+
+**What the mode does that `.full` does not.** M1 runs in its pass (the `.column` reading
+always). An integer column leaves only at a whole value (`leavingValue(column:_:)`,
+`integerSnap`'s judgement): a fixed one at another value ends the run `.infeasible`; P3
+leaves the row, P4 and rule 4 leave the column. That last part holds in mode `.full` too on
+a problem with integer columns. P5, P6, P8 take continuous columns only, through
+`allows(_:column:)`: a new rule that substitutes a column asks it.
+
+**Where a rule to come has its place** (comments in `runPasses`): M3 after the fixed
+columns, doubletons after P6, M4 after the hashing rules.
+
+**What a caller cannot rely on.** (1) A row P2 removed is not judged again at the end
+(item 58 (e)): the expanded point can miss it; admit every incumbent on the original
+problem. (2) M1's settlement of a crossing inside the tolerance moves a column out of its
+box, in this mode and in `.boundsOnly` (item 58 (g)): on such a model the answer is one of
+several within the tolerance, and not the best. (3) With tolerance-sized noise in the data
+M1 costs false "infeasible" answers of the known class of `BoundTighteningToleranceFindingTests`.
+
+**Not run:** the whole suite; a MIPLIB model through the mode.
+
+## The search on the reduced problem (MPR-02.1 to MPR-02.8, 2026-12-22) and its reviews — for CUT-23, PRB-02, TRE, the sweep, the owner
+
+Built while the owner was away; readings and findings are §13.17 item 59, told there once.
+Papers: `handoff/redgreen-mpr-02`, `handoff/review-mpr-02` (six step reports, one of the
+whole group).
+
+**How to call it.** `BranchAndBound(presolve: .reduce)`; the default is `.boundsOnly` and
+is unchanged to the bit. Under `.reduce` the tree, the workers, the heuristics and the cut
+loop see the reduced problem (`pre.reduced`, reduced column and row indices); every
+candidate is expanded and admitted on the problem as given in `TreeSearch.offer`; what a
+user reads (point, objective, bound, events, history) is the original's. A group that hands
+the search something in column indices (CUT-23.5: the presolve's clique table) hands it in
+reduced indices, and the cut loop it feeds runs on the reduced problem.
+
+**What a caller cannot rely on under `.reduce`** (each a failing test, none repaired):
+1. An answer can be lost: a candidate the model refuses is dropped; a search left without
+   a point ends `.numericalFailure` although the reduced problem may hold admissible
+   points that were never searched (item 59 (a), (j) high).
+2. With a free column singleton of very large cost the reduced costs cancel and "optimal"
+   can be a worse point (item 59 (i) step 4 high). **The same cancellation is in the
+   DEFAULT presolve of a linear program** (item 59 (j) critical: rule P6's cost update;
+   `Tests/ZTronLPSimplexTests/ReviewMPR02LPFindingTests.swift`).
+3. A merged duplicate column's split can push a healthy point 2.6e-7 over a row; with
+   Gomory cuts that lost an optimum on 1 of 160 models (item 59 (j) low).
+4. Bound events are in the reduced problem's numbers to a rounding; the gap reported is
+   the tree's own.
+
+**Also found, in the default search and older:** the root presolve of a search never asks
+whether to stop (rule L1; item 59 (j) medium): a time limit of 0 on 3.0 M nonzeros returns
+after 12 s in debug.
+
+**Not run:** the whole suite; MIPLIB 2017 under `.reduce`; a release run of the reviews'
+tests.
+
+## Probing on binary columns (PRB-01.1 to PRB-01.7, 2026-12-22) and its review — for PRB-02, CUT-23, TRE (restarts), the sweep, the owner
+
+Built unattended (the owner away, "go on on your own"); nothing committed but
+`verification/lean/Probing.lean` (cf133cf8). Open readings and findings: specification
+§13.17 item 60 (a) to (m), told once. Papers: `handoff/redgreen-prb-01`,
+`handoff/review-prb-01`.
+
+- **What there is.** `Presolve.Options.Rules.probing = 1 << 16`, in neither `.all` nor
+  `.milp`; it does something only in mode `.reduceMILP`. `public struct Literal`
+  (`column: Int32`, `complemented: Bool`) in `Sources/ZTronLPCore/Model/PresolveRules+Probing.swift`,
+  with `ProbeOutcome`, `ProbeConclusion`, `Probing.probe`, `Probing.conclude`,
+  `PresolveWorkspace.probingOrder()`, `probeAll()`. `CoreConstants.probingWorkFactor = 50`.
+- **Where it runs.** After the pass loop of `.reduceMILP`, on `assemble().reduced` (the
+  working problem), with `columnOrigin` as the map back; then exactly one more pass, and
+  only when probing replaced a bound. `stop` is asked before probing and before that pass,
+  not inside (up to 50 sweeps of work between two questions).
+- **What it concludes.** Both probes infeasible: the run is `.infeasible`. One infeasible:
+  the column is fixed. Both feasible: the hull of the two branches for every changed
+  column, written only where it is tighter than the bound in place (`Probing.lean` H4: a
+  looser side loses points); an implication to a binary partner becomes an edge in
+  `PresolveWorkspace.probingEdges`, in the column indices of the problem as given. Only an
+  integer column with working bounds exactly 0 and 1 is probed or is an edge's end.
+- **Counting.** One firing per conclusion under bit 16; `Statistics.counts` grows at the
+  first firing of the bit (it has 16 entries otherwise).
+- **A file outside the rows:** `PresolveRules+Activity.swift`, the gate `activityTestRuns`
+  does not count `.probing` (otherwise a v0.1 rule set plus the bit would switch P1's
+  activity test on in every mode).
+- **What a later group should know.** A run without the bit is unchanged to the bit (hash
+  test over 1680 runs). The edges are not in `Presolve` (the result): group PRB-02 turns
+  them into `Presolve.cliqueTable`. Probing after a restart (§8.11) is not built.
+- **Open as failing tests (none repaired):** the author's
+  `ProbingFindingTests/probingDoesNotCallInfeasibleWhatTheRunWithoutItHandsOn` (a base
+  propagation that ends `.infeasible` ends the run; a row missed by 1e-5 where the model's
+  allowance is about 6.7e-3; the reviewer met it on 0 of 9000 seeded models) and the three
+  doc-comment findings of the review (`ReviewPRB01FindingTests`).
+- **Checked:** step 7's enumeration, 200 of 200 in release; the review's 3000 mixed models
+  under `.milp` with the bit, every optimum equal to the oracle's; 23 mutants.
+  **Not run:** the whole suite; any MIPLIB model with the bit; the cost on a large model.
+
+## The clique table (PRB-02.1 to PRB-02.6, 2026-12-22) and its review — for CUT-23, TRE (restarts), the sweep, the owner
+
+Built unattended; nothing committed but `verification/lean/CliqueTable.lean` (9b1dda22).
+Open readings and findings: specification §13.17 item 61 (a) to (l), told once. Papers:
+`handoff/redgreen-prb-02`, `handoff/review-prb-02`.
+
+- **What there is.** `public struct CliqueTable: Sendable` in
+  `Sources/ZTronLPCore/Model/CliqueTable.swift`: `cliques: [[Literal]]` (each sorted, a
+  literal once, at least two, no two equal), `origins` by clique id (`.row`, `.probing`,
+  `.merged`), `add(_:origin:)`, `cliquesOf(_:)` (a function: the ids, ascending),
+  `adjacent(_:_:)` (a literal and its complement are adjacent, a literal and itself are
+  not), `addRows(of:)`, `add(edges:)`, `mergeEdges()`; `CoreConstants.cliqueMergeLimit = 32`.
+  `Presolve.cliqueTable: CliqueTable?`: present after a `.reduceMILP` run (empty when the
+  run is infeasible), in reduced column indices, `nil` in every other mode.
+- **Where it is built.** In `assemble(withCliqueTable: true)`, which `Presolve.run` alone
+  asks for, after the last question of `stop`: rows of the reduced problem first, then the
+  probing edges mapped through the final `columnOrigin` (an edge on a column that left or
+  is no longer binary is dropped), then `mergeEdges()`.
+- **What a row gives.** Entries exactly +1 and −1 on binary columns, each side by itself
+  (an equality row can give two cliques), the count test as an exact comparison of doubles.
+- **What a reader of the table should know.** `mergeEdges` removes contained cliques of
+  every origin, so ids change with the call and a row's clique can be gone into a larger
+  one of origin `.merged`; a `.row` clique that is left is exactly a row of the reduced
+  problem. A caller can `add` a clique that holds x and x̄ (the presolve's own table never
+  does). The search's `presolve: .reduce` has no `.probing` by default, so its table holds
+  row cliques only.
+- **Open as failing tests (time, none repaired):**
+  `CliqueTableFindingTests` (quadratic in the cliques that share their lowest literal) and
+  `ReviewPRB02FindingTests` (quadratic in the cliques that share their highest literal;
+  facility-location shape). Both costs are on every `.reduceMILP` run and after the last
+  `stop` question.
+- **Checked:** step 6's enumeration, 200 of 200 in release; the review's 90,000 runs by
+  enumeration, 0 failures; 9 mutants. **Not run:** the whole suite; any MIPLIB model.
+
+## `Automatic` as a portfolio on integer models (AUT-01.1 to AUT-01.5, 2026-12-22) and its review — for the sweep, X-03, PRF, the owner
+
+Built unattended; nothing committed; no Lean file (no new mathematical claim). Open
+readings and findings: specification §13.17 item 62 (a) to (i), told once. Papers:
+`handoff/redgreen-aut-01`, `handoff/review-aut-01`.
+
+- **What there is.** `CPSAT.accepts(_:)` (the loader takes the model);
+  `Automatic.Choice.integerPortfolio`, returned by `choice(for:)` when every column is
+  integer and CP-SAT accepts; `solve` then runs
+  `Portfolio([BranchAndBound(engine: Simplex(.primal), cuts: cuts), CPSAT()])` with two
+  threads or more, and branch and bound alone with the warning "one thread: the integer
+  portfolio was not used" below two. LPs, mixed models and models CP-SAT refuses run as
+  before.
+- **The default changed, and two findings stand in it (item 62 (a), red, not repaired).**
+  (a1) A row whose side is within the feasibility tolerance of a whole number
+  (`x + y = 5 − 4e-9`): branch and bound reads it within the tolerance (optimal 10),
+  CP-SAT reads it exactly after an inward rounding (infeasible), and `Automatic()` gives
+  whichever is first (84 of 100 `.infeasible` at 2 threads). (a2) CP-SAT stops inside a
+  relative gap of 1e-4 and the portfolio takes the first conclusive answer: the optimum
+  of an integer box at 1e10 is lost by up to 99
+  (`LargeIntegerBoundsTests.anOptimalPointStaysInsideLargeIntegerBounds` is red since the
+  group). **To take the group out:** restore `Sources/ZTronLPCPSAT/CPSAT.swift`,
+  `Sources/ZTronLPOptimizer/Automatic.swift`, `Tests/ZTronLPOptimizerTests/FacadeTests.swift`
+  from before the group (the scratch copy `aut01/base`, or `git diff` on those paths) and
+  remove `AutomaticPortfolioTests.swift`, `AutomaticPortfolioFindingTests.swift`,
+  `ReviewAUT01Tests.swift`.
+- **What a later group should know.** `choice(for:)` loads the model as CP-SAT does
+  (seconds on a large model, outside the limit: medium finding). With two threads the
+  analysis is a `PortfolioAnalysis`: the search's analysis, `finalBasis`, the node and LP
+  counters are inside it or lost when CP-SAT wins; the runner does not read them (medium
+  finding), so a sweep at 2 threads records less for `Automatic`. Results on integer
+  models differ from run to run (the winner).
+- **Row 3's model** (`2·Σx = 41` over 40 binaries) is proved by neither member: CP-SAT's
+  loader rounds the row to two sides it never compares (`AutomaticPortfolioFindingTests`,
+  red). §9.4's sweep numbers (35 of 37 proved by CP-SAT) were not rerun.
+- **Checked:** 4,150 seeded models with ordinary integer data against the enumeration
+  oracle, no wrong answer; one thread is the old search field by field. **Not run:** the
+  whole suite; the runner rebuilt; the corpus tests; a release build.
+
+## Clique cuts (CUT-23.1 to CUT-23.6, 2026-12-22) and their review — for G11, the sweep, CUT-24 on, the owner
+
+Built unattended; only `verification/lean/CliqueCuts.lean` is committed (707c5319). Open
+readings and findings: specification §13.17 item 63 (a) to (k), told once. Papers:
+`handoff/redgreen-cut-23`, `handoff/review-cut-23`.
+
+- **What there is.** `CutFamily.clique`, `Cuts.clique` (false in every preset: G11
+  decides), `enum CliqueCuts` in `Sources/ZTronLPBranchAndBound/Cuts/CliqueCuts.swift`
+  (`orderedLiterals`, `greedyClique`, `cut(for:)`, `cliqueCuts(at:lp:table:)`); the loop
+  calls it at the root when the family is on, with the presolve's table
+  (`pre.cliqueTable`, reduced indices) under `presolve: .reduce` and otherwise a table
+  built once per loop from the problem's rows; the runner accepts `--cuts clique`.
+- **Checked.** A search without the family is unchanged to the bit. With it: 200 models
+  by enumeration in release (step 6) and 5,000 in the review (both presolves, with the
+  other families): no cut cuts off a feasible point, every optimum is the enumeration's.
+- **Open, kept red.** The separator takes no gate and its cost grows with the square of
+  the fractional literals (it can miss a time limit by its own running time: 0.4 to 1 s
+  at 600 binaries in debug; HiGHS gives its clique separation a work budget); two
+  sentences in doc comments are false (a stop "ends the family that is running"; "with
+  it off no clique table is built"); the runner's manifest depends on the checkout's
+  folder name (older code).
+- **For G11.** Clique cuts were not run on a MIPLIB model. Under `.reduce` the table costs
+  the presolve whatever the family is (item 61 (i)).
+
+## Indicator constraints as big-M rows (IO-02.1 to IO-02.7, 2026-12-22) and their review — for the sweep, M4, the owner
+
+Built unattended; only `verification/lean/IndicatorRows.lean` is committed (05d0bd4e).
+Open readings and findings: specification §13.17 item 64 (a) to (i), told once. Papers:
+`handoff/redgreen-io-02`, `handoff/review-io-02`.
+
+- **What there is.** The MPS reader (`MPSFormat`) reads the section `INDICATORS`
+  (`IF row column value`), validates each indicator at the end of the file and rewrites
+  its row with a big M from the row's activity bounds
+  (`Sources/ZTronLPCore/IO/IndicatorRows.swift`): a `≤` row with value 1 becomes
+  `aᵀx + M·z ≤ b + M`, with value 0 `aᵀx − M·z ≤ b`; `≥` the mirror; an equality or a
+  ranged row its `≤` half in place and a new row `<name>_ge`. An infinite activity bound
+  (and one above `RowActivity`'s limit of 1e15 per term) is refused as unsupported,
+  naming the row. A file without the section reads exactly as before.
+- **For the sweep.** The 39 MIPLIB 2017 files with the section now read (none was read
+  before); 9 of them only because a binary fixed by BOUNDS is accepted, against row
+  IO-02.2's letter (item 64 (a)). No indicator model was solved: the M's are as large
+  as the boxes make them, and what a search does with them is M4's and the sweep's to
+  measure.
+- **The rounding** is one-sided on purpose (M up, `b + M` up, the coefficient down): no
+  point of a row is cut off; with value 1 a point that misses the row by less than one
+  unit in the last place of `b + M` passes. Checked by the review in exact arithmetic on
+  2,792 rows; not proved in Lean.
+- **Open, kept red.** A finite activity bound above 1e15 is refused with a message that
+  calls it not finite; `README.md` lines 236 and 566 still say the reader refuses
+  indicators; an indicator's error in a fixed-format file with blanks in its names is
+  hidden by the older fallback.
+
+## The sparse LU lane, group LU-01: the active matrix (LU-01.1 to LU-01.5, 2026-12-22) and its review — for LU-02 on
+
+Built unattended; nothing committed (no Lean file: no new claim). Open readings and the
+one finding: specification §13.17 item 65 (a) to (g), told once. Papers:
+`handoff/redgreen-lu-01`, `handoff/review-lu-01`.
+
+- **What there is.** `Sources/ZTronLPNumerics/SparseLU.swift`: `struct SparseLU: Sendable`
+  and the internal `SparseLU.Workspace` (`rows` of (position, value), `positionRows`,
+  `rowCount`, `colCount`, `largest`, `init(basic:lp:)`, `denseMatrix()`). Nothing uses it.
+- **What the next groups build on.** A stored zero is not an entry (row LU-01.2's letter
+  says "every entry": the review's one finding, low, kept red); entries ascending at
+  the build only; a column named twice is copied twice; `largest` passes a NaN over and
+  becomes infinite on an infinity; `denseMatrix()` adds entries that share a place; the
+  suite uses `@testable import`.
+- **The lane's proofs** for LU-02 to LU-04 are in `verification/lean/SparseLUElimination.lean`
+  (committed 5045906c): above all E8 (d), a pivot of value 0 eliminates nothing.
+
+## The penalty crash, group CRA-01: the sweeps (CRA-01.1 to CRA-01.7, 2026-12-22) and its review — for CRA-02
+
+Built unattended; nothing committed but the proofs (`verification/lean/PenaltyCrash.lean`,
+e4640520). Open readings and the seven findings: specification §13.17 item 66 (a) to (i),
+told once. Papers: `handoff/redgreen-cra-01`, `handoff/review-cra-01`.
+
+- **What there is.** The internal `struct PenaltyCrash` (`Sources/ZTronLPSimplex/PenaltyCrash.swift`):
+  `init(lp:)`, `residual`, `value()`, `proposedStep`, `moveColumn`, `sweep(gate:)`,
+  `run(gate:)` (6 rounds of 5 sweeps; `λ += r/μ`, `μ /= 10`), five constants in the
+  Simplex target's `Constants.swift`. Nothing calls it: CRA-02 turns the point into a
+  start basis and measures it.
+- **What CRA-02 must know.** The point is finite and inside its box on every LP tried
+  (the review's 568). The kept `activity` drifts from A·x (medium finding, red): read
+  the row activity anew from `x` before using the point; a time limit is seen once per
+  sweep (medium, red); `work` understates the entries visited by up to a factor 2;
+  46 of 50 instances within row 7's bound on seed 7, 41 to 49 on seeds 1 to 10: the
+  sweep count holds the rest back (6 × 20 sweeps bring all within it), so a measurement
+  of the crash's worth should not read the 6 × 5 schedule as the method's limit.
+- **h never rises** only up to the allowance `1e-12·(1 + |h|)` per kept move, because a
+  move is measured and undone (the proofs give three examples where a step raises h).
+
+## The sparse LU lane, group LU-02: singleton pivots (LU-02.1 to LU-02.6, 2026-12-22) and its review — for LU-04 on
+
+Built unattended; nothing committed. Open readings and the three findings: specification
+§13.17 item 67 (a) to (f), told once. Papers: `handoff/redgreen-lu-02`, `handoff/review-lu-02`.
+
+- **The invariant every later group builds on** (written on `Workspace`): `rows[i]` holds
+  the active entries of row i and nothing else (empty once pivoted); `rowCount[i] ==
+  rows[i].count`; `colCount[p]` counts the rows holding an entry in p; **only
+  `positionRows[p]` is lazy** (it may name rows no longer active or without the entry).
+- **A caller seeds:** `runSingletons()` takes nothing unless `seedSingletonQueues()` ran
+  (finding, low, red). **A zero, NaN or tiny singleton is never a pivot** (strictly below
+  `1e-11·largest`); it stays active for the pivot search.
+- **`uRows[t]` holds the pivot's own entry**: the U solve passes over it; "nonzeros of
+  etas and U rows" then equals the nonzeros of B on a triangular matrix.
+- **Row singletons cost the square of a long row** (finding, medium, red): each multiplier
+  searches and shifts the other row. Not repaired; the repair named is values in the
+  position lists and lazy row entries, which changes the invariant above.
+
+## The sparse LU lane, group LU-03: the pivot search (LU-03.1 to LU-03.5, 2026-12-22) and its review — for LU-04 on
+
+Built unattended; nothing committed. Open readings and the three findings: specification
+§13.17 item 68 (a) to (f), told once. Papers: `handoff/redgreen-lu-03`, `handoff/review-lu-03`.
+
+- **What `choosePivot` needs from an elimination (the review's list for LU-04):** `rows[k]`
+  holds only active entries, one per position; the counts are exact after every fill and
+  drop; `positionRows` names every active holder, and a fill must not list a row twice;
+  `largest` stays B's; nothing changes between the choice and `eliminate`; the same
+  tolerance for the singleton phase and the search; the queues seeded first; the
+  threshold in [0, 1] (above 1 a usable position can be left without a candidate).
+- **`nil` means "no usable position is left"** (the four sparsest USABLE positions are
+  looked at), never a false "singular".
+- **Cost, two medium findings, red:** the scan walks all m positions per pivot; with the
+  floor `columnMax` is read for many positions and each read walks rows (about n³/6
+  entries on a Hessenberg nucleus). LU-20 (count buckets) and the repair of item 67 (a)
+  (values in the position lists) are where these go.
+
+## The sparse LU lane, group LU-04: elimination and fill (LU-04.1 to LU-04.6, 2026-12-22) and its reviews — for LU-05 on
+
+Built by sub-agents in a scratch copy, applied step by step with each step's review
+recorded first; nothing committed. Open readings and the findings: specification §13.17
+item 71 (a) to (h). Papers: `handoff/redgreen-lu-04`, `handoff/review-lu-04` (five step
+reports, the group report with the cost table).
+
+- **What the factors are (for the solves, LU-05 to LU-07):** `pivots[t]`, `lEtas[t]`,
+  `uRows[t]` in the pivot order, `lEtas[t].pivotRow == pivots[t].row`. **A U row holds
+  its pivot's own entry, at any slot**: a sum over a U row leaves position j_t out.
+  Nothing maps a position to its pivot step; nothing in an eta or a U row is sorted.
+- **`factorize` returns a count and nothing else.** m: factored (it can still hold a NaN
+  or an infinity in U after an overflow: red test). Fewer: the rule found no usable
+  pivot; as many rows as positions are left; the logicals of the rows left repair at
+  once on 124 of 124 of the review's singular cases, 625 of 626 wider: a repair needs a
+  second round. Which rows are left can depend on the order inside a position's list
+  (singular matrices only).
+- **Two tolerances, two findings about healthy bases** (the owner's rule; nothing built):
+  the drop tolerance is absolute (1e-14), the singularity floor is 1e-11 times the
+  largest entry of B. The first refuses a well-conditioned basis of entries about 1e-15
+  and loses accuracy silently before that; the second refuses [[1, 2e6], [2e-6, 1]]. The
+  dense factorization's floor is relative to its largest pivot: the two disagree both
+  ways on spread magnitudes. Recommendations on file, not built: a drop relative to the
+  entry before the update with all fill kept (measured as a mutant: 6 pins to renew, 2
+  findings green); a floor per position (not measured).
+- **Cost:** three findings (row singletons on a long row, the scan over m, the reads of
+  `columnMax`; a fourth, the growing lists, costs nothing on LP-like bases): together 6
+  to 25 times the elimination's work with a nucleus, up to 1,950 times with long rows;
+  still 15 to 8,000 times faster than `dgetrf` at order 5,000. LU-20 is where they go.
+- **Changed in older code:** `pivotRowSingleton` ends in `eliminate`'s path; `canBePivot`
+  refuses an infinity.
+
+## The sparse LU lane, groups LU-05 and LU-06: the solves and the singular report (2026-12-22) and their reviews — for LU-07 on
+
+**State.** LU-05.1 to LU-05.6 and LU-06.1 to LU-06.5 are in the checkout (`SparseLUTests`:
+109 green); every review is recorded; §13.17 items 72 and 73 hold what is open. Nothing
+uses `SparseLU` yet. Papers: `handoff/redgreen-lu-05`, `review-lu-05`, `redgreen-lu-06`,
+`review-lu-06`. Proofs: `verification/lean/SparseLUSolves.lean`.
+
+**The type as it stands.** `SparseLU` stores `m`, `pivots`, `etas`, `uRows`, `fillRatio`
+(all `let`), copied out of a `Workspace` that is let go. `init(basic:lp:pivotThreshold:
+dropTolerance:singularityTolerance:) throws(NumericalError)` builds the workspace, runs
+`factorize`, and throws `.singular(positions:rows:)` with `Workspace.unpivoted()` when it
+ends short of m. `init(factors:)` (internal) takes factors as they stand; `init(m:)` is
+factors of no matrix (its solves return zeros: LU-07 must not use it as "not factored").
+`solveL`, `ftran`, `solveUTranspose`, `btran`; a scratch vector of m is allocated by each
+solve (LU-18's `SolveScratch` is where that goes).
+
+**What LU-07 and LU-08 must know.**
+- `uRows` already holds each pivot's own entry: "etas plus U rows plus m pivots" (row
+  LU-07.2) counts every pivot twice.
+- LU-08.1 hands `tolerances.dropZero` to the elimination as an absolute drop: with the
+  default 1e-14 that is today's behaviour, a larger value drops more (not run).
+- A NaN in B: the sparse path throws `.singular`, the dense path factors and returns NaN.
+- The repair (`repairBasis`, `SimplexEngine.swift`): allow a second round (11 of 600
+  bases at a spread of ±4 decades need it, none a third); before a round take out the
+  pairs whose position already holds the logical of a reported row, and when none is
+  left stop repairing: the floor is refusing and repairs cannot help.
+- The two paths' "singular" differ both ways (6,000 healthy scaled bases: sparse only
+  181, dense only 67, both 1,538), and the dense report names more positions than the
+  rank is short on two thirds of singular bases: a test that compares the two reports
+  position for position will fail on healthy code.
+
+**The open choice, not built (told to the owner once, 2026-12-22): when is a basis
+singular.** Two parts, each measured as a mutant, each with tests both ways waiting:
+(1) the floor `singularityTolerance · min(largest of the pivot's row in B, largest of its
+position in B)` in place of `· largest entry of B` (item 72 (a): 0 of 6,000 healthy bases
+thrown where the rule as built throws 1,719 and the dense rule 1,605; 9 of 3,000 nearly
+singular ones let through where the rule as built lets 0 and HiGHS's lets 38; 16 green
+tests that state the old floor turn red, 2 findings turn green); (2) the drop relative to
+the entry before the update with all non-zero fill kept (item 71; with (1): 17 red, 4
+green). A switch can carry both. The same floor question stands for `DenseLUBasis`,
+today's default (item 73 (a)).
+
+**Red on purpose in the Numerics target after LU-06** (names in
+`handoff/review-lu-06/checkout-numerics-names.txt`): the findings of LU-01 to LU-06 and
+of their reviews; a confirmation test that turns red is a defect.
+
+## Group UNB-01: the search behind an unbounded root (UNB-01.1 to UNB-01.5, 2026-12-22) and its reviews
+
+Built unattended; nothing committed. Findings and readings: specification §13.17 item 69
+(a) to (i), told once. Papers: `handoff/redgreen-unb-01`, `handoff/review-unb-01`
+(`step1…4-report.md`, `group-report.md`).
+
+- **Four high findings, red, not repaired:** no limit of its own on the search for a
+  point; a point that exists is missed with the zero objective; a false `.unbounded` by
+  the ray check's tolerance (1e-7 of the row's terms); a false `.unbounded` by a point
+  `IncumbentRule` admits although it misses an exact row by 1 (values of 1e11 and more,
+  or near 1e15 with cuts). The last has its cause outside the group
+  (`IncumbentRule.swift`'s row allowance of 2.2e-12 × the row's terms).
+- **What HiGHS does** (the group reviewer's runs): it never searches behind an unbounded
+  root; "Primal infeasible or unbounded" at once, or presolve decides.
+- **The repair the reviewers measured, not built:** a budget of 1,000 nodes for the
+  search, then the old answer.
+- **A test to restate:** `aLimitOfTheCallerLeavesTheOldAnswer`'s 10 s bound measures the
+  test process's pool, not the search (assert status, warning and `seconds >= 0.4`).
+
+## The presolve lane, group PRE-23: rule M3, integer rows (PRE-23.1 to PRE-23.5, 2026-12-22) and its review
+
+Built unattended, applied; nothing committed but `verification/lean/IntegerRows.lean`.
+Readings and findings: specification §13.17 item 70 (a) to (e), told once. Papers:
+`handoff/redgreen-pre-23`, `handoff/review-pre-23`.
+
+- **The rule is in `PresolveRules.all`.** A test that pins a default result "as before its
+  group" must pass `.all.subtracting(.integerRows)`; a test that needs a model without an
+  integer point for the SEARCH must not use an all-integer row with a common divisor
+  (`2x − 2y = 1` is now decided in presolve): put a continuous column in the row
+  (`2x − 2y + s = 1`, s in [0, 0.5]) or use coefficients without a common divisor.
+- **The snap** is max(1e-9, feasibility tolerance / g), not the row's 1e-9; HiGHS takes its
+  tolerance on the quotient. Finding A (medium, red): no term for the size of the bound
+  (`x + y = 1e8 − 5e-7` is `.infeasible` with the rule, optimal 1e8 without).
+- **Integrality is exact:** 0.1 is not a tenth in doubles and gets no scale; the rule
+  fires on whole numbers and dyadic fractions.
+- **UNB-01's review suites moved from 15 to 29 issues** after the rule joined the default
+  (every new answer right; files not edited; item 70 (d) says what to do with them).

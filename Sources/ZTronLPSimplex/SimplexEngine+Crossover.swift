@@ -225,7 +225,6 @@ extension SimplexEngine {
             }
             placeNonbasic(k)
             iterations += 1
-            iterationsSinceResidualCheck += 1
         }
 
         // The run that follows starts from this basis with everything recomputed from it.

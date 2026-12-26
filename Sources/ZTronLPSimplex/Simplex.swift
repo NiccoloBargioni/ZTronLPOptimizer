@@ -74,6 +74,23 @@ public struct Simplex: SolverStrategy {
         case measured
     }
 
+    /// How a method concludes after it has pivoted, while the factorization it holds carries
+    /// updates (specification v0.2 §5.11; an open choice, §13.17 item 55).
+    ///
+    /// Before a method says "optimal", "infeasible" or "unbounded" on a factorization that
+    /// carries updates, it computes its iterate once more and decides on that one. Both ways
+    /// of computing it are built.
+    public enum Conclusion: Sendable, Hashable {
+        /// Through the factorization the method holds, with its updates, when the solve error
+        /// of that factorization is at or below `rebuildSolveErrorTolerance`, and after a
+        /// factorization built afresh when it is above: what HiGHS does with its option
+        /// `no_unnecessary_rebuild_refactor` at its default, true. The default.
+        case onKeptFactors
+        /// After a factorization built afresh, whatever the factorization held: no solve
+        /// error is measured.
+        case afterRefactoring
+    }
+
     public let method: Method
     public let pricing: Pricing
     public let factorization: Factorization
@@ -83,6 +100,21 @@ public struct Simplex: SolverStrategy {
     public let scaling: ScalingMode
     public let tolerances: Tolerances
     public let infeasiblePointViolation: InfeasiblePointViolation
+    public let conclusion: Conclusion
+    /// The largest solve error of the factorization a method holds with which
+    /// `Conclusion.onKeptFactors` concludes through it: the 1e-8 of HiGHS's option
+    /// `rebuild_refactor_solution_error_tolerance` by default. The error is compared with the
+    /// value as it is given, so a value below 0 keeps no factorization; HiGHS reads 0 or less
+    /// as "do not measure, keep the factorization", which this does not. Not read with
+    /// `Conclusion.afterRefactoring`.
+    public let rebuildSolveErrorTolerance: Double
+
+    /// Fault hooks set on the engine of a solve; a test sets them (rule L6).
+    package var faults = SimplexFaultInjection()
+    /// The options of the presolve of a solve (specification v0.2 §13.1, step DEF-01.5: the
+    /// fault hook of the certified postsolve travels here); the default options unless a
+    /// test changes them.
+    package var presolveOptions = Presolve.Options()
 
     public init(
         _ method: Method = .dual,
@@ -93,7 +125,9 @@ public struct Simplex: SolverStrategy {
         presolve: Bool = true,
         scaling: ScalingMode = .geometricEquilibration,
         tolerances: Tolerances = .default,
-        infeasiblePointViolation: InfeasiblePointViolation = .omitted
+        infeasiblePointViolation: InfeasiblePointViolation = .omitted,
+        conclusion: Conclusion = .onKeptFactors,
+        rebuildSolveErrorTolerance: Double = Simplex.defaultRebuildSolveErrorTolerance
     ) {
         self.method = method
         self.pricing = pricing
@@ -104,6 +138,8 @@ public struct Simplex: SolverStrategy {
         self.scaling = scaling
         self.tolerances = tolerances
         self.infeasiblePointViolation = infeasiblePointViolation
+        self.conclusion = conclusion
+        self.rebuildSolveErrorTolerance = rebuildSolveErrorTolerance
     }
 
     public var engineName: String {
@@ -112,6 +148,9 @@ public struct Simplex: SolverStrategy {
 
     /// The row count up to which `.automatic` picks the dense LU basis.
     public static let denseBasisLimit = SimplexConstants.denseBasisLimit
+
+    /// The `rebuildSolveErrorTolerance` of a configuration that names none.
+    public static let defaultRebuildSolveErrorTolerance = SimplexConstants.rebuildSolveErrorTolerance
 
     /// The factorization strategy this configuration uses for a problem with `m` rows.
     public func makeFactorization(rows m: Int) -> any BasisFactorization {
@@ -169,6 +208,7 @@ public struct Simplex: SolverStrategy {
         engine.threads = context.resolvedThreads
         engine.budget = ConcurrencyBudget(threads: context.resolvedThreads)
         engine.eventSink = sink
+        engine.faults = faults
         return engine
     }
 
@@ -176,8 +216,12 @@ public struct Simplex: SolverStrategy {
         let started = Deadline.now
         let sink = EventSink(context.progress)
         await sink.emit(.started(engine: engineName, rows: problem.m, columns: problem.n, nonzeros: problem.nnz))
+        // What an optimum beyond the check is called (`BeyondTheCheck`) is asked of this solve:
+        // everything inside it runs by the default, and the name goes to its answer at the end.
+        let (name, context) = context.takingTheName()
         do {
             let analysis = try await solve(problem, context: context, sink: sink, started: started)
+                .named(name, on: problem)
             await sink.finish(status: analysis.status, seconds: analysis.seconds)
             return analysis
         } catch {
@@ -208,6 +252,10 @@ public struct Simplex: SolverStrategy {
             // not perturb it at the start (`Perturbation.automatic`, specification v0.2 §4.6).
             warmStart = .incremental(parent: parent, changes: [])
         }
+        // A presolve that runs hands on a problem without scale factors, whatever it removes, and
+        // a run without presolve that answers in its place is in the same numbers: those of the
+        // problem that arrived.
+        if presolve { original = original.withoutScaleFactors }
 
         // A lower bound above its upper bound makes the problem infeasible whatever else it
         // holds. Decided here, on the problem as given: the presolve has no certificate for
@@ -226,7 +274,8 @@ public struct Simplex: SolverStrategy {
         let watch = WorkGate(deadline: deadline)
         guard
             let pre = Presolve.run(
-                original, tolerances: tolerances, mode: presolve ? .full : .off, stop: { watch.pendingStop != nil })
+                original, tolerances: tolerances, mode: presolve ? .full : .off,
+                options: presolveOptions.auditing(context.audit), stop: { watch.pendingStop != nil })
         else {
             return stoppedInSetUp(watch.pendingStop ?? .cancelled, original: original, started: started, warnings: warnings)
         }
@@ -277,28 +326,32 @@ public struct Simplex: SolverStrategy {
             // the slack columns that move with it (defect B). Presolve's claim is checked
             // like every other "unbounded" (specification v0.2 §4.1 as revised on 2026-12-12):
             // the ray is put to the ray check on the problem as given, at the tolerance the
-            // engine's own check uses. A record whose ray does not pass proves nothing, and
+            // engine's own check uses, and looked for in whole numbers where its fall alone is
+            // too small (`provenPresolveRay`). A record whose ray does not pass proves nothing, and
             // the problem as given is solved again without presolve: that run's answer is
             // the answer (the shape of presolve's "infeasible" above).
-            if pre.unboundedColumn != nil,
-                !Self.presolveRayHolds(pre, on: original, tolerance: tolerances.dualFeasibility) {
+            let provenRay = Self.provenPresolveRay(pre, on: original, tolerance: tolerances.dualFeasibility)
+            if pre.unboundedColumn != nil, provenRay == nil {
                 await warn(Self.refusedPresolveRay)
                 return try await solveReduced(
                     original: original, pre: .identity(original), warmStart: warmStart, context: context,
                     sink: sink, started: started, deadline: deadline, warnings: warnings)
             }
-            if let ray = pre.unboundedColumnRay() {
-                return SimplexAnalysis(
+            if let ray = provenRay {
+                let unbounded = SimplexAnalysis(
                     base: SolveRecord(
                         status: .unbounded, primal: x, seconds: secondsSince(started), warnings: warnings,
                         violation: violation),
                     method: method, basis: pre.expandBasis(Basis(status: [], basic: []), primal: []), iterations: 0,
                     phase1Iterations: 0, refactorizations: 0, degeneracy: 0, primalRay: ray, dualRay: nil)
+                // The point is presolve's, by presolve's tolerances: the checker's limit is asked of it too.
+                return try await withinTheCheck(
+                    unbounded, on: original, context: context, sink: sink, started: started, deadline: deadline)
             }
             let objective = original.objective(at: x)
             let flip: Double = original.sense == .maximize ? -1 : 1
             let d = original.reducedCosts(forDuals: y)
-            return SimplexAnalysis(
+            let solved = SimplexAnalysis(
                 base: SolveRecord(
                     status: .optimal, objectiveValue: objective, bound: objective, primal: x,
                     dual: y.map { flip * $0 }, reducedCosts: d.map { flip * $0 },
@@ -306,6 +359,23 @@ public struct Simplex: SolverStrategy {
                 method: method, basis: pre.expandBasis(Basis(status: [], basic: []), duals: [], primal: []),
                 iterations: 0,
                 phase1Iterations: 0, refactorizations: 0, degeneracy: 0, primalRay: nil, dualRay: nil)
+            // Specification v0.2 §13.1 (defense D1, steps DEF-01.3 and DEF-01.4): an answer
+            // that is the postsolve's alone is measured on the problem as given like any
+            // other, and solved again without presolve where it does not hold.
+            let certified = try await certifiedAfterPostsolve(
+                solved, reducedRun: nil, presolve: pre, on: original, context: context, sink: sink,
+                started: started, deadline: deadline, warnings: warnings)
+            // §13.17 item 101: a point that holds can still be short of the optimum by what a forcing row
+            // gave up as rounding, where another row multiplies it.
+            let whole = try await withWhatForcingRowsGaveUp(
+                certified, expanded: solved, presolve: pre, on: original, context: context, sink: sink,
+                started: started, deadline: deadline)
+            let checked = try await withinTheCheck(
+                whole, on: original, context: context, sink: sink, started: started, deadline: deadline)
+            let claimed = try await pastTheCertificate(
+                checked, on: original, context: context, sink: sink, started: started, deadline: deadline)
+            return try await unlessItFallsForEver(
+                claimed, on: original, context: context, sink: sink, started: started, deadline: deadline)
         case .reduced:
             return try await solveReduced(
                 original: original, pre: pre, warmStart: warmStart, context: context, sink: sink,
@@ -327,10 +397,12 @@ public struct Simplex: SolverStrategy {
             phase1Iterations: 0, refactorizations: 0, degeneracy: 0, primalRay: nil, dualRay: nil)
     }
 
-    /// Scales and solves the presolved problem, then maps everything back to `original`.
-    private func solveReduced(
+    /// Scales and solves the presolved problem, then maps everything back to `original`. Called too for
+    /// a solve of `original` from a basis, with the identity presolve (`withWhatForcingRowsGaveUp`).
+    func solveReduced(
         original: CompiledLP, pre: Presolve, warmStart: WarmStart, context: SolveContext,
-        sink: EventSink, started: UInt64, deadline: Deadline, warnings: [String]
+        sink: EventSink, started: UInt64, deadline: Deadline, warnings: [String],
+        defenses: DefenseLog = DefenseLog()
     ) async throws -> SimplexAnalysis {
         var warnings = warnings
         let reduced = pre.reduced
@@ -373,6 +445,8 @@ public struct Simplex: SolverStrategy {
         var gate = WorkGate(deadline: deadline)
         var outcome = try await engine.run(
             method: method, warmStart: mapped, cutoff: nil, iterationLimit: nil, gate: &gate)
+        outcome.defenses = defenses
+        outcome.defenses.merge(engine.defenseLog)
         // The engine judged optimality on the scaled problem. `.optimal` is a claim about the
         // problem as given, so the answer is measured there (B1-02). Where it does not hold,
         // the unscaled problem is solved from the basis reached: there the engine's
@@ -388,21 +462,56 @@ public struct Simplex: SolverStrategy {
                 faults: SimplexFaultInjection())
         }
         // Specification v0.2 §7.5: the reduced problem ended with a ray of the reduced space,
-        // and a rule beyond v0.1 fired, whose steps map no ray back. The problem as given is
+        // and a rule beyond v0.1 fired. The claim is mapped back and measured on the problem as
+        // given (`mappedCertificate`). Where it is proved there beyond the tolerances it is the
+        // answer, and nothing is solved again. Where it is not, the problem as given is
         // solved again without presolve, under the same deadline (what is left of it, not a
         // fresh limit) and from the caller's own start; that run's answer and certificate
         // are the answer, and its counts are that run's. One warning names the second solve;
-        // the identity presolve used no rule, so this happens at most once.
+        // the identity presolve used no rule, so this happens at most once. A second solve that
+        // ends without an answer, at the deadline as a rule, takes no claim away that passes the
+        // engine's checks: that claim is the answer then, and a warning says so.
+        var claim: (analysis: SimplexAnalysis, roundingFloorWarning: String?)? = nil
         if let text = Self.certificateSolve(after: pre, reducedStatus: outcome.publicStatus) {
-            warnings.append(text)
-            await sink.warn(text)
+            var mapped = Self.postsolvedWithRoundingFloorWarning(
+                outcome, presolve: pre, original: original, seconds: secondsSince(started), warnings: warnings,
+                infeasiblePointViolation: infeasiblePointViolation, relativeRule: tolerances,
+                rayTolerance: tolerances.dualFeasibility)
+            let certificate = mappedCertificate(of: &mapped.analysis, by: outcome, presolve: pre, on: original)
+            if certificate != .proves {
+                warnings.append(text)
+                await sink.warn(text)
+                let second = try await solveReduced(
+                    original: original, pre: .identity(original), warmStart: warmStart, context: context,
+                    sink: sink, started: started, deadline: deadline, warnings: warnings,
+                    defenses: outcome.defenses)
+                guard certificate == .passes, case .noSolution = second.status else { return second }
+                let note = Self.mappedClaimStandsWarning(secondSolveEnded: second.status)
+                await sink.warn(note)
+                mapped.analysis = Self.standing(
+                    mapped.analysis, after: second, warning: note, seconds: secondsSince(started))
+            }
+            claim = mapped
+        }
+        // "Infeasible" of the reduced problem is a claim about the problem as given, and its ray,
+        // mapped back, proves nothing there beyond the last places the rows are known to: a row
+        // that presolve took columns out of does not show what its side was known to
+        // (`reducedClaimIsWithinRounding`). The problem as given is solved again without presolve,
+        // under the same deadline, and that run's answer is the answer. The identity presolve
+        // takes nothing out, so this happens at most once.
+        if Self.reducedClaimIsWithinRounding(
+            outcome, presolve: pre, original: original, tolerance: tolerances.primalFeasibility) {
+            warnings.append(Self.reducedClaimIsWithinRoundingWarning)
+            await sink.warn(Self.reducedClaimIsWithinRoundingWarning)
             return try await solveReduced(
                 original: original, pre: .identity(original), warmStart: warmStart, context: context,
-                sink: sink, started: started, deadline: deadline, warnings: warnings)
+                sink: sink, started: started, deadline: deadline, warnings: warnings,
+                defenses: outcome.defenses)
         }
         // The answer would be "unbounded" from presolve's record of a column that improves
-        // forever, and the record's ray does not pass the ray check on the problem as given
-        // (specification v0.2 §4.1 as revised on 2026-12-12): the record proves nothing. The
+        // forever, and the record's ray does not pass the ray check on the problem as given, nor
+        // in whole numbers (specification v0.2 §4.1 as revised on 2026-12-12): the record proves
+        // nothing (`presolveRecordIsRefused`). The
         // problem as given is solved again without presolve, and that run's answer is the
         // answer. The identity presolve records no column, so this happens at most once.
         // The engine's point of the reduced problem is finite and presolve's point of the
@@ -416,7 +525,8 @@ public struct Simplex: SolverStrategy {
             await sink.warn(Self.unwrittenPresolvePoint)
             return try await solveReduced(
                 original: original, pre: .identity(original), warmStart: warmStart, context: context,
-                sink: sink, started: started, deadline: deadline, warnings: warnings)
+                sink: sink, started: started, deadline: deadline, warnings: warnings,
+                defenses: outcome.defenses)
         }
         if Self.presolveRecordIsRefused(
             for: outcome, presolve: pre, original: original, tolerance: tolerances.dualFeasibility) {
@@ -424,14 +534,53 @@ public struct Simplex: SolverStrategy {
             await sink.warn(Self.refusedPresolveRay)
             return try await solveReduced(
                 original: original, pre: .identity(original), warmStart: warmStart, context: context,
-                sink: sink, started: started, deadline: deadline, warnings: warnings)
+                sink: sink, started: started, deadline: deadline, warnings: warnings,
+                defenses: outcome.defenses)
         }
-        let (analysis, floorWarning) = Self.postsolvedWithRoundingFloorWarning(
+        // The engine called the reduced problem unbounded, no ray proved it, there or on the
+        // factors made afresh, and the claim was withdrawn (§4.1). That says nothing about the
+        // problem as given, whose scaling and vertices are others, and it is no answer: that
+        // problem is solved again without presolve, under the same deadline, and what that run
+        // says is the answer, a claim with its own proof, or the failure of its own. The identity
+        // presolve is the problem as given, so this happens at most once.
+        if !pre.isIdentityMapping, case .numericalFailure(Self.unverifiedRay) = outcome.status {
+            warnings.append(Self.unverifiedReducedRay)
+            await sink.warn(Self.unverifiedReducedRay)
+            return try await solveReduced(
+                original: original, pre: .identity(original), warmStart: warmStart, context: context,
+                sink: sink, started: started, deadline: deadline, warnings: warnings,
+                defenses: outcome.defenses)
+        }
+        let (analysis, floorWarning) = claim ?? Self.postsolvedWithRoundingFloorWarning(
             outcome, presolve: pre, original: original, seconds: secondsSince(started), warnings: warnings,
             infeasiblePointViolation: infeasiblePointViolation, relativeRule: tolerances,
             rayTolerance: tolerances.dualFeasibility)
         if let floorWarning { await sink.warn(floorWarning) }
-        return analysis
+        // Specification v0.2 §13.1 (defense D1, steps DEF-01.3 and DEF-01.4): measured on the
+        // problem as given, and solved again without presolve where the postsolve broke it.
+        let certified = try await certifiedAfterPostsolve(
+            analysis, reducedRun: outcome, presolve: pre, on: original, context: context, sink: sink,
+            started: started, deadline: deadline, warnings: warnings)
+        // Measured for what no feasibility shows (§13.17 item 101): the slack that forcing rows gave up as
+        // rounding, where the duals value it at more than that. Solved again from the basis of the answer then.
+        let whole = try await withWhatForcingRowsGaveUp(
+            certified, expanded: analysis, presolve: pre, on: original, context: context, sink: sink,
+            started: started, deadline: deadline)
+        // An optimal answer holds by the engine's tolerances, which grow with the terms of a row, and
+        // so does the point of an "unbounded". Where the checker of §13.4, whose limit does not,
+        // refuses the point, a nearer one is looked for.
+        let checked = try await withinTheCheck(
+            whole, on: original, context: context, sink: sink, started: started, deadline: deadline)
+        // An "infeasible" whose certificate leaves a column out proves how far out a point has to be,
+        // and not that there is none, and one that has no certificate proves nothing and ended the solve
+        // in a failure: the solve goes on from there.
+        let claimed = try await pastTheCertificate(
+            checked, on: original, context: context, sink: sink, started: started, deadline: deadline)
+        // An optimum holds by a tolerance that grows with the terms of the costs, and a problem whose objective
+        // falls for ever by less than that has none: where the reduced costs leave room for such a fall, a ray is
+        // looked for.
+        return try await unlessItFallsForEver(
+            claimed, on: original, context: context, sink: sink, started: started, deadline: deadline)
     }
 
     /// The second run of a solve, the one without scaling (specification v0.2 §4.2). `first` is
@@ -445,8 +594,9 @@ public struct Simplex: SolverStrategy {
     /// what the table of §4.2 chooses between the two (`resolved(first:second:on:tolerances:)`,
     /// which measures both answers and checks a claim's certificate on `reduced`): the second
     /// run's answer where it is an optimum that holds or a claim that its certificate proves;
-    /// otherwise `first`, where it is near, or else what the second run ended as, or a
-    /// numerical failure. Whichever it is carries the iteration and refactorization counts of
+    /// otherwise `first`, where it is near and does not leave an unproved "unbounded" open, or
+    /// else what the second run ended as, or a numerical failure. Whichever it is carries the
+    /// iteration and refactorization counts of
     /// both runs and the warnings of both engines, the first run's first. Where the table has a
     /// warning of its own, which says what was chosen and why, it comes after them and is sent
     /// to `sink`.
@@ -476,6 +626,8 @@ public struct Simplex: SolverStrategy {
         let second = try await engine.run(
             method: method, warmStart: start, cutoff: nil, iterationLimit: nil, gate: &gate)
         var (outcome, warning) = Self.resolved(first: first, second: second, on: reduced, tolerances: tolerances)
+        outcome.defenses = first.defenses
+        outcome.defenses.merge(engine.defenseLog)
         if let warning {
             outcome.warnings.append(warning)
             await sink?.warn(warning)
@@ -494,8 +646,12 @@ public struct Simplex: SolverStrategy {
     ///   proves it; a run that gave no ray answered a crossed bound, which no combination of
     ///   rows proves, and is certified by the bound that is crossed there
     ///   (`CompiledLP.firstCrossedBound`). "Unbounded" is certified by the primal ray
-    ///   (`CompiledLP.rayCheck`, at the dual feasibility tolerance). As at the engine, the
-    ///   ray is what is checked: the point the run ended on is not measured.
+    ///   (`CompiledLP.provingRay`: `rayCheck` at the dual feasibility tolerance, or the whole
+    ///   numbers beside the ray, which then come back in its place). As at the engine, the
+    ///   ray is what is checked: the point the run ended on is not measured;
+    /// - for a `second` that claimed "unbounded" and proves nothing, by its status or by a claim
+    ///   the engine withdrew: whether a `first` that violates something leaves that claim open
+    ///   (`CompiledLP.leavesUnboundedOpen`). One that does is not near, whatever it misses by.
     ///
     /// In exact arithmetic each certificate proves what it is taken for, and the table fed
     /// with measured flags returns a claim with its certificate and never without, and an
@@ -555,15 +711,22 @@ public struct Simplex: SolverStrategy {
                 certified = reduced.firstCrossedBound(tolerance: tolerances.primalFeasibility) != nil
             }
         case .unbounded:
-            if let ray = second.primalRay {
-                certified = reduced.rayCheck(ray, tolerance: tolerances.dualFeasibility) == nil
+            if let ray = second.primalRay,
+                let proof = reduced.provingRay(from: ray, tolerance: tolerances.dualFeasibility) {
+                second.primalRay = proof
+                certified = true
             }
         case .cutoff, .iterationLimit, .stopped, .numericalFailure:
             break
         }
-        return resolved(
-            first: first, firstViolation: measured ?? UnscaledViolation(primal: 0, dual: 0), firstIsNear: firstIsNear,
-            second: second, secondViolation: secondViolation, secondIsNear: secondIsNear, certified: certified)
+        let open = firstIsNear && !certified && claimsUnbounded(second.publicStatus) && measured != nil
+            && reduced.leavesUnboundedOpen(x: first.x, y: first.y, d: first.d, tolerances: tolerances)
+        let result = resolved(
+            first: first, firstViolation: measured ?? UnscaledViolation(primal: 0, dual: 0),
+            firstIsNear: firstIsNear && !open, second: second, secondViolation: secondViolation,
+            secondIsNear: secondIsNear, certified: certified)
+        guard open, let measured else { return result }
+        return (result.outcome, unboundedLeftOpenWarning(named(measured)))
     }
 
     /// What a solve returns after its second run, the one without scaling: the table of
@@ -752,19 +915,30 @@ public struct Simplex: SolverStrategy {
     }
 
     /// The status reason, and the warning, of a run that concluded "infeasible" without a dual
-    /// ray that proves it (`CompiledLP.farkasCheck`).
+    /// ray that proves it (`CompiledLP.farkasCheck`). `Simplex.solve` goes on from such a run once
+    /// more with smaller pivots, and ends so only where that run shows neither a point nor a proof
+    /// (`pastTheCertificate`).
     package static let uncertifiedInfeasibility =
         "infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is "
         + "ill-conditioned or badly scaled, and its status is not established"
 
     /// The status reason of a run that concluded "unbounded" twice with a primal ray that does
     /// not pass the check on the problem as given (`CompiledLP.rayCheck`, specification v0.2
-    /// §4.1): the claim is withdrawn, and the outcome carries no ray.
+    /// §4.1) and that no whole numbers beside it replace (`CompiledLP.wholeRay(near:)`): the
+    /// claim is withdrawn, and the outcome carries no ray.
     package static let unverifiedRay = "an unbounded ray could not be verified"
+
+    /// The warning of a solve whose reduced problem ended in that failure: the claim was about the
+    /// presolved problem, the problem as given was solved again without presolve, and the answer
+    /// is that run's.
+    package static let unverifiedReducedRay =
+        "the run on the presolved problem called it unbounded with a ray that proves nothing; the model was solved "
+        + "again without presolve, and the answer is that run's"
 
     /// The warning of a solve whose presolve recorded a column that improves forever
     /// (`Presolve.unboundedColumn`) with a ray that does not pass the check on the problem as
-    /// given (`CompiledLP.rayCheck`, specification v0.2 §4.1 as revised on 2026-12-12): the
+    /// given (`CompiledLP.rayCheck`, specification v0.2 §4.1 as revised on 2026-12-12), nor in
+    /// whole numbers (`provenPresolveRay`): the
     /// record proves nothing, the problem as given was solved again without presolve, and
     /// the answer is that run's. Both engines say it in these words.
     package static let refusedPresolveRay =
@@ -773,8 +947,8 @@ public struct Simplex: SolverStrategy {
         + "presolve, and the answer is that run's"
 
     /// The status reason `postsolved` gives an answer that would have been "unbounded" from
-    /// presolve's record where the record's ray does not pass the check on the problem as
-    /// given. `Simplex.solve` and `InteriorPoint.solve` never return it: they ask first and
+    /// presolve's record where that record proves nothing on the problem as given
+    /// (`provenPresolveRay`). `Simplex.solve` and `InteriorPoint.solve` never return it: they ask first and
     /// solve again without presolve. It is what a caller of `postsolved` that did not ask
     /// gets in place of an unchecked "unbounded".
     package static let unverifiedPresolveRay =
@@ -783,27 +957,39 @@ public struct Simplex: SolverStrategy {
 
     /// The warning of a solve whose reduced problem ended `ending` ("infeasible", "unbounded",
     /// "infeasible or unbounded") after presolve used a rule beyond v0.1 (specification v0.2
-    /// §7.5): the rays of such a reduced problem are not mapped back, the problem as given
+    /// §7.5): the ray of such a reduced problem, mapped back, did not prove the claim on the
+    /// problem as given beyond the tolerances (`mappedCertificate`), or there was none; that problem
     /// was solved again without presolve, and the answer and its certificate are that run's.
     /// Both engines say it in these words.
     package static func certificateSolveWarning(reducedEnded ending: String) -> String {
-        "the presolved problem ended \(ending), and presolve used rules whose rays are not mapped back to the "
-            + "problem as given (specification v0.2 §7.5): the model was solved again without presolve, and the "
-            + "answer and its certificate are that run's"
+        "the presolved problem ended \(ending), and presolve used rules whose rays are not mapped back to a proof "
+            + "on the problem as given (specification v0.2 §7.5): the model was solved again without presolve, and "
+            + "the answer and its certificate are that run's"
     }
 
-    /// The decision of specification v0.2 §7.5, in one place: whether the problem as given is
-    /// solved again without presolve for its answer and certificate, and with which warning.
+    /// The warning of a solve whose second solve for a certificate (`certificateSolveWarning`) ended
+    /// `ending`, without an answer, where the claim of the presolved problem passes the engine's checks on
+    /// the problem as given (`MappedCertificate.passes`): that claim is the answer. Both engines say it in
+    /// these words.
+    package static func mappedClaimStandsWarning(secondSolveEnded ending: SolveStatus) -> String {
+        "the solve without presolve ended \(ending), without an answer: the answer is the one of the presolved "
+            + "problem after all, whose certificate, mapped back, passes its check on the problem as given, and is not "
+            + "shown to hold beyond the tolerances"
+    }
+
+    /// The decision of specification v0.2 §7.5, in one place: whether an answer of the reduced problem is a
+    /// claim that needs its proof on the problem as given, and with which warning that problem is
+    /// solved again without presolve where the claim has none (`mappedCertificate`).
     /// Reads two things only: `pre`, the presolve the reduced problem came from, and `status`,
     /// what the engine's run on `pre.reduced` ended as. `nil` means no second solve.
     ///
-    /// The second solve is due when a rule outside `Presolve.Options.Rules.v01` fired
+    /// The proof is due when a rule outside `Presolve.Options.Rules.v01` fired
     /// (`Presolve.usedRulesBeyondV01`) and the reduced run ended infeasible, unbounded, or
     /// where neither can be told: the status `SolveStatus.infeasibleOrUnbounded`, which the
     /// interior point answers and the simplex engine never does. A numerical failure is
     /// none of the three, also the one of an "unbounded" the engine withdrew
     /// (`unverifiedRay`): it claims nothing about the reduced problem. Where only v0.1
-    /// rules fired the rays of the reduced problem are mapped back as before (`postsolved`),
+    /// rules fired the mapped ray is the answer's as before (`postsolved`),
     /// and the identity presolve used no rule at all, so the second solve, which runs on the
     /// identity, never asks for a third.
     package static func certificateSolve(after pre: Presolve, reducedStatus status: SolveStatus) -> String? {
@@ -814,6 +1000,144 @@ public struct Simplex: SolverStrategy {
         case .infeasibleOrUnbounded: return certificateSolveWarning(reducedEnded: "infeasible or unbounded")
         default: return nil
         }
+    }
+
+    /// What a claim of the reduced problem, "infeasible" or "unbounded", is worth on the problem as given
+    /// (`mappedCertificate(of:by:presolve:on:)`).
+    package enum MappedCertificate: Sendable {
+        /// It holds beyond the tolerances: a solve without presolve has nothing to add.
+        case proves
+        /// It passes the checks that the engine makes of a claim of its own, and may hold within a tolerance
+        /// only: a solve without presolve is asked, and its answer is the answer where it has one.
+        case passes
+        /// It does not pass them, or it has no ray.
+        case fails
+    }
+
+    /// What `claim` is worth on `original`, the problem as given: the record that `postsolved` makes of `run`,
+    /// the engine's run on the reduced problem of `pre`, with the ray mapped back. Where presolve recorded a
+    /// column that improves forever, an "unbounded" comes with that column's ray; where the ray of the run is the
+    /// one that proves it, `claim` has that one afterwards.
+    ///
+    /// It `passes` by the checks of the engine's own claims, with their tolerances. An "infeasible": its ray is
+    /// a certificate there (`CompiledLP.farkasCheck(_:)`, the check of `postsolved`), and still is with the sides
+    /// of the rows moved out by their rounding (`reducedClaimIsWithinRounding`). An "unbounded": its ray passes
+    /// `CompiledLP.rayCheck` at the dual feasibility tolerance, from a point that holds by the engine's
+    /// feasibility rule and that the checker of §13.4 accepts.
+    ///
+    /// That is not enough to skip the second solve. A certificate can hold on the numbers as stored by less than
+    /// an optimal answer may miss them by, and a ray within a tolerance can stand beside an optimum. Measured on
+    /// 2026-12-26: with every claim that `passes` for an answer, 9 optima of the dual method and 14 of the primal
+    /// one became "infeasible" on 6,000 models with nearly parallel rows, and so did both models of
+    /// `ReviewPRE14GroupMergedScaleFindingTests`. So a claim `proves` only what the tolerances cannot undo:
+    /// - "infeasible" where the certificate holds with every side and every bound moved out by as much as an
+    ///   optimal answer may miss them (`withBoundsMovedOut(_:beside:)`): no point within those is one
+    ///   (`moved_certificate_proves` in `verification/lean/SideRounding.lean`). What it leaves out is no more
+    ///   than rounding (`leavesOutAColumn(_:of:)`), or nothing at all (`proofThatNonePasses`);
+    /// - "unbounded" where a ray holds with no tolerance (`CompiledLP.wholeRay(near:)`,
+    ///   `hasRayWithNoTolerance(beside:from:on:)`), which `withinTheCheck` asks of every "unbounded", and the
+    ///   objective falls along it by more than an optimal answer can overlook
+    ///   (`fallsBeyondTheTolerances(along:on:)`).
+    ///
+    /// On 100,000 answers called optimal, of 237,000 solves of seeded models with the dual, the primal and the
+    /// interior-point method, none changed (measured on 2026-12-26). A problem that arrived with scale factors is
+    /// not measured, nor one whose caller set a tolerance as wide as the checker's, as in `withinTheCheck`: no
+    /// claim `proves` anything there.
+    /// O(the stored entries), and for an "unbounded" that is in no whole numbers one factorization.
+    package func mappedCertificate(
+        of claim: inout SimplexAnalysis, by run: SimplexOutcome, presolve pre: Presolve, on original: CompiledLP
+    ) -> MappedCertificate {
+        let isMeasured = original.scaling == nil && tolerances.primalFeasibility < SimplexConstants.checkTolerance
+        switch claim.status {
+        case .infeasible:
+            guard let ray = claim.dualRay, original.farkasCheck(ray).certifies,
+                !Self.reducedClaimIsWithinRounding(
+                    run, presolve: pre, original: original, tolerance: tolerances.primalFeasibility)
+            else { return .fails }
+            guard isMeasured, let x = claim.primal else { return .passes }
+            let widened = withBoundsMovedOut(original, beside: x)
+            let holds = widened.farkasCheck(ray).certifies && !Self.leavesOutAColumn(ray, of: original)
+            return holds || Self.proofThatNonePasses(ray, on: widened, exactZeros: true) != nil ? .proves : .passes
+        case .unbounded:
+            guard let ray = claim.primalRay, let x = claim.primal,
+                original.rayCheck(ray, tolerance: tolerances.dualFeasibility) == nil,
+                Self.missByTheCheck(x, on: original) <= 1,
+                original.optimalityViolation(
+                    x: x, y: [Double](repeating: 0, count: original.m),
+                    d: [Double](repeating: 0, count: original.n + original.m), status: claim.basis.status,
+                    tolerances: tolerances)?.primal ?? 0 == 0
+            else { return .fails }
+            guard isMeasured else { return .passes }
+            func proves(_ ray: [Double]) -> Bool {
+                fallsBeyondTheTolerances(along: ray, on: original)
+                    && (original.wholeRay(near: ray) != nil
+                        || hasRayWithNoTolerance(beside: ray, from: claim.basis, on: original))
+            }
+            if proves(ray) { return .proves }
+            guard pre.unboundedColumn != nil, let own = run.primalRay.map({ pre.expandPrimalRay($0) }),
+                original.rayCheck(own, tolerance: tolerances.dualFeasibility) == nil, proves(own)
+            else { return .passes }
+            claim = SimplexAnalysis(
+                base: claim.base, method: claim.method, basis: claim.basis, iterations: claim.iterations,
+                phase1Iterations: claim.phase1Iterations, refactorizations: claim.refactorizations,
+                degeneracy: claim.degeneracy, primalRay: own, dualRay: nil)
+            return .proves
+        default:
+            return .fails
+        }
+    }
+
+    /// `lp` with the sides of every row and the bounds of every column moved out by as much as an optimal answer
+    /// may miss them at a point as large as `x`. The engine's rule grows with the terms of a row, and an answer
+    /// is returned as optimal up to `nearMissFactor` times its tolerance: that share, or the checker's where it is
+    /// more, of the largest of 1, the bound, and the row's terms or the column's value at `x`. With the bound
+    /// alone, as the checker has it, 10 of 6,000 models with terms of 200 to 1e8 beside sides of about 1 would be
+    /// "infeasible" where the second solve ends optimal at a point that the checker refuses, with the warning that
+    /// says so (measured on 2026-12-26).
+    private func withBoundsMovedOut(_ lp: CompiledLP, beside x: [Double]) -> CompiledLP {
+        let share = Swift.max(SimplexConstants.checkTolerance, Self.nearMissFactor * tolerances.primalFeasibility)
+        func moved(_ bounds: [Double], by direction: Double, beside sizes: [Double]) -> [Double] {
+            zip(bounds, sizes).map { $0 + direction * share * Swift.max(1, Swift.abs($0), $1) }
+        }
+        let (values, terms) = (x.map { Swift.abs($0) }, lp.rowTermMagnitudes(at: x))
+        return lp.withColumnBounds(xl: moved(lp.xl, by: -1, beside: values), xu: moved(lp.xu, by: 1, beside: values))
+            .withRowBounds(rl: moved(lp.rl, by: -1, beside: terms), ru: moved(lp.ru, by: 1, beside: terms))
+    }
+
+    /// Whether the objective of `lp` falls along `ray` by more than an optimal answer can overlook.
+    ///
+    /// With any row duals y and their reduced costs d the cost along a ray r is the sum of the d_j·r_j and the
+    /// y_i·(A·r)_i. Where nothing stops r, a term of the right sign takes nothing off it. Signs that are wrong by
+    /// at most τ, for a reduced cost by τ times the size of its cost, take off at most
+    /// τ·Σ_j (max(1, |c_j|) + Σ_i |a_ij|)·|r_j| (`the_fall_is_at_most` in `verification/lean/FallBound.lean`). τ is
+    /// the checker's tolerance, or the dual feasibility tolerance where that is more.
+    private func fallsBeyondTheTolerances(along ray: [Double], on lp: CompiledLP) -> Bool {
+        var fall = CompensatedSum()
+        var sizes = 0.0
+        for j in 0..<lp.n where ray[j] != 0 {
+            fall.addProduct(-lp.c[j], ray[j])
+            var terms = Swift.max(1, Swift.abs(lp.c[j]))
+            for p in lp.a.colStart[j]..<lp.a.colStart[j + 1] { terms += Swift.abs(lp.a.values[p]) }
+            sizes += terms * Swift.abs(ray[j])
+        }
+        return fall.value > Swift.max(SimplexConstants.checkTolerance, tolerances.dualFeasibility) * sizes
+    }
+
+    /// `claim`, the answer of the presolved problem, as the answer of a solve whose second solve, `second`, ended
+    /// without one: with the warnings of both and `warning` between them, and the work of both.
+    private static func standing(
+        _ claim: SimplexAnalysis, after second: SimplexAnalysis, warning: String, seconds: Double
+    ) -> SimplexAnalysis {
+        var base = claim.base
+        base.warnings = second.warnings + [warning] + claim.warnings.filter { !second.warnings.contains($0) }
+        // The second solve starts with the events of the first; one that was stopped before its run has none.
+        if !second.defenses.isEmpty { base.defenses = second.defenses }
+        base.seconds = seconds
+        return SimplexAnalysis(
+            base: base, method: claim.method, basis: claim.basis, iterations: claim.iterations + second.iterations,
+            phase1Iterations: claim.phase1Iterations + second.phase1Iterations,
+            refactorizations: claim.refactorizations + second.refactorizations, degeneracy: claim.degeneracy,
+            primalRay: claim.primalRay, dualRay: claim.dualRay)
     }
 
     /// The warning of a solve whose presolve gives back a point with a coordinate that is
@@ -856,7 +1180,8 @@ public struct Simplex: SolverStrategy {
     ///
     /// What the check refuses besides a wrong record: a true ray whose fall is below the
     /// tolerance for each unit of its largest entry (finding F1 of STB-01, open; §13.17
-    /// item 28, (a)).
+    /// item 28, (a)), or times the size of its objective's terms. The second kind the two linear
+    /// engines take where it holds in whole numbers (`provenPresolveRay`); the search asks this.
     package static func presolveRayHolds(_ pre: Presolve, on original: CompiledLP, tolerance: Double) -> Bool {
         guard let ray = pre.unboundedColumnRay() else { return false }
         return original.rayCheck(ray, tolerance: tolerance) == nil
@@ -864,7 +1189,7 @@ public struct Simplex: SolverStrategy {
 
     /// Whether `outcome`, the engine's outcome on `pre.reduced`, would be answered
     /// "unbounded" from presolve's record of a column that improves forever, and that
-    /// record's ray does not pass the check (`presolveRayHolds`). The record is read for an
+    /// record proves nothing (`provenPresolveRay`). The record is read for an
     /// outcome that shows a feasible point of the rest of the model: a primal feasible one,
     /// an unbounded one, and one that withdrew its own "unbounded". Where this is `true` the
     /// record proves nothing and the caller solves the problem as given again without
@@ -875,7 +1200,7 @@ public struct Simplex: SolverStrategy {
         guard pre.unboundedColumn != nil else { return false }
         let withdrawn = outcome.status == .numericalFailure(Self.unverifiedRay)
         guard outcome.primalFeasible || outcome.isUnbounded || withdrawn else { return false }
-        return !presolveRayHolds(pre, on: original, tolerance: tolerance)
+        return provenPresolveRay(pre, on: original, tolerance: tolerance) == nil
     }
 
     /// The absolute violation of `x` on `original`, as the record of a solve carries it beside
@@ -970,8 +1295,9 @@ public struct Simplex: SolverStrategy {
     ///
     /// An answer of "unbounded" from presolve's record of a column that improves forever is
     /// made only where the record's ray passes `CompiledLP.rayCheck` on `original` at
-    /// `rayTolerance` (specification v0.2 §4.1 as revised on 2026-12-12); the answer carries
-    /// that ray. Where the ray does not pass, the status is a numerical failure with the
+    /// `rayTolerance` (specification v0.2 §4.1 as revised on 2026-12-12), or holds there in whole
+    /// numbers (`provenPresolveRay`); the answer carries the ray that does. Where none does, the
+    /// status is a numerical failure with the
     /// reason `unverifiedPresolveRay`: a caller asks `presolveRecordIsRefused` first and
     /// solves again without presolve, as `Simplex.solve` does.
     ///
@@ -1077,14 +1403,16 @@ public struct Simplex: SolverStrategy {
         //
         // Presolve's claim is checked like every other "unbounded" (§4.1 as revised on
         // 2026-12-12): its ray must pass the ray check on the problem as given, at
-        // `rayTolerance`. Where it does not, the record proves nothing and no answer is made
+        // `rayTolerance`, or hold there in whole numbers (`provenPresolveRay`). Where it does
+        // neither, the record proves nothing and no answer is made
         // from it. `Simplex.solve` and `InteriorPoint.solve` ask before they come here
         // (`presolveRecordIsRefused`) and solve again without presolve. A caller that did not
         // ask gets a failure that says so: neither an unchecked "unbounded" nor the status of
         // the reduced problem, which lacks the column where rule 4 removed it.
         let withdrawn = outcome.status == .numericalFailure(Self.unverifiedRay)
         let recordRead = pre.unboundedColumn != nil && (outcome.primalFeasible || outcome.isUnbounded || withdrawn)
-        if recordRead, !Self.presolveRayHolds(pre, on: original, tolerance: rayTolerance) {
+        let provenRay = recordRead ? Self.provenPresolveRay(pre, on: original, tolerance: rayTolerance) : nil
+        if recordRead, provenRay == nil {
             status = .numericalFailure(Self.unverifiedPresolveRay)
             if !warnings.contains(Self.unverifiedPresolveRay) { warnings.append(Self.unverifiedPresolveRay) }
             primalRay = nil
@@ -1092,7 +1420,7 @@ public struct Simplex: SolverStrategy {
             bound = nil
             dual = nil
             reducedCosts = nil
-        } else if recordRead, let ray = pre.unboundedColumnRay() {
+        } else if let ray = provenRay {
             primalRay = ray
             if withdrawn {
                 primal = pre.expandPrimal(outcome.x)
@@ -1142,7 +1470,8 @@ public struct Simplex: SolverStrategy {
         let analysis = SimplexAnalysis(
             base: SolveRecord(
                 status: status, objectiveValue: objective, bound: bound, primal: primal, dual: dual,
-                reducedCosts: reducedCosts, seconds: seconds, warnings: warnings, violation: violation),
+                reducedCosts: reducedCosts, seconds: seconds, warnings: warnings + outcome.defenses.warnings,
+                violation: violation, defenses: outcome.defenses.events),
             method: outcome.finalMethod, basis: basis, iterations: outcome.iterations,
             phase1Iterations: outcome.phase1Iterations, refactorizations: outcome.refactorizations,
             degeneracy: outcome.degeneracy, primalRay: primalRay, dualRay: dualRay)
@@ -1184,7 +1513,7 @@ extension Tolerances {
 /// the final basis, iteration counts by phase, refactorizations, the degeneracy fraction, and
 /// the primal or dual ray when the problem is unbounded or infeasible (§7.6).
 public struct SimplexAnalysis: AnalysisDecorator, BasisProviding {
-    public let base: SolveRecord
+    public internal(set) var base: SolveRecord
     public let method: Simplex.Method
     /// Reusable as `WarmStart.basis`.
     public let basis: Basis
@@ -1193,7 +1522,9 @@ public struct SimplexAnalysis: AnalysisDecorator, BasisProviding {
     public let refactorizations: Int
     /// Fraction of basic variables at a bound.
     public let degeneracy: Double
-    /// When unbounded: a direction that stays feasible and improves the objective forever.
+    /// When unbounded: a direction that stays feasible and improves the objective forever. It
+    /// passes `CompiledLP.rayCheck` at the dual feasibility tolerance, or its objective improves
+    /// by too little for that check and it holds with no tolerance: it is then in whole numbers.
     public let primalRay: [Double]?
     /// When infeasible: a Farkas certificate over the rows. `nil` when the infeasibility is a
     /// lower bound above its upper bound (`CompiledLP.firstCrossedBound`): no combination of
@@ -1201,6 +1532,22 @@ public struct SimplexAnalysis: AnalysisDecorator, BasisProviding {
     /// `CompiledLP.farkasCheck(_:)` certifies it on the problem as given: a positive entry
     /// leans on the row's lower bound, a negative one on its upper bound.
     public let dualRay: [Double]?
+    /// How often the answer was measured on the problem as given after the presolve's
+    /// postsolve (specification v0.2 §13.1, step DEF-01.3): 1 for an optimal answer that came
+    /// through the postsolve of a presolve that recorded a step, 0 otherwise. So 0 too where
+    /// presolve recorded steps and the answer is that of a solve made again without it.
+    package var postsolveChecks = 0
+    /// What that measure found, as the postsolve returned the answer; `nil` when it holds
+    /// and when nothing was measured.
+    package var postsolveViolation: OptimalityViolation? = nil
+    /// How many second solves the measure started (step DEF-01.4): 1 where the postsolved
+    /// answer did not hold and the problem as given was solved again without presolve,
+    /// whichever of the two answers came back; 0 otherwise.
+    package var postsolveRepairs = 0
+    /// 1 where the problem as given was solved again because the slack that forcing rows gave up is worth
+    /// more to the postsolved answer than `Presolve.allowedForcedLoss(objective:)` (§13.17 item 101),
+    /// whichever of the two answers came back; 0 otherwise.
+    package var forcedRowRepairs = 0
 
     public init(
         base: SolveRecord, method: Simplex.Method, basis: Basis, iterations: Int, phase1Iterations: Int,

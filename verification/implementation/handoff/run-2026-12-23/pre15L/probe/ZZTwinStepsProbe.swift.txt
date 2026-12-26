@@ -1,0 +1,40 @@
+// Diagnostic of the session (2026-12-25), not part of the package: what the default presolve does on the review's
+// model of three near multiples, rule set by rule set.
+import Testing
+import ZTronLPNumerics
+import ZTronLPTestSupport
+@testable import ZTronLPCore
+
+@Suite struct ZZTwinStepsProbe {
+    @Test func stepsOnTheThreeNearMultiples() {
+        let delta = 9e-11
+        let range = 1100.0
+        let lp = denseLP(
+            rows: [[1, 1, 1, 1, -1], [1, 1 + delta, 1 + delta, 1 + delta, -1], [0, 0, 0, 0, 1]],
+            rl: [0, 3 * range * delta, 3 * range], ru: [0, 3 * range * delta, 3 * range],
+            c: [0, 1, 1, 1, 0], xl: [0, 0, 0, 0, -inf], xu: [inf, range, range, range, inf])
+        let v01: Presolve.Options.Rules = Presolve.Options.Rules.v01.union([.duplicateColumns])
+        for (name, rules) in [("P8", Presolve.Options.Rules([.duplicateColumns])), ("v01+P8", v01), ("all", .all)] {
+            for reading in Presolve.Options.NearDuplicateColumns.allCases {
+                let pre = Presolve.run(lp, options: Presolve.Options(rules: rules, nearDuplicateColumns: reading))
+                print("TWINSTEPS \(name) \(reading): outcome \(pre.outcome), fired \(pre.statistics.fired(.duplicateColumns)), columns \(pre.columnOrigin), rows \(pre.rowOrigin), reduced c \(pre.reduced.c) xl \(pre.reduced.xl) xu \(pre.reduced.xu) rl \(pre.reduced.rl) ru \(pre.reduced.ru)")
+                for step in pre.steps { print("TWINSTEPS    \(name) \(reading): \(step)") }
+            }
+        }
+        for (kind, costOfK) in [("fixed", 1 + 1e-9), ("merged", 1.0)] {
+            for costOfM in [-1e4, -1e8] {
+                let other = denseLP(
+                    rows: [[1, 1, 1], [1, 1 + delta, 0]], rl: [2, 1], ru: [2, 1],
+                    c: [1, costOfK, costOfM], xl: [0, 0, 0], xu: [inf, 10, inf])
+                for (name, rules) in [("P8", Presolve.Options.Rules([.duplicateColumns])), ("v01+P8", v01), ("all", .all)] {
+                    for reading in [Presolve.Options.NearDuplicateColumns.acceptedInsideRange, .left] {
+                        let pre = Presolve.run(other, options: Presolve.Options(rules: rules, nearDuplicateColumns: reading))
+                        print("TWINSTEPS \(kind) \(costOfM) \(name) \(reading): outcome \(pre.outcome), fired \(pre.statistics.fired(.duplicateColumns)), columns \(pre.columnOrigin), rows \(pre.rowOrigin), steps \(pre.steps)")
+                    }
+                }
+            }
+        }
+        let fresh = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: Presolve.Options(rules: [.duplicateColumns]))
+        print("TWINSTEPS pairs of the detection on the model as written: \(fresh.duplicateColumnPairs())")
+    }
+}

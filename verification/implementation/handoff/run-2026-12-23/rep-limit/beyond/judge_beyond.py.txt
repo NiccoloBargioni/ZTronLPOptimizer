@@ -1,0 +1,58 @@
+"""judge_beyond.py <models.log> <fam2-new.log> <out>: for every model of models.log, the answers of the searches (status,
+objective, miss by the checker's rule with compensated sums) beside HiGHS 1.16.1 with and without its presolve, its
+point judged by the checker's rule in fractions."""
+import sys, os, math
+S='/private/tmp/claude-501/s/149215044765/scratchpad/rep-mpr03g/authors/scratch'
+sys.path.insert(0,S)
+import judge
+judge.WORK=os.path.join(os.path.dirname(os.path.abspath(__file__)),'highs-work'); os.makedirs(judge.WORK,exist_ok=True)
+ours={}
+for l in open(sys.argv[2],errors='replace'):
+    if not l.startswith('ZZF '): continue
+    f=l.split(); seed=int(f[1].split('=')[1]); r={}
+    for cell in f[3:]:
+        k,v=cell.split('=',1); s,o,m=v.split(','); r[k]=(s,float(o),float(m))
+    ours[seed]=r
+out=open(sys.argv[3],'w')
+n=0; hw=0; hb=0; hother=0; nearer=0; rows=[]
+for l in open(sys.argv[1],errors='replace'):
+    if not l.startswith('@@M '): continue
+    m=judge.parse_model(l); seed=m['seed']; n+=1
+    res=[]
+    for presolve in (True,False):
+        try:
+            st,obj,pt=judge.highs(m,relaxed=False,presolve=presolve)
+        except Exception as e:
+            st,obj,pt='error:%s'%type(e).__name__,float('nan'),None
+        miss=float('nan')
+        if pt is not None:
+            x=[pt.get(j,0.0) for j in range(m['n'])]
+            miss=judge.exact_miss(m,x)
+        res.append((st,obj,miss))
+    o=ours.get(seed,{})
+    line='seed %d | ours %s | HiGHS presolve on: %s %r miss %.4g | off: %s %r miss %.4g' % (seed, ' '.join('%s=%s,%r,%.4g'%(k,v[0],v[1],v[2]) for k,v in sorted(o.items())), res[0][0],res[0][1],res[0][2],res[1][0],res[1][1],res[1][2])
+    out.write(line+'\n'); rows.append((seed,o,res))
+    best=min([r[2] for r in res if not math.isnan(r[2])] or [float('nan')])
+    if not math.isnan(best):
+        if best<=1: hw+=1
+        else: hb+=1
+    else: hother+=1
+out.close()
+print('models %d: HiGHS has a point within the limit (with or without presolve) on %d, only points beyond it on %d, no point on %d'%(n,hw,hb,hother))
+import collections
+c=collections.Counter()
+for seed,o,res in rows:
+    c[(res[0][0],res[1][0])]+=1
+print('HiGHS statuses (presolve on, off):',dict(c))
+# ours soff against HiGHS: objective
+agree=0; differ=[]
+for seed,o,res in rows:
+    if 'soff' not in o: continue
+    s=o['soff']
+    ok=any(judge.same((s[0],s[1]),r[0],r[1]) for r in res)
+    if ok: agree+=1
+    else: differ.append((seed,s[0],s[1],res[0][0],res[0][1],res[1][0],res[1][1]))
+print('default search against HiGHS (status, and value within 1e-6): agrees with one of the two on %d of %d'%(agree,len(rows)))
+for d in differ[:25]: print('   differs:',d)
+ms=sorted(((res[0][2],res[1][2],seed,o.get('soff',('-',0,float('nan')))[2]) for seed,o,res in rows), key=lambda t:-(t[3] if not math.isnan(t[3]) else 0))
+for a,b,seed,mine in ms[:14]: print('   seed %d: our default search misses by %.4g; HiGHS point misses by %.4g (presolve) / %.4g (none)'%(seed,mine,a,b))

@@ -237,6 +237,12 @@ struct ClaimingNodes: NodeLPStrategy {
     /// x = ½, so the search branches; the optimum is −0.1, at (0, 1).
     static let branching = denseMIP(c: [-1, -0.1], rows: [[2, 1]], rl: [-inf], ru: [1], xu: [1, 1], integer: [0])
 
+    /// The root presolve without bound tightening by activity (rule M1, among the default
+    /// rules since PRE-21.6, 2026-12-20). M1 reads x ≤ ½ from the row and rounds it to x ≤ 0:
+    /// the root LP is then integral and the search never branches, which is what these tests
+    /// need it to do. The model and the assertions are unchanged.
+    static let withoutM1 = Presolve.Options.Rules.all.subtracting(.boundTightening)
+
     static func isAFailure(_ status: SolveStatus) -> Bool {
         if case .numericalFailure = status { return true }
         return false
@@ -257,7 +263,9 @@ struct ClaimingNodes: NodeLPStrategy {
     /// What the model is, with the engine as it is: the search branches and finds −0.1.
     @Test(arguments: [Simplex.Method.primal, .dual])
     func theBranchingModelHasItsOptimum(_ method: Simplex.Method) async throws {
-        let analysis = try await BranchAndBound(engine: Simplex(method), deterministic: true).solve(Self.branching)
+        let analysis = try await BranchAndBound(
+            engine: Simplex(method), deterministic: true, presolveRules: Self.withoutM1
+        ).solve(Self.branching)
         #expect(analysis.status == .optimal, "\(analysis.status)")
         #expect(abs((analysis.objectiveValue ?? .nan) + 0.1) < 1e-9, "\(String(describing: analysis.objectiveValue))")
         #expect(analysis.nodesProcessed > 1, "\(analysis.nodesProcessed)")
@@ -274,7 +282,7 @@ struct ClaimingNodes: NodeLPStrategy {
     @Test(arguments: [Simplex.Method.primal, .dual])
     func aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_ method: Simplex.Method) async throws {
         let engine = ClaimingNodes(inner: Simplex(method), rejected: 2)
-        let analysis = try await BranchAndBound(engine: engine, deterministic: true).solve(Self.branching)
+        let analysis = try await BranchAndBound(engine: engine, deterministic: true, presolveRules: Self.withoutM1).solve(Self.branching)
         #expect(Self.isAFailure(analysis.status), "\(analysis.status)")
         Self.theSearchClaimsNoProof(analysis.status, "\(method)")
         withKnownIssue("a node LP's numerical failure is reported as an iteration limit, whatever its reason") {
@@ -299,7 +307,7 @@ struct ClaimingNodes: NodeLPStrategy {
     @Test(arguments: [Simplex.Method.primal, .dual])
     func findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn(_ method: Simplex.Method) async throws {
         let engine = ClaimingNodes(inner: Simplex(method), rejected: 0)
-        let analysis = try await BranchAndBound(engine: engine, deterministic: true).solve(Self.branching)
+        let analysis = try await BranchAndBound(engine: engine, deterministic: true, presolveRules: Self.withoutM1).solve(Self.branching)
         #expect(
             analysis.warnings.contains { $0.contains("a node LP was unbounded although the root LP was not") },
             "\(analysis.warnings)")

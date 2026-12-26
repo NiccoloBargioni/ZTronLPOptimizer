@@ -1870,7 +1870,8 @@ private let inf = Double.infinity
     /// `.mir` is a family of its own, switched by `Cuts.mir`, which is off by default (G11
     /// decides) and off in `.none`; the other fields are as they were.
     @Test func mirIsAFamilyThatIsOffByDefault() {
-        #expect(CutFamily.allCases == [.gomory, .knapsackCover, .mir])
+        // `.clique` since CUT-23.1: the families after `.mir` are not this test's.
+        #expect(CutFamily.allCases.prefix(3) == [.gomory, .knapsackCover, .mir])
         #expect(!Cuts.default.mir && !Cuts.default.isOn(.mir) && !Cuts().mir && !Cuts.none.mir && !Cuts.none.isOn(.mir))
         #expect(Cuts(mir: true).mir && Cuts(mir: true).isOn(.mir) && Cuts(mir: true) != .default)
         #expect(Cuts(gomory: false, knapsackCover: false, mir: true).anyFamilyOn && !Cuts.none.anyFamilyOn)
@@ -3137,11 +3138,14 @@ extension MIRCutTests {
     /// three binaries at 1. With `mir` alone the loop finds the cover `y₁ + y₂ + y₃ ≥ 3`
     /// (relaxed by 4e-9), the root bound rises from 2.5 to 3 less that relaxation, and the
     /// cuts applied are of the family `.mir` and no other. With every family off the summary
-    /// is the empty one, as before the step.
+    /// is the empty one, as before the step. (Since PRE-21.6, 2026-12-20, the default root
+    /// presolve tightens bounds by rule M1 and the relaxation the loop starts from is no longer
+    /// the one with the optimum 2.5: the search is asked for the root presolve without M1.)
     @Test func mirCutsRaiseTheRootBound() async throws {
         let lp = Self.fixedChargeModel()
+        let withoutM1 = Presolve.Options.Rules.all.subtracting(.boundTightening)
         for engine in [Simplex(.primal), Simplex(.dual)] {
-            let on = try await BranchAndBound(engine: engine, cuts: Self.onlyMIR).solve(lp)
+            let on = try await BranchAndBound(engine: engine, cuts: Self.onlyMIR, presolveRules: withoutM1).solve(lp)
             let label = "\(engine.method)"
             #expect(on.status == .optimal && abs((on.objectiveValue ?? .nan) - 3) <= 1e-9, "\(label): \(on.status)")
             let (before, after) = (on.cuts.rootBoundBefore ?? .nan, on.cuts.rootBoundAfter ?? .nan)

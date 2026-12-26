@@ -293,7 +293,8 @@ private let inf = Double.infinity
     /// with x0 at 0 and reduced cost 1: x0 ≥ 1 costs at least 2.5, above the cutoff 1.9.
     @Test func reducedCostFixingHandsOverTheCutoffForWhatItFixedAway() async throws {
         let search = await ScriptedSearch.makeSearch(ScriptedSearch.answering(NodeLPResult(outcome: .infeasible, state: 0, iterations: 1)))
-        let parent = NodeState(state: 0, objective: 1.5, reducedCosts: [1, 0], values: [0, 1.5])
+        let parent = NodeState(
+            state: 0, objective: 1.5, reducedCosts: [1, 0], values: [0, 1.5], checkedBound: 1.5)
         let expansion = try await ScriptedSearch.process(search, bound: 1.5, parent: parent)
         #expect(expansion.pruned == search.currentCutoff())
     }

@@ -1,0 +1,609 @@
+diff -ruN before/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift after/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift
+--- before/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift	2026-12-20 18:14:37
++++ after/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift	2026-12-20 18:14:37
+@@ -75,6 +75,35 @@
+         return true
+     }
+ 
++    /// The start of a node on the factorization the engine holds (specification v0.2 §5.11),
++    /// for a `parent` whose basic set the engine holds (`holdsBasicSet(of:)`). `head`, `pos`,
++    /// the factorization with its updates and the count of iterations since its last residual
++    /// check stay as they are: the basis matrix of the parent is the one that is factored, in
++    /// the engine's order of its columns, which `parent.basic` need not share and which is not
++    /// read. Every nonbasic column takes the status `parent` gives it, as far as its working
++    /// bounds allow (`nonbasicStatus`), and the value that goes with it, as `loadBasis` does;
++    /// `basisHash` is rebuilt. The basic values, the duals and the reduced costs are not
++    /// touched: each method computes them at its start, from the nonbasic values and the
++    /// costs as they are then.
++    ///
++    /// The dual steepest-edge weights stay when every exchange since they were last set to 1
++    /// updated them. They are the squared norms of the rows of B⁻¹ in the engine's order and
++    /// do not read a bound, a cost or a nonbasic status, so the parent's are the child's.
++    /// Weights that an exchange left behind (`dualWeightsStale`) begin again from 1, and the
++    /// primal pricing weights always do (`resetPricingWeights`): both as after `loadBasis`.
++    mutating func keepFactorization(takingStatusesOf parent: Basis) {
++        for j in 0..<total where pos[j] < 0 {
++            status[j] = nonbasicStatus(j, preferred: parent.status[j])
++            placeNonbasic(j)
++        }
++        if dualWeightsStale {
++            for k in 0..<m { dse[k] = 1 }
++            dualWeightsStale = false
++        }
++        resetPricingWeights()
++        rebuildHash()
++    }
++
+     /// `.basis`: validates the statuses (a nonbasic at a bound that no longer exists moves to
+     /// the nearest finite bound; a basic variable outside its bounds simply is primal
+     /// infeasible), and schedules one refactorization. If the basis is the one the engine
+@@ -132,6 +161,7 @@
+         }
+         hasFactor = false
+         for k in 0..<m { dse[k] = 1 }
++        dualWeightsStale = false
+         resetPricingWeights()
+         rebuildHash()
+     }
+@@ -307,6 +337,7 @@
+         }
+         hasFactor = false
+         for k in 0..<m { dse[k] = 1 }
++        dualWeightsStale = false
+         resetPricingWeights()
+         rebuildHash()
+     }
+@@ -410,6 +441,7 @@
+         }
+         hasFactor = false
+         for k in 0..<m { dse[k] = 1 }
++        dualWeightsStale = false
+         resetPricingWeights()
+         rebuildHash()
+     }
+@@ -431,10 +463,14 @@
+             // start is one bound change from optimal: `.automatic` does not perturb it
+             // (specification v0.2 §4.6), and the run follows `.onStall`.
+             dualStartPending = false
+-            // Every node start is counted cold, whatever `loadBasis` keeps of the factorization.
+-            coldStarts += 1
+             resetBoundsToProblem()
+-            loadBasis(parent)
++            if holdsBasicSet(of: parent) {
++                hotStarts += 1
++                keepFactorization(takingStatusesOf: parent)
++            } else {
++                coldStarts += 1
++                loadBasis(parent)
++            }
+             applyBoundChanges(changes)
+         case .primalPoint(let point):
+             resetBoundsToProblem()
+@@ -500,6 +536,8 @@
+                 resetBoundsToProblem()
+                 faceInPlace = false
+                 if onFace == .optimal, let faceDuals {
++                    // The push exchanges basic columns without the dual weights.
++                    dualWeightsStale = true
+                     try await pushDuals(faceDuals, iterationLimit: cap, gate: &gate)
+                 }
+             }
+@@ -994,6 +1032,7 @@
+             d = start.d
+             hasFactor = false
+             for k in 0..<m { dse[k] = 1 }
++            dualWeightsStale = false
+             resetPricingWeights()
+             rebuildHash()
+             // The vertex just restored is a recomputation of the method's answer. If it is
+@@ -1052,6 +1091,7 @@
+         y = answer.y
+         d = answer.d
+         for k in 0..<m { dse[k] = 1 }
++        dualWeightsStale = false
+         resetPricingWeights()
+         rebuildHash()
+     }
+diff -ruN before/Sources/ZTronLPSimplex/SimplexEngine+Primal.swift after/Sources/ZTronLPSimplex/SimplexEngine+Primal.swift
+--- before/Sources/ZTronLPSimplex/SimplexEngine+Primal.swift	2026-12-20 18:14:37
++++ after/Sources/ZTronLPSimplex/SimplexEngine+Primal.swift	2026-12-20 18:14:37
+@@ -885,6 +885,8 @@
+                 if phase == 2 { updateDuals(q: q, r: r, leaving: p) }
+                 updatePricingWeights(q: q, r: r, leaving: p)
+                 if !exchange(q: q, r: r, leavingStatus: atUpper ? .atUpper : .atLower) { forceRefactor = true }
++                // The exchange was made without the dual steepest-edge weights.
++                dualWeightsStale = true
+                 iterations += 1
+                 if phase == 1 { phase1Iterations += 1 }
+                 iterationsSinceResidualCheck += 1
+diff -ruN before/Sources/ZTronLPSimplex/SimplexEngine.swift after/Sources/ZTronLPSimplex/SimplexEngine.swift
+--- before/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-20 18:14:37
++++ after/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-20 18:14:37
+@@ -209,6 +209,13 @@
+     var devex: [Double]
+     /// Dual steepest-edge weights, one per basis position.
+     var dse: [Double]
++    /// True when basic columns were exchanged without `dse` since the weights were last set to
++    /// 1: the primal method and the push of crossover exchange them so, the dual method
++    /// updates the weights at each of its pivots. Weights left behind in that way belong to
++    /// the columns that sat at their positions before. A start on the factorization the engine
++    /// holds (`keepFactorization(takingStatusesOf:)`) then begins them again from 1, as a
++    /// loaded basis does.
++    var dualWeightsStale = false
+     /// Columns rejected as entering candidates since the last successful pivot.
+     var taboo: [Bool]
+     var tabooCount = 0
+@@ -276,16 +283,18 @@
+     /// variable was outside a bound and no bound shift absorbed it, over the life of the
+     /// engine: no run resets it. The time that ends a run as a failure is not a return.
+     package var phaseOneReturns = 0
+-    /// How many node starts (`prepare(.incremental)`) began on the factorization the engine
+-    /// held, by the hot path of specification v0.2 §5.11, over the life of the engine: no run
+-    /// resets it. A start that is not a node's (`.none`, `.crash`, `.basis`, `.primalPoint`)
+-    /// is counted neither here nor in `coldStarts`.
++    /// How many starts from `WarmStart.incremental(parent:changes:)` began on the
++    /// factorization the engine held, because its basic set was the parent's
++    /// (`holdsBasicSet(of:)`, specification v0.2 §5.11), over the life of the engine: no run
++    /// resets it. Each such start counts once, here or in `coldStarts`, however its run ends;
++    /// a start of another kind (`.none`, `.crash`, `.basis`, `.primalPoint`) counts in
++    /// neither. These are starts of LPs, not nodes: on a branch-and-bound worker its node
++    /// LPs, each retry of one, its dive LPs and the strong-branching probes run on it; on the
++    /// relaxation engine of CP-SAT its re-solves.
+     package var hotStarts = 0
+-    /// How many node starts (`prepare(.incremental)`) loaded the parent's basis with
+-    /// `loadBasis`, over the life of the engine: no run resets it. While `prepare` has no hot
+-    /// path that is every node start, also one whose factorization `loadBasis` keeps because
+-    /// `parent.basic == head`; the hot path of specification v0.2 §5.11 (step SPX-04.3) moves
+-    /// the starts on a held basic set to `hotStarts`.
++    /// How many starts from `WarmStart.incremental(parent:changes:)` loaded the parent's basis
++    /// (`loadBasis`), because the engine did not hold a factorization of the parent's basic
++    /// set, over the life of the engine: no run resets it. See `hotStarts`.
+     package var coldStarts = 0
+     var lastMethod: Simplex.Method
+     var warnings: [String] = []
+@@ -492,6 +501,7 @@
+         }
+         hasFactor = false
+         for i in 0..<m { dse[i] = 1 }
++        dualWeightsStale = false
+         resetPricingWeights()
+         rebuildHash()
+     }
+@@ -609,6 +619,7 @@
+             placeNonbasic(evicted)
+         }
+         for i in 0..<m { dse[i] = 1 }
++        dualWeightsStale = false
+     }
+ 
+     /// x_B = B⁻¹(−N·x_N): the basic values that go with the current nonbasic values.
+diff -ruN before/Tests/ZTronLPSimplexTests/HotStartFindingTests.swift after/Tests/ZTronLPSimplexTests/HotStartFindingTests.swift
+--- before/Tests/ZTronLPSimplexTests/HotStartFindingTests.swift	2026-12-20 18:14:37
++++ after/Tests/ZTronLPSimplexTests/HotStartFindingTests.swift	2026-12-20 18:14:37
+@@ -7,13 +7,13 @@
+ /// What was found beside the node hot start (specification v0.2 §5.11): each test asserts what
+ /// should hold and fails on the code as it stands.
+ @Suite struct HotStartFindingTests {
+-    /// Seen in `loadBasis` (`Sources/ZTronLPSimplex/SimplexEngine+Driver.swift`, line 88): an
++    /// Seen in `loadBasis` (`Sources/ZTronLPSimplex/SimplexEngine+Driver.swift`, line 117): an
+     /// engine that holds a factorization takes a basis for its own when `basis.basic == head`
+     /// and does not read which columns `basis.status` marks basic. Input: the relaxation of
+     /// `randomMILP(rows: 8, columns: 14, seed: 11, upper: 3)`, solved once with the dual
+     /// method; then a basis with the statuses of the all-logical basis and `basic` left as the
+     /// list the run returned. The engine without a factorization loads the all-logical basis
+-    /// from it (the statuses decide there, lines 98 to 121); the engine that has just run keeps
++    /// from it (the statuses decide there, lines 127 to 150); the engine that has just run keeps
+     /// its own basic columns, and `holdsBasicSet(of:)` says of the same value that the engine
+     /// does not hold it.
+     @Test func aLoadedBasisHasTheBasicColumnsItsStatusesMark() async throws {
+diff -ruN before/Tests/ZTronLPSimplexTests/HotStartTests+ReviewGaps2.swift after/Tests/ZTronLPSimplexTests/HotStartTests+ReviewGaps2.swift
+--- before/Tests/ZTronLPSimplexTests/HotStartTests+ReviewGaps2.swift	2026-12-20 18:14:37
++++ after/Tests/ZTronLPSimplexTests/HotStartTests+ReviewGaps2.swift	2026-12-20 18:14:37
+@@ -12,6 +12,10 @@
+     /// its iteration limit, as a strong-branching probe does. The step's own test has only
+     /// nodes that end optimal, so a count taken after the crossed-bound check of `run` would
+     /// pass it and miss every node that propagation or branching leaves with crossed bounds.
++    ///
++    /// Restated with the hot path of step SPX-04.3: each of the two starts counts once, in
++    /// `hotStarts` on the engine that holds the parent's basic set (the one that solved the
++    /// root) and in `coldStarts` on an engine that holds no factorization.
+     @Test(arguments: [Simplex.Method.dual, .primal])
+     func aNodeStartIsCountedHoweverItsRunEnds(_ method: Simplex.Method) async throws {
+         let lp = InstanceGenerator.randomMILP(rows: 8, columns: 14, seed: 11, upper: 3)
+@@ -19,6 +23,8 @@
+         var gate = WorkGate(deadline: .none)
+         let root = try await engine.run(method: method, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
+         #expect(root.status == .optimal)
++        // An engine that has not solved the root and holds no factorization.
++        var other = Simplex(method).makeEngine(for: lp, context: SolveContext())
+ 
+         // Column 0 with lower bound 2 above upper bound 1.
+         let crossed = BoundChange(column: 0, lower: 2, upper: 1)
+@@ -26,7 +32,14 @@
+             method: method, warmStart: .incremental(parent: root.basis, changes: [crossed]), cutoff: nil,
+             iterationLimit: 10_000, gate: &gate)
+         #expect(infeasible.status == .infeasible)
+-        #expect(engine.coldStarts == 1)
++        #expect(engine.hotStarts == 1)
++        #expect(engine.coldStarts == 0)
++        let infeasibleCold = try await other.run(
++            method: method, warmStart: .incremental(parent: root.basis, changes: [crossed]), cutoff: nil,
++            iterationLimit: 10_000, gate: &gate)
++        #expect(infeasibleCold.status == .infeasible)
++        #expect(other.coldStarts == 1)
++        #expect(other.hotStarts == 0)
+ 
+         // A probe-like start: a bound change that moves the point, one iteration allowed.
+         let column = (0..<lp.n).first { root.x[$0] > lp.xl[$0] + 0.5 } ?? 0
+@@ -34,7 +47,12 @@
+         _ = try await engine.run(
+             method: method, warmStart: .incremental(parent: root.basis, changes: [tightened]), cutoff: nil,
+             iterationLimit: 1, gate: &gate)
+-        #expect(engine.coldStarts == 2)
+-        #expect(engine.hotStarts == 0)
++        #expect(engine.hotStarts == 2)
++        #expect(engine.coldStarts == 0)
++        _ = try await other.run(
++            method: method, warmStart: .incremental(parent: root.basis, changes: [tightened]), cutoff: nil,
++            iterationLimit: 1, gate: &gate)
++        #expect(other.coldStarts == 2)
++        #expect(other.hotStarts == 0)
+     }
+ }
+diff -ruN before/Tests/ZTronLPSimplexTests/HotStartTests.swift after/Tests/ZTronLPSimplexTests/HotStartTests.swift
+--- before/Tests/ZTronLPSimplexTests/HotStartTests.swift	2026-12-20 18:14:37
++++ after/Tests/ZTronLPSimplexTests/HotStartTests.swift	2026-12-20 18:14:37
+@@ -15,16 +15,53 @@
+     /// One node run as branch and bound makes it, from `parent` under `changes`, and whether
+     /// the engine held the parent's basic set when the run began.
+     private static func node(
+-        _ engine: inout SimplexEngine, method: Simplex.Method, parent: Basis, changes: [BoundChange]
++        _ engine: inout SimplexEngine, method: Simplex.Method, parent: Basis, changes: [BoundChange],
++        cutoff: Double? = nil, iterationLimit: Int = 10_000
+     ) async throws -> (outcome: SimplexOutcome, held: Bool) {
+         let held = engine.holdsBasicSet(of: parent)
+         var gate = WorkGate(deadline: .none)
+         let outcome = try await engine.run(
+-            method: method, warmStart: .incremental(parent: parent, changes: changes), cutoff: nil,
+-            iterationLimit: 10_000, gate: &gate)
++            method: method, warmStart: .incremental(parent: parent, changes: changes), cutoff: cutoff,
++            iterationLimit: iterationLimit, gate: &gate)
+         return (outcome, held)
+     }
+ 
++    /// The same node on an engine of its own that has never held a factorization: the
++    /// parent's basis is loaded and factored. `cold` is whether the start was counted so.
++    private static func coldNode(
++        _ lp: CompiledLP, method: Simplex.Method, parent: Basis, changes: [BoundChange],
++        cutoff: Double? = nil, iterationLimit: Int = 10_000
++    ) async throws -> (outcome: SimplexOutcome, cold: Bool) {
++        var engine = Simplex(method).makeEngine(for: lp, context: SolveContext())
++        let run = try await node(
++            &engine, method: method, parent: parent, changes: changes, cutoff: cutoff, iterationLimit: iterationLimit)
++        return (run.outcome, engine.coldStarts == 1 && engine.hotStarts == 0)
++    }
++
++    /// The root's run on `engine`, as branch and bound makes it.
++    private static func solveRoot(_ engine: inout SimplexEngine, method: Simplex.Method) async throws -> SimplexOutcome {
++        var gate = WorkGate(deadline: .none)
++        return try await engine.run(method: method, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
++    }
++
++    /// The first column of the root's point that is not whole, with the two bound changes that
++    /// branch on it; `nil` when the point is whole.
++    private static func branching(_ lp: CompiledLP, at root: SimplexOutcome) -> (down: BoundChange, up: BoundChange)? {
++        guard let column = (0..<lp.n).first(where: { Swift.abs(root.x[$0] - root.x[$0].rounded()) > 1e-6 }) else { return nil }
++        return (
++            BoundChange(column: Int32(column), lower: lp.xl[column], upper: root.x[column].rounded(.down)),
++            BoundChange(column: Int32(column), lower: root.x[column].rounded(.up), upper: lp.xu[column]))
++    }
++
++    /// Whether two runs of the same node give the same answer: the status, and at an optimum
++    /// the objective to 1e-9 and the point to 1e-7.
++    private static func sameAnswer(_ a: SimplexOutcome, _ b: SimplexOutcome) -> Bool {
++        guard a.status == b.status else { return false }
++        guard a.status == .optimal else { return true }
++        guard Swift.abs(a.objective - b.objective) <= 1e-9 * Swift.max(1, Swift.abs(b.objective)) else { return false }
++        return zip(a.x, b.x).allSatisfy { Swift.abs($0 - $1) <= 1e-7 * Swift.max(1, Swift.abs($1)) }
++    }
++
+     /// `holdsBasicSet(of:)` answers yes exactly when the engine holds a factorization and its
+     /// basic columns are the ones the basis marks basic.
+     @Test(arguments: bothMethods)
+@@ -97,28 +134,26 @@
+         #expect(!heldLonger)
+     }
+ 
+-    /// The node starts of an engine are counted over its life, every one of them as a cold
+-    /// start, whether or not the engine held the parent's basic set when the node began; a
+-    /// start that is not a node's is not counted.
++    /// Every start from `.incremental` is counted once, over the life of the engine: in
++    /// `hotStarts` when the engine holds the parent's basic set, in `coldStarts` otherwise; a
++    /// start of another kind is not counted.
+     @Test(arguments: bothMethods)
+-    func everyIncrementalStartIsCountedCold(_ method: Simplex.Method) async throws {
++    func everyIncrementalStartIsCountedOnce(_ method: Simplex.Method) async throws {
+         let lp = Self.model(seed: 11)
+         var engine = Simplex(method).makeEngine(for: lp, context: SolveContext())
++        let root = try await Self.solveRoot(&engine, method: method)
+         var gate = WorkGate(deadline: .none)
+-        let root = try await engine.run(method: method, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
+         #expect(root.status == .optimal)
+         // The root's start is not a node's.
+         #expect(engine.coldStarts == 0)
+         #expect(engine.hotStarts == 0)
+-        guard let column = (0..<lp.n).first(where: { Swift.abs(root.x[$0] - root.x[$0].rounded()) > 1e-6 }) else {
++        guard let (down, up) = Self.branching(lp, at: root) else {
+             Issue.record("the root has no fractional column to branch on")
+             return
+         }
+-        let down = BoundChange(column: Int32(column), lower: lp.xl[column], upper: root.x[column].rounded(.down))
+-        let up = BoundChange(column: Int32(column), lower: root.x[column].rounded(.up), upper: lp.xu[column])
+ 
+-        // Five node starts: a child right after its parent, its sibling, the child again from
+-        // its own basis, once more right after that, and the root's bounds again.
++        // Five starts: a child right after its parent, its sibling, the child again from its
++        // own basis, once more right after that, and the root's bounds again.
+         var held: [Bool] = []
+         let first = try await Self.node(&engine, method: method, parent: root.basis, changes: [down])
+         held.append(first.held)
+@@ -136,15 +171,255 @@
+         #expect(held.contains(false), "\(held)")
+         #expect(fifth.outcome.status == .optimal)
+ 
+-        #expect(engine.coldStarts == 5)
+-        #expect(engine.hotStarts == 0)
++        let hot = held.filter { $0 }.count
++        #expect(engine.hotStarts == hot)
++        #expect(engine.coldStarts == 5 - hot)
+ 
+         // No other kind of start is counted, and no run resets the counts.
+         let others: [WarmStart] = [.basis(root.basis), .crash(.triangular), .crash(.slack), .primalPoint(root.x), .none]
+         for start in others {
+             _ = try await engine.run(method: method, warmStart: start, cutoff: nil, iterationLimit: 10_000, gate: &gate)
+         }
+-        #expect(engine.coldStarts == 5)
+-        #expect(engine.hotStarts == 0)
++        #expect(engine.hotStarts == hot)
++        #expect(engine.coldStarts == 5 - hot)
++    }
++
++    /// 30 nodes of random MILPs, each the root and one bound change on a fractional column,
++    /// down or up in turn: the child started on the factorization the root left gives the
++    /// answer of the same child started from a loaded basis. Beyond the status and the
++    /// objective: the point, and the basis the hot child returns, which a fresh factorization
++    /// finds primal and dual feasible for the child at the same objective.
++    @Test(arguments: [Simplex.Method.dual])
++    func aChildSolvedHotEqualsTheChildSolvedCold(_ method: Simplex.Method) async throws {
++        var nodes = 0
++        var endings: [String: Int] = [:]
++        var seed: UInt64 = 0
++        while nodes < 30 && seed < 200 {
++            defer { seed += 1 }
++            let lp = InstanceGenerator.randomMILP(rows: 6 + Int(seed % 5), columns: 10 + Int(seed % 7), seed: seed, upper: 3)
++            var engine = Simplex(method).makeEngine(for: lp, context: SolveContext())
++            let root = try await Self.solveRoot(&engine, method: method)
++            guard root.status == .optimal, let (down, up) = Self.branching(lp, at: root) else { continue }
++            let change = nodes % 2 == 0 ? down : up
++            nodes += 1
++
++            let hot = try await Self.node(&engine, method: method, parent: root.basis, changes: [change])
++            #expect(hot.held, "seed \(seed): the engine does not hold the root's basis")
++            #expect(engine.hotStarts == 1, "seed \(seed)")
++            #expect(engine.coldStarts == 0, "seed \(seed)")
++            let cold = try await Self.coldNode(lp, method: method, parent: root.basis, changes: [change])
++            #expect(cold.cold, "seed \(seed): the reference was not a cold start")
++
++            #expect(hot.outcome.status == cold.outcome.status, "seed \(seed): hot \(hot.outcome.status), cold \(cold.outcome.status)")
++            #expect(
++                Self.sameAnswer(hot.outcome, cold.outcome),
++                "seed \(seed): hot \(hot.outcome.status) \(hot.outcome.objective), cold \(cold.outcome.status) \(cold.outcome.objective)")
++            endings["\(hot.outcome.status)", default: 0] += 1
++            guard hot.outcome.status == .optimal else { continue }
++            // The basis the hot child returned, loaded on a fresh engine and not pivoted on.
++            let check = try await Self.coldNode(
++                lp, method: .dual, parent: hot.outcome.basis, changes: [change], iterationLimit: 0)
++            #expect(check.outcome.primalFeasible && check.outcome.dualFeasible, "seed \(seed): the hot child's basis is not optimal")
++            #expect(
++                Swift.abs(check.outcome.objective - cold.outcome.objective) <= 1e-9 * Swift.max(1, Swift.abs(cold.outcome.objective)),
++                "seed \(seed)")
++        }
++        #expect(nodes == 30)
++        // Both endings a node has are among the 30.
++        #expect(endings["optimal", default: 0] > 0 && endings["infeasible", default: 0] > 0, "\(endings)")
++    }
++
++    /// A parent whose basic columns are listed in another order than the engine holds them is
++    /// started hot: no refactorization at the start, the engine's own order of the basic
++    /// columns kept, and the answer of the child started cold.
++    @Test func aParentListedInAnotherOrderStartsHot() async throws {
++        let lp = Self.model(seed: 11)
++        var engine = Simplex(.dual).makeEngine(for: lp, context: SolveContext())
++        let root = try await Self.solveRoot(&engine, method: .dual)
++        guard let (down, _) = Self.branching(lp, at: root) else {
++            Issue.record("the root has no fractional column to branch on")
++            return
++        }
++        var reordered = root.basis
++        reordered.basic.reverse()
++        #expect(reordered.basic != root.basis.basic)
++        let headBefore = engine.head
++
++        // One iteration allowed: the count of refactorizations is that of the start.
++        let started = try await Self.node(&engine, method: .dual, parent: reordered, changes: [down], iterationLimit: 1)
++        #expect(started.held)
++        #expect(engine.hotStarts == 1)
++        #expect(started.outcome.iterations == 1)
++        #expect(started.outcome.refactorizations == 0)
++        // One pivot changed one position; every other one holds the column it held.
++        let moved = zip(engine.head, headBefore).filter { $0 != $1 }.count
++        #expect(moved == 1)
++        let misfit = Self.factorizationMisfit(engine)
++        #expect(misfit <= 1e-8, "the factorization misses the basis by \(misfit)")
++
++        // The whole child, from the root's bounds again (a cold start: the engine has moved on).
++        var second = Simplex(.dual).makeEngine(for: lp, context: SolveContext())
++        let again = try await Self.solveRoot(&second, method: .dual)
++        #expect(again.basis == root.basis)
++        let hot = try await Self.node(&second, method: .dual, parent: reordered, changes: [down])
++        #expect(hot.held)
++        let cold = try await Self.coldNode(lp, method: .dual, parent: reordered, changes: [down])
++        #expect(cold.cold)
++        #expect(Self.sameAnswer(hot.outcome, cold.outcome), "hot \(hot.outcome.objective), cold \(cold.outcome.objective)")
++        #expect(hot.outcome.status == .optimal)
++    }
++
++    /// A node that starts hot on what a run stopped at its iteration limit left, and on what a
++    /// run that was cut off left, gives the answer of the same node started cold.
++    @Test func aChildAfterALimitOrACutoffEqualsTheChildSolvedCold() async throws {
++        let lp = Self.model(seed: 11)
++        var engine = Simplex(.dual).makeEngine(for: lp, context: SolveContext())
++        let root = try await Self.solveRoot(&engine, method: .dual)
++        guard let (down, up) = Self.branching(lp, at: root) else {
++            Issue.record("the root has no fractional column to branch on")
++            return
++        }
++
++        // Stopped after one pivot: updates in the factorization, a basis that is not optimal.
++        let limited = try await Self.node(&engine, method: .dual, parent: root.basis, changes: [down], iterationLimit: 1)
++        #expect(limited.outcome.status == .iterationLimit)
++        #expect(engine.factor.updatesSinceRefactor > 0)
++        let afterLimit = try await Self.node(&engine, method: .dual, parent: limited.outcome.basis, changes: [down])
++        #expect(afterLimit.held)
++        let coldAfterLimit = try await Self.coldNode(lp, method: .dual, parent: limited.outcome.basis, changes: [down])
++        #expect(coldAfterLimit.cold)
++        #expect(Self.sameAnswer(afterLimit.outcome, coldAfterLimit.outcome))
++        #expect(afterLimit.outcome.status == .optimal)
++
++        // Cut off: the bound of the child reaches a cutoff just above the root's objective.
++        var second = Simplex(.dual).makeEngine(for: lp, context: SolveContext())
++        let again = try await Self.solveRoot(&second, method: .dual)
++        #expect(again.status == .optimal)
++        let cutoff = root.objective + 1e-9 * (1 + Swift.abs(root.objective))
++        let cut = try await Self.node(&second, method: .dual, parent: root.basis, changes: [down], cutoff: cutoff)
++        #expect(cut.outcome.status == .cutoff)
++        let afterCutoff = try await Self.node(&second, method: .dual, parent: cut.outcome.basis, changes: [up])
++        #expect(afterCutoff.held)
++        let coldAfterCutoff = try await Self.coldNode(lp, method: .dual, parent: cut.outcome.basis, changes: [up])
++        #expect(coldAfterCutoff.cold)
++        #expect(Self.sameAnswer(afterCutoff.outcome, coldAfterCutoff.outcome))
++        #expect(second.hotStarts == 2)
++        #expect(second.coldStarts == 0)
++    }
++
++    /// A hot child whose bounds leave no feasible point is infeasible, with a dual ray, as the
++    /// child started cold is; the engine then starts the next node hot or cold as it holds
++    /// that node's parent, and gives its answer.
++    @Test func aHotChildWithoutAFeasiblePointIsInfeasible() async throws {
++        let lp = Self.model(seed: 11)
++        var engine = Simplex(.dual).makeEngine(for: lp, context: SolveContext())
++        let root = try await Self.solveRoot(&engine, method: .dual)
++        guard let (down, _) = Self.branching(lp, at: root) else {
++            Issue.record("the root has no fractional column to branch on")
++            return
++        }
++        // Every column fixed at its upper bound: the knapsack rows cannot hold.
++        let allUp = (0..<lp.n).map { BoundChange(column: Int32($0), lower: lp.xu[$0], upper: lp.xu[$0]) }
++        let hot = try await Self.node(&engine, method: .dual, parent: root.basis, changes: allUp)
++        #expect(hot.held)
++        #expect(hot.outcome.status == .infeasible)
++        #expect(hot.outcome.dualRay != nil)
++        let cold = try await Self.coldNode(lp, method: .dual, parent: root.basis, changes: allUp)
++        #expect(cold.outcome.status == .infeasible)
++
++        let next = try await Self.node(&engine, method: .dual, parent: root.basis, changes: [down])
++        let coldNext = try await Self.coldNode(lp, method: .dual, parent: root.basis, changes: [down])
++        #expect(Self.sameAnswer(next.outcome, coldNext.outcome))
++        #expect(next.outcome.status == .optimal)
++        #expect(engine.hotStarts + engine.coldStarts == 2)
++        #expect(engine.hotStarts == (next.held ? 2 : 1))
++    }
++
++    /// The same runs on two engines make the same pivots: every outcome is the same to the
++    /// last bit, and so are the counts of the starts.
++    @Test func theSameRunsOnTwoEnginesAreTheSameToTheLastBit() async throws {
++        let lp = Self.model(seed: 11)
++        var traces: [[String]] = []
++        for _ in 0..<2 {
++            var engine = Simplex(.dual).makeEngine(for: lp, context: SolveContext())
++            let root = try await Self.solveRoot(&engine, method: .dual)
++            guard let (down, up) = Self.branching(lp, at: root) else {
++                Issue.record("the root has no fractional column to branch on")
++                return
++            }
++            var reordered = root.basis
++            reordered.basic.reverse()
++            var trace: [String] = []
++            func note(_ outcome: SimplexOutcome) {
++                trace.append(
++                    "\(outcome.status) \(outcome.iterations) \(outcome.refactorizations) \(outcome.objective.bitPattern) "
++                        + "\(outcome.x.map(\.bitPattern)) \(outcome.y.map(\.bitPattern)) \(outcome.basis.basic) \(outcome.basis.status)")
++            }
++            note(root)
++            let first = try await Self.node(&engine, method: .dual, parent: reordered, changes: [down])
++            note(first.outcome)
++            let second = try await Self.node(&engine, method: .dual, parent: root.basis, changes: [up])
++            note(second.outcome)
++            let third = try await Self.node(&engine, method: .dual, parent: first.outcome.basis, changes: [down], iterationLimit: 1)
++            note(third.outcome)
++            let fourth = try await Self.node(&engine, method: .dual, parent: third.outcome.basis, changes: [down])
++            note(fourth.outcome)
++            trace.append("hot \(engine.hotStarts) cold \(engine.coldStarts)")
++            traces.append(trace)
++        }
++        #expect(traces[0] == traces[1])
++        #expect(traces[0].count == 6)
++    }
++
++    /// The dual steepest-edge weights at a hot start. Weights that the dual method carried
++    /// through its pivots are kept as they are; weights that primal pivots left behind begin
++    /// again from 1. The primal pricing weights begin again at every hot start. Both as after
++    /// a loaded basis.
++    @Test func weightsLeftBehindByPrimalPivotsBeginAgainFromOne() async throws {
++        let lp = Self.model(seed: 11)
++        // No perturbation, so that the root's dual run is followed by no primal clean-up.
++        let strategy = Simplex(.dual, perturbation: .off)
++        var engine = strategy.makeEngine(for: lp, context: SolveContext())
++        let fresh = strategy.makeEngine(for: lp, context: SolveContext())
++        let unitWeights = fresh.dse
++        let freshPricing = fresh.devex
++        var gate = WorkGate(deadline: .none)
++        let root = try await engine.run(method: .dual, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
++        #expect(root.status == .optimal)
++        guard let (down, up) = Self.branching(lp, at: root) else {
++            Issue.record("the root has no fractional column to branch on")
++            return
++        }
++
++        // After dual pivots alone: the weights are not all 1, they are current, and a hot
++        // start keeps them, position by position.
++        let carried = engine.dse
++        #expect(carried != unitWeights)
++        let staleAfterTheRoot = engine.dualWeightsStale
++        #expect(!staleAfterTheRoot)
++        engine.prepare(.incremental(parent: root.basis, changes: [down]))
++        #expect(engine.hotStarts == 1)
++        #expect(engine.dse == carried)
++        #expect(engine.devex == freshPricing)
++
++        // A child solved by the primal method pivots without the weights.
++        let primal = try await engine.run(
++            method: .primal, warmStart: .incremental(parent: root.basis, changes: [up]), cutoff: nil,
++            iterationLimit: 10_000, gate: &gate)
++        #expect(primal.iterations > 0)
++        #expect(engine.hotStarts == 2)
++        let staleAfterPrimalPivots = engine.dualWeightsStale
++        #expect(staleAfterPrimalPivots)
++        #expect(engine.dse == carried)
++
++        // The next hot start begins both sets of weights again. A primal pricing weight is
++        // planted, so that the start has one to put back whatever the pivots above left.
++        engine.devex[0] = 7
++        engine.prepare(.incremental(parent: primal.basis, changes: [up]))
++        #expect(engine.hotStarts == 3)
++        #expect(engine.dse == unitWeights)
++        #expect(engine.devex == freshPricing)
++        let staleAfterTheHotStart = engine.dualWeightsStale
++        #expect(!staleAfterTheHotStart)
+     }
+ }

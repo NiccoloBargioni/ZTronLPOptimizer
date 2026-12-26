@@ -1,0 +1,178 @@
+start kit-prove 05:10:51 UTC
+the mutant differs from the kit in: Sources/ZTronLPCore/Model/Presolve.swift 
+built mutant in 158 s [05:13:30]
+mutant-filter: ˜ Test run with 1 test in 1 suite failed after 1.052 seconds with 1 issue. | red names 20 [192 s, 05:16:42]
+   red under the mutant: aNearMultipleColumnIsFixedOnlyInsideItsRange() aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) eachMergeTestRefusesItsPair() everyForcingRowOfThePlantedFamilyIsTakenAndCostsNothing() noColumnOfTheWidePlantedProblemsIsRecordedAsImprovingForever() noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve() onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve(_:) severalNearMultiplesIntoOneColumnStayInsideTheRowTolerance() severalNearMultiplesIntoOneColumnStayInsideTheRowToleranceWhereTheyAreTaken(_:) theCopiesOfColumnsAreTakenAndTheOptimaStay() theDefaultLeavesANearMultiple() theDefaultTakesNoNearMultipleOfTheReviewsModels() theFingerprintOfProbingsFamiliesWithTheDoubletonRule() theFingerprintOfTheLinearProgramsWithTheDoubletonRule() theVerdictsOfTheRuleOnTheFamilies() whatTheDefaultDoesNotMergeOnTheWidePlantedProblems() 
+NEARDEFAULT primal: by the default, inside range, without presolve: not optimal [55, 55, 72], optimal above the planted point [19, 19, 3], by more than a thousandth [19, 19, 0], largest [0.7435043021557372, 0.7435043021557372, 4.097387484394857e-06]; P8 fired 1786 by the default and 1786 inside range on 378 problems; apart from the answer without presolve: by the default 228 ["0: optimal against numericalFailure", "1: 491.4788389638534 against 489.87433757561257", "2: optimal against numericalFailure", "6: -534.3384676158599 against -477.9995577430605", "7: -11304.944338946581 against -11484.595354181327"], inside range 222, of them optima more than a hundredth apart 153; optimal inside rang
+NEARDEFAULT dual: by the default, inside range, without presolve: not optimal [53, 53, 75], optimal above the planted point [19, 19, 3], by more than a thousandth [19, 19, 0], largest [0.7435043021557372, 0.7435043021557372, 4.097387484394857e-06]; P8 fired 1786 by the default and 1786 inside range on 378 problems; apart from the answer without presolve: by the default 231 ["0: optimal against numericalFailure", "1: 491.4788389638534 against 489.87433757561257", "2: -1480.4605358590645 against -842.6438844097686", "6: -534.3384676158599 against -477.9995577430605", "7: -11304.944338946581 against -11484.595354181327"], inside range 224, of them optima more than a hundredth apart 151; optimal
+NEARDEFAULT the wide planted problems: 4327 merges inside range, 4327 by the default, 0 not made: 0 by the test of the costs alone (0 of multiples as written, 0 of columns that became multiples, 0 of them no multiples as written), 0 with a column gone
+NEARDEFAULT interior point: by the default, inside range, without presolve: not optimal [6, 6, 21], optimal above the planted point [18, 18, 2], by more than a thousandth [18, 18, 0], largest [0.7435043021557372, 0.7435043021557372, 4.097387484394857e-06]; apart from the answer without presolve: by the default 232 ["0: -1930.352888862541 against -1957.747465733616", "1: 568.0036754577309 against 963.0553692190174", "2: -1480.4605358590645 against -842.6254577609827", "3: optimal against numericalFailure", "6: -534.3384676158599 against -477.9995577430605"], inside range 225, of them optima more than a hundredth apart 174; optimal inside range and not by the default 0 (0 of them above the pla
+ROUNDEDCOSTS of 1200 problems, terms that cancel false: 0 record a column that improves forever
+ROUNDEDCOSTS of 1200 problems, terms that cancel true: 0 record a column that improves forever
+ROUNDEDCOSTS of 1200 problems, terms that cancel false: 0 record a column that improves forever
+ROUNDEDCOSTS of 1200 problems, terms that cancel true: 0 record a column that improves forever
+ROUNDEDCOSTS terms that cancel: 641 of 1200 costs are not 0, 136 beyond the roundings without the sum's
+ROUNDEDCOSTS 369 costs above 0, the largest 0.892607983972203 of what the numbers and the updates account for
+MPR-01.4 aLinearProgramIsNotAskedForWholeValues: the fingerprint of the 50 planted LPs is 14298396319440483243
+MPR-03.6 the fingerprint of the 50 planted LPs with the rule is 16050820296474285822; the rule fires 16 times, on 12 of the 50
+MPR-03.6 the fingerprint of probing's families with the rule is 7017165282659490155; the rule fires on 35 of 420
+ROUNDEDCOSTS of the 1995 wide planted problems 0 record a column; 41671 columns leave (41671 behind the reading .acceptedInsideRange, 0 records)
+ReviewPRE14GroupMeasurementTests: verdicts 338, only with the rule 313, second solves of the dual simplex 313, interior point differs 13
+aNearMultipleColumnIsFixedOnlyInsideItsRange() recorded an issue at PresolveTests.swift:9077:17: Expectation failed: pre.columnOrigin == [0, 1] && workspace.steps.isEmpty
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at ReviewPRE15GroupFindingTests.swift:193:9: Expectation failed: reducedCost >= -Tolerances.default.dualFeasibility
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at ReviewPRE15GroupFindingTests.swift:193:9: Expectation failed: reducedCost >= -Tolerances.default.dualFeasibility
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at RepairPRE15FindingTests.swift:36:9: Expectation failed: x[1] > 0 || cost >= -Tolerances.default.dualFeasibility
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at RepairPRE15FindingTests.swift:36:9: Expectation failed: x[1] > 0 || cost >= -Tolerances.default.dualFeasibility
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method â†’ .dual at NearMultipleRepairSimplexTests.swift:139:9: Expectation failed: answer.status == .optimal
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method â†’ .primal at NearMultipleRepairSimplexTests.swift:139:9: Expectation failed: answer.status == .optimal
+eachMergeTestRefusesItsPair() recorded an issue at PresolveTests.swift:9649:9: Expectation failed: PresolveWorkspace(near(100), tolerances: .default, mode: .full, options: Self.onlyDuplicateColumns).nearDuplicateColumns == .left
+everyForcingRowOfThePlantedFamilyIsTakenAndCostsNothing() recorded an issue at ForcingRowSlackSolveTests.swift:53:9: Expectation failed: (taken, planted, moved) == (4332, 3970, 0)
+noColumnOfTheWidePlantedProblemsIsRecordedAsImprovingForever() recorded an issue at RoundedCostRepairTests.swift:175:9: Expectation failed: columns == 41_436
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -10000.0, method â†’ .dual at NearMultipleRepairSimplexTests.swift:124:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -10000.0, method â†’ .primal at NearMultipleRepairSimplexTests.swift:124:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -100000000.0, method â†’ .dual at NearMultipleRepairSimplexTests.swift:124:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -100000000.0, method â†’ .primal at NearMultipleRepairSimplexTests.swift:124:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at NearMultipleRepairInteriorPointTests.swift:93:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at NearMultipleRepairInteriorPointTests.swift:93:9: Expectation failed: named == 0
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve() recorded an issue at DefaultLeavesNearMultiplesInteriorPointTests.swift:127:9: Expectation failed: apartByDefault.count <= 3
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve() recorded an issue at DefaultLeavesNearMultiplesInteriorPointTests.swift:128:9: Expectation failed: near(failures[0], failures[2]) && near(failures[2], 21)
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve() recorded an issue at DefaultLeavesNearMultiplesInteriorPointTests.swift:129:9: Expectation failed: near(above[0], above[2]) && near(above[2], 2)
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve() recorded an issue at DefaultLeavesNearMultiplesInteriorPointTests.swift:130:9: Expectation failed: wellAbove[0] == 0 && wellAbove[2] == 0 && largest[0] <= 1e-5 && largest[2] <= 1e-5
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve() recorded an issue at DefaultLeavesNearMultiplesInteriorPointTests.swift:132:9: Expectation failed: near(onlyInsideRange, 16) && near(onlyByDefault, 1)
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve(_:) recorded an issue with 1 argument method â†’ .dual at DefaultLeavesNearMultiplesTests.swift:177:9: Expectation failed: fired == 0
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve(_:) recorded an issue with 1 argument method â†’ .dual at DefaultLeavesNearMultiplesTests.swift:178:9: Expectation failed: apartByDefault.count <= 3
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve(_:) recorded an issue with 1 argument method â†’ .dual at DefaultLeavesNearMultiplesTests.swift:179:9: Expectation failed: near(failures[0], failures[2]) && near(failures[2], measured.failures)
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve(_:) recorded an issue with 1 argument method â†’ .dual at DefaultLeavesNearMultiplesTests.swift:180:9: Expectation failed: near(above[0], above[2]) && near(above[2], 3)
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve(_:) recorded an issue with 1 argument method â†’ .dual at DefaultLeavesNearMultiplesTests.swift:181:9: Expectation failed: wellAbove[0] == 0 && wellAbove[2] == 0 && largest[0] <= 1e-5 && largest[2] <= 1e-5
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve(_:) recorded an issue with 1 argument method â†’ .dual at DefaultLeavesNearMultiplesTests.swift:183:9: Expectation failed: near(onlyInsideRange, measured.lost) && near(onlyByDefault, 14)
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve(_:) recorded an issue with 1 argument method â†’ .primal at DefaultLeavesNearMultiplesTests.swift:177:9: Expectation failed: fired == 0
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve(_:) recorded an issue with 1 argument method â†’ .primal at DefaultLeavesNearMultiplesTests.swift:178:9: Expectation failed: apartByDefault.count <= 3
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve(_:) recorded an issue with 1 argument method â†’ .primal at DefaultLeavesNearMultiplesTests.swift:179:9: Expectation failed: near(failures[0], failures[2]) && near(failures[2], measured.failures)
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve(_:) recorded an issue with 1 argument method â†’ .primal at DefaultLeavesNearMultiplesTests.swift:180:9: Expectation failed: near(above[0], above[2]) && near(above[2], 3)
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve(_:) recorded an issue with 1 argument method â†’ .primal at DefaultLeavesNearMultiplesTests.swift:181:9: Expectation failed: wellAbove[0] == 0 && wellAbove[2] == 0 && largest[0] <= 1e-5 && largest[2] <= 1e-5
+onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve(_:) recorded an issue with 1 argument method â†’ .primal at DefaultLeavesNearMultiplesTests.swift:183:9: Expectation failed: near(onlyInsideRange, measured.lost) && near(onlyByDefault, 14)
+severalNearMultiplesIntoOneColumnStayInsideTheRowTolerance() recorded an issue at ReviewPRE15GroupFindingTests.swift:111:9: Expectation failed: miss <= tolerance
+severalNearMultiplesIntoOneColumnStayInsideTheRowToleranceWhereTheyAreTaken(_:) recorded an issue with 1 argument reading â†’ .accepted at ReviewPRE15GroupFindingTests.swift:150:9: Expectation failed: miss <= tolerance
+severalNearMultiplesIntoOneColumnStayInsideTheRowToleranceWhereTheyAreTaken(_:) recorded an issue with 1 argument reading â†’ .acceptedInsideRange at ReviewPRE15GroupFindingTests.swift:150:9: Expectation failed: miss <= tolerance
+theCopiesOfColumnsAreTakenAndTheOptimaStay() recorded an issue at NearMultipleRepairSimplexTests.swift:89:13: Expectation failed: taken == fired
+theDefaultLeavesANearMultiple() recorded an issue at PRE15SwitchTests.swift:57:9: Expectation failed: Presolve.Options().nearDuplicateColumns == .left
+theDefaultLeavesANearMultiple() recorded an issue at PRE15SwitchTests.swift:58:9: Expectation failed: Presolve.Options(rules: [.duplicateColumns]).nearDuplicateColumns == .left
+theDefaultLeavesANearMultiple() recorded an issue at PRE15SwitchTests.swift:59:9: Expectation failed: Presolve.Options(rules: .all, maxPasses: 3, zeroCost: .withinRoundingFloor).nearDuplicateColumns == .left
+theDefaultLeavesANearMultiple() recorded an issue at PRE15SwitchTests.swift:62:9: Expectation failed: Presolve.Options(nearDuplicateColumns: .acceptedInsideRange) != Presolve.Options()
+theDefaultLeavesANearMultiple() recorded an issue at PRE15SwitchTests.swift:63:9: Expectation failed: Presolve.Options(nearDuplicateColumns: .left) == Presolve.Options()
+theDefaultTakesNoNearMultipleOfTheReviewsModels() recorded an issue at PRE15SwitchTests.swift:224:33: Issue recorded
+theDefaultTakesNoNearMultipleOfTheReviewsModels() recorded an issue at PRE15SwitchTests.swift:228:17: Expectation failed: near.allSatisfy { pre.columnOrigin.contains($0) }
+theDefaultTakesNoNearMultipleOfTheReviewsModels() recorded an issue at PRE15SwitchTests.swift:233:17: Expectation failed: fired == expected
+theFingerprintOfProbingsFamiliesWithTheDoubletonRule() recorded an issue at PresolveMILPTests+Doubleton.swift:2083:9: Expectation failed: hash == 10_438_927_013_596_968_295
+theFingerprintOfProbingsFamiliesWithTheDoubletonRule() recorded an issue at PresolveMILPTests+Doubleton.swift:2085:9: Expectation failed: linesThatDiffer == 21
+theFingerprintOfTheLinearProgramsWithTheDoubletonRule() recorded an issue at PresolveMILPTests+Doubleton.swift:1951:9: Expectation failed: hash == 9_855_838_984_288_743_104
+theFingerprintOfTheLinearProgramsWithTheDoubletonRule() recorded an issue at PresolveMILPTests+Doubleton.swift:1953:9: Expectation failed: runsThatDiffer == 8
+theVerdictsOfTheRuleOnTheFamilies() recorded an issue at ReviewPRE14GroupMeasurementTests.swift:131:9: Expectation failed: verdicts == 337 && onlyWithTheRule == 313
+whatTheDefaultDoesNotMergeOnTheWidePlantedProblems() recorded an issue at DefaultLeavesNearMultiplesTests.swift:258:9: Expectation failed: insideRange == 4327 && byDefault == 4108 && notMade == 219
+whatTheDefaultDoesNotMergeOnTheWidePlantedProblems() recorded an issue at DefaultLeavesNearMultiplesTests.swift:259:9: Expectation failed: byTheCosts == 208 && asWritten == 58 && afterRowsLeft == 150 && noMultiplesAsWritten == 149
+whatTheDefaultDoesNotMergeOnTheWidePlantedProblems() recorded an issue at DefaultLeavesNearMultiplesTests.swift:262:9: Expectation failed: asWritten + afterRowsLeft == byTheCosts && gone == 10
+the lane differs from the checkout in the kit's 19 files and in no other
+built kit in 138 s [05:19:00]
+kit-filter: ” Test run with 1 test in 1 suite passed after 1.072 seconds. | red names 4 [128 s, 05:21:08]
+   red with the kit: aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) severalNearMultiplesIntoOneColumnStayInsideTheRowToleranceWhereTheyAreTaken(_:) 
+NEARMEASURE c_m -10000.0, dual: point [1.0, 0.0, 1.0], reduced cost -8.990900823846459e-07 of terms 20002.00000090109, allowance 0.002000200000090109, 1 check(s), found nil
+NEARMEASURE c_m -100000000.0, primal: point [1.0, 0.0, 1.0], reduced cost -0.009000003337860107 of terms 200000002.009, allowance 20.0000002009, 1 check(s), found nil
+NEARMEASURE c_m -100000000.0, dual: point [1.0, 0.0, 1.0], reduced cost -0.009000003337860107 of terms 200000002.009, allowance 20.0000002009, 1 check(s), found nil
+NEARMEASURE c_m -10000.0, primal: point [1.0, 0.0, 1.0], reduced cost -8.990900823846459e-07 of terms 20002.00000090109, allowance 0.002000200000090109, 1 check(s), found nil
+NEARDEFAULT dual: by the default, inside range, without presolve: not optimal [75, 53, 75], optimal above the planted point [3, 19, 3], by more than a thousandth [0, 19, 0], largest [4.097387484394857e-06, 0.7435043021557372, 4.097387484394857e-06]; P8 fired 0 by the default and 1786 inside range on 378 problems; apart from the answer without presolve: by the default 0 [], inside range 224, of them optima more than a hundredth apart 151; optimal inside range and not by the default 36 (1 of them above the planted point), the other way 14
+NEARDEFAULT primal: by the default, inside range, without presolve: not optimal [72, 55, 72], optimal above the planted point [3, 19, 3], by more than a thousandth [0, 19, 0], largest [4.097387484394857e-06, 0.7435043021557372, 4.097387484394857e-06]; P8 fired 0 by the default and 1786 inside range on 378 problems; apart from the answer without presolve: by the default 0 [], inside range 222, of them optima more than a hundredth apart 153; optimal inside range and not by the default 31 (2 of them above the planted point), the other way 14
+NEARDEFAULT the wide planted problems: 4327 merges inside range, 4108 by the default, 219 not made: 208 by the test of the costs alone (58 of multiples as written, 150 of columns that became multiples, 149 of them no multiples as written), 10 with a column gone
+NEARMEASURE the first slice, near multiples taken inside their range, left, without presolve: [(optimal: 253, models: 23, costs: 30, beyond: 7), (optimal: 253, models: 24, costs: 31, beyond: 7), (optimal: 250, models: 23, costs: 36, beyond: 16)]; 10 optima carry a miss of the reduced answer, 0 solved a second time
+NEARDEFAULT interior point: by the default, inside range, without presolve: not optimal [21, 6, 21], optimal above the planted point [2, 18, 2], by more than a thousandth [0, 18, 0], largest [4.097387484394857e-06, 0.7435043021557372, 4.097387484394857e-06]; apart from the answer without presolve: by the default 0 [], inside range 225, of them optima more than a hundredth apart 174; optimal inside range and not by the default 16 (0 of them above the planted point), the other way 1
+ROUNDEDCOSTS terms that cancel: 641 of 1200 costs are not 0, 136 beyond the roundings without the sum's
+ROUNDEDCOSTS 369 costs above 0, the largest 0.892607983972203 of what the numbers and the updates account for
+MPR-01.4 aLinearProgramIsNotAskedForWholeValues: the fingerprint of the 50 planted LPs is 14298396319440483243
+ROUNDEDCOSTS of 1200 problems, terms that cancel false: 0 record a column that improves forever
+ROUNDEDCOSTS of 1200 problems, terms that cancel true: 0 record a column that improves forever
+ROUNDEDCOSTS of 1200 problems, terms that cancel false: 0 record a column that improves forever
+ROUNDEDCOSTS of 1200 problems, terms that cancel true: 0 record a column that improves forever
+MPR-03.6 the fingerprint of the 50 planted LPs with the rule is 9855838984288743104; the rule fires 16 times, on 12 of the 50
+MPR-03.6 the fingerprint of probing's families with the rule is 10438927013596968295; the rule fires on 35 of 420
+ROUNDEDCOSTS of the 1995 wide planted problems 0 record a column; 41436 columns leave (41671 behind the reading .acceptedInsideRange, 0 records)
+ReviewPRE14GroupMeasurementTests: verdicts 337, only with the rule 313, second solves of the dual simplex 313, interior point differs 13
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at ReviewPRE15GroupFindingTests.swift:193:9: Expectation failed: reducedCost >= -Tolerances.default.dualFeasibility
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at ReviewPRE15GroupFindingTests.swift:193:9: Expectation failed: reducedCost >= -Tolerances.default.dualFeasibility
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at RepairPRE15FindingTests.swift:36:9: Expectation failed: x[1] > 0 || cost >= -Tolerances.default.dualFeasibility
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at RepairPRE15FindingTests.swift:36:9: Expectation failed: x[1] > 0 || cost >= -Tolerances.default.dualFeasibility
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method â†’ .dual at NearMultipleRepairSimplexTests.swift:139:9: Expectation failed: answer.status == .optimal
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method â†’ .primal at NearMultipleRepairSimplexTests.swift:139:9: Expectation failed: answer.status == .optimal
+severalNearMultiplesIntoOneColumnStayInsideTheRowToleranceWhereTheyAreTaken(_:) recorded an issue with 1 argument reading â†’ .accepted at ReviewPRE15GroupFindingTests.swift:150:9: Expectation failed: miss <= tolerance
+severalNearMultiplesIntoOneColumnStayInsideTheRowToleranceWhereTheyAreTaken(_:) recorded an issue with 1 argument reading â†’ .acceptedInsideRange at ReviewPRE15GroupFindingTests.swift:150:9: Expectation failed: miss <= tolerance
+   red under the mutant and not with the kit: aNearMultipleColumnIsFixedOnlyInsideItsRange() eachMergeTestRefusesItsPair() everyForcingRowOfThePlantedFamilyIsTakenAndCostsNothing() noColumnOfTheWidePlantedProblemsIsRecordedAsImprovingForever() noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve() onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve(_:) severalNearMultiplesIntoOneColumnStayInsideTheRowTolerance() theCopiesOfColumnsAreTakenAndTheOptimaStay() theDefaultLeavesANearMultiple() theDefaultTakesNoNearMultipleOfTheReviewsModels() theFingerprintOfProbingsFamiliesWithTheDoubletonRule() theFingerprintOfTheLinearProgramsWithTheDoubletonRule() theVerdictsOfTheRuleOnTheFamilies() whatTheDefaultDoesNotMergeOnTheWidePlantedProblems() 
+   red with the kit and not under the mutant: 
+   red with the kit beyond the four that are red on purpose: none; of the four, green: none
+whole-Simplex: ˜ Test run with 980 tests in 167 suites failed after 321.387 seconds with 298 issues (including 37 | red names 93 [325 s, 05:26:43]
+whole-Core: ˜ Test run with 1632 tests in 171 suites failed after 91.740 seconds with 201 issues (including 18 | red names 121 [94 s, 05:28:37]
+whole-InteriorPoint: ˜ Test run with 177 tests in 63 suites failed after 37.531 seconds with 31 issues. | red names 15 [41 s, 05:29:38]
+whole-bb1: ˜ Test run with 760 tests in 55 suites failed after 123.313 seconds with 160 issues. | red names 119 [128 s, 05:32:06]
+whole-bb2: ˜ Test run with 437 tests in 45 suites failed after 382.228 seconds with 119 issues. | red names 69 [385 s, 05:38:51]
+whole-bb3: ˜ Test run with 281 tests in 43 suites failed after 42.385 seconds with 181 issues (including 16 k | red names 28 [46 s, 05:39:57]
+whole-bb4: ˜ Test run with 107 tests in 25 suites failed after 100.071 seconds with 37 issues. | red names 30 [104 s, 05:42:01]
+whole-bb5: ˜ Test run with 306 tests in 65 suites failed after 112.522 seconds with 80 issues. | red names 55 [117 s, 05:44:18]
+whole-bb6: ˜ Test run with 36 tests in 11 suites failed after 1.402 seconds with 18 issues. | red names 5 [6 s, 05:44:44]
+whole-Optimizer: ˜ Test run with 199 tests in 51 suites failed after 140.941 seconds with 28 issues. | red names 14 [144 s, 05:47:28]
+whole-CPSAT: ˜ Test run with 139 tests in 22 suites failed after 26.039 seconds with 4 issues. | red names 3 [28 s, 05:48:17]
+whole-Integration: ˜ Test run with 50 tests in 12 suites failed after 256.565 seconds with 10 issues (including 2 kno | red names 6 [259 s, 05:52:57]
+whole-pins: ˜ Test run with 17 tests in 2 suites failed after 145.723 seconds with 2 issues. | red names 1 [149 s, 05:55:46]
+whole-Conditioning: ” Test run with 37 tests in 3 suites passed after 1.744 seconds. | red names 0 [5 s, 05:56:11]
+whole-Liveness: ” Test run with 27 tests in 12 suites passed after 131.645 seconds. | red names 0 [134 s, 05:58:45]
+whole-Numerics: ˜ Test run with 357 tests in 40 suites failed after 32.935 seconds with 29 issues. | red names 27 [37 s, 05:59:42]
+whole-TestSupport: ” Test run with 43 tests in 5 suites passed after 12.197 seconds. | red names 0 [15 s, 06:00:17]
+alone-egout: ” Test run with 6 tests in 1 suite passed after 129.917 seconds. | red names 0 [133 s, 06:02:50]
+LISTS DONE 06:02:50
+The lane with the kit of item 106 (lists of 2026-12-25, kit-prove.sh) against the lists of before the turn (/private/tmp/claude-501/s/509051758066/scratchpad/pre15L/before) and against the lists of the lane with the one line turned and no test of the kit (/private/tmp/claude-501/s/509051758066/scratchpad/pre15L).
+Simplex: before (92 names) -> with the kit (93); with the line alone 96
+   GONE since before (1): noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) 
+   NEW since before (2): anIterationOfTheDualLoopAsksForNoArrayBesideTheThreeOfItsWeightUpdate() anIterationOfThePrimalLoopAsksForNoArray() 
+   red with the line alone and green with the kit (3): byTheMeasureOfAnAnswerTheFixedNearMultipleHolds(_:_:) everyForcingRowOfThePlantedFamilyIsTakenAndCostsNothing() theCopiesOfColumnsAreTakenAndTheOptimaStay() 
+Core: before (121 names) -> with the kit (121); with the line alone 131
+   GONE since before (1): severalNearMultiplesIntoOneColumnStayInsideTheRowTolerance() 
+   NEW since before (1): severalNearMultiplesIntoOneColumnStayInsideTheRowToleranceWhereTheyAreTaken(_:) 
+   red with the line alone and green with the kit (11): aLinearProgramIsNotAskedForWholeValues() aNearMultipleColumnIsFixedOnlyInsideItsRange() aNearMultipleWithAFixedKeptColumnIsJudgedPerUnitOfZ() aRunWithoutProbingIsWhatItWasBeforeTheGroup() eachMergeTestRefusesItsPair() noColumnOfTheWidePlantedProblemsIsRecordedAsImprovingForever() theDefaultIsTheReadingThatWasBuilt() theDefaultPathsAreThoseOfBeforeTheGroupBitForBit() theFingerprintOfProbingsFamiliesWithTheDoubletonRule() theFingerprintOfTheLinearProgramsWithTheDoubletonRule() whereTheFixedColumnsOwnRangeEndsThePivotTheDualsAreTheOptimalOnes(costOfM:) 
+InteriorPoint: before (16 names) -> with the kit (15); with the line alone 15
+   GONE since before (1): noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) 
+   NEW since before (0): 
+   red with the line alone and green with the kit (0): 
+bb: before (304 names) -> with the kit (306); with the line alone 308
+   GONE since before (2): theBoundOfASearchIsNotAboveThePointOfAnother() theSearchForAPointFindsThePointOfParityModels() 
+   NEW since before (4): aDeadlineEndsTheRun() aDeadlineReturnsTheCandidatesFoundSoFar() theSearchForAPointHoldsOnMixedModelsAndWithSeveralWorkers() theSearchWithGomoryAndMIREnds() 
+   red with the line alone and green with the kit (4): theBoundOfASearchIsNotAboveThePointOfAnother() theObservedEngineIsTheSearchOfSimplexItself(_:) theSearchForAPointFindsThePointOfParityModels() theVerdictsOfTheRuleOnTheFamilies() 
+Optimizer: before (14 names) -> with the kit (14); with the line alone 13
+   GONE since before (0): 
+   NEW since before (0): 
+   red with the line alone and green with the kit (0): 
+CPSAT: before (3 names) -> with the kit (3); with the line alone 3
+   GONE since before (0): 
+   NEW since before (0): 
+   red with the line alone and green with the kit (0): 
+Integration: before (2 names) -> with the kit (6); with the line alone 5
+   GONE since before (0): 
+   NEW since before (4): branchAndBoundWithBothStrategies(_:) keptCutsHoldAtTheKnownOptimum(_:) keptDualRootCutsHoldAtTheKnownOptimum(_:) miplib3OptimaHoldOnTheReducedProblem(_:) 
+   red with the line alone and green with the kit (0): 
+pins: before (1 names) -> with the kit (1); with the line alone 1
+   GONE since before (0): 
+   NEW since before (0): 
+   red with the line alone and green with the kit (0): 
+Conditioning: before (0 names) -> with the kit (0); with the line alone 0
+   GONE since before (0): 
+   NEW since before (0): 
+   red with the line alone and green with the kit (0): 
+Liveness: before (0 names) -> with the kit (0); with the line alone 0
+   GONE since before (0): 
+   NEW since before (0): 
+   red with the line alone and green with the kit (0): 
+Numerics: before (27 names) -> with the kit (27); with the line alone 27
+   GONE since before (0): 
+   NEW since before (0): 
+   red with the line alone and green with the kit (0): 
+TestSupport: before (0 names) -> with the kit (0); with the line alone 0
+   GONE since before (0): 
+   NEW since before (0): 
+   red with the line alone and green with the kit (0): 
+the lane keeps the kit; done kit-prove 06:02:50 UTC
+exit 0

@@ -71,10 +71,19 @@ package struct SimplexFaultInjection: Sendable {
     /// failed the check, so a test can see that a second pass which does not return leaves the
     /// engine's tolerances as they were.
     package var stopInsideUnboundedRetry = false
+    /// The pass on moved row sides (`decideOnMovedSides`) ends in a numerical failure before it
+    /// pivots, so a test can see that the claim it was to decide stands as it was.
+    package var failOnMovedSides = false
+    /// Raises a cancellation once the row sides are moved, so a test can see that a run which
+    /// stops there leaves the engine with the sides of its problem.
+    package var stopOnMovedSides = false
     /// The dual method perturbs its costs (`perturbCosts`) once, after this many of its own
     /// iterations, as a stall under `.onStall` does after a thousand, so a test can see what a
     /// perturbation made inside a run leaves. `nil`: no such perturbation.
     package var costPerturbationAfter: Int? = nil
+    /// Every run records one defense event at its start, so a test can follow an event of the
+    /// engine into the analysis (specification v0.2 §13.0).
+    package var plantedDefense = false
     package init() {}
 }
 
@@ -113,6 +122,8 @@ package struct SimplexOutcome: Sendable {
     package var refactorizations: Int
     package var degeneracy: Double
     package var warnings: [String]
+    /// The defense events of the solve so far (§13.0); `Simplex` sets them after a run.
+    package var defenses = DefenseLog()
 
     package var isUnbounded: Bool {
         if case .unbounded = status { return true }
@@ -196,6 +207,17 @@ public struct SimplexEngine: ~Copyable {
     var hasFactor = false
     /// Incremental hash of the basic set and of the nonbasic-at-upper set.
     var basisHash: UInt64 = 0
+    /// A hash of the pivots made on this engine, in their order (SPX-01.1). Every basis
+    /// exchange folds its entering and its leaving column into it (`exchange`, `foldPivot`):
+    /// the pivots of both methods in both phases, of their clean-ups and of the refinement
+    /// pass, and the exchanges of the push of crossover. Nothing else does: a bound flip (the
+    /// long step of the dual method, a flip of the primal one, which counts as an iteration)
+    /// changes no basis and is not in it, and a basis that is loaded, repaired (`repairBasis`)
+    /// or replaced by the all-logical one changes the basis and not the hash. No run resets
+    /// it: it covers the life of the engine, a node's run after the runs before it, or what
+    /// followed the last time a caller set it to 0. Two engines that made the same exchanges in
+    /// the same order hold the same value, in any process.
+    package var pivotTraceHash: UInt64 = 0
 
     // MARK: Iterates
 
@@ -209,6 +231,14 @@ public struct SimplexEngine: ~Copyable {
     var devex: [Double]
     /// Dual steepest-edge weights, one per basis position.
     var dse: [Double]
+    /// True when basic columns may have been exchanged without `dse` since the weights were
+    /// last set to 1: the primal method and the push of crossover exchange them so, the dual
+    /// method updates the weights at each of its pivots. It also stays true after the reset to
+    /// 1 that ends the push of crossover, which costs one more reset. Weights left behind in
+    /// that way belong to the columns that sat at their positions before. A start on the
+    /// factorization the engine holds (`keepFactorization(takingStatusesOf:)`) then begins
+    /// them again from 1, as a loaded basis does.
+    var dualWeightsStale = false
     /// Columns rejected as entering candidates since the last successful pivot.
     var taboo: [Bool]
     var tabooCount = 0
@@ -230,6 +260,31 @@ public struct SimplexEngine: ~Copyable {
     /// Marks the columns listed in `rowTouched`, so each is listed once.
     var rowMarked: [Bool]
     var rowIsSparse = true
+    /// The working storage of the dual ratio test, owned by the engine so that an iteration
+    /// allocates nothing once they have grown (SPX-01.3): the breakpoints of the pivot row,
+    /// and the columns the long step flips. The dual loop gives each room for n entries when
+    /// it is first entered, which is the most a pivot row can have; each ratio test empties
+    /// them and keeps their capacity. Nothing else resets them: they keep their storage
+    /// across runs and hot starts, and what they hold between two ratio tests is the last
+    /// test's and is read by nobody.
+    var candidateBuffer: [DualCandidate] = []
+    var flipBuffer: [Int32] = []
+    /// The working storage of the primal loop (SPX-01.7), which made these arrays anew in an
+    /// iteration. `primalBreakpoints`: the breakpoints of the long-step ratio test of phase 1,
+    /// given room for two a row at the first test, emptied at each with the capacity kept.
+    /// `scanEligibility`, `scanCosts`, `scanWeights`: what a scan by a candidate kernel is
+    /// handed, n entries each from the first scan on, written in place at each scan. Nothing
+    /// resets them: they keep their storage across runs and hot starts.
+    var primalBreakpoints: [PrimalBreakpoint] = []
+    var scanEligibility: [UInt8] = []
+    var scanCosts: [Double] = []
+    var scanWeights: [Double] = []
+    /// The rows the dual loop has set aside because a fresh factorization disagreed with
+    /// itself on their pivot: a flag for each row and the list of the flags set, so that
+    /// clearing walks the list and not the m flags (`rejectRow`, `clearRejectedRows`). A run
+    /// of the dual loop starts by clearing them.
+    var rejectedRows: [Bool]
+    var rejectedList: [Int32] = []
 
     // MARK: Counters and state
 
@@ -248,7 +303,17 @@ public struct SimplexEngine: ~Copyable {
     /// begins. Only while it is up may `.automatic` perturb the costs there.
     var dualStartPending = false
     var consecutiveResidualFailures = 0
-    var iterationsSinceResidualCheck = 0
+    /// Whether a residual check is due at the top of a loop's next iteration (SPX-01.6): a
+    /// pivot smaller than `smallPivot` raises it, in either loop, and so does an answer of the
+    /// dual loop, `.cutoff` or `.optimal`, on updated values that no check has seen; a check
+    /// lowers it, and so does a factorization built afresh. No run resets it: a check left due
+    /// when a run ends at its iteration limit is served by the next loop that runs. It took the
+    /// place of the count of iterations since the last check, which both loops read until
+    /// SPX-01.6 and SPX-01.7 to check every 50 iterations.
+    var residualCheckDue = false
+    /// How many residual checks the engine has made, over its life: the calls of
+    /// `checkResidual`. For tests and measurements.
+    package var residualChecks = 0
     var boundsPerturbed = false
     var costsPerturbed = false
     var artificialBounds = false
@@ -258,12 +323,20 @@ public struct SimplexEngine: ~Copyable {
     /// Set while a clean-up pass runs: no new perturbation may start inside it.
     var suppressPerturbation = false
     /// Pivots taken on entries below the pivot tolerance in this run, because nothing larger
-    /// could repair a row or block a step (see `fragilePivotFactor`).
+    /// could repair a row or block a step in time (see `fragilePivotFactor`).
     var fragilePivots = 0
     /// Columns whose true bounds differ from the problem's (branch-and-bound nodes, and the
     /// face a crossover holds).
     var modifiedColumns: [Int32] = []
     var isModified: [Bool]
+    /// The rows whose sides this run has moved out (`decideOnMovedSides`), as their logicals, with
+    /// the sides they had and whether they were among `modifiedColumns`. `conclude` puts the sides
+    /// back and leaves this empty.
+    var sidesAsGiven: [(logical: Int32, lower: Double, upper: Double, modified: Bool)] = []
+    /// The certificate, on the numbers as stored, of the "infeasible" that a pass on moved sides
+    /// is deciding again: `nil` where that claim had none, before the pass, once it has settled
+    /// the claim, and when the run has returned.
+    var claimAsStored: [Double]? = nil
     var blandRemaining = 0
     var recentHashes = [UInt64](repeating: 0, count: 64)
     var recentHashCount = 0
@@ -276,6 +349,19 @@ public struct SimplexEngine: ~Copyable {
     /// variable was outside a bound and no bound shift absorbed it, over the life of the
     /// engine: no run resets it. The time that ends a run as a failure is not a return.
     package var phaseOneReturns = 0
+    /// How many starts from `WarmStart.incremental(parent:changes:)` began on the
+    /// factorization the engine held, because its basic set was the parent's
+    /// (`holdsBasicSet(of:)`, specification v0.2 §5.11), over the life of the engine: no run
+    /// resets it. Each such start counts once, here or in `coldStarts`, however its run ends;
+    /// a start of another kind (`.none`, `.crash`, `.basis`, `.primalPoint`) counts in
+    /// neither. These are starts of LPs, not nodes: on a branch-and-bound worker its node
+    /// LPs, each retry of one, its dive LPs and the strong-branching probes run on it; on the
+    /// relaxation engine of CP-SAT its re-solves.
+    package var hotStarts = 0
+    /// How many starts from `WarmStart.incremental(parent:changes:)` loaded the parent's basis
+    /// (`loadBasis`), because the engine did not hold a factorization of the parent's basic
+    /// set, over the life of the engine: no run resets it. See `hotStarts`.
+    package var coldStarts = 0
     var lastMethod: Simplex.Method
     var warnings: [String] = []
     var rng: UInt64 = 0x5A17_C0DE_1234_5678
@@ -301,6 +387,8 @@ public struct SimplexEngine: ~Copyable {
     package var parallelNonzeros = 200_000
     package var eventSink: EventSink? = nil
     package var faults = SimplexFaultInjection()
+    /// The risk defenses that fired in this engine (specification v0.2 §13.0), over its life.
+    package var defenseLog = DefenseLog()
     var scanner: (any ReducedCostScanning)? = nil
     var scannerRequested = false
     var scannerGuard = KernelDisagreementGuard()
@@ -342,6 +430,7 @@ public struct SimplexEngine: ~Copyable {
         rowAlpha = [Double](repeating: 0, count: total)
         rowTouched = []
         rowMarked = [Bool](repeating: false, count: total)
+        rejectedRows = [Bool](repeating: false, count: lp.m)
         isModified = [Bool](repeating: false, count: lp.n + lp.m)
         lastMethod = strategy.method
         installSlackBasis()
@@ -416,6 +505,14 @@ public struct SimplexEngine: ~Copyable {
         return z ^ (z >> 31)
     }
 
+    /// `hash` with one more pivot folded in: column `q` entered and column `p` left
+    /// (`pivotTraceHash`). The result depends on the order in which pivots are folded, not
+    /// only on which: the hash so far goes through `mix` with every pivot.
+    @inline(__always)
+    static func foldPivot(_ hash: UInt64, entering q: Int, leaving p: Int) -> UInt64 {
+        mix(hash ^ mix(UInt64(q) << 32 | UInt64(p)))
+    }
+
     /// Hash contribution of column j being basic.
     @inline(__always)
     func basicToken(_ j: Int) -> UInt64 { Self.mix(UInt64(j)) }
@@ -481,6 +578,7 @@ public struct SimplexEngine: ~Copyable {
         }
         hasFactor = false
         for i in 0..<m { dse[i] = 1 }
+        dualWeightsStale = false
         resetPricingWeights()
         rebuildHash()
     }
@@ -525,7 +623,9 @@ public struct SimplexEngine: ~Copyable {
     /// A ratio test that finds no entry above the pivot tolerance looks once more at entries
     /// down to this fraction of it. Without that second look a row that only a small entry can
     /// repair would be read as a proof of infeasibility, and a step that only a small entry
-    /// blocks as unbounded. Such a pivot is followed by a refactorization.
+    /// blocks as unbounded. Phase 2 of the primal method looks so too, in a run that came back
+    /// to phase 1, where the step it has would carry the variable of a smaller entry out of its
+    /// bounds (`carriesALeftOutVariableOut`). Such a pivot is followed by a refactorization.
     static var fragilePivotFactor: Double { SimplexConstants.fragilePivotFactor }
 
     /// How many such pivots one run may take before it gives up with a numerical failure.
@@ -572,7 +672,7 @@ public struct SimplexEngine: ~Copyable {
         }
         hasFactor = true
         refactorizations += 1
-        iterationsSinceResidualCheck = 0
+        residualCheckDue = false
     }
 
     /// Replaces each deficient basic column by the logical of the row it failed to cover.
@@ -598,6 +698,7 @@ public struct SimplexEngine: ~Copyable {
             placeNonbasic(evicted)
         }
         for i in 0..<m { dse[i] = 1 }
+        dualWeightsStale = false
     }
 
     /// x_B = B⁻¹(−N·x_N): the basic values that go with the current nonbasic values.
@@ -731,7 +832,8 @@ public struct SimplexEngine: ~Copyable {
     /// and a recomputation of x_B; three consecutive failures end the solve.
     /// Returns true when the iterates were recomputed.
     mutating func checkResidual() throws -> Bool {
-        iterationsSinceResidualCheck = 0
+        residualCheckDue = false
+        residualChecks += 1
         var recomputed = false
         while true {
             var acceptable = residualIsAcceptable()
@@ -751,6 +853,81 @@ public struct SimplexEngine: ~Copyable {
             computePrimals()
             recomputed = true
         }
+    }
+
+    static var smallPivot: Double { SimplexConstants.smallPivot }
+    static var solveErrorEntries: Int { SimplexConstants.solveErrorEntries }
+    static var solveErrorSeed: UInt64 { SimplexConstants.solveErrorSeed }
+
+    /// The solve error of the factorization the engine holds, with its updates, against the
+    /// basis columns of `head`: the cheap measure of HiGHS (`HEkk::factorSolveError`). A
+    /// solution with min(50, (m + 1) / 2) nonzero entries, at distinct indices and with values
+    /// in (0, 1] from a generator of its own that is seeded alike at every call, is solved for
+    /// twice: forward, from the combination of the basis columns it gives, read by basis
+    /// position, and backward, from its products with the basis columns, read by row. The
+    /// result is the largest absolute error of those entries over both solves: 0 when the
+    /// problem has no row, infinite when a solve returns a value that is not finite. Nothing
+    /// of the engine is changed, and two calls on the same factorization and `head` give the
+    /// same number.
+    func factorSolveError() -> Double {
+        guard m > 0 else { return 0 }
+        let count = Swift.min(Self.solveErrorEntries, (m + 1) / 2)
+        var state = Self.solveErrorSeed
+        // Distinct indices without a rejection: the first `count` of a shuffle of 0..<m.
+        var order = [Int](0..<m)
+        var values = [Double](repeating: 0, count: count)
+        var solution = [Double](repeating: 0, count: m)
+        var forward = [Double](repeating: 0, count: m)
+        for i in 0..<count {
+            state = Self.mix(state)
+            order.swapAt(i, i + Int(state % UInt64(m - i)))
+            state = Self.mix(state)
+            let value = (Double(state >> 11) + 1) * (1.0 / 9_007_199_254_740_992.0)
+            let k = order[i]
+            values[i] = value
+            solution[k] = value
+            // The basis column at position k, times the value.
+            let j = Int(head[k])
+            if j < n {
+                lp.a.axpy(column: j, value, into: &forward)
+            } else {
+                forward[j - n] -= value
+            }
+        }
+        factor.ftran(&forward)
+        // The products of the solution, read by row, with the basis column of every position.
+        var backward = [Double](repeating: 0, count: m)
+        for k in 0..<m {
+            let j = Int(head[k])
+            if j < n {
+                var product = 0.0
+                for p in lp.a.colStart[j]..<lp.a.colStart[j + 1] {
+                    product += lp.a.values[p] * solution[Int(lp.a.rowIndex[p])]
+                }
+                backward[k] = product
+            } else {
+                backward[k] = -solution[j - n]
+            }
+        }
+        factor.btran(&backward)
+        var error = 0.0
+        for i in 0..<count {
+            let k = order[i]
+            let missed = Swift.max(Swift.abs(forward[k] - values[i]), Swift.abs(backward[k] - values[i]))
+            guard missed.isFinite else { return .infinity }
+            if missed > error { error = missed }
+        }
+        return error
+    }
+
+    /// Whether a method that is about to conclude on a factorization with updates computes
+    /// its iterate through that factorization, and not through one built afresh: with
+    /// `Simplex.Conclusion.onKeptFactors`, when the solve error of the factorization
+    /// (`factorSolveError()`) is at or below the run's `rebuildSolveErrorTolerance`. The rule
+    /// is the one of HiGHS (`HEkk::rebuildRefactor`), except that the error is compared with
+    /// the tolerance whatever its sign. With `.afterRefactoring` no solve error is measured.
+    func keepsFactorsToConclude() -> Bool {
+        config.conclusion == .onKeptFactors && factorSolveError() <= config.rebuildSolveErrorTolerance
     }
 
     // MARK: - Measures

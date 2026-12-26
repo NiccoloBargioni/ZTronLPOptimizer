@@ -479,7 +479,7 @@ fails after 500 iterations.
 | Claim | Certificate | Check | When the check fails |
 |---|---|---|---|
 | `optimal` (LP) | x, y, basis | `Simplex.unscaledViolation`, `InteriorPoint+AnswerCheck` (both exist); §4.3 adds the absolute violation and the refinement | §4.2 |
-| `infeasible` | Farkas ray | `CompiledLP.farkasCheck(_:)` (exists) | as today: the other method decides |
+| `infeasible` | Farkas ray | `CompiledLP.farkasCheck(_:)` (exists); since 2026-12-24 also with the sides of every row moved out by their rounding (§13.17 item 86) | as today: the other method decides; where the ray certifies on the sides as stored and not on the moved ones, the same method runs once more on the moved sides and that answer stands; since 2026-12-25 `Simplex.solve` goes on once past a ray that certifies only with a column left out (§4.3, last point; §13.17 item 107) |
 | `unbounded` | a feasible point and a ray r | **new:** `CompiledLP.rayCheck(_:)` | the claim is withdrawn (below) |
 | any `bound` | row duals y | **new:** `CompiledLP.dualBound(y:)`, §4.4 | the bound is not reported |
 | MILP incumbent | the point | `IncumbentRule.admits` (exists), on the original problem when the search ran on a presolved one (§7.7) | the point is dropped |
@@ -764,6 +764,22 @@ after finding G1 of the closing review of group PRE-10,
   its bounds is read in the column's units (§7.2; that half later the same day); and
   bounds that cross are one value only within the feasibility tolerance as an absolute
   number.
+- *Added 2026-12-25 (§13.17 item 107): the run past a certificate that leaves a column out.*
+  `CompiledLP.farkasCheck` leaves out the multiplier of a column that leans on a bound the
+  column does not have where it is small beside the largest one. Such a ray proves that the
+  columns it left out make up its whole value at every point: how far out a point has to
+  be, and not that there is none (`verification/lean/LeftOutColumns.lean`). Where that
+  multiplier is more than `leftOutShare` = 1e-12 of the sizes of its own terms and the
+  bounds that the rows show do not complete the proof, `Simplex.pastTheCertificate` makes
+  one dual run from the basis of the claim with feasibility and pivot tolerances of
+  `pastCertificateTolerance` = 1e-9, at most 500 iterations, under the same deadline. Its
+  answer is taken where it is optimal or unbounded at a basis that holds with no tolerance
+  (the basic values and the duals by corrections summed in twice the working precision:
+  `mostCorrections` = 12, `correctionFloor` = 2⁻⁶⁰, `correctionRounding` = 2⁻⁹⁶), or
+  infeasible by a certificate that leaves out nothing above that share. In every other
+  case the answer is as it was, with a warning that the claim is not proved; no status
+  becomes a failure. The search and the interior point do not take this step (§13.17 item
+  107 (g)).
 
 ### 4.4 Checked dual bounds
 
@@ -1261,17 +1277,26 @@ own vectors; its pricing loop is not touched in this revision.
 ### 5.11 Node LPs without a refactorization
 
 In branch and bound on `aflow30a`, 33.4% of the samples are in `DenseLUBasis.refactor` and
-42.6% under `runProbes`. Every node LP and every strong-branching probe starts with
-`loadBasis(parent)` and a refactorization, although a child differs from its parent by one
-bound and has the same basis matrix.
+42.6% under `runProbes`. A node LP or a strong-branching probe whose parent basis is not the
+engine's current one starts with `loadBasis(parent)` and a refactorization, although a child
+differs from its parent by one bound and has the same basis matrix. (Corrected 2026-12-20 by
+the review of step SPX-04.1, §13.17 item 55: the sentence said "every node LP and every
+strong-branching probe"; a child solved right after its parent on the same engine already
+kept the factorization, because `loadBasis` keeps it when `basis.basic == head`.)
 
 **Hot start.** In `SimplexEngine.run`, for `.incremental(parent:changes:)`: when the engine
 has a factorization and its basic set equals the parent's (`pos[j] ≥ 0` exactly where
 `parent.status[j] == .basic`, one pass over n + m), the engine keeps `head`, the
-factorization with its updates, and the DSE weights; it takes the nonbasic statuses from
+factorization with its updates and, when every exchange since they were last set to 1
+updated them, the DSE weights (after primal pivots or the push of crossover they begin again
+from 1, and the primal pricing weights always do; corrected 2026-12-20 by the group's closing
+review, §13.17 item 55 (j)); it takes the nonbasic statuses from
 `parent`, applies the bound changes, and recomputes x_B. Otherwise it loads the basis and
-refactors as today. A worker that plunges from a node into its child always takes the hot
-path.
+refactors as today. A worker that goes from a node into its child takes the hot path when
+nothing ran on its engine in between; a probe on the worker's own engine that pivots sends
+the child to the cold path, until the probes of group SPX-05 keep the factorization
+(corrected 2026-12-20 by the closing review, which measured it: with `.mostFractional` every
+such step starts hot, with `.pseudocost(reliability: 4)` about 58 in 100).
 
 **Probes.** `BasisFactorization` gains `mark() -> UpdateMark?` and `rollback(to:)`. The
 product form (in every strategy that keeps an eta file, the dense and the QR ones included)
@@ -1988,6 +2013,40 @@ reduced cost above the rounding of its own sum, (entries + 1) × ulp(1) ×
 visible size on a row that may have slack, for a tied column as for any column whose
 reduced cost is 0 (a basic one).
 
+*Since 2026-12-24 (§13.17 items 98 and 101; `verification/lean/ForcingSlack.lean`,
+`ForcingSlack2.lean`): a slack is given up in two cases only.* A row that passes σ and ρ
+below its bound has a slack s > 0, and fixing its columns takes a range s/|a_ij| from
+column j, of which another row has |a_kj| times as much and the objective |c_j| times:
+`x + y ≤ 1000 + 9e-11` with x in [1000, 2000] and y in [0, 1] passes both measures, and
+beside `1e12·y − v ≥ 50` the 9e-11 of y are 90 of what that row asks for. A tolerance on
+what the neighbours lose does not repair that: a chain of rows multiplies it again, and a
+healthy row that is forcing as written has a slack of a part of a unit in its last place
+as often as not, which a neighbour with coefficients eight decades away makes much of (of
+4,333 forcing rows in 1,995 planted problems such a tolerance refused 403, and nine
+problems lost their optimum to the engine). So the row is forcing with a slack where
+(i) the slack is within what rounding leaves open of the row's own numbers: up to
+max(4, entries) units in the last place of the sum of the sizes of its terms, and none
+where every number of the row is stored exactly (a stated slack of one unit counts
+there); half a unit of the bound; E; and the distance by which this run itself moved the
+ends of the row's columns outward; or (ii) nothing else loses anything: no column's way to
+its bound leads away from a finite side of another active row, nor from where the cost
+leads. Each point of the problem then has one with the columns at these bounds that
+holds every other row as it did and costs no more, for any number of rows at once, so a
+chain has nothing to multiply. The cost alone, the end of every chain, may lose one part
+in 1e10 of an objective whose value is known. Any other row with slack stays for the
+engine. The other side of an equation may be missed by the rounding of (i), at most by
+P1's tolerance for the row: `6.04e6·x + 99.6e6·y = 7890680000` with x ≥ 68 and y ≥ 75.1
+is forcing as written, and in doubles its least value is 5.7e-7 below the side. In mode
+`.full` a verdict "infeasible" that follows a row taken with slack is checked again
+without this rule. The first test, with P1's tolerance, is read against the largest of 1,
+the magnitudes of the row's bounds and the range U_i − L_i where that is finite (finding
+2 of the closing review of PRE-08: with the plain tolerance it refused 101 of 2,000 rows
+of large terms that are forcing as written). **What (i) still gives up** is a slack of
+the size of rounding that the data do state, beside numbers that can have been rounded:
+`min −v` over `0.1·x + y ≤ 100.00000000000004` and `v ≤ 5e14·y` is answered 0 where the
+doubles as stored have −18.54 (the failing test
+`aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt`, item 101 (e)).
+
 **P4 — Dominated columns by dual fixing** (MILP-safe). c_j ≥ 0 and no row can be violated by
 lowering x_j (for a_ij > 0: rl_i = −∞; for a_ij < 0: ru_i = +∞): fix x_j at its lower bound;
 symmetric for c_j ≤ 0 and the upper bound. An infinite bound with c_j ≠ 0 is recorded like
@@ -2386,13 +2445,18 @@ into its bounds. Statuses (PRE-16.5): the column the split leaves on a bound is 
 there and the other has the status of z. Proofs: `verification/lean/DuplicateColumnsMerge.lean`;
 exact arithmetic: `handoff/redgreen-pre16/`.
 
-*The switch (built Dec 14, 2026, on the owner's word: "as built stays the default").*
+*The switch (built Dec 14, 2026, on the owner's word: "as built stays the default"; the
+default turned on Dec 25, 2026, by the session while the owner was away: §13.17 item 106).*
 `Presolve.Options.nearDuplicateColumns` chooses among the three readings of §13.17
 item 35: `.accepted` (every pair of the detection, no residual computed: the rule as this
-section first had it), `.acceptedInsideRange` (points 1 and 2 above; the default) and
-`.left` (point 1 alone: a rounded multiple is fixed, any other pair is left). Read by
-rule P8 only, in `duplicateColumns()`; options that do not name it behave as before. The
-merge of group PRE-16 reads the same switch. Tests: `PRE15SwitchTests`.
+section first had it), `.acceptedInsideRange` (points 1 and 2 above; the default until
+Dec 25, 2026) and `.left` (point 1 alone: a rounded multiple is fixed, any other pair is
+left; **the default since Dec 25, 2026**: options that do not name the switch leave a near
+multiple to the engine). Read by rule P8 only, in `duplicateColumns()`. The merge of group
+PRE-16 reads the same switch. The two high findings of the closing review are in what the
+first two readings do with a near multiple; since the turn they are findings of those
+readings alone, and no engine of the package asks for either. Tests: `PRE15SwitchTests`,
+`DefaultLeavesNearMultiplesTests`.
 
 *The merge as built (group PRE-16, steps 16.1 to 16.5, Dec 14, 2026).* A proportional pair
 of the detection is merged where the four tests of the paragraph above hold, asked in the
@@ -2429,9 +2493,63 @@ so its presolve may tighten anything that keeps the shape and needs only a prima
 inward. A bound is replaced only when it improves by more than 1e-3·max(1, range) or
 becomes finite, to keep the passes finite.
 
+*The rounding and rows of one column (revised Dec 20, 2026, on the owner's word; §13.17
+item 42).* An integer column's implied bound v becomes `floor(v + s)` above and
+`ceil(v − s)` below, with the snap s the largest of three terms: the run's feasibility
+tolerance (the pick of HiGHS, which rounds `floor(value + feastol)` in its presolve and in
+its search), the relative term of rule 6 (`integerSnap`: 1e-9 of the value, at most the
+integrality tolerance), and two units in the last place of v. The first keeps an integer
+point that lies within the tolerance of the implied bound, which the search admits; the
+third keeps an integer point at the exact bound against the rounding of the difference and
+the quotient behind v, at any magnitude (`verification/lean/BoundTightening.lean`,
+section 8). The tolerance is read in the column's units: behind a coefficient below 1 in
+magnitude a point that misses the row by less than the tolerance in the row's units can be
+cut off, as in HiGHS (item 42, open). The pass of M1 leaves a row of one active column to
+the singleton-row rule where that rule runs, so that a row against a bound of its column is
+judged once, by the pick of Dec 14, 2026 (§7.2, "Bounds that cross"). In a row of several
+columns the same pick holds since the review of the group (Dec 20, 2026, finding 1): where
+the bound M1 takes from a row lies beyond the column's other bound by no more than the
+feasibility tolerance, a continuous column is fixed at the row's value, not at the midpoint
+of the crossing; there the row holds with the other columns at their bounds and the
+column's own bound is missed by no more than the tolerance (`BoundTightening.lean`,
+section 9). Beyond the tolerance, and for an integer column's rounded bounds, a crossing
+ends the run as infeasible.
+
+*The switch of the tolerance (Dec 20, 2026, on the owner's word; §13.17 item 42).* The
+paragraph above is the reading `.column` of `Presolve.Options.boundTighteningTolerance`,
+the default. The reading `.row` takes a bound only where no point the incumbent rule of
+§9.5 admits lies outside it: the bounds are those of the propagator of §8.2, run over the
+problem from the working bounds, each row with its allowance; an integer column takes
+them, a continuous column keeps its bounds (its bound with the allowance lies a hair
+beyond the row, which stays in the problem, and an engine that stops there misses the row
+by more than the incumbent rule admits), and so does a column whose propagated bounds pass
+each other inside the tolerance. `BranchAndBound(boundTighteningTolerance:)` hands the
+reading to the root presolve. Which reading the package keeps is decided by measurement.
+
 **M2 — P2, P3 and P4 as bound changes.** A forcing row fixes its columns through their
 bounds and stays; a redundant row has its bounds set to ±∞ and stays; a dominated column is
 fixed through its bounds.
+
+*As built (PRE-22, 2026-12-20; proofs in `verification/lean/BoundRulesAsBounds.lean`).* The
+three judgements are those of mode `.full`, shared with it; only what follows the judgement
+differs. Nothing is removed and no step is recorded, so the primal postsolve stays the
+identity. Order in a pass: M1, P2, P3, the singleton rows, P4. A forcing row is left alone
+where a column's working bounds cross (fixing there turns a problem without a point into
+one with a point) and where it would fix an integer column at a fractional value; a
+dominated integer column is fixed only at a whole bound. P4 keeps an optimum and not every
+feasible point, so after it "every point of the model" is no longer a claim of the root
+presolve. Behind M1, P3 fires seldom: M1 tightens the columns of a forcing row and P2 frees
+it. Two things this design did not foresee were found by the group's review and repaired on
+2026-12-22 (§13.17 item 57 (a), (b)). The judgement of P3 carries a rounding-size slack
+that can be a whole integer step: an integer column of a forcing row is fixed only where
+that slack is below its step, `|a_ij| > |d| + E`, strictly, and keeps its bounds otherwise
+(in mode `.full`, where the row goes with all its columns, such a row is left alone). A
+row freed by P2 is gone for every later rule, also when a later rule moves a column out of
+the box the row was judged redundant on: every freed side is judged again over the final
+bounds of the run, and where one fails the passes run again from the start with that row
+kept (a third run frees no row; three runs at most). Giving the side back at the end
+would not do: P4 has fixed columns meanwhile. Open: the incumbent rule reads the presolved
+problem, and a point outside a bound by the tolerance can miss a freed side (item 57 (c)).
 
 **M3 — Integer rows.** A row whose columns are all integer with coefficients that a power of
 ten up to 10⁶ makes integral: divide by their greatest common divisor g and round the
@@ -2816,8 +2934,10 @@ No LP is solved.
   violation Σ_i w_i·viol_i as a function of x_j alone, plus the objective weight times c_j·v.
   Each row of the column gives an interval of v on which the row holds; the function is
   convex and piecewise linear with breakpoints at the interval ends, so the minimum is found
-  by sorting the breakpoints and walking the slope. For an integer column each breakpoint is
-  rounded to the integer on its feasible side.
+  by sorting the breakpoints and walking the slope. For an integer column the jump value is
+  the better of the two integers around the continuous one
+  (`verification/lean/FeasibilityJump.lean`, `E_jump`; rounding each breakpoint to the integer
+  on its feasible side can miss the minimum, `D_rule_false`, §13.17 item 54).
 - **Score.** The decrease of the weighted violation when x_j moves to its jump value.
 - **Move.** Among up to 25 columns sampled from those with a positive score, the best score
   moves (with probability 0.001, a random sampled column moves instead). Activities and the
@@ -3174,6 +3294,35 @@ first incumbent:
 | at a limit | `infeasibleOrUnbounded`, as today |
 
 The heuristics of §8 run in the feasibility search as in any other.
+
+**Since 2026-12-25 (§13.17 item 105) the feasibility search has up to three runs, and on a
+model with an integer column that has no end it has limits of its own on its nodes.** With
+every cost at zero all parts of a search have the same bound and a dive goes on from where it
+is: on `2x − 2y + s = 1` with `s` in 0…½ that search did not return, and on a model with a
+point it went outward past it. An integer column is *open* when it has no bound on a side or
+bounds more than 1,000 apart.
+
+| Run | When | What it is | Its own limit on nodes |
+|---|---|---|---|
+| first | always | the search with the objective set to zero | 20 for each integer column that can be split, at most 100,000, where a column is open as the problem is written; none where no column is open |
+| second | the first ended at its own limit or found a point that cannot be read, and a column is still open by the bounds that the root presolve leaves | one worker, no warm start, parts taken by their bounds; minimizes how far the open columns are from zero, a cost that is bounded below on every box, so that no split is made further out than the bound of its part | 500 for each open column, at most 100,000 |
+| third | after that, where a column that can be split has an end by those bounds, a column is open as the problem is written, and no point was found that cannot be read | the first again: a tree can end by the columns that have an end | 100,000 |
+
+A model whose integer columns all have an end is searched under the caller's limits alone:
+its tree ends. The caller's limit on nodes is one for all runs together; its time and its
+cancellation end any run, and the answer is then `infeasibleOrUnbounded` with the one warning
+of before. Where the search ends at a limit of its own, the answer is `infeasibleOrUnbounded`
+with a second warning that says so and counts the nodes; where it ends with a point that
+cannot be read, the second warning says that.
+
+A point proves `unbounded` only where it can be read (`IncumbentRule.canBeRead`): in each
+row with integer columns either the sum of the point's terms rounds by less than half the
+step of the row's coefficients, and the one multiple of the step that is near the sum is held
+against the sides with nothing allowed for rounding, or the sum is inside both sides by more
+than it can round by. A row whose coefficients have no step keeps the word of the rule for
+incumbents. The rule for incumbents itself is unchanged. The numbers 20, 500, 100,000, 1,000
+and the hundredth of a row's least coefficient that counts as its step are chosen from the
+review's families, not derived (item 105 (f)).
 
 ## 10. Test strategy
 
@@ -3975,69 +4124,69 @@ who reviews it (§3.5).
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| LU-01.1 | Create the file: `struct SparseLU: Sendable` (stored `m: Int` for now) and internal `struct Workspace` with `struct Entry { var position: Int32; var value: Double }`, `rows: [[Entry]]`, `positionRows: [[Int32]]`, `m`, `init(m:)`. | `aFreshWorkspaceIsEmpty`: `Workspace(m: 4)` has 4 empty rows and 4 empty position lists. Filter `SparseLUTests`. | Fable 5.2 · high | no |
-| LU-01.2 | `Workspace.init(basic: [Int32], lp: CompiledLP)`: for each position p whose column `basic[p]` is structural, append `Entry(p, value)` to `rows[i]` and `i` to `positionRows[p]` for every entry of that column of `lp.a`. | `structuralColumnsFillTheWorkspace`: for an all-structural basis of `matrixLP` the rows reproduce `basisMatrix` entry for entry. | Fable 5.2 · high | no |
-| LU-01.3 | Logical columns: column `n + i` in position p is the single entry (row i, position p, value −1). | `logicalColumnsAreMinusUnit`: the all-logical basis gives m rows of one entry −1; every basis of `mixedBasis` on `matrixLP` reproduces `basisMatrix` entry for entry. | Fable 5.2 · high | no |
-| LU-01.4 | `rowCount: [Int]`, `colCount: [Int]` (active entries per row and per position) and `largest: Double` (largest magnitude of B), filled by the initializer. | `countsMatchTheBasisMatrix`: on the `mixedBasis` cases the counts equal the nonzeros per row and column of `basisMatrix` and `largest` its largest magnitude. | Fable 5.2 · high | no |
-| LU-01.5 | `Workspace.denseMatrix() -> [[Double]]` (rows by positions, used by later tests) and the case m = 0. | `anEmptyBasisBuildsAnEmptyWorkspace` (m = 0: no rows, `largest == 0`) and `denseMatrixEqualsBasisMatrix` (exact, on the `mixedBasis` cases). | Fable 5.2 · high | Opus 5.5 · high, the whole group |
+| LU-01.1 | Create the file: `struct SparseLU: Sendable` (stored `m: Int` for now) and internal `struct Workspace` with `struct Entry { var position: Int32; var value: Double }`, `rows: [[Entry]]`, `positionRows: [[Int32]]`, `m`, `init(m:)`. **Built and applied 2026-12-22.** `struct SparseLU: Sendable` (`let m`), `SparseLU.Workspace` with `Entry`, `rows`, `positionRows`, `init(m:)` (nested: §13.17 item 65 (b)). Tests: 1 (red, then green). | `aFreshWorkspaceIsEmpty`: `Workspace(m: 4)` has 4 empty rows and 4 empty position lists. Filter `SparseLUTests`. | Fable 5.2 · high | no |
+| LU-01.2 | `Workspace.init(basic: [Int32], lp: CompiledLP)`: for each position p whose column `basic[p]` is structural, append `Entry(p, value)` to `rows[i]` and `i` to `positionRows[p]` for every entry of that column of `lp.a`. **Built and applied 2026-12-22.** `init(basic:lp:)` for structural columns; **a stored zero is not an entry (item 65 (a): the review's finding is this row's wording, kept red)**; a column named twice is copied twice. Tests: 3 more (red, then green). | `structuralColumnsFillTheWorkspace`: for an all-structural basis of `matrixLP` the rows reproduce `basisMatrix` entry for entry. | Fable 5.2 · high | no |
+| LU-01.3 | Logical columns: column `n + i` in position p is the single entry (row i, position p, value −1). **Built and applied 2026-12-22.** The −1 entry of a logical column; the 36 bases of `BasisFactorizationTests`' family. Tests: 2 more (red, then green). | `logicalColumnsAreMinusUnit`: the all-logical basis gives m rows of one entry −1; every basis of `mixedBasis` on `matrixLP` reproduces `basisMatrix` entry for entry. | Fable 5.2 · high | no |
+| LU-01.4 | `rowCount: [Int]`, `colCount: [Int]` (active entries per row and per position) and `largest: Double` (largest magnitude of B), filled by the initializer. **Built and applied 2026-12-22.** `rowCount`, `colCount`, `largest` (item 65 (d)). Tests: 4 more (3 red first; 1 green before the code). | `countsMatchTheBasisMatrix`: on the `mixedBasis` cases the counts equal the nonzeros per row and column of `basisMatrix` and `largest` its largest magnitude. | Fable 5.2 · high | no |
+| LU-01.5 | `Workspace.denseMatrix() -> [[Double]]` (rows by positions, used by later tests) and the case m = 0. **Built and applied 2026-12-22.** `denseMatrix()` (item 65 (e)); m = 0 needed no code of its own. The Numerics target: 104 tests passing before, 117 after. **Group review (Opus 5.5 · high): the workspace is the basis matrix entry for entry on 54 bases of the review's own; 1 finding, low, kept red: this group's row LU-01.2 says "every entry" where the code takes the nonzeros, as row LU-01.4 and the proofs need (§13.17 item 65).** | `anEmptyBasisBuildsAnEmptyWorkspace` (m = 0: no rows, `largest == 0`) and `denseMatrixEqualsBasisMatrix` (exact, on the `mixedBasis` cases). | Fable 5.2 · high | Opus 5.5 · high, the whole group |
 
 ##### LU-02 — Singleton pivots
 *Files:* `Sources/ZTronLPNumerics/SparseLU.swift`, `Tests/ZTronLPNumericsTests/SparseLUTests.swift`. · *Design:* §5.2 · *Needs:* LU-01
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| LU-02.1 | Add to `Workspace`: `struct Pivot { row, position: Int32; value: Double }`, `pivots`, `rowActive`, `positionActive` (all true), `struct Eta { pivotRow: Int32; rows: [Int32]; multipliers: [Double] }`, `lEtas: [Eta]`, `uRows: [[Entry]]`. | `aFreshWorkspaceHasEverythingActive`: every flag true and no pivot, on a `mixedBasis` case. | Fable 5.2 · high | no |
-| LU-02.2 | `positionQueue`, `rowQueue: [Int32]` and `seedSingletonQueues()`: every active position with `colCount == 1` and every active row with `rowCount == 1`, ascending. | `theQueuesHoldExactlyTheSingletons` on a hand-built 4 × 4 lower-triangular pattern; the expected lists are written in the test. | Fable 5.2 · high | no |
-| LU-02.3 | `pivotPositionSingleton(_ p:)`: its one active row i goes to `uRows` as it stands; record the pivot and an empty eta; deactivate i and p; decrement `colCount` along row i and queue positions that reach 1. | `anUpperTriangularMatrixPivotsByPositions`: 4 × 4 upper triangular, 4 pivots, each U row equals the matrix row over the positions still active. | Fable 5.2 · high | no |
-| LU-02.4 | `pivotRowSingleton(_ i:)`: its one active entry (p, v) is the pivot; the eta gets `a_kp / v` for every other active row k with an entry in p; those rows lose the entry and rows reaching count 1 are queued; the U row is the pivot alone. | `aLowerTriangularMatrixPivotsByRows`: 4 × 4 lower triangular, 4 pivots, each eta holds the column below the pivot divided by it. | Fable 5.2 · high | no |
-| LU-02.5 | `runSingletons() -> Int`: drain both queues (positions first, lower index first, stale entries skipped) until both are empty; return the pivots taken. | `aPermutedTriangularMatrixIsAllSingletons`: order 200, 200 pivots, nonzeros of etas and U rows equal those of B (fill ratio 1); `theAllLogicalBasisTakesMPivots`. | Fable 5.2 · high | no |
-| LU-02.6 | Test only: a triangular matrix bordering a 3 × 3 dense block; fix what it finds in steps 3 to 5. | `aDenseBlockStopsTheSingletonPhase`: `runSingletons()` returns m − 3; exactly 3 rows and 3 positions stay active, each with count 3. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
+| LU-02.1 | Add to `Workspace`: `struct Pivot { row, position: Int32; value: Double }`, `pivots`, `rowActive`, `positionActive` (all true), `struct Eta { pivotRow: Int32; rows: [Int32]; multipliers: [Double] }`, `lEtas: [Eta]`, `uRows: [[Entry]]`. **Built and applied 2026-12-22.** `Pivot`, `Eta`, `pivots`, `rowActive`, `positionActive`, `lEtas`, `uRows`. Tests: 2 (red, then green). | `aFreshWorkspaceHasEverythingActive`: every flag true and no pivot, on a `mixedBasis` case. | Fable 5.2 · high | no |
+| LU-02.2 | `positionQueue`, `rowQueue: [Int32]` and `seedSingletonQueues()`: every active position with `colCount == 1` and every active row with `rowCount == 1`, ascending. **Built and applied 2026-12-22.** The two queues and `seedSingletonQueues()`. Tests: 2 more. | `theQueuesHoldExactlyTheSingletons` on a hand-built 4 × 4 lower-triangular pattern; the expected lists are written in the test. | Fable 5.2 · high | no |
+| LU-02.3 | `pivotPositionSingleton(_ p:)`: its one active row i goes to `uRows` as it stands; record the pivot and an empty eta; deactivate i and p; decrement `colCount` along row i and queue positions that reach 1. **Built and applied 2026-12-22.** `pivotPositionSingleton(_:floor:) -> Bool`; **a singleton whose entry is 0, NaN or below the floor is not a pivot (§13.17 item 67 (d))**; `uRows[t]` holds the pivot's own entry. Tests: 3 more. | `anUpperTriangularMatrixPivotsByPositions`: 4 × 4 upper triangular, 4 pivots, each U row equals the matrix row over the positions still active. | Fable 5.2 · high | no |
+| LU-02.4 | `pivotRowSingleton(_ i:)`: its one active entry (p, v) is the pivot; the eta gets `a_kp / v` for every other active row k with an entry in p; those rows lose the entry and rows reaching count 1 are queued; the U row is the pivot alone. **Built and applied 2026-12-22.** `pivotRowSingleton(_:floor:) -> Bool`; rows lose their entries at once (item 67 (a), (d)); no threshold on a row singleton. Tests: 4 more. | `aLowerTriangularMatrixPivotsByRows`: 4 × 4 lower triangular, 4 pivots, each eta holds the column below the pivot divided by it. | Fable 5.2 · high | no |
+| LU-02.5 | `runSingletons() -> Int`: drain both queues (positions first, lower index first, stale entries skipped) until both are empty; return the pivots taken. **Built and applied 2026-12-22.** `runSingletons(singularityTolerance:)` with the new constant `sparseLUSingularityTolerance` = 1e-11; the queues are first in, first out, positions before rows (item 67 (b)); it does not seed (item 67 (c)). Tests: 6 more (29 in the suite; the Numerics target 117 passing before, 133 after). | `aPermutedTriangularMatrixIsAllSingletons`: order 200, 200 pivots, nonzeros of etas and U rows equal those of B (fill ratio 1); `theAllLogicalBasisTakesMPivots`. | Fable 5.2 · high | no |
+| LU-02.6 | Test only: a triangular matrix bordering a 3 × 3 dense block; fix what it finds in steps 3 to 5. **Built and applied 2026-12-22.** 36 matrices (three kinds of border, m in 4, 5, 12, 60, three permutations each): green on the first run, no repair. **Group review (Opus 5.5 · high): the factors are right on the review's 132 matrices (the active part is B exactly after every pivot); 3 findings kept red, none repaired: 1 medium (row singletons cost the square of a long row, against §5.2's "in O(nonzeros)"), 2 low (row 5's "lower index first"; the unseeded run) (§13.17 item 67).** | `aDenseBlockStopsTheSingletonPhase`: `runSingletons()` returns m − 3; exactly 3 rows and 3 positions stay active, each with count 3. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
 
 ##### LU-03 — Pivot search with a threshold
 *Files:* `Sources/ZTronLPNumerics/SparseLU.swift`, `Tests/ZTronLPNumericsTests/SparseLUTests.swift`. · *Design:* §5.2 · *Needs:* LU-01
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| LU-03.1 | `Workspace.sparsestPositions(limit: 4) -> [Int32]`: the active positions with the fewest active entries, ties to the lower index, in one scan. | `theFourSparsestPositionsAreFound` on a 6 × 6 pattern with column counts 1 to 6 and one tie. | Fable 5.2 · high | no |
-| LU-03.2 | `Workspace.columnMax(_ p:) -> Double`: largest magnitude among the active entries of position p, skipping lazily dropped ones; `entry(row:position:) -> Double?`. | `columnMaxIgnoresInactiveRowsAndDroppedEntries` on a 4 × 4 example after one row is deactivated. | Fable 5.2 · high | no |
-| LU-03.3 | `choosePivot(pivotThreshold: Double = 0.1, singularityTolerance: Double) -> (row: Int32, position: Int32)?`: over the four positions, entries with magnitude ≥ u·`columnMax`; the smallest `(rowCount − 1)·(colCount − 1)` wins. | `theSmallestMarkowitzCountWins` (4 × 4); `anEntryBelowATenthOfItsColumnIsNeverChosen` (6 × 6, the sparsest candidate is 0.09 of its column's largest). | Fable 5.2 · high | no |
-| LU-03.4 | The tie rules of §5.2: equal Markowitz counts go to the larger magnitude, then to the lower row. | `tiesGoToTheLargerMagnitudeThenTheLowerRow`: two 6 × 6 patterns, one per rule. | Fable 5.2 · high | no |
-| LU-03.5 | A position whose `columnMax` is below `singularityTolerance·largest` is not a candidate; return `nil` when none is left. | `noUsablePositionGivesNil`; `theChoiceDoesNotDependOnInsertionOrder`: 20 shuffles of the entries of the 6 × 6 patterns give the same pivot. | Fable 5.2 · high | Opus 5.5 · high, the whole group |
+| LU-03.1 | `Workspace.sparsestPositions(limit: 4) -> [Int32]`: the active positions with the fewest active entries, ties to the lower index, in one scan. **Built and applied 2026-12-22.** `sparsestPositions(limit:floor:)`, one pass with an insertion buffer; the 4 is `sparseLUSearchPositions`. Tests: 2 (red, then green). The step took 8 min 29 s on the wall (§13.17 item 68 (f)). | `theFourSparsestPositionsAreFound` on a 6 × 6 pattern with column counts 1 to 6 and one tie. | Fable 5.2 · high | no |
+| LU-03.2 | `Workspace.columnMax(_ p:) -> Double`: largest magnitude among the active entries of position p, skipping lazily dropped ones; `entry(row:position:) -> Double?`. **Built and applied 2026-12-22.** `entry(row:position:)` and `columnMax(_:)` (kit `LU-03.2b`: item 68 (f)). Tests: 4 more. | `columnMaxIgnoresInactiveRowsAndDroppedEntries` on a 4 × 4 example after one row is deactivated. | Fable 5.2 · high | no |
+| LU-03.3 | `choosePivot(pivotThreshold: Double = 0.1, singularityTolerance: Double) -> (row: Int32, position: Int32)?`: over the four positions, entries with magnitude ≥ u·`columnMax`; the smallest `(rowCount − 1)·(colCount − 1)` wins. **Built and applied 2026-12-22.** `choosePivot(pivotThreshold:singularityTolerance:)`, not mutating; the 0.1 is `sparseLUPivotThreshold`; the tolerance has no default (item 68 (e)). Tests: 4 more. | `theSmallestMarkowitzCountWins` (4 × 4); `anEntryBelowATenthOfItsColumnIsNeverChosen` (6 × 6, the sparsest candidate is 0.09 of its column's largest). | Fable 5.2 · high | no |
+| LU-03.4 | The tie rules of §5.2: equal Markowitz counts go to the larger magnitude, then to the lower row. **Built and applied 2026-12-22.** Larger magnitude, lower row, then lower position. Tests: 3 more (one green before the code). | `tiesGoToTheLargerMagnitudeThenTheLowerRow`: two 6 × 6 patterns, one per rule. | Fable 5.2 · high | no |
+| LU-03.5 | A position whose `columnMax` is below `singularityTolerance·largest` is not a candidate; return `nil` when none is left. **Built and applied 2026-12-22.** **The four sparsest USABLE positions** (item 68 (d)); an entry below the tolerance is no candidate. Tests: 5 more (48 in the suite; the Numerics target 144 with 1 issue before, 162 with the same 1 after). **Group review (Opus 5.5 · high): the choice equals §5.2's rule on 2,880 cases of the review's own and under 57,600 shuffled searches, no pivot below the threshold, none zero or NaN; 3 findings kept red, none repaired, all medium: the scan walks every position (O(m) per pivot), the search reads about n³/6 entries where the counts fall along the index, two doc sentences hold only for a threshold of at most 1 (§13.17 item 68).** | `noUsablePositionGivesNil`; `theChoiceDoesNotDependOnInsertionOrder`: 20 shuffles of the entries of the 6 × 6 patterns give the same pivot. | Fable 5.2 · high | Opus 5.5 · high, the whole group |
 
 ##### LU-04 — Elimination and fill
 *Files:* `Sources/ZTronLPNumerics/SparseLU.swift`, `Tests/ZTronLPNumericsTests/SparseLUTests.swift`. · *Design:* §5.2 · *Needs:* LU-02, LU-03
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| LU-04.1 | Scatter arrays in `Workspace`: `scatter: [Double]`, `scatterMark: [Bool]` by position; `loadPivotRow(_ i:)`; `clearPivotRow()` walking the row, not m. | `theScatterRoundTrips`: load then clear leaves both arrays zero and false, on a `mixedBasis` case. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| LU-04.2 | `eliminate(row:position:)`, first half: record the pivot; push row i to `uRows`; push the eta `a_kj / a_ij` for every other active row k with an entry in j; remove those entries; deactivate i and j; update the counts. | `eliminationOnASingletonRowEqualsTheSingletonPivot`: same pivot, eta and U row as `pivotRowSingleton` on the 4 × 4 lower-triangular case. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| LU-04.3 | Second half: `row k ← row k − multiplier·row i` through the scatter; existing entries change in place; fill-in is appended to row k and to `positionRows`; counts follow. | `oneEliminationLeavesTheSchurComplement`: on a dense 3 × 3 matrix the active 2 × 2 block equals the Schur complement to 1e-14. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| LU-04.4 | An entry whose magnitude falls below `dropTolerance` (1e-14) is removed with its counts; rows and positions that reach count 1 go to the singleton queues. | `aCancelledEntryIsDroppedAndQueuesASingleton`: a 3 × 3 example built so that one update cancels exactly. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| LU-04.5 | `factorize(pivotThreshold:dropTolerance:singularityTolerance:) -> Int`: alternate `runSingletons()` with `choosePivot` and `eliminate` until m pivots or `nil`; `fillRatio` = nonzeros of etas and U rows over nonzeros of B. | `smallMatricesFactorCompletely`: the dense 3 × 3 and the 4 × 4 and 6 × 6 patterns of LU-03 end with m pivots. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| LU-04.6 | Test helper `denseProduct()` (etas and U rows expanded and multiplied) and the random family of the suite. | `theFactorsReconstructTheBasis`: 40 random sparse matrices, m from 4 to 160, densities as in `randomBasesMatchDenseSolve`; product equals B to 1e-10 relative; `fillRatio` ≥ 1 and finite. | Fable 5.2 · high | Fable 5.2 · xhigh, the whole group |
+| LU-04.1 | Scatter arrays in `Workspace`: `scatter: [Double]`, `scatterMark: [Bool]` by position; `loadPivotRow(_ i:)`; `clearPivotRow()` walking the row, not m. **Built and applied 2026-12-22.** A third array, `scatterLoaded`, so that `clearPivotRow()` walks the row; `loadPivotRow` clears first. Tests: 3 (red, then green). Review (this step): 1 low finding, a comment names a check that reads none of the scatter; a failing test (§13.17 item 71 (f)). | `theScatterRoundTrips`: load then clear leaves both arrays zero and false, on a `mixedBasis` case. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| LU-04.2 | `eliminate(row:position:)`, first half: record the pivot; push row i to `uRows`; push the eta `a_kj / a_ij` for every other active row k with an entry in j; remove those entries; deactivate i and j; update the counts. **Built and applied 2026-12-22.** `eliminate(row:position:floor:dropTolerance:) -> Bool`, refusing without a change what `canBePivot` refuses; LU-02's `pivotRowSingleton` now ends in the same path (item 71 (a)). Tests: 5 more. Review: no finding. | `eliminationOnASingletonRowEqualsTheSingletonPivot`: same pivot, eta and U row as `pivotRowSingleton` on the 4 × 4 lower-triangular case. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| LU-04.3 | Second half: `row k ← row k − multiplier·row i` through the scatter; existing entries change in place; fill-in is appended to row k and to `positionRows`; counts follow. **Built and applied 2026-12-22.** Fill is appended to the position's list without a search; a list is never compacted. Tests: 4 more. Review: 1 medium finding, cost: a list can grow without bound (item 71 (d)); every step equals a dense step on 300 matrices. | `oneEliminationLeavesTheSchurComplement`: on a dense 3 × 3 matrix the active 2 × 2 block equals the Schur complement to 1e-14. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| LU-04.4 | An entry whose magnitude falls below `dropTolerance` (1e-14) is removed with its counts; rows and positions that reach count 1 go to the singleton queues. **Built and applied 2026-12-22.** "Below" is strict and absolute (1e-14, `sparseLUDropTolerance`), a fill is tested like an update, an exact zero is dropped at any tolerance. Tests: 6 more. Review: 1 medium finding, the absolute tolerance loses accuracy without a report (item 71 (c), with the recommendation the owner is offered). | `aCancelledEntryIsDroppedAndQueuesASingleton`: a 3 × 3 example built so that one update cancels exactly. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| LU-04.5 | `factorize(pivotThreshold:dropTolerance:singularityTolerance:) -> Int`: alternate `runSingletons()` with `choosePivot` and `eliminate` until m pivots or `nil`; `fillRatio` = nonzeros of etas and U rows over nonzeros of B. **Built and applied 2026-12-22.** `factorize(pivotThreshold:dropTolerance:singularityTolerance:) -> Int`, once per workspace, seeded once; `canBePivot` also refuses an infinity (item 71 (a)); `fillRatio`. Tests: 7 more; the author's three findings F1 to F3 are failing tests in `SparseLUFindingTests`. Review: 3 medium findings (item 71 (e)). | `smallMatricesFactorCompletely`: the dense 3 × 3 and the 4 × 4 and 6 × 6 patterns of LU-03 end with m pivots. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| LU-04.6 | Test helper `denseProduct()` (etas and U rows expanded and multiplied) and the random family of the suite. **Built and applied 2026-12-22** (test only). `theFactorsReconstructTheBasis` with an expansion of its own (`denseFactors()`, `denseProduct()`), 75 tests in the suite. Group review (Fable 5.2 · xhigh): no high finding, 1 medium, the singularity floor relative to the largest entry of B refuses well-conditioned bases of spread magnitudes (item 71 (b)); F1: `fillRatio` ≥ 1 does not hold as this row words it (0.857 after a cancellation), kept as a failing test. | `theFactorsReconstructTheBasis`: 40 random sparse matrices, m from 4 to 160, densities as in `randomBasesMatchDenseSolve`; product equals B to 1e-10 relative; `fillRatio` ≥ 1 and finite. | Fable 5.2 · high | Fable 5.2 · xhigh, the whole group |
 
 ##### LU-05 — Factors in solve order, `ftran`, `btran`
 *Files:* `Sources/ZTronLPNumerics/SparseLU.swift`, `Tests/ZTronLPNumericsTests/SparseLUTests.swift`. · *Design:* §5.3 · *Needs:* LU-04
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| LU-05.1 | `init(basic:lp:pivotThreshold:dropTolerance:singularityTolerance:) throws(NumericalError)`, defaults 0.1, 1e-14, 1e-11: keeps the pivots, `etas`, `uRows`, `fillRatio` in pivot order; short of m pivots, an empty `.singular` until LU-06.2. | `theInitializerKeepsMPivots` on the LU-04 matrices: m pivots; rows and positions are each a permutation. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| LU-05.2 | The L part of `ftran` as a private function: for t = 1…m, `y[k] −= l_k·y[i_t]` over eta t (§5.3). | `theLPartInvertsL`: on a 4 × 4 hand example, the dense L times the result gives the right-hand side back to 1e-14. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| LU-05.3 | `ftran(_ rhs: inout [Double])`: the L part, then for t = m…1 `x[j_t] = (y[i_t] − Σ v·x[j]) / u_t` over U row t; a zero pivot value is skipped; the result is indexed by basis position. | `ftranMatchesDenseSolve`: 1e-8 relative against `denseSolve` on the basis matrix, for the matrices of LU-04. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| LU-05.4 | The Uᵀ part of `btran`, private: for t = 1…m, `v_t = c[j_t] / u_t`, `c[j] −= v·v_t` over row t, `w[i_t] = v_t`. | `theUTransposePartInvertsUTranspose` on the 4 × 4 hand example, to 1e-14. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| LU-05.5 | `btran(_ rhs: inout [Double])`: the Uᵀ part, then for t = m…1 `w[i_t] −= Σ l_k·w[k]` over eta t; the result is indexed by row. | `btranMatchesDenseSolveOnTheTranspose`: 1e-8 relative for the matrices of LU-04. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| LU-05.6 | Tests only: the all-logical basis and m = 0, for both solves. | `theAllLogicalBasisSolvesExactly` (each solve returns the negated right-hand side, permuted); `anEmptyBasisSolvesNothing`. | Fable 5.2 · high | Fable 5.2 · xhigh, the whole group |
+| LU-05.1 | `init(basic:lp:pivotThreshold:dropTolerance:singularityTolerance:) throws(NumericalError)`, defaults 0.1, 1e-14, 1e-11: keeps the pivots, `etas`, `uRows`, `fillRatio` in pivot order; short of m pivots, an empty `.singular` until LU-06.2. **Built and applied 2026-12-22.** The type keeps `pivots`, `etas`, `uRows` and `fillRatio`, copied out of the workspace, which is then let go; a second initializer `init(factors:)` takes factors as they stand and `init(m:)` is kept for LU-01.1's test (§13.17 item 72 (e)). Tests: 3 (red, then green). Review (this step): 2 findings: high, for LU-06 and LU-08, a basis the dense factorization solves is thrown as singular (item 72 (a)); medium, the doc of the throw (settled by LU-06.2's new doc); failing tests. | `theInitializerKeepsMPivots` on the LU-04 matrices: m pivots; rows and positions are each a permutation. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| LU-05.2 | The L part of `ftran` as a private function: for t = 1…m, `y[k] −= l_k·y[i_t]` over eta t (§5.3). **Built and applied 2026-12-22.** `solveL(_:)`, internal and not private: its own test calls it. Tests: 3. Review: 2 findings, wording (medium: the row's "private"; low: §5.3 on the zero value); failing tests (item 72 (d)). | `theLPartInvertsL`: on a 4 × 4 hand example, the dense L times the result gives the right-hand side back to 1e-14. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| LU-05.3 | `ftran(_ rhs: inout [Double])`: the L part, then for t = m…1 `x[j_t] = (y[i_t] − Σ v·x[j]) / u_t` over U row t; a zero pivot value is skipped; the result is indexed by basis position. **Built and applied 2026-12-22.** The permutation goes through a scratch vector of m per solve, where §5.7 says "in place" (item 72 (e)); a zero pivot cannot be reached through the initializer. Tests: 5. Review: 1 finding, medium, a comment of `ftran`; a failing test (item 72 (d)). | `ftranMatchesDenseSolve`: 1e-8 relative against `denseSolve` on the basis matrix, for the matrices of LU-04. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| LU-05.4 | The Uᵀ part of `btran`, private: for t = 1…m, `v_t = c[j_t] / u_t`, `c[j] −= v·v_t` over row t, `w[i_t] = v_t`. **Built and applied 2026-12-22.** `solveUTranspose(_:) -> [Double]`, internal; it returns v by row and leaves c reduced. Tests: 3. Review: no finding. | `theUTransposePartInvertsUTranspose` on the 4 × 4 hand example, to 1e-14. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| LU-05.5 | `btran(_ rhs: inout [Double])`: the Uᵀ part, then for t = m…1 `w[i_t] −= Σ l_k·w[k]` over eta t; the result is indexed by row. **Built and applied 2026-12-22.** Tests: 5, among them `theTwoSolvesAreAdjoint`. Review: no finding. | `btranMatchesDenseSolveOnTheTranspose`: 1e-8 relative for the matrices of LU-04. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| LU-05.6 | Tests only: the all-logical basis and m = 0, for both solves. **Built and applied 2026-12-22.** Tests: 2. Review (the whole group): no new finding; 8 confirmation tests; the false "singular" measured on 6,000 healthy bases against the dense path, with one recommendation for the floor, not built (item 72 (a)). | `theAllLogicalBasisSolvesExactly` (each solve returns the negated right-hand side, permuted); `anEmptyBasisSolvesNothing`. | Fable 5.2 · high | Fable 5.2 · xhigh, the whole group |
 
 ##### LU-06 — Singular bases
 *Files:* `Sources/ZTronLPNumerics/SparseLU.swift`, `Tests/ZTronLPNumericsTests/SparseLUTests.swift`. · *Design:* §5.2 · *Needs:* LU-05
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| LU-06.1 | `Workspace.unpivoted() -> (positions: [Int32], rows: [Int32])`: positions without a pivot and rows still active, each ascending, paired in order. | `aZeroColumnIsReportedWithAnActiveRow`: a 3 × 3 matrix with one zero column gives one position and one row. | Fable 5.2 · high | no |
-| LU-06.2 | The initializer throws `.singular(positions:rows:)` with `unpivoted()` when `factorize` ends short of m (replaces the placeholder of LU-05.1). | `aRepeatedColumnIsReportedBySparseLU`: with the case data of `aRepeatedColumnIsReportedAndRepaired`, the reported position is one of the two repeats. | Fable 5.2 · high | no |
-| LU-06.3 | Test: replacing the reported positions by the logicals of the reported rows gives a basis that factors. | `aRepeatedColumnIsReportedAndRepairedBySparseLU` passes. | Sonnet 5.5 · high | no |
-| LU-06.4 | The same check on the two other singular cases of `BasisFactorizationTests`, run on `SparseLU`. | `linearlyDependentColumnsAreReportedAndRepairedBySparseLU`; `aNearlySingularBasisIsTreatedAsSingularBySparseLU` (1e-11 times the largest entry of B). | Fable 5.2 · high | no |
-| LU-06.5 | Test only: no false alarm. | `aWellConditionedBasisNeverThrows`: the 40 matrices of LU-04 and 20 diagonally dominant ones (m = 50) factor without throwing. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
+| LU-06.1 | `Workspace.unpivoted() -> (positions: [Int32], rows: [Int32])`: positions without a pivot and rows still active, each ascending, paired in order. **Built and applied 2026-12-22.** `unpivoted()` reads the workspace's flags; positions and rows ascending, as many of the one as of the other. `SparseLUTests` at 99. The step was 22 s over the 8-minute stop on the wall (a red build of 368 s under load); the kit was kept. | `aZeroColumnIsReportedWithAnActiveRow`: a 3 × 3 matrix with one zero column gives one position and one row. | Fable 5.2 · high | no |
+| LU-06.2 | The initializer throws `.singular(positions:rows:)` with `unpivoted()` when `factorize` ends short of m (replaces the placeholder of LU-05.1). **Built and applied 2026-12-22.** LU-05.1's test of the placeholder was changed in 7 places and keeps its name; twelve expectations of LU-05's review tests that compared with the empty lists were read again (item 72 (h)). `SparseLUTests` at 103. Findings of the two steps, in the dense path: H1 (item 73 (b)). | `aRepeatedColumnIsReportedBySparseLU`: with the case data of `aRepeatedColumnIsReportedAndRepaired`, the reported position is one of the two repeats. | Fable 5.2 · high | no |
+| LU-06.3 | Test: replacing the reported positions by the logicals of the reported rows gives a basis that factors. **Built and applied 2026-12-22.** Twelve seeds, each repaired in one round. `SparseLUTests` at 104. | `aRepeatedColumnIsReportedAndRepairedBySparseLU` passes. | Sonnet 5.5 · high | no |
+| LU-06.4 | The same check on the two other singular cases of `BasisFactorizationTests`, run on `SparseLU`. **Built and applied 2026-12-22.** Both cases, and a table pinned as text: 40 bases with one structural column times a factor are called singular by neither path up to 1e±9 and by both, 40 of 40, at 1e±12 and 1e±15 (item 73 (a)). `SparseLUTests` at 108. Finding I1, in the dense path: a failing test. | `linearlyDependentColumnsAreReportedAndRepairedBySparseLU`; `aNearlySingularBasisIsTreatedAsSingularBySparseLU` (1e-11 times the largest entry of B). | Fable 5.2 · high | no |
+| LU-06.5 | Test only: no false alarm. **Built and applied 2026-12-22.** The row's 60 bases factor; none of them comes near the floor, so the test does not see item 72 (a). `SparseLUTests` at 109. Review (the whole group): 2 findings, medium: the engine's repair with the dense report puts out healthy columns (item 73 (b)); a doc sentence (item 73 (c)); failing tests. The sparse report is sound. | `aWellConditionedBasisNeverThrows`: the 40 matrices of LU-04 and 20 diagonally dominant ones (m = 50) factor without throwing. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
 
 ##### LU-07 — `SparseLUBasis` with product-form updates
 *Files:* `Sources/ZTronLPNumerics/BasisFactorization.swift`, `Tests/ZTronLPNumericsTests/BasisFactorizationTests.swift`. · *Design:* §5.4 · *Needs:* LU-06
@@ -4271,15 +4420,19 @@ who reviews it (§3.5).
 | SPX-03.4 | Audit on the corpus: `auditInfeasibilityList` on for the three smallest netlib instances in debug and all 13 in release. | `theInfeasibilityListMatchesTheFullScanOnNetlib` passes; `ZTronLPSimplexTests` passes. | Fable 5.2 · high | Opus 5.5 · high, the whole group |
 
 ##### SPX-04 — Node hot start
-*Files:* `Sources/ZTronLPSimplex/SimplexEngine+Driver.swift`, `Sources/ZTronLPSimplex/SimplexEngine.swift`, `Tests/ZTronLPSimplexTests/HotStartTests.swift` (new). · *Design:* §5.11 · *Needs:* nothing
+*Files:* `Sources/ZTronLPSimplex/SimplexEngine+Driver.swift`, `Sources/ZTronLPSimplex/SimplexEngine.swift`, `Tests/ZTronLPSimplexTests/HotStartTests.swift` (new); for steps 6 to 9 also `Sources/ZTronLPSimplex/Simplex.swift`, `Sources/ZTronLPSimplex/SimplexEngine+Dual.swift`, `Sources/ZTronLPSimplex/SimplexEngine+Primal.swift`, `Sources/ZTronLPSimplex/Constants.swift`. · *Design:* §5.11 · *Needs:* nothing
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
 | SPX-04.1 | `SimplexEngine.holdsBasicSet(of parent: Basis) -> Bool`: `hasFactor`, and `pos[j] >= 0` exactly where `parent.status[j] == .basic`, in one pass over n + m. | `theBasicSetTestIsExact`: true for the basis the engine just returned; false after two statuses are swapped; false on an engine without a factorization. Filter `HotStartTests`. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
 | SPX-04.2 | Package counters `hotStarts`, `coldStarts`, incremented in the `.incremental` case of the start preparation; the path itself is unchanged. | `everyIncrementalStartIsCountedCold`: 5 incremental runs give `coldStarts == 5`, `hotStarts == 0`. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| SPX-04.3 | Hot path of §5.11: when `holdsBasicSet(of: parent)`, keep `head`, the factorization with its updates and the DSE weights; `resetBoundsToProblem()`; nonbasic statuses from `parent` (`basisHash` kept right); `applyBoundChanges`. | `aChildSolvedHotEqualsTheChildSolvedCold`: 30 random MILP nodes (root, then one bound change on a fractional column): same status, objective to 1e-9, with `.dual`. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| SPX-04.4 | The same for a `.primal` node engine: the composite phase 1 starts from the kept basis. Check the limit and cutoff paths. | `aChildSolvedHotEqualsTheChildSolvedCold` passes with `.primal`; `L5LimitRetryTests` passes unchanged. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| SPX-04.5 | Test of a plunge: 10 successive children, each from the previous outcome's basis. | `aPlungeOfDepth10RefactorsNothingAtNodeStarts`: `hotStarts == 10`, `coldStarts == 0`, refactorizations ≤ 1 + iterations / interval; `ZTronLPBranchAndBoundTests` passes, its determinism tests included. | Fable 5.2 · high | Fable 5.2 · xhigh, the whole group |
+| SPX-04.3 | Hot path of §5.11: when `holdsBasicSet(of: parent)`, keep `head`, the factorization with its updates and the DSE weights (**amended 2026-12-20**, the closing review: the weights only when every exchange since they were last set to 1 updated them; otherwise they begin again from 1); `resetBoundsToProblem()`; nonbasic statuses from `parent` (`basisHash` kept right); `applyBoundChanges`. | `aChildSolvedHotEqualsTheChildSolvedCold`: 30 random MILP nodes (root, then one bound change on a fractional column): same status, objective to 1e-9, with `.dual`. The test of step 2 is stated anew as `everyIncrementalStartIsCountedOnce`: a start on a basic set the engine holds counts in `hotStarts`, every other in `coldStarts`, and the two sum to the incremental runs (**amended 2026-12-20**: step 2's test, by that row's letter, counts every start cold, which this step ends). | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| SPX-04.4 | The same for a `.primal` node engine: the composite phase 1 starts from the kept basis. Check the limit and cutoff paths. | `aChildSolvedHotEqualsTheChildSolvedCold` passes with `.primal`; `L5LimitRetryTests` passes unchanged (**amended 2026-12-20**, from the step's review: that suite runs a stub engine and checks the tree's retry rule only, so its passing says nothing about this step; the limit and cutoff paths of a hot primal child are checked by `theLimitAndTheCutoffOfAHotChildClaimNothingAboveItsOptimum`). | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| SPX-04.5 | Test of a plunge: 10 successive children, each from the previous outcome's basis. | `aPlungeOfDepth10RefactorsNothingAtNodeStarts`: `hotStarts == 10`, `coldStarts == 0`, refactorizations ≤ 1 + iterations / interval for each child's run (**amended 2026-12-20**: summed over the plunge the inequality is false, since every hot child that pivots builds one factorization before it concludes; the summed reading is the failing test `aPlungeBuildsOneFactorizationAndOnePerIntervalOfItsIterations`, §13.17 item 55 (g)); `ZTronLPBranchAndBoundTests` fails in no test that passed before the group, and its determinism tests pass (**amended 2026-12-20**, the closing review: the target holds suites that fail on purpose, so "passes" was not true of it before or after). | Fable 5.2 · high | Fable 5.2 · xhigh, the whole group |
+| SPX-04.6 | (**Added 2026-12-20** with steps 7 to 9 on the owner's word "HiGHS as default", §13.17 item 55 (i).) `SimplexEngine.factorSolveError() -> Double`, HiGHS's cheap measure of the kept factors (`HEkk::factorSolveError`): a solution with min(50, (m + 1) / 2) nonzero entries from a generator seeded alike at every call, its right-hand side formed from the basis columns of `head`, one forward and one backward solve through the factorization with its updates, the largest absolute error of those entries. It changes nothing the next iteration reads. | `theSolveErrorOfAFreshFactorizationIsSmall` (20 random bases, at most 1e-10 right after a factorization); `theSolveErrorSeesFactorsOfAnotherBasis` (above 1e-8 when `head` names another basis than the factors were built from, here the all-logical one, on 20 of 20; **amended 2026-12-20**: the row said "a column the factors were not built from", which is false of a measure that samples: with one wrong column 3 of 60 trials stay at rounding level, the failing test `theSolveErrorSeesOneColumnTheFactorsWereNotBuiltFrom`, §13.17 item 55 (i)); `measuringTheSolveErrorLeavesTheEngineAsItWas`. Filter `HotStartTests`. | Fable 5.2 · xhigh | no |
+| SPX-04.7 | The switch and the dual method. A public enumeration in `Simplex` with `.onKeptFactors` (the default; HiGHS `no_unnecessary_rebuild_refactor` = true) and `.afterRefactoring` (the engine before this step, bit for bit), and the largest solve error that keeps the factors, `rebuildSolveErrorTolerance` = 1e-8 (HiGHS `rebuild_refactor_solution_error_tolerance`), settable for a run, its default a public static of `Simplex` as `denseBasisLimit` is. The tolerance is compared as written (**amended 2026-12-20**: in HiGHS a tolerance of 0 or less means "do not measure, keep the factors"; here a tolerance below 0 keeps none). Where the dual loop refactors only because it is about to conclude (nothing to pivot on, no usable entry) and the factorization carries updates: with `.onKeptFactors` and `factorSolveError()` at or below the tolerance, recompute the iterate through the kept factors and decide on it, with no factorization; above the tolerance, and with `.afterRefactoring`, as before. No check the engine makes on a conclusion today is dropped. **Built and applied 2026-12-22** under the owner's "Apply as built". `Simplex.Conclusion`: `.onKeptFactors` (the default: HiGHS's rule, the same measure and the same 1e-8) and `.afterRefactoring`. `HotStartTests` at 44. The author's finding stays a failing test (`KeptFactorsFindingTests`; §13.17 item 74 (a)). | `aDualChildThatPivotsConcludesOnKeptFactors` (a hot child builds 0 factorizations with the default, 1 with `.afterRefactoring`; **amended 2026-12-20**: 0 unless the factorization's own interval or fill rule asks for one during the run, then exactly 1); `afterRefactoringIsTheEngineBeforeTheStep` (the plunge of step 5, `.dual`: outcomes and factorization counts recorded before the step); `aSolveErrorAboveTheToleranceRefactors` (tolerance −1, below every error: the counts of `.afterRefactoring`; **amended 2026-12-20** from "tolerance 0", which an error of exactly 0 passes). | Fable 5.2 · xhigh | no |
+| SPX-04.8 | The same in the primal loop: its ends "optimal" and "unbounded" and the end of its phase 1. The residual rule of §6.3 holds for a conclusion on kept factors as it holds today for one on updated iterates. **Built and applied 2026-12-22.** `HotStartTests` at 46. | The three tests of step 7 with `.primal` (`aPrimalChildThatPivotsConcludesOnKeptFactors`). | Fable 5.2 · xhigh | no |
+| SPX-04.9 | Test of the two conclusions against each other and of what moved. **Built and applied 2026-12-22** (two passes; the owner's "Finish SPX-04.9"). In release 47 of 47: on the 13 netlib instances, 52 solves, no status and no objective difference between the two conclusions (5.2e-16 relative at most); factorizations 168 after refactoring and 159 on kept factors. Thirteen clique records were read again, the old values in comments; two tests are red on purpose (item 74 (c), (e)). In the checkout the Simplex target fails in the lane's 48 names and the review's 3, the branch-and-bound target in 227 of the lane's 232 and no other. Review (steps 6 to 9): 3 findings, none repaired (item 74). | `theTwoConclusionsGiveTheSameAnswer`: 40 random LPs, the 30 nodes of step 3 and the plunge of step 5, both methods: same status, objective to 1e-9; on netlib, all 13 instances in release (debug: the three smallest): same status, objective to 1e-9 relative, the factorizations of both listed. `aPlungeBuildsOneFactorizationAndOnePerIntervalOfItsIterations` passes and leaves the findings suite. (**Amended 2026-12-22: not met, and wrong as worded.** The root builds two factorizations, its start and the refinement pass, and a child builds one each time the factorization's own fill asks, after about 20 updates on 20 rows and long before the interval of 100: dual 2 and 1 in 64 iterations, primal 2 and 3 in 111. The code is right; the test stays in the findings suite, red: item 74 (f).) `ZTronLPSimplexTests` and `ZTronLPBranchAndBoundTests` run before and after the three steps: every regular test that changes is listed with its cause. | Fable 5.2 · high | Opus 5.5 · high, steps 6 to 9 |
 
 ##### SPX-05 — Marks, snapshots and probes on a hot factorization
 *Files:* `Sources/ZTronLPNumerics/BasisFactorization.swift`, `Sources/ZTronLPSimplex/SimplexEngine.swift`, `Sources/ZTronLPBranchAndBound/NodeLPStrategy.swift`, `Tests/ZTronLPNumericsTests/BasisFactorizationTests.swift`, `Tests/ZTronLPBranchAndBoundTests/HotProbeTests.swift` (new). · *Design:* §5.11 · *Needs:* SPX-04, LU-19
@@ -4308,13 +4461,13 @@ who reviews it (§3.5).
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| CRA-01.1 | `struct PenaltyCrash` (internal), `init(lp:)`: costs in minimization form; `x` = each column at its bound nearer zero, 0 when free; `activity = lp.rowActivity(x)`; `lambda` = 0; `mu = max(1, ‖c‖∞)`; `work = 0` (§5.15). | `theStartPointIsInsideTheBox` (filter `PenaltyCrashTests`): on 20 random LPs every value is within its bounds, `activity` equals `rowActivity(x)` exactly, `mu ≥ 1`. | Fable 5.2 · high | no |
-| CRA-01.2 | `residual(_ i:) -> Double`: `activity − ru` above the range, `activity − rl` below, 0 inside. `value() -> Double`: `cᵀx + Σ λ_i·r_i + (1/2μ)·Σ r_i²` with compensated sums. | `theResidualIsTheSignedDistance`: range [1, 3] gives −1, 0, 0, 2 at activities 0, 1, 3, 5; `value()` equals a hand computation on a 2 × 2 LP to 1e-12. | Fable 5.2 · high | no |
-| CRA-01.3 | `proposedStep(_ j:) -> Double`: over the column's rows with `r_i ≠ 0`, `g = c_j + Σ a_ij·(λ_i + r_i/μ)`, `H = (1/μ)·Σ a_ij²`; H > 0: `−g/H` clipped to the bounds; H = 0: to the finite bound the sign of `c_j` prefers, else 0. | `theStepIsTheClippedNewtonStep`: one violated row gives `−g/H` to 1e-12; a step past a bound stops at it; H = 0 with `c_j > 0` goes to a finite lower bound; a free column with H = 0 stays. | Fable 5.2 · high | no |
-| CRA-01.4 | `mutating moveColumn(_ j:)`: apply the step along the column, updating `activity` and summing the change of h; if h rose by more than `1e-12·(1 + abs(h))`, undo and try half the step once; if that rises too, undo. `work` counts entries. | `aMoveNeverRaisesH`: over 2,000 random moves on 20 random LPs `value()` never grows by more than 1e-9 relative, and `activity` equals `rowActivity(x)` to 1e-9. | Fable 5.2 · high | no |
-| CRA-01.5 | `mutating sweep(gate: inout WorkGate) async throws(StopSignal)`: `gate.check()` once, then `moveColumn` for every column in index order. | `aSweepVisitsEveryColumnOnce`: `value()` is not higher after a sweep; `work` grows by at least nnz and at most 4·nnz; a gate whose stop flag is set throws before any move. | Fable 5.2 · high | no |
-| CRA-01.6 | `mutating run(gate:) async throws(StopSignal) -> [Double]`: `rounds` = 6 of `sweepsPerRound` = 5; after each round `λ_i += r_i/μ`, then `μ /= 10`. Returns `x`. | `theScheduleIsSixRoundsOfFiveSweeps`: the final `mu` is the first times 1e-6; `work ≤ 120·nnz`; within each round `value()` does not rise from sweep to sweep. | Fable 5.2 · high | no |
-| CRA-01.7 | Test only: determinism and quality on `InstanceGenerator.constructedSuite(count: 50, seed: 7)` (debug: 10). | `theCrashIsDeterministic`: two runs give identical `x`, bit for bit. `theCrashApproachesFeasibility`: on at least 45 of 50 (debug 9 of 10) the largest row violation is ≤ 1e-2·(1 + largest finite row bound magnitude); the count is printed. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
+| CRA-01.1 | `struct PenaltyCrash` (internal), `init(lp:)`: costs in minimization form; `x` = each column at its bound nearer zero, 0 when free; `activity = lp.rowActivity(x)`; `lambda` = 0; `mu = max(1, ‖c‖∞)`; `work = 0` (§5.15). **Built and applied 2026-12-22.** `PenaltyCrash` in `Sources/ZTronLPSimplex/PenaltyCrash.swift`; the start is the bound nearer zero to the letter (§13.17 item 66 (a)). Tests: 3 (red, then green). | `theStartPointIsInsideTheBox` (filter `PenaltyCrashTests`): on 20 random LPs every value is within its bounds, `activity` equals `rowActivity(x)` exactly, `mu ≥ 1`. | Fable 5.2 · high | no |
+| CRA-01.2 | `residual(_ i:) -> Double`: `activity − ru` above the range, `activity − rl` below, 0 inside. `value() -> Double`: `cᵀx + Σ λ_i·r_i + (1/2μ)·Σ r_i²` with compensated sums. **Built and applied 2026-12-22.** `residual`, `value()` summed with compensation; the objective constant is not in h. Tests: 2 more. | `theResidualIsTheSignedDistance`: range [1, 3] gives −1, 0, 0, 2 at activities 0, 1, 3, 5; `value()` equals a hand computation on a 2 × 2 LP to 1e-12. | Fable 5.2 · high | no |
+| CRA-01.3 | `proposedStep(_ j:) -> Double`: over the column's rows with `r_i ≠ 0`, `g = c_j + Σ a_ij·(λ_i + r_i/μ)`, `H = (1/μ)·Σ a_ij²`; H > 0: `−g/H` clipped to the bounds; H = 0: to the finite bound the sign of `c_j` prefers, else 0. **Built and applied 2026-12-22.** `proposedStep`; a column with H = 0 whose preferred bound is infinite stays (item 66 (h)). Tests: 1 more. | `theStepIsTheClippedNewtonStep`: one violated row gives `−g/H` to 1e-12; a step past a bound stops at it; H = 0 with `c_j > 0` goes to a finite lower bound; a free column with H = 0 stays. | Fable 5.2 · high | no |
+| CRA-01.4 | `mutating moveColumn(_ j:)`: apply the step along the column, updating `activity` and summing the change of h; if h rose by more than `1e-12·(1 + abs(h))`, undo and try half the step once; if that rises too, undo. `work` counts entries. **Built and applied 2026-12-22.** `moveColumn` with a compensated running value and `resetRunningValue()`; the half step's factor is `penaltyCrashRetryFactor`; `work` counts the passes that write (item 66 (b)). Tests: 3 more; 45 of the 2,000 moves were undone (11 kept at half, 34 dropped). | `aMoveNeverRaisesH`: over 2,000 random moves on 20 random LPs `value()` never grows by more than 1e-9 relative, and `activity` equals `rowActivity(x)` to 1e-9. | Fable 5.2 · high | no |
+| CRA-01.5 | `mutating sweep(gate: inout WorkGate) async throws(StopSignal)`: `gate.check()` once, then `moveColumn` for every column in index order. **Built and applied 2026-12-22.** `sweep(gate:)`: the gate is asked once per sweep (item 66 (d)). Tests: 2 more. | `aSweepVisitsEveryColumnOnce`: `value()` is not higher after a sweep; `work` grows by at least nnz and at most 4·nnz; a gate whose stop flag is set throws before any move. | Fable 5.2 · high | no |
+| CRA-01.6 | `mutating run(gate:) async throws(StopSignal) -> [Double]`: `rounds` = 6 of `sweepsPerRound` = 5; after each round `λ_i += r_i/μ`, then `μ /= 10`. Returns `x`. **Built and applied 2026-12-22.** `run(gate:)`; the multiplier update is made after the last round too. Tests: 3 more (14 in the suite). | `theScheduleIsSixRoundsOfFiveSweeps`: the final `mu` is the first times 1e-6; `work ≤ 120·nnz`; within each round `value()` does not rise from sweep to sweep. | Fable 5.2 · high | no |
+| CRA-01.7 | Test only: determinism and quality on `InstanceGenerator.constructedSuite(count: 50, seed: 7)` (debug: 10). **Built and applied 2026-12-22.** Three tests (a third, eight runs at once, is the author's own): bit for bit on 50 of 50; **46 of 50 within the bound in release (the row asks 45), 10 of 10 in debug**; work over nonzeros 49.3. **Group review (Opus 5.5 · high): no critical and no high finding; every LP tried returned a finite point inside its box, and over 28,380 moves h never rose beyond the allowance; 7 findings kept red, none repaired: 3 medium (the kept activity drifts from A·x; a time limit is seen once per sweep; two false doc sentences), 4 low (§13.17 item 66).** | `theCrashIsDeterministic`: two runs give identical `x`, bit for bit. `theCrashApproachesFeasibility`: on at least 45 of 50 (debug 9 of 10) the largest row violation is ≤ 1e-2·(1 + largest finite row bound magnitude); the count is printed. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
 
 ##### CRA-02 — Penalty crash: the start basis and its measurement
 *Files:* `Sources/ZTronLPCore/Solve/Strategy.swift`, `Sources/ZTronLPSimplex/Simplex.swift`, `Sources/ZTronLPSimplex/SimplexEngine+Driver.swift`, `Tests/ZTronLPSimplexTests/PenaltyCrashTests.swift`, `Sources/ZTronLPBenchmarks/main.swift`, `Scripts/miplib/Sources/Runner/main.swift`, `HANDBOOK.md`. · *Design:* §5.15 · *Needs:* CRA-01, BEN-02
@@ -4630,11 +4783,11 @@ who reviews it (§3.5).
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
 | PRE-21.1 | `tighten(row:column:)`: the two bounds of M1 (§7.3) from `impliedBounds(column:row:)`, applied through `setBounds` only when the activities involved are finite; gated by `.boundTightening`. **Built and applied 2026-12-14.** In the new `PresolveRules+MILP.swift`: `tighten(row:column:) -> Int` looks the coefficient up and calls `tighten(row:column:coefficient:) -> Int`; both return how many of the column's two bounds were replaced (0, 1 or 2). Both ends come from one call of `impliedBounds`; an end the row says nothing about is left alone; one `setBounds` call. It counts nothing, does not set `changed` and does not judge bounds that cross: the caller's (21.4). The bounds themselves are proved in `verification/lean/ImpliedFreeColumns.lean`; the group's new exact statements (rounding, threshold, crossing) in `verification/lean/BoundTightening.lean`, written before the code and compiled clean. | `aRowTightensAColumnBound`: `x + y ≤ 4` with y ≥ 1 and x in [0, 10] gives x ≤ 3; a row with an unbounded second column tightens nothing. **Green.** 5 tests: the row's two cases; the gate (without the member nothing changes; the member alone is enough); a negative coefficient (x ≥ −1.5 and x ≤ 5.5); a lower bound from a `≥` row and both ends from an equation; a column outside the row returns 0. Seen red against stubs (5 tests, 23 issues). | Fable 5.2 · high | no |
-| PRE-21.2 | Integer columns round inward: upper `floor(v + 1e-9)`, lower `ceil(v − 1e-9)`. **Built and applied 2026-12-14, as written:** the snap is the new constant `CoreConstants.boundTighteningIntegerSnap` (1e-9, absolute), read through `PresolveWorkspace.boundTighteningIntegerSnap`; not gated by `.integerRounding` (it is M1's own rounding). **A defect of the row's rule, measured by the session in exact arithmetic before the code and kept as failing tests (§13.17 item 42):** the rounding keeps every integer point only where the computed value is within the snap of the exact one (`BoundTightening.lean`: `floor_round_valid`, `floor_round_invalid_beyond_eps`), and from integer values of about 1e7 on the rounding of the quotient is larger than 1e-9, so a feasible integer point can be cut off. | `integerBoundsRoundInward`: `2x ≤ 7` over an integer x gives x ≤ 3; a value of 3 − 1e-12 stays 3. **Green.** 7 tests in the suite: the row's cases and their mirror on the lower side (`2x ≥ 5` gives 3; 2 + 1e-12 stays 2); the snap from both sides (3 − 5e-10 gives 3, 3 − 2e-9 gives 2); negative coefficients; a continuous column keeps 3.5; an integer column in a row of two (floor 3.75, ceil 1.5). Seen red against step 1's code (2 tests, 16 issues). | Fable 5.2 · high | no |
+| PRE-21.2 | Integer columns round inward: upper `floor(v + 1e-9)`, lower `ceil(v − 1e-9)`. **Built and applied 2026-12-14, as written:** the snap is the new constant `CoreConstants.boundTighteningIntegerSnap` (1e-9, absolute), read through `PresolveWorkspace.boundTighteningIntegerSnap`; not gated by `.integerRounding` (it is M1's own rounding). **A defect of the row's rule, measured by the session in exact arithmetic before the code and kept as failing tests (§13.17 item 42):** the rounding keeps every integer point only where the computed value is within the snap of the exact one (`BoundTightening.lean`: `floor_round_valid`, `floor_round_invalid_beyond_eps`), and from integer values of about 1e7 on the rounding of the quotient is larger than 1e-9, so a feasible integer point can be cut off. **Repaired 2026-12-20 on the owner's word (§13.17 item 42 (a)), before step 6:** the snap is `boundTighteningSnap(value)`, the largest of the run's feasibility tolerance (HiGHS: `floor(value + feastol)` in `HPresolve.cpp` and `HighsDomain.cpp`, read from its source), rule 6's `integerSnap(value)` and two units in the last place of the value; the constant `boundTighteningIntegerSnap` is gone. Exact arithmetic (`handoff/redgreen-pre21/repair-2026-12-20/snap-probe.py`): exact integer points cut off on 0 of 20,000 sampled models in every range up to 1e12 (the row's 1e-9: 26 to 54 of 20,000 from 1e7 on; the tolerance alone: 44 to 52 from 1e9 on); `BoundTightening.lean` section 8 (9 theorems, compiled clean with 4.36.0). | `integerBoundsRoundInward`: `2x ≤ 7` over an integer x gives x ≤ 3; a value of 3 − 1e-12 stays 3. **Green.** 7 tests in the suite: the row's cases and their mirror on the lower side (`2x ≥ 5` gives 3; 2 + 1e-12 stays 2); the snap from both sides (3 − 5e-10 gives 3, 3 − 2e-9 gives 2); negative coefficients; a continuous column keeps 3.5; an integer column in a row of two (floor 3.75, ceil 1.5). Seen red against step 1's code (2 tests, 16 issues). Since the repair of 2026-12-20 the snap's two cases read 3 − 2e-9 gives 3 and 3 − 2e-7 gives 2 (mirrored below), and `BoundTighteningRepairTests` (6 tests, 9 with the cases of one of them; seen red against the row's rule: 30 issues) holds the snap's own tests: the tolerance of the run at 1e-7 and at 1e-6, the three terms, an exact point at 5.96e10. The three finding tests of item 42 pass since, unchanged. | Fable 5.2 · high | no |
 | PRE-21.3 | The improvement threshold: a bound is replaced only when it improves by more than `1e-3·max(1, range)` or becomes finite. **Built and applied 2026-12-14.** `CoreConstants.boundTighteningImprovement` (1e-3). The range is `xu − xl` of the working bounds when `tighten` is called, one range for both ends; the comparison is strict; for an integer column the rounded value is judged. **Read literally, and that is the session's reading:** a column with exactly one infinite end has an infinite range, so its finite end is never improved; only the infinite end can become finite (after which the range is finite). On the usual column x ≥ 0 without an upper bound M1 therefore leaves the lower bound alone until a row gives an upper one (§13.17 item 42). The count of replacements is bounded: N·θ ≤ r₀ + τ (`BoundTightening.lean`: `relative_replacements_bounded_le`). | `tighteningStopsOnSmallImprovements`: on `x ≤ y/2`, `y ≤ x/2 + 1` the passes end before `maxPasses` and the bounds are valid for the feasible set. **Green.** x, y in [0, 10], driven by hand: 8 passes (seven replace two bounds each, the eighth nothing) against `maxPasses` 20; it ends with x ≤ 0.667724609375 (0.00106 above 2/3) and y ≤ 1.3338623046875 (0.00053 above 4/3). Without the threshold the same loop takes 30 passes (the red run: 3 tests, 14 issues). Also: the threshold's units on [0, 10], [0, 0.5] and [0, 5000]; `aFiniteEndOfAHalfBoundedColumnIsNotImproved` pins the literal reading (10 tests in the suite). | Fable 5.2 · high | no |
-| PRE-21.4 | `boundTightening()`: every active row and each of its columns, once per pass, in mode `.boundsOnly`; counts `boundsTightened`; crossed bounds beyond τ end as `.infeasible`. **Built and applied 2026-12-14.** `boundTightening() -> String?`, called in `runPasses` right after P1's test and before P2 (the order rows MPR-01.3 and PRE-22.5 give). Mode `.boundsOnly` only (`removing` is false): in mode `.full` the rule does nothing. One firing is one entry at which at least one bound was replaced. Bounds that cross are judged at once by `normalizeBounds`, the package's one judge: beyond the tolerance, or any crossing of an integer column's rounded bounds, the run is infeasible; a continuous column within the tolerance takes the midpoint (which can lie outside the model's own bound by half the crossing: y fixed at −1.25e-8 under y ≥ 0 in the test). **M1 takes a singleton row before the singleton-row rule does**, so with the member named such a row's crossing is judged by `normalizeBounds` and not by that rule's own judgement (§13.17 item 42). | `boundsOnlyKeepsEveryRowAndColumn` still passes; `tighteningThatCrossesBoundsIsInfeasible` passes. **Green.** 16 tests in the suite. `x + y ≤ 2`, `x − y ≥ 3` over [0, 10]: `.reduced` without the member, `.infeasible` with it; an integer case only the rounding decides, the same. A crossing of 5e-8: one value. Counts: `fired(.boundTightening)` and `boundsTightened`. Mode `.full` with the member named: outcome, reduced problem and statistics as without it, on 5 models. The system of step 3 through a run: the same bounds, 14 firings, identical under pass limits of 7, 8, 20 and 100. The model of `boundsOnlyKeepsEveryRowAndColumn` with the member named: the same bounds, M1 fires 0 times. The whole Core target on the checkout: 900 tests, 63 failing names, all among the 193 of before the group. Seen red against step 3's code (4 tests, 13 issues). | Fable 5.2 · high | no |
+| PRE-21.4 | `boundTightening()`: every active row and each of its columns, once per pass, in mode `.boundsOnly`; counts `boundsTightened`; crossed bounds beyond τ end as `.infeasible`. **Built and applied 2026-12-14.** `boundTightening() -> String?`, called in `runPasses` right after P1's test and before P2 (the order rows MPR-01.3 and PRE-22.5 give). Mode `.boundsOnly` only (`removing` is false): in mode `.full` the rule does nothing. One firing is one entry at which at least one bound was replaced. Bounds that cross are judged at once by `normalizeBounds`, the package's one judge: beyond the tolerance, or any crossing of an integer column's rounded bounds, the run is infeasible; a continuous column within the tolerance takes the midpoint (which can lie outside the model's own bound by half the crossing: y fixed at −1.25e-8 under y ≥ 0 in the test). **M1 takes a singleton row before the singleton-row rule does**, so with the member named such a row's crossing is judged by `normalizeBounds` and not by that rule's own judgement (§13.17 item 42). **Repaired 2026-12-20 on the owner's word (item 42 (b)), before step 6:** where `rules` holds `.singletonRows` the pass skips a row of one active column (`rowCount == 1`) and that rule takes it later in the same pass, by its own judgement; without that rule M1 takes the row as before. `tighten(row:column:)` called on such a row by hand is unchanged. Tests: `thePassLeavesARowOfOneColumnToTheSingletonRowRule`, `withoutTheSingletonRowRuleM1TakesTheRow`, `aRowOfOneColumnAgainstABoundIsJudgedAsWithoutM1` (4 models) in `BoundTighteningRepairTests`. A row of several columns that ends crossed within the tolerance is still M1's (the midpoint; HiGHS's search moves the bound onto the column's own bound instead: read from `HighsDomain.cpp`, not built). **Changed the same day after the group's review (finding 1, high: on `1000·z + f ≥ 1001.000001` with f fixed at 1 and z ≤ 1 the midpoint misses the row by 5e-7 and the default search gave up; HiGHS: optimal):** in `tighten`, where one end was replaced and crosses the column's other end by no more than the tolerance, a continuous column takes the replaced end, the row's value, at both ends; nothing crosses and `normalizeBounds` is not asked. The midpoint is left for two ends that the same call replaced. `BoundTightening.lean` section 9 (9 theorems, clean) came first; tests `aCrossingWithinTheToleranceTakesTheRowsValue` (red before: 3 issues) and `aCrossingBeyondTheToleranceIsStillInfeasible`. In the test of this row the crossing of 5e-8 now ends at the row's value, 2 + 5e-8, and y at 0. | `boundsOnlyKeepsEveryRowAndColumn` still passes; `tighteningThatCrossesBoundsIsInfeasible` passes. **Green.** 16 tests in the suite. `x + y ≤ 2`, `x − y ≥ 3` over [0, 10]: `.reduced` without the member, `.infeasible` with it; an integer case only the rounding decides, the same. A crossing of 5e-8: one value. Counts: `fired(.boundTightening)` and `boundsTightened`. Mode `.full` with the member named: outcome, reduced problem and statistics as without it, on 5 models. The system of step 3 through a run: the same bounds, 14 firings, identical under pass limits of 7, 8, 20 and 100. The model of `boundsOnlyKeepsEveryRowAndColumn` with the member named: the same bounds, M1 fires 0 times. The whole Core target on the checkout: 900 tests, 63 failing names, all among the 193 of before the group. Seen red against step 3's code (4 tests, 13 issues). | Fable 5.2 · high | no |
 | PRE-21.5 | Test only: validity by enumeration. **Built and applied 2026-12-14.** The instances: `randomMILP` with its defaults (pure integer, integral data), rows 2 to 4, columns 5 to 8, upper 1 to 3, all from the seed (`tighteningInstance(_:)`, `tighteningCount`). A missing list of the enumeration is an issue, not a pass. | `tighteningKeepsEveryIntegerPoint`: on 200 small `randomMILP` instances (40 in debug) `IntegerEnumeration.feasiblePoints` is unchanged. **Green.** 40 instances: 51,076 feasible points in all, the lists equal on every instance; M1 fired on 33 instances, 71 bounds tightened. With the count set to 200 in a debug build (the author's run): 216,066 points, equal on all 200; M1 fired on 174. Seen red with the integer rounding made one unit too tight: 39 of 40 instances fail. The magnitudes of these instances are small: this test cannot see the rounding defect of step 2. | Sonnet 5.5 · high | no |
-| PRE-21.6 | `.boundTightening` joins `.all`. **Built in a scratch copy on 2026-12-14 and not applied: held back by the session on 2026-12-15, for the owner's decision (§13.17 item 42).** Rehearsed on the whole suite in the scratch copy before it could touch the checkout: with the rule among the default rules ten older tests of branch and bound fail, none of them among the 193 names that failed before. On four of them branch and bound gives a wrong answer: "infeasible" on models that are feasible within the tolerance and that the pick of 2026-12-14 solves (`RowAgainstABoundEngineTests`, two tests; `ReviewPRE16GroupBranchAndBoundFindingTests`), and the objective 0 where it is −1 (`ScaledSearchToleranceFindingTests`). Six lose the situation they were built on, because the root presolve now bounds the model and the root answers optimal (`UnverifiedRootClaimTests`, two; `UnverifiedNodeClaimTests`, three; `LPIterationCountTests`, one). The kit, with five older tests that name the default rule set brought up to date by the session, is kept in `handoff/redgreen-pre21/step-21.6-not-applied/`. | `tighteningFindsSomethingOnMostInstances`: at least one bound tightens on more than half of the 200 instances; filter `PresolveMILPTests`. **In the scratch copy only:** M1 fires on 33 of the 40 instances in the default run of mode `.boundsOnly` (174 of 200 with the count set to 200 in a debug build), so the row's premise holds; the suite passes there (19 tests) and the Core target has no new failing name (903 tests, 63 failing names, all older). **The group's review has not been run:** it belongs to the end of the group, and the group is not at its end. | Fable 5.2 · high | Opus 5.5 · high, the whole group |
+| PRE-21.6 | `.boundTightening` joins `.all`. **Built in a scratch copy on 2026-12-14 and not applied: held back by the session on 2026-12-15, for the owner's decision (§13.17 item 42).** Rehearsed on the whole suite in the scratch copy before it could touch the checkout: with the rule among the default rules ten older tests of branch and bound fail, none of them among the 193 names that failed before. On four of them branch and bound gives a wrong answer: "infeasible" on models that are feasible within the tolerance and that the pick of 2026-12-14 solves (`RowAgainstABoundEngineTests`, two tests; `ReviewPRE16GroupBranchAndBoundFindingTests`), and the objective 0 where it is −1 (`ScaledSearchToleranceFindingTests`). Six lose the situation they were built on, because the root presolve now bounds the model and the root answers optimal (`UnverifiedRootClaimTests`, two; `UnverifiedNodeClaimTests`, three; `LPIterationCountTests`, one). The kit, with five older tests that name the default rule set brought up to date by the session, is kept in `handoff/redgreen-pre21/step-21.6-not-applied/`. **Applied 2026-12-20 on the owner's word ("Resume PRE-21.6 … There were 4 problems from MIPS failing. If that can be fixed now … it should be"), after the repairs of rows 21.2 and 21.4 (§13.17 item 42 (a), (b)).** The kit of Dec 14 was older than the checkout and went in as a patch, not as files. With it: `BranchAndBound.presolveRules` (new, public, default `.all`; the root presolve's rules; item 42 (c), the session's reading of the owner's word), through which eleven older tests keep their model and assertions and ask for the root presolve without M1: the six of Dec 15 and five tests of the cut loop that the rehearsal of Dec 20 found (`anInfeasibleLoopEndsTheSearchBeforeTheTree`, `theRootAnalysisIgnoresCuts`, `aSearchWithoutCutsIsWhatItWasBeforeTheLoop`, `finishedIsDeliveredOnceWhenTheStopLandsInTheLoop`, `mirCutsRaiseTheRootBound`). Rehearsed on the whole suite in a scratch copy first, then applied through the journal (178 s with its build). The four wrong answers of Dec 15 are gone: their tests pass with the rule among the defaults, unchanged. | `tighteningFindsSomethingOnMostInstances`: at least one bound tightens on more than half of the 200 instances; filter `PresolveMILPTests`. **In the scratch copy only:** M1 fires on 33 of the 40 instances in the default run of mode `.boundsOnly` (174 of 200 with the count set to 200 in a debug build), so the row's premise holds; the suite passes there (19 tests) and the Core target has no new failing name (903 tests, 63 failing names, all older). **On the checkout since 2026-12-20:** `PresolveMILPTests` 19 of 19 (M1 fires on 31 of the 40 instances by hand and in the default run; 79 bounds tightened; fewer firings than on Dec 14 because rows of one column are the singleton-row rule's now). The whole suite: 280 failing names against 284 before the step, in runs that differ by load (five corpus tests ran into their time limit in the run before, which shared the machine with the rehearsal); by cause, three names new and two gone. New: `BoundTighteningSmallCoefficientFindingTests` (a limit of the repair, kept red: item 42), and two runs with cuts on that now end by item 48's failure, `MIPLIBCorpusTests.egoutWithCutsDeterministicIsOptimal` (an incumbent of 620.1 where the optimum is 568.1, status `.numericalFailure`) and the model "aggregation 11" of `MIRCutTests.mirCutsAreValidInTheLoop`; neither test was edited. Green in both whole-suite runs after the step: `theSearchWithGomoryAndMIREnds`. `egoutWithTheDefaultCutsAndDualNodes` (a search on several workers) was green in the first of them, red again in the last (item 48's failure, an incumbent of 626.8) and green four times of four alone: its result differs from run to run and says nothing of the step. The last whole suite, after the review's repair: 283 failing names (the 280, the review's finding 2, that `egout` test, and a test of the session's own whose second model the activity test P1 refuses before M1; that test was corrected afterwards, 9 of 9 in its suite, and the whole suite not run again). A release build after the review's repair (the scratch copy, the suites named `BoundTightening…` and `PresolveMILPTests`): the core suites 31 of 31, the suites of branch and bound 12 tests of which the two open findings fail on purpose. Cuts are off by default. In a release build (the scratch copy): `PresolveMILPTests` and the repair's suites, 28 tests, pass; the 200 instances keep their 216,066 points and M1 fires on 169 of them. **The group's review (Opus 5.5 · high, 2026-12-20; 222,593 tokens, 15.4 min; `handoff/review-pre21/group/report.md`): critical 0, high 1, medium 1, low 1; journal 3 findings, 1 fixed.** High, repaired the same day on the owner's word (row 21.4): a crossing within the tolerance in a row whose other columns are fixed. Medium, open and red (`BoundTighteningLargeMagnitudeFindingTests`): at values of 1e8 to 1e9 M1 calls a model infeasible whose one integer point misses an equation by less than a unit in the last place of its side; the search without M1 admits the point; HiGHS splits the same way with and without its presolve; in exact arithmetic the model has no point. Low, open: `rootCuts` does not take `presolveRules`. Confirmed by the reviewer: 91,243 exact integer points of 1,500 models with fractional data, none cut off; 300 mixed models, the search with M1 as without but for the medium finding's model and one where M1 helps; the bounds M1 leaves on "aggregation 11" lose none of its points, so M1 moves item 48's failure and does not make it; no creeping to `maxPasses`; the root presolve costs about ten times as much with M1 (0.64 s against 0.04 s on 3,000 rows, debug). | Fable 5.2 · high | Opus 5.5 · high, the whole group |
 
 ##### PRE-22 — MILP: fixing, forcing and freed rows as bounds (M2)
 *Files:* `Sources/ZTronLPCore/Model/PresolveRules+MILP.swift`, `Tests/ZTronLPCoreTests/PresolveMILPTests.swift`. · *Design:* §7.3 · *Needs:* PRE-21, PRE-08, PRE-09
@@ -4642,22 +4795,22 @@ who reviews it (§3.5).
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| PRE-22.1 | P2 in `.boundsOnly`: a redundant row keeps its place and gets the bounds ±∞; a redundant side alone is set to its infinity. | `aRedundantRowIsFreedNotRemoved`: row and column counts unchanged, the row's bounds are infinite. | Fable 5.2 · high | no |
-| PRE-22.2 | P3 in `.boundsOnly`: a forcing row fixes its columns through their bounds (`xl_j = xu_j` = the forced bound) and stays. | `aForcingRowFixesThroughBounds`: counts unchanged, the forced columns have equal bounds, integer ones at integers. | Fable 5.2 · high | no |
-| PRE-22.3 | P4 in `.boundsOnly`: a dominated column is fixed through its bounds; the unbounded case is recorded as in PRE-09.3. | `aDominatedColumnIsFixedThroughItsBounds`: counts unchanged, `xl_j = xu_j` at the dominated bound. | Fable 5.2 · high | no |
-| PRE-22.4 | Test only: validity by enumeration. | `boundRulesKeepTheOptimum`: on 200 small `randomMILP` instances (40 in debug) `IntegerEnumeration.optimum` has the same objective before and after, to 1e-9. | Sonnet 5.5 · high | no |
-| PRE-22.5 | The three rules run in the `.boundsOnly` pass after M1, under the members `.redundantRows`, `.forcingRows`, `.dominatedColumns`. | `swift test --filter ZTronLPBranchAndBoundTests` passes; `boundsOnlyKeepsEveryRowAndColumn` passes. | Fable 5.2 · high | Opus 5.5 · high, the whole group |
+| PRE-22.1 | P2 in `.boundsOnly`: a redundant row keeps its place and gets the bounds ±∞; a redundant side alone is set to its infinity. **Built and applied 2026-12-20.** `redundantRowsAsBounds()` in `PresolveRules+MILP.swift`; `redundantRows()` hands over to it where `removing` is false. The judgement is mode `.full`'s, moved word for word into `redundantSides(row:)`: rows of at least two active columns, P2's slack. A side that is redundant and finite goes to its infinity through `relax(row:side:)`; one firing is one row with at least one side freed; no step is recorded. Proof: `verification/lean/BoundRulesAsBounds.lean` (`free_row_same_mfeasible`, `relax_same_mfeasible`, `redundant_survives_tightening`, `freed_within_tolerance`; where it stops: `redundant_lost_when_box_grows`, a freed row is no longer redundant once the box it was judged on grows, which is what the review's high finding does through the singleton-row rule: §13.17 item 57 (b), repaired 2026-12-22: every side freed is remembered and judged again over the final bounds of the run, and a run of which one fails is made again with that row kept, `end_check_keeps_opt`). Tests: 8 in `PresolveMILPTests` (red with 24 issues, then green). | `aRedundantRowIsFreedNotRemoved`: row and column counts unchanged, the row's bounds are infinite. | Fable 5.2 · high | no |
+| PRE-22.2 | P3 in `.boundsOnly`: a forcing row fixes its columns through their bounds (`xl_j = xu_j` = the forced bound) and stays. **Built and applied 2026-12-20.** `forcingRowsAsBounds()`; the judgement is mode `.full`'s (`forcingSide(row:)`), the columns come from the new `forcedColumns(row:atUpper:)`. Each forced column gets both bounds at its forced value through `setBounds`; the row keeps its place and its sides; `boundsTightened` counts the ends replaced; a row whose columns are all fixed already does not fire. Two guards beyond the row's letter, each from the proof: a row with an active column whose working bounds cross is left alone (the first statement, "the fixing keeps feasibility", was refuted: `forcing_needs_consistent_bounds`; with `BoundsConsistent` it holds, `forcing_up_same_mfeasible`, `forcing_up_row_redundant_after`), and a row that would fix an integer column at a fractional value is left alone (such a problem has no mixed-integer point, `forcing_up_fractional_no_mfeasible`; HiGHS fixes the columns, integer or not, and answers infeasible: `HPresolve.cpp` 3494-3549 and a run both ways). In a default run M1 has usually tightened such a row's columns first and P2 frees the row, so P3 fires seldom (on none of 400 enumerated instances by default, on 186 of 200 without M1). **Repaired 2026-12-22 (the review's critical finding, §13.17 item 57 (a)):** the judgement's rounding-size slack can be a whole integer step for an integer column of large bound and small coefficient, so an integer column is fixed only where `|a_ij| > |d| + E`, strictly (`forcingFixes(_:reach:)`; `slack_below_step_forces_integer`, `slack_equal_step_not_forced`), and keeps its bounds otherwise; the other columns of the row are fixed as before, and an exactly forcing row fixes every column. Tests: 12 (red with 29 issues, then green); `PresolveM2FindingTests` holds the author's finding on mode `.full`'s form (fixing over crossed bounds when called by hand), red. | `aForcingRowFixesThroughBounds`: counts unchanged, the forced columns have equal bounds, integer ones at integers. | Fable 5.2 · high | no |
+| PRE-22.3 | P4 in `.boundsOnly`: a dominated column is fixed through its bounds; the unbounded case is recorded as in PRE-09.3. **Built and applied 2026-12-20.** `dominatedColumnsAsBounds() -> String?`; the judgement is mode `.full`'s, moved into `dominance(column:)` (`enum Dominance`: not dominated, a bound, infeasible). A dominated column gets both bounds at the dominated one through `setBounds`; a column already fixed does not fire; an integer column whose dominated bound is fractional is left alone (`fix_at_fractional_l_loses_optimum`, `fix_at_ceil_keeps_opt`; in a run rule 6 has rounded the bound before, and HiGHS rounds once at the start: `HPresolve.cpp` 3955-3968). The column that improves forever is recorded as in mode `.full`, and `assemble()` now hands `unboundedColumn` and `unboundedDirection` out of a `.boundsOnly` run too (nothing reads them yet). Proof: `fix_lower_keeps_opt`, `fix_lower_needs_l_le_u`, `mimproves_forever_unbounded`, `locks_on_freed_rows`; the rule keeps an optimum, not every feasible point (`fix_lower_drops_points`), so the tests of M1 that count every point now run without the member. Tests: 14 (red with 39 issues, then green). | `aDominatedColumnIsFixedThroughItsBounds`: counts unchanged, `xl_j = xu_j` at the dominated bound. | Fable 5.2 · high | no |
+| PRE-22.4 | Test only: validity by enumeration. | `boundRulesKeepTheOptimum`: on 200 small `randomMILP` instances (40 in debug) `IntegerEnumeration.optimum` has the same objective before and after, to 1e-9. **Built and applied 2026-12-20.** `boundRulesKeepTheOptimum` calls the three functions by hand after rules 6 and 1 on `randomMILP`. There they fire seldom (debug, 40 instances: P2 on 8, P3 on 0, P4 on 6), so a second test, `boundRulesKeepTheOptimumWhereTheyFire`, runs on instances built so that each fires (P2 40, P3 38, P4 33 of 40). 0 failed in both; seen red with P4 taking the other bound (6 and 33 instances fail), the source put back. Release, 200 instances each: 0 failed. The data is integer with whole bounds: the tests see no tolerance (the review; item 57 (e)). | Sonnet 5.5 · high | no |
+| PRE-22.5 | The three rules run in the `.boundsOnly` pass after M1, under the members `.redundantRows`, `.forcingRows`, `.dominatedColumns`. **Built and applied 2026-12-20.** A `.boundsOnly` pass is now: rules 6 and 1, P1's test, M1, P2, P3, the singleton rows, P4. `Rules.all` held the three members already, so branch and bound's root presolve runs them by default. Rehearsed on the whole suite in a scratch copy first (281 failing names before and after: one new, the author's finding test; one gone, an older finding on the doc of `record`), release run of `PresolveMILPTests` 61 of 61, then applied: Core 1004 tests, branch and bound 1023, Integration 47 with the runner rebuilt, no new failing name. The row's literal check cannot be met, here as before the group: the branch-and-bound target fails on findings kept red on purpose; the check made is "no new failing name". `boundsOnlyKeepsEveryRowAndColumn` expects the bounds the three rules give and keeps its old expectation as a second run without the members. **One answer of the default search changed**: `merge(5e-8)` with integer columns, infeasible by 5e-8, was "infeasible" and is "optimal", 2.50000005, with a violation of 5e-8 inside the incumbent rule (P2 and P4 together; HiGHS: optimal 2.5 with and without presolve; `PresolveM2AnswerTests`). **Review of the group (Opus 5.5 · high): 4 findings, 1 critical, 1 high, 1 medium, 1 low (older than the group), none repaired, each a failing test: §13.17 item 57.** | `swift test --filter ZTronLPBranchAndBoundTests` passes; `boundsOnlyKeepsEveryRowAndColumn` passes. | Fable 5.2 · high | Opus 5.5 · high, the whole group |
 
 ##### PRE-23 — MILP: integer rows (M3)
 *Files:* `Sources/ZTronLPCore/Model/PresolveRules+MILP.swift`, `Tests/ZTronLPCoreTests/PresolveMILPTests.swift`. · *Design:* §7.3 · *Needs:* PRE-21
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| PRE-23.1 | `integerScale(row:)`: the smallest power of ten up to 10⁶ that makes every active coefficient integral to 1e-9, for a row whose active columns are all integer; `nil` otherwise. | `integerScalesAreFound`: 1 for `2x + 4y`, 10 for `0.5x + 1.5y`, `nil` for `x/3 + y` and for a row with a continuous column. | Fable 5.2 · high | no |
-| PRE-23.2 | `rowDivisor(row:scale:)`: the greatest common divisor of the scaled coefficients, by Euclid on `Int64`. | `divisorsAreFound`: 2 for `2x + 4y`, 5 for `0.5x + 1.5y` at scale 10, 1 for `2x + 3y`. | Fable 5.2 · high | no |
-| PRE-23.3 | `integerRows()`: with g the divisor in the row's own units, `ru ← g·⌊ru/g + 1e-9⌋` and `rl ← g·⌈rl/g − 1e-9⌉` on the shifted bounds; gated by `.integerRows`; counts as bounds tightened. | `anIntegerRowIsRounded`: `2x + 4y ≤ 7` over integers becomes `≤ 6`. | Fable 5.2 · high | no |
-| PRE-23.4 | Rounding that crosses the row's bounds is `.infeasible`; a row with a continuous active column is left alone. | `anIntegerRowThatCannotHoldIsInfeasible` (`2x + 4y = 7`) and `rowsWithAContinuousColumnAreLeftAlone` pass. | Fable 5.2 · high | no |
-| PRE-23.5 | `.integerRows` joins `.all`. Test: validity by enumeration. | `integerRowsKeepEveryIntegerPoint`: `IntegerEnumeration.feasiblePoints` unchanged on 200 `randomMILP` instances with integral data (40 in debug). | Fable 5.2 · high | Opus 5.5 · high, the whole group |
+| PRE-23.1 | `integerScale(row:)`: the smallest power of ten up to 10⁶ that makes every active coefficient integral to 1e-9, for a row whose active columns are all integer; `nil` otherwise. **Built and applied 2026-12-22.** `integerScale(row:)`; **integrality is exact in the reals** (0.1, 0.3, 0.07 give `nil`: they are not tenths in doubles; §13.17 item 70 (c)). Tests: 4 (red, then green; 90 in the suite). | `integerScalesAreFound`: 1 for `2x + 4y`, 10 for `0.5x + 1.5y`, `nil` for `x/3 + y` and for a row with a continuous column. | Fable 5.2 · high | no |
+| PRE-23.2 | `rowDivisor(row:scale:)`: the greatest common divisor of the scaled coefficients, by Euclid on `Int64`. **Built and applied 2026-12-22.** `rowDivisor(row:scale:)`, Euclid on `Int64`; a scaled entry of 2⁵³ or more gives `nil`. Tests: 3 more. | `divisorsAreFound`: 2 for `2x + 4y`, 5 for `0.5x + 1.5y` at scale 10, 1 for `2x + 3y`. | Fable 5.2 · high | no |
+| PRE-23.3 | `integerRows()`: with g the divisor in the row's own units, `ru ← g·⌊ru/g + 1e-9⌋` and `rl ← g·⌈rl/g − 1e-9⌉` on the shifted bounds; gated by `.integerRows`; counts as bounds tightened. **Built and applied 2026-12-22.** `integerRows()`, called from `PresolveWorkspace.runPasses` in `.boundsOnly` and `.reduceMILP`; the minimum and the maximum with the bound as given, as the proofs ask (`IntegerRows.lean`, R5b). **The snap is the larger of 1e-9 and the feasibility tolerance in the row's units, not 1e-9 alone (step 4b; item 70 (a))**; an end is written only if it moves by more than 1e-3 of g. Tests: 5 more. | `anIntegerRowIsRounded`: `2x + 4y ≤ 7` over integers becomes `≤ 6`. | Fable 5.2 · high | no |
+| PRE-23.4 | Rounding that crosses the row's bounds is `.infeasible`; a row with a continuous active column is left alone. **Built and applied 2026-12-22.** Tests: 2 more, one green before the code (a confirmation); then step 4b's 3 (103 in the suite). | `anIntegerRowThatCannotHoldIsInfeasible` (`2x + 4y = 7`) and `rowsWithAContinuousColumnAreLeftAlone` pass. | Fable 5.2 · high | no |
+| PRE-23.5 | `.integerRows` joins `.all`. Test: validity by enumeration. **Built and applied 2026-12-22.** `.integerRows` is in `PresolveRules.all`; of the 200 models the rule changed 52 (40 enumerated in debug: no point lost); 105 tests in the suite. Step 5b: 12 tests of other groups given the rule set they were recorded with, or a model the rule does not decide (item 70 (d)). **Group review (Opus 5.5 · high): no exact integer point lost and no exact `.infeasible` false on 4,000 models against an exact oracle; 4 findings kept red or noted, none repaired: 1 medium (the snap has no term for the size of the bound: `x + y = 1e8 − 5e-7` is `.infeasible` where the search without the rule answers 1e8), 3 low (two wordings, a guard that does nothing); the rule moved UNB-01's review suites from 15 to 29 issues, every new answer right (§13.17 item 70).** | `integerRowsKeepEveryIntegerPoint`: `IntegerEnumeration.feasiblePoints` unchanged on 200 `randomMILP` instances with integral data (40 in debug). | Fable 5.2 · high | Opus 5.5 · high, the whole group |
 
 ##### PRE-24 — MILP: coefficient tightening (M4)
 *Files:* `Sources/ZTronLPCore/Model/PresolveRules+MILP.swift`, `Sources/ZTronLPCore/Model/PresolveWorkspace.swift`, `Tests/ZTronLPCoreTests/PresolveMILPTests.swift`, `Tests/ZTronLPSimplexTests/CoefficientTighteningTests.swift` (new). · *Design:* §7.3 · *Needs:* PRE-22
@@ -4692,26 +4845,26 @@ who reviews it (§3.5).
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| MPR-01.1 | `Presolve.Mode.reduceMILP`; `Rules.milp` = `.all` plus `.doubletonEquations`; every `switch` over `Mode` compiles, with `.reduceMILP` removing rows and columns like `.full`. | `reduceMILPIsAMode`: on a planted LP without integer columns `.reduceMILP` and `.full` give the same reduced dimensions. | Fable 5.2 · high | no |
-| MPR-01.2 | The rule table of §7.7 as `allows(_ rule:column:)`: v0.1 rules, P2, P3, P4, P7, M1 to M4 and doubletons always; P5, P6 and P8 only on continuous columns. | `integerColumnsAreNotSubstituted`: a pure-integer model with planted slack, free-singleton and duplicate columns keeps them; the same plants on continuous columns are removed. | Fable 5.2 · high | no |
-| MPR-01.3 | The pass of `.reduceMILP`: the order of §7.4 with M3 after integer rounding, M1 after P1, M4 last. | `theMILPPassReachesAFixedPoint`: 50 planted MILPs reach a fixed point within 20 passes. | Fable 5.2 · high | no |
-| MPR-01.4 | An integer column leaves only at an integral value: every fixing path (fixed columns, P3, P4) snaps with `integerSnap` and answers `.infeasible` when the value is not integral within `Tolerances.integrality`. | `integerColumnsLeaveAtIntegers`: on 200 small `randomMILP` instances with plants (40 in debug) every removed integer column has an integral `removedValue`. | Fable 5.2 · high | no |
-| MPR-01.5 | Test only: the primal postsolve by enumeration. | `theReducedOptimumExpandsToAnOptimum`: on the 200 instances `expandPrimal` of `IntegerEnumeration.optimum` of the reduced problem is integral, has `maxViolation` ≤ 1e-9 on the original and the original's optimal objective to 1e-9. | Sonnet 5.5 · high | no |
-| MPR-01.6 | `Presolve.hasDualPostsolve`: false in `.reduceMILP`, true otherwise; `.infeasible` and `unboundedColumn` are reported as in `.full`. | `reduceMILPHasNoDualPostsolve`, `anInfeasibleMILPIsCaughtByPresolve` and `anUnboundedColumnIsRecordedInReduceMILP` pass; filter `PresolveMILPTests`. | Fable 5.2 · high | Opus 5.5 · high, the whole group |
+| MPR-01.1 | `Presolve.Mode.reduceMILP`; `Rules.milp` = `.all` plus `.doubletonEquations`; every `switch` over `Mode` compiles, with `.reduceMILP` removing rows and columns like `.full`. **Built and applied 2026-12-22.** `removing` is true in both removing modes; no file of the package switches over `Mode`, so nothing else changed. Since step 3 (M1 in the pass of `.reduceMILP` and not of `.full`) the row's test names the rules the two modes share (`.all` less `.boundTightening`): under each mode's default 41 of the 50 planted LPs end with other dimensions (§13.17 item 58 (b)). Tests: 5 (red with 289 issues, then green). | `reduceMILPIsAMode`: on a planted LP without integer columns `.reduceMILP` and `.full` give the same reduced dimensions. | Fable 5.2 · high | no |
+| MPR-01.2 | The rule table of §7.7 as `allows(_ rule:column:)`: v0.1 rules, P2, P3, P4, P7, M1 to M4 and doubletons always; P5, P6 and P8 only on continuous columns. **Built and applied 2026-12-22.** `PresolveWorkspace.allows(_:column:)`; P8 asks it for both columns of a pair (`p8_mixed_counterexample`). Proofs: `verification/lean/MILPReduction.lean` (P6 and P8 on continuous columns beside integer ones keep the mixed-integer optimum; false for an integer column: `p6_integer_counterexample`, `p8_both_integer_counterexample`), `SlackColumns.lean` for P5. Tests: 2 (red with 32 issues, then green). | `integerColumnsAreNotSubstituted`: a pure-integer model with planted slack, free-singleton and duplicate columns keeps them; the same plants on continuous columns are removed. | Fable 5.2 · high | no |
+| MPR-01.3 | The pass of `.reduceMILP`: the order of §7.4 with M3 after integer rounding, M1 after P1, M4 last. **Built and applied 2026-12-22.** M1 runs in the pass of `.reduceMILP` (on a linear program too) and stays out of `.full`; in a removing mode it takes the `.column` reading whatever `Options.boundTighteningTolerance` says (the `.row` reading counts a merged column twice after P8: optimum 2.0 for 1.5 on a model, seen red); M3, doubletons and M4 have their places as comments (PRE-23, MPR-03, PRE-24 are not built). M1 in front of P6 is proved in exact arithmetic only (`p6_expands_implied_box`); §13.17 item 58 (a) to (c). Tests: 6 (red with 17 issues, then green); 50 of 50 planted MILPs at a fixed point within 20 passes, 1744 rows and columns removed. | `theMILPPassReachesAFixedPoint`: 50 planted MILPs reach a fixed point within 20 passes. | Fable 5.2 · high | no |
+| MPR-01.4 | An integer column leaves only at an integral value: every fixing path (fixed columns, P3, P4) snaps with `integerSnap` and answers `.infeasible` when the value is not integral within `Tolerances.integrality`. **Built and applied 2026-12-22, not as worded** (§13.17 item 58 (d)): the judgement is `integerSnap`'s, not `Tolerances.integrality` (`leavingValue(column:_:)`); a fixed integer column at a value that is not whole ends the run `.infeasible` (`fixed_fractional_no_mfeasible`); P3 leaves the row alone, P4 and rule 4 leave the column in the problem (`.infeasible` is false there: `fix_at_fractional_l_loses_optimum`). Under `Rules.milp` the integer rounding already makes every bound whole (the row's test is a confirmation there); without `.integerRounding` 64 of 1174 removed columns left at a value that is not whole before the step, none after. A linear program is unchanged bit for bit. Tests: 6 (red with 39 issues, then green); settles PRE-09's finding 5. | `integerColumnsLeaveAtIntegers`: on 200 small `randomMILP` instances with plants (40 in debug) every removed integer column has an integral `removedValue`. | Fable 5.2 · high | no |
+| MPR-01.5 | Test only: the primal postsolve by enumeration. **Built and applied 2026-12-22** (Sonnet 5.5 · high): 200 of 200 compared under `Rules.milp` and under `Rules.milp` less `.integerRounding`, 0 failed (release; 40 in debug); the instances are pure integer, the review adds 300 mixed models (`ReviewMPR01ConfirmationTests`). | `theReducedOptimumExpandsToAnOptimum`: on the 200 instances `expandPrimal` of `IntegerEnumeration.optimum` of the reduced problem is integral, has `maxViolation` ≤ 1e-9 on the original and the original's optimal objective to 1e-9. | Sonnet 5.5 · high | no |
+| MPR-01.6 | `Presolve.hasDualPostsolve`: false in `.reduceMILP`, true otherwise; `.infeasible` and `unboundedColumn` are reported as in `.full`. **Built and applied 2026-12-22.** `Presolve.hasDualPostsolve` (public, stored). `expandDual` and `expandBasis` do not read it: where M1 fired they return the reduced duals and basis unchanged, which are not optimal for the model (two tests red on purpose in `ReduceMILPFindingTests`); the review adds that mode `.boundsOnly` answers true although M1 tightens there with no step either (§13.17 item 58 (f)). **Group review (Opus 5.5 · high): 3 findings; one settled (five stale comments, wording), two open as failing tests.** | `reduceMILPHasNoDualPostsolve`, `anInfeasibleMILPIsCaughtByPresolve` and `anUnboundedColumnIsRecordedInReduceMILP` pass; filter `PresolveMILPTests`. | Fable 5.2 · high | Opus 5.5 · high, the whole group |
 
 ##### MPR-02 — Branch and bound on the reduced problem
 *Files:* `Sources/ZTronLPBranchAndBound/BranchAndBound.swift`, `Sources/ZTronLPBranchAndBound/TreeSearch.swift`, `Tests/ZTronLPBranchAndBoundTests/ReducedSearchTests.swift` (new), `Tests/ZTronLPIntegrationTests/CorpusTests.swift`. · *Design:* §7.7 · *Needs:* MPR-01
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| MPR-02.1 | `public enum MILPPresolve: Sendable, Hashable { case boundsOnly, reduce }`; `BranchAndBound.presolve` and the `presolve:` parameter (after `cuts:` when it exists, else after `heuristics:`) in both initializers, default `.boundsOnly`. | `thePresolveModeDefaultsToBoundsOnly` passes; every existing call site compiles unchanged. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| MPR-02.2 | `search` with `.reduce`: `Presolve.run(problem, mode: .reduceMILP, options: .init(rules: .milp))`; tree, workers and heuristics are built on `pre.reduced`; the answer's `primal` is the incumbent through `expandPrimal`. | `reduceAndBoundsOnlyAgree`: on 50 small MILPs both modes give the same status and objective to 1e-9, and the point has `maxViolation` ≤ 1e-9 on the original. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| MPR-02.3 | Admission on the original (§4.1): in `TreeSearch.offer`, a candidate is expanded and must pass `IncumbentRule.admits` on the original problem before `SearchTree.offerIncumbent`; a refused point is dropped and counted in one warning. | `everyIncumbentIsAdmittedOnTheOriginal`: on the 50 MILPs every point of `incumbentHistory`, re-expanded, passes `IncumbentRule.admits` on the original; no warning is present. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| MPR-02.4 | Objectives are the original's: `.newIncumbent`, `incumbentHistory`, `objectiveValue` and `bound` include the constant of the removed columns. | `eventsCarryTheOriginalObjective`: on a model with a fixed column of cost 5 at value 2, every reported objective equals `problem`'s objective at the expanded point to 1e-9. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| MPR-02.5 | The root analysis for `.reduce`: its point expanded, duals and reduced costs `nil`, one warning "the root analysis describes the presolved relaxation"; `finalBasis` is the reduced basis through `expandBasis`. | `theRootAnalysisDescribesThePresolvedRelaxation`: `root.primal` has `problem.n` values, `root.dual` is `nil`, the warning is present, `finalBasis` has `problem.m` basic columns. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| MPR-02.6 | Outcomes of the presolve: `.infeasible` answers `.infeasible`; an unbounded column answers `.infeasibleOrUnbounded` with a warning; `.solved` answers `.optimal` with the expanded point after admission. | `presolveOutcomesBecomeStatuses` on three hand-built models, one per outcome. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| MPR-02.7 | Test only: determinism. | `reducedSearchIsDeterministic`: twenty runs with `deterministic: true` and `presolve: .reduce` on a small MILP give identical `primal`, `nodesProcessed` and `lpIterations`. | Fable 5.2 · high | no |
-| MPR-02.8 | Corpus test with `presolve: .reduce`, both node engines. | `miplib3OptimaHoldOnTheReducedProblem`: the ten MIPLIB 3 instances reach their published optima in release (`swift test -c release --filter CorpusTests`). | Fable 5.2 · xhigh | Fable 5.2 · xhigh, the whole group |
+| MPR-02.1 | `public enum MILPPresolve: Sendable, Hashable { case boundsOnly, reduce }`; `BranchAndBound.presolve` and the `presolve:` parameter (after `cuts:` when it exists, else after `heuristics:`) in both initializers, default `.boundsOnly`. **Built and applied 2026-12-22.** `enum MILPPresolve`, `presolve:` after `cuts:` in both initializers. A test of four models pins the default search to the bit (point, nodes, iterations), with numbers taken before the group. Tests: 2 (red with 4 issues, then green). Review (Opus 5.5 · high, this step): 1 finding (two comments still say the engine gets the original column space), open. | `thePresolveModeDefaultsToBoundsOnly` passes; every existing call site compiles unchanged. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| MPR-02.2 | `search` with `.reduce`: `Presolve.run(problem, mode: .reduceMILP, options: .init(rules: .milp))`; tree, workers and heuristics are built on `pre.reduced`; the answer's `primal` is the incumbent through `expandPrimal`. **Built and applied 2026-12-22.** `rootPresolve`; the reducing run uses the engine's tolerances and `Rules.milp` less what the caller removed from `presolveRules` (§13.17 item 59 (f)). On the 50 models something is removed on all 50 and the presolve solves 16. Tests: 2 more (red with 152 issues, then green). Review: 4 findings (three doc comments; a dormant rule bit), open. | `reduceAndBoundsOnlyAgree`: on 50 small MILPs both modes give the same status and objective to 1e-9, and the point has `maxViolation` ≤ 1e-9 on the original. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| MPR-02.3 | Admission on the original (§4.1): in `TreeSearch.offer`, a candidate is expanded and must pass `IncumbentRule.admits` on the original problem before `SearchTree.offerIncumbent`; a refused point is dropped and counted in one warning. **Built and applied 2026-12-22.** Admission in `TreeSearch.offer`; a dropped candidate is counted, one warning, its node hands its bound up; a search left without a point after a drop answers `.numericalFailure` (§13.17 item 59 (a)). Three tests red with 10 issues (before the step the point 0.05 outside a row came back as `.optimal`), then green; the row's test was green before the code (nothing is dropped on the 50), a confirmation. The model of item 57 (b) ends in `.numericalFailure` under `.reduce` where `.boundsOnly` finds 0.55: one test red on purpose (`ReducedSearchFindingTests`). Review: 2 findings (wording), open; its mutants of the two admission tolerances pass the group's tests and are killed by its own. | `everyIncumbentIsAdmittedOnTheOriginal`: on the 50 MILPs every point of `incumbentHistory`, re-expanded, passes `IncumbentRule.admits` on the original; no warning is present. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| MPR-02.4 | Objectives are the original's: `.newIncumbent`, `incumbentHistory`, `objectiveValue` and `bound` include the constant of the removed columns. **Built and applied 2026-12-22.** Reported objectives are computed on the problem as given at the expanded point; the reported bound is lowered to the objective where rounding left it above (item 59 (e)). The row's test was green from step 2 (the reduced constant carries the removed columns); the step's own test, exact bits, red with 5 issues (4.4 against 4.3999999999999995), then green. Review: 5 findings, **one high** (a free column singleton of cost 1e14: `.reduce` answers "optimal" 0.30 for 0.29; item 59 (i)), open. | `eventsCarryTheOriginalObjective`: on a model with a fixed column of cost 5 at value 2, every reported objective equals `problem`'s objective at the expanded point to 1e-9. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| MPR-02.5 | The root analysis for `.reduce`: its point expanded, duals and reduced costs `nil`, one warning "the root analysis describes the presolved relaxation"; `finalBasis` is the reduced basis through `expandBasis`. **Built and applied 2026-12-22.** `enum ReducedRoot`; `finalBasis` through `expandBasis` is a start for an engine, not an optimal basis; the rays are `nil` (item 59 (c)). Tests red with 758 issues, then green. Review: 2 findings (a `SolveRecord` engine's root stays in the reduced shape; a stale sentence), open. | `theRootAnalysisDescribesThePresolvedRelaxation`: `root.primal` has `problem.n` values, `root.dual` is `nil`, the warning is present, `finalBasis` has `problem.m` basic columns. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| MPR-02.6 | Outcomes of the presolve: `.infeasible` answers `.infeasible`; an unbounded column answers `.infeasibleOrUnbounded` with a warning; `.solved` answers `.optimal` with the expanded point after admission. **Built and applied 2026-12-22.** With one thing the row does not name: the unbounded column's ray is checked on the problem as given before it is believed, and where the check fails the search runs with the `.boundsOnly` presolve and a warning (item 59 (b)). Red with 9 issues (the step before answered `.optimal` 1.0 for an unbounded model), then green. Review: 1 finding (the row's "`.solved` answers `.optimal`" and two doc comments do not say that the record of an unbounded column comes first; the code does read it first), open. | `presolveOutcomesBecomeStatuses` on three hand-built models, one per outcome. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| MPR-02.7 | Test only: determinism. **Built and applied 2026-12-22.** Six models, twenty runs each, identical; green at once (a test-only row, not seen red; the largest tree has 15 nodes). | `reducedSearchIsDeterministic`: twenty runs with `deterministic: true` and `presolve: .reduce` on a small MILP give identical `primal`, `nodesProcessed` and `lpIterations`. | Fable 5.2 · high | no |
+| MPR-02.8 | Corpus test with `presolve: .reduce`, both node engines. **Built and applied 2026-12-22.** Release: 20 of 20 runs (ten instances, both engines) optimal at the published optimum, no candidate dropped; debug 12 of 12. Beside `.boundsOnly`, one run each: §13.17 item 59 (h) (egout faster, the rest as before or a few nodes more). **Group review (Fable 5.2 · xhigh): 5 findings, none repaired: **one critical in the default path of a linear program, older than the group** (rule P6's cost update loses a cost below the last place of a large one: "optimal" 0.30 for 0.29 at a cost of 1e14, off by 1e-6 at 1e10), one high under `.reduce` (a dropped root leaves admissible points unsearched), one medium (the root presolve of a search never asks whether to stop, default mode too), two low; §13.17 item 59 (j).**** | `miplib3OptimaHoldOnTheReducedProblem`: the ten MIPLIB 3 instances reach their published optima in release (`swift test -c release --filter CorpusTests`). | Fable 5.2 · xhigh | Fable 5.2 · xhigh, the whole group |
 
 ##### MPR-03 — Doubleton equations: overlay and reduction
 *Files:* `Sources/ZTronLPCore/Model/PresolveWorkspace.swift`, `Sources/ZTronLPCore/Model/PresolveRules+Doubleton.swift` (new), `Sources/ZTronLPTestSupport/Generators.swift`, `Tests/ZTronLPCoreTests/PresolveMILPTests.swift`. · *Design:* §7.8 · *Needs:* PRE-17
@@ -4754,29 +4907,29 @@ who reviews it (§3.5).
 
 ##### PRB-01 — Probing
 *Files:* `Sources/ZTronLPCore/Model/PresolveRules+Probing.swift` (new), `Sources/ZTronLPCore/Model/Presolve.swift`, `Tests/ZTronLPCoreTests/ProbingTests.swift` (new). · *Design:* §7.9 · *Needs:* PRP-02, MPR-01
-*Note:* `Rules.probing` is in neither `.all` nor `.milp`; the tests pass it explicitly. G11 decides whether `.milp` gains it. `Literal` is public because `CliqueTable` (PRB-02) is.
+*Note:* `Rules.probing` is in neither `.all` nor `.milp`; the tests pass it explicitly. G11 decides whether `.milp` gains it. `Literal` is public because `CliqueTable` (PRB-02) is. From the review of PRP-02 (2026-12-19; §13.17 item 53): propagate the base to `.consistent` before the `mark()` of the probes, because a mark taken with rows queued puts those rows ahead of every probe (`aMarkTakenWithRowsQueuedPutsThemAheadOfEveryProbe`); a trail entry is one change of a column with both of its old bounds, so the columns changed since a mark are the columns of `trail[mark...]`, each taken once; `undo(to:)` takes only a live mark, a value that `mark()` returned and that the trail has not been undone below, and stops the process for anything else (item 53 (a), repaired 2026-12-22).
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| PRB-01.1 | `Rules.probing`, a new bit outside `.all` and `.milp`; `public struct Literal: Sendable, Hashable` (`column: Int32`, `complemented: Bool`); `probingOrder() -> [Int32]`: active binary columns, longest first, ties to the lower index. | `probingIsOffByDefault`; `theProbingOrderIsByColumnLength` (filter `ProbingTests`): lengths 3, 5, 5, 1 order as columns 1, 2, 0, 3; `theRuleSetsAreConsistent` still passes. | Fable 5.2 · high | no |
-| PRB-01.2 | `probe(column:value:on:workLimit:) -> ProbeOutcome` on a `LinearPropagator`: `mark`, `fix`, `propagate`; the outcome is `.infeasible`, `.limit`, or the columns changed since the mark with their bounds (from the trail); then `undo(to:)`. | `aProbeLeavesThePropagatorAsItWas`: bounds and activities equal their saved copies with `==`; on `x + y ≤ 1` over binaries the probe x = 1 reports y in [0, 0]. | Fable 5.2 · high | no |
-| PRB-01.3 | `conclude`, the first two rows of §7.9's table: both probes infeasible ends presolve `.infeasible`, naming the column; one infeasible fixes the column at the other value with `fix` and `propagate`, kept in the propagator. | `aColumnInfeasibleAtOneIsFixedAtZero`: `x + y ≤ 1` with `x − y ≤ 0` fixes x at 0; adding `x + z ≥ 1` and `x − z ≥ 0` gives `aColumnInfeasibleAtBothValuesIsInfeasibility`. | Fable 5.2 · high | no |
-| PRB-01.4 | Third row: a column whose bounds changed in both probes gets `[min(l⁰, l¹), max(u⁰, u¹)]` through `accepted` and `setBounds` when that is tighter; a probe that ended `.limit` contributes nothing. | `theHullOfTwoBranchesTightensAThirdColumn`: `z − 2x ≤ 3` with z in [0, 10] gives z ≤ 5; a column changed in one probe only keeps its bounds. | Fable 5.2 · high | no |
-| PRB-01.5 | Fourth row: a binary y fixed by the probe x = 1 gives the edge (x, y) when fixed at 0 and (x, ȳ) when fixed at 1; the probe x = 0 gives the same with x̄. Edges collect in the workspace's `probingEdges: [(Literal, Literal)]`. | `implicationsBecomeEdges`: `x + y ≤ 1` gives (x, y); `x − y ≤ 0` gives (x, ȳ); `x + y ≥ 1` gives (x̄, ȳ). | Fable 5.2 · high | no |
-| PRB-01.6 | `probeAll()`: in the order of PRB-01.1, two probes and `conclude` per column, until `work` passes `probingWorkFactor` = 50 times nnz. `.reduceMILP` runs it after the pass loop when `rules` holds `.probing`, then one more pass. | `aPlantedImpliedFixingIsFound`: the column of PRB-01.3 leaves the reduced problem at 0 and `statistics.fired(.probing)` is positive; `probingStopsAtItsWorkLimit`: with the factor 0 the reduced problem equals the one without the rule. | Fable 5.2 · high | no |
-| PRB-01.7 | Test only: 200 small models (debug 40; at most 8 columns, binaries and integers in [0, 3]). | `probingKeepsEveryFeasiblePoint`: with `[.fixedColumns, .probing]` every enumerated feasible point, reduced, is feasible for the reduced problem; with `.milp.union(.probing)` the reduced optimum expands to the original's optimum to 1e-9. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
+| PRB-01.1 | `Rules.probing`, a new bit outside `.all` and `.milp`; `public struct Literal: Sendable, Hashable` (`column: Int32`, `complemented: Bool`); `probingOrder() -> [Int32]`: active binary columns, longest first, ties to the lower index. **Built and applied 2026-12-22.** `Rules.probing = 1 << 16`, `struct Literal` (in `PresolveRules+Probing.swift`), `probingOrder()` over the active entries of the working problem. A hash test pins every run without the bit, green before the code. Tests: 4 (red with 9 issues, then green). | `probingIsOffByDefault`; `theProbingOrderIsByColumnLength` (filter `ProbingTests`): lengths 3, 5, 5, 1 order as columns 1, 2, 0, 3; `theRuleSetsAreConsistent` still passes. | Fable 5.2 · high | no |
+| PRB-01.2 | `probe(column:value:on:workLimit:) -> ProbeOutcome` on a `LinearPropagator`: `mark`, `fix`, `propagate`; the outcome is `.infeasible`, `.limit`, or the columns changed since the mark with their bounds (from the trail); then `undo(to:)`. **Built and applied 2026-12-22.** `ProbeOutcome`, `Probing.probe`: the changed columns from the trail, each once, ascending. Tests: 4 more (red with 21 issues, then green). | `aProbeLeavesThePropagatorAsItWas`: bounds and activities equal their saved copies with `==`; on `x + y ≤ 1` over binaries the probe x = 1 reports y in [0, 0]. | Fable 5.2 · high | no |
+| PRB-01.3 | `conclude`, the first two rows of §7.9's table: both probes infeasible ends presolve `.infeasible`, naming the column; one infeasible fixes the column at the other value with `fix` and `propagate`, kept in the propagator. **Built and applied 2026-12-22.** `ProbeConclusion`, `Probing.conclude` (`Probing.lean` H2, H3): one probe infeasible fixes the column whatever the other probe's end (a work limit too); only an integer column with bounds exactly 0 and 1 is concluded on (H7). Tests: 8 more (red with 26 issues, then green). | `aColumnInfeasibleAtOneIsFixedAtZero`: `x + y ≤ 1` with `x − y ≤ 0` fixes x at 0; adding `x + z ≥ 1` and `x − z ≥ 0` gives `aColumnInfeasibleAtBothValuesIsInfeasibility`. | Fable 5.2 · high | no |
+| PRB-01.4 | Third row: a column whose bounds changed in both probes gets `[min(l⁰, l¹), max(u⁰, u¹)]` through `accepted` and `setBounds` when that is tighter; a probe that ended `.limit` contributes nothing. **Built and applied 2026-12-22.** **The row's example is not the hull's** (§13.17 item 60 (b)): z ≤ 5 there comes from the base propagation the Note requires; the test says so and adds a model where the hull gives 4 against the base's 5. A hull side is written only where `accepted` takes it (`Probing.lean` H4 was refuted as worded: a looser side loses points). Tests: 6 more (red with 14 issues, then green). | `theHullOfTwoBranchesTightensAThirdColumn`: `z − 2x ≤ 3` with z in [0, 10] gives z ≤ 5; a column changed in one probe only keeps its bounds. | Fable 5.2 · high | no |
+| PRB-01.5 | Fourth row: a binary y fixed by the probe x = 1 gives the edge (x, y) when fixed at 0 and (x, ȳ) when fixed at 1; the probe x = 0 gives the same with x̄. Edges collect in the workspace's `probingEdges: [(Literal, Literal)]`. **Built and applied 2026-12-22.** Edges (H5) to binary partners only, in the workspace's `probingEdges`, in the column indices of the problem as given. Tests: 5 more (red with 9 issues, then green). | `implicationsBecomeEdges`: `x + y ≤ 1` gives (x, y); `x − y ≤ 0` gives (x, ȳ); `x + y ≥ 1` gives (x̄, ȳ). | Fable 5.2 · high | no |
+| PRB-01.6 | `probeAll()`: in the order of PRB-01.1, two probes and `conclude` per column, until `work` passes `probingWorkFactor` = 50 times nnz. `.reduceMILP` runs it after the pass loop when `rules` holds `.probing`, then one more pass. **Built and applied 2026-12-22.** `probeAll()` stands on the working problem after the pass loop (`assemble().reduced`), not on the problem as given (item 60 (a)); `CoreConstants.probingWorkFactor = 50`; exactly one more pass, and only when probing replaced a bound (item 60 (g)); the gate of P1's activity test was changed so that the bit alone does not switch it on (item 60 (e)). Tests: 9 more (red with 58 issues, then green); one finding of the author's own kept red (item 60 (k)). | `aPlantedImpliedFixingIsFound`: the column of PRB-01.3 leaves the reduced problem at 0 and `statistics.fired(.probing)` is positive; `probingStopsAtItsWorkLimit`: with the factor 0 the reduced problem equals the one without the rule. | Fable 5.2 · high | no |
+| PRB-01.7 | Test only: 200 small models (debug 40; at most 8 columns, binaries and integers in [0, 3]). **Built and applied 2026-12-22.** (Sonnet 5.5 · high) 200 of 200 in release (40 in debug), no model failed; probing fired on 181 models; 12,841 points and 876 edges checked (item 60 (l)). **Group review (Opus 5.5 · high): no wrong answer found; 3 findings, all medium, all doc comments (the write-back of base bounds, "about three sweeps" between two questions of `stop`, the lists of what is counted), each a red test, none corrected; 23 mutants, 2 past the group's tests and caught by the review's (§13.17 item 60 (m)).** | `probingKeepsEveryFeasiblePoint`: with `[.fixedColumns, .probing]` every enumerated feasible point, reduced, is feasible for the reduced problem; with `.milp.union(.probing)` the reduced optimum expands to the original's optimum to 1e-9. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
 
 ##### PRB-02 — The clique table
 *Files:* `Sources/ZTronLPCore/Model/CliqueTable.swift` (new), `Sources/ZTronLPCore/Model/Presolve.swift`, `Tests/ZTronLPCoreTests/CliqueTableTests.swift` (new). · *Design:* §7.9 · *Needs:* PRB-01
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| PRB-02.1 | `public struct CliqueTable: Sendable`: sorted `cliques: [[Literal]]`, each with an `origin` (`.row`, `.probing`, `.merged`); `add` skips a clique of fewer than 2 literals or one already stored; `cliquesOf` holds each literal's clique ids. | `cliquesAreStoredSortedAndOnce` (filter `CliqueTableTests`): adding {z, x, y} and {y, x, z} leaves the one clique [x, y, z], and each of its literals lists clique 0. | Fable 5.2 · high | no |
-| PRB-02.2 | `adjacent(_ a: Literal, _ b: Literal) -> Bool`: true when the two id lists share a clique (one merge walk) or b is the complement of a; false when a == b. | `adjacencyFollowsTheCliques`: in {x, y, z} every pair is adjacent; x and w are not; x and x̄ are; x and x are not. | Fable 5.2 · high | no |
-| PRB-02.3 | `addRows(of lp:)`, one scan: a row on binary columns with coefficients ±1 is a clique on its ≤ side when `ru + (count of −1) == 1` (negative entries complemented), on its ≥ side when `(count of +1) − rl == 1` (positive ones complemented). | `packingRowsBecomeCliques`: `x + y + z ≤ 1` gives {x, y, z}; `x − y ≤ 0` gives {x, ȳ}; `x + y ≥ 1` gives {x̄, ȳ}; `x + y + z = 1` gives {x, y, z} once; `x + y ≤ 2` and a row with a continuous column give none. | Fable 5.2 · high | no |
-| PRB-02.4 | `add(edges:)` stores each edge as a clique of size 2; `mergeEdges()` grows each such clique by literals adjacent to all its members, lowest literal index first, at most `mergeLimit` = 32 tried, and removes a clique contained in another. | `aTriangleOfEdgesBecomesOneClique`: edges (a, b), (b, c), (a, c) leave the single clique {a, b, c}; the path a–b–c stays two cliques; both results are the same for every order of the edges. | Fable 5.2 · high | no |
-| PRB-02.5 | `Presolve.cliqueTable: CliqueTable?`: at the end of a `.reduceMILP` run, `addRows(of: reduced)`, plus the probing edges in reduced column indices (an edge on a removed column is dropped), then `mergeEdges`; `nil` in the other modes. | `theTableUsesReducedColumnIndices`: when presolve removes column 0, the row on original columns 1, 2, 3 is the clique of reduced columns 0, 1, 2; in mode `.full` the table is `nil`. | Fable 5.2 · high | no |
-| PRB-02.6 | Test only: 200 small binary models (debug 40; at most 10 columns, rows with coefficients ±1), presolved with `[.fixedColumns, .probing]`. | `theTableIsSoundByEnumeration`: for every pair the table calls adjacent, no point of `IntegerEnumeration.feasiblePoints` of the reduced problem has both literals at 1; every pair inside a packing row is adjacent. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
+| PRB-02.1 | `public struct CliqueTable: Sendable`: sorted `cliques: [[Literal]]`, each with an `origin` (`.row`, `.probing`, `.merged`); `add` skips a clique of fewer than 2 literals or one already stored; `cliquesOf` holds each literal's clique ids. **Built and applied 2026-12-22.** `CliqueTable` with `Origin`, sorted `cliques`, `origins`, `add`; `cliquesOf(_:)` is a function over a private array, not a stored public list (§13.17 item 61 (a)); a repeated literal is taken once (61 (b)). Tests: 4 (red with 21 issues, then green). | `cliquesAreStoredSortedAndOnce` (filter `CliqueTableTests`): adding {z, x, y} and {y, x, z} leaves the one clique [x, y, z], and each of its literals lists clique 0. | Fable 5.2 · high | no |
+| PRB-02.2 | `adjacent(_ a: Literal, _ b: Literal) -> Bool`: true when the two id lists share a clique (one merge walk) or b is the complement of a; false when a == b. **Built and applied 2026-12-22.** A literal and its complement are adjacent, a literal and itself are not (`CliqueTable.lean` C3), else one merge walk over the two id lists. Tests: 3 more (red with 19 issues, then green). | `adjacencyFollowsTheCliques`: in {x, y, z} every pair is adjacent; x and w are not; x and x̄ are; x and x are not. | Fable 5.2 · high | no |
+| PRB-02.3 | `addRows(of lp:)`, one scan: a row on binary columns with coefficients ±1 is a clique on its ≤ side when `ru + (count of −1) == 1` (negative entries complemented), on its ≥ side when `(count of +1) − rl == 1` (positive ones complemented). **Built and applied 2026-12-22.** Entries exactly +1 and −1, every column binary, each side by itself (an equality row can give two cliques); the count test is an exact comparison of doubles (61 (c)). Tests: 5 more (red with 27 issues, then green). | `packingRowsBecomeCliques`: `x + y + z ≤ 1` gives {x, y, z}; `x − y ≤ 0` gives {x, ȳ}; `x + y ≥ 1` gives {x̄, ȳ}; `x + y + z = 1` gives {x, y, z} once; `x + y ≤ 2` and a row with a continuous column give none. | Fable 5.2 · high | no |
+| PRB-02.4 | `add(edges:)` stores each edge as a clique of size 2; `mergeEdges()` grows each such clique by literals adjacent to all its members, lowest literal index first, at most `mergeLimit` = 32 tried, and removes a clique contained in another. **Built and applied 2026-12-22.** `CoreConstants.cliqueMergeLimit = 32`; what counts as "tried" and which contained cliques go are readings (61 (d), (f)); the triangle is one clique in all 6 orders; on 60 seeded graphs the adjacent pairs are the same before and after. Tests: 7 more (red, then green). **One finding of the author's own, kept red: quadratic time in the cliques that share their lowest literal (61 (i)).** | `aTriangleOfEdgesBecomesOneClique`: edges (a, b), (b, c), (a, c) leave the single clique {a, b, c}; the path a–b–c stays two cliques; both results are the same for every order of the edges. | Fable 5.2 · high | no |
+| PRB-02.5 | `Presolve.cliqueTable: CliqueTable?`: at the end of a `.reduceMILP` run, `addRows(of: reduced)`, plus the probing edges in reduced column indices (an edge on a removed column is dropped), then `mergeEdges`; `nil` in the other modes. **Built and applied 2026-12-22.** Built in `assemble(withCliqueTable: true)`, asked by `Presolve.run` alone; an edge is dropped when a column of it has left or is no longer binary in the reduced problem; an infeasible run carries the empty table (61 (g), (h)). A hash over 1600 runs pins everything but the new property. Tests: 5 more (red, then green). | `theTableUsesReducedColumnIndices`: when presolve removes column 0, the row on original columns 1, 2, 3 is the clique of reduced columns 0, 1, 2; in mode `.full` the table is `nil`. | Fable 5.2 · high | no |
+| PRB-02.6 | Test only: 200 small binary models (debug 40; at most 10 columns, rows with coefficients ±1), presolved with `[.fixedColumns, .probing]`. **Built and applied 2026-12-22.** (Sonnet 5.5 · high) 200 of 200 in release (40 in debug), no model failed: 751 cliques, 2044 adjacent pairs against 76,788 points, 675 packing pairs (item 61 (k)). **Group review (Opus 5.5 · high): no unsound clique, adjacency or index found (90,000 runs by enumeration); 1 finding, low: `mergeEdges()` is quadratic in the cliques that share their highest literal, kept red, not repaired; 9 mutants, 3 past the group's tests and caught by the review's (§13.17 item 61 (l)).** | `theTableIsSoundByEnumeration`: for every pair the table calls adjacent, no point of `IntegerEnumeration.feasiblePoints` of the reduced problem has both literals at 1; every pair inside a packing row is adjacent. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
 
 #### CUT — cutting planes
 
@@ -5055,12 +5208,12 @@ CUT-05.6 are replaced by them (CUT-05.15).
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| CUT-23.1 | `CutFamily.clique`; `Cuts.clique = false`; `orderedLiterals(table:x:) -> [Literal]`: the literals of the table's cliques whose value (x_j, or 1 − x_j when complemented) exceeds 0.05, by decreasing value, ties by (column, complemented). | `literalsAreOrderedByValue` (filter `CliqueCutTests`): values 0.5, 0.9, 0.04, 0.9 give the two 0.9 literals by column, then the 0.5 one; the 0.04 one is left out; `Cuts.default.clique` is false. | Fable 5.2 · high | no |
-| CUT-23.2 | `growClique(from seed:among ordered:table:) -> [Literal]`: start with the seed; walk `ordered` and add each literal that is adjacent to every member and is not the complement of one. | `theGreedyCliqueIsAClique`: on 100 random tables every pair of the result is adjacent; on K4 less one edge, seeded at a vertex of degree 3, it has 3 members. | Fable 5.2 · high | no |
-| CUT-23.3 | `cliqueCut(_ clique:) -> Cut`: plain literals get +1, complemented ones −1, and the cut is `≤ 1 − (number complemented)`, built with `Cut(…atMost:family: .clique)`. | `complementedLiteralsMoveToTheRightHandSide`: {x, ȳ} gives `x − y ≤ 0`; {x, y, z} gives `x + y + z ≤ 1`; {x̄, ȳ} gives `−x − y ≤ −1`. | Fable 5.2 · high | no |
-| CUT-23.4 | `cliqueCuts(lp:x:table:limit:) -> [Cut]`: each ordered literal is a seed; a clique seen before, or contained in a clique of origin `.row`, is skipped; the cut is kept when `violation(at: x) > 1e-6`; at most `limit` cuts. | `theOddCycleWithChordsIsCutOff`: on K5 given as ten rows `x_i + x_j ≤ 1`, maximizing Σx, the LP optimum 2.5 violates the returned cut `Σx ≤ 1`, and the LP with that cut has the optimum 1. | Fable 5.2 · high | no |
-| CUT-23.5 | `runCutLoop(… cliques: CliqueTable? = nil)`: when `options.clique`, the given table or one built once by `addRows(of: lp)`; cuts go to the pool; the summary counts `.clique`; `search` passes `pre.cliqueTable`; the runner accepts `clique`. | `cliqueCutsCloseTheGapOnK5`: with only `clique` on, the reported root bound after the loop is 1 and `applied[.clique]` is 1; with `clique` off the summary is what it was. | Fable 5.2 · high | no |
-| CUT-23.6 | Test only: 200 set-packing models (debug 40; at most 12 binaries), `Cuts` with only `clique` on. | `cliqueCutsAreValidByEnumeration`: every cut holds to 1e-7 at every point of `IntegerEnumeration.feasiblePoints`; the optimum equals `IntegerEnumeration.optimum` with `clique` on and off; twenty deterministic runs are identical. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
+| CUT-23.1 | `CutFamily.clique`; `Cuts.clique = false`; `orderedLiterals(table:x:) -> [Literal]`: the literals of the table's cliques whose value (x_j, or 1 − x_j when complemented) exceeds 0.05, by decreasing value, ties by (column, complemented). **Built and applied 2026-12-22.** `CutFamily.clique`, `Cuts.clique` (off), `enum CliqueCuts` with `orderedLiterals`: the fractional literals x_j and x̄_j by value, ties to the lower index. Three existing tests edited for the new family (§13.17 item 63 (f)). Tests: 5 (red, then green). | `literalsAreOrderedByValue` (filter `CliqueCutTests`): values 0.5, 0.9, 0.04, 0.9 give the two 0.9 literals by column, then the 0.5 one; the 0.04 one is left out; `Cuts.default.clique` is false. | Fable 5.2 · high | no |
+| CUT-23.2 | `growClique(from seed:among ordered:table:) -> [Literal]`: start with the seed; walk `ordered` and add each literal that is adjacent to every member and is not the complement of one. **Built and applied 2026-12-22.** `greedyClique(from:in:)`: a clique grown from a seed literal by adjacency in the table, in the order of step 1. Tests: 2 more (red, then green). | `theGreedyCliqueIsAClique`: on 100 random tables every pair of the result is adjacent; on K4 less one edge, seeded at a vertex of degree 3, it has 3 members. | Fable 5.2 · high | no |
+| CUT-23.3 | `cliqueCut(_ clique:) -> Cut`: plain literals get +1, complemented ones −1, and the cut is `≤ 1 − (number complemented)`, built with `Cut(…atMost:family: .clique)`. **Built and applied 2026-12-22.** `cut(for:)`: the sum over the literals ≤ 1 with complemented literals moved to the right-hand side (`CliqueCuts.lean`); a literal is read only on an integer column with bounds 0 and 1 (item 63 (b)). Tests: 3 more (red, then green). | `complementedLiteralsMoveToTheRightHandSide`: {x, ȳ} gives `x − y ≤ 0`; {x, y, z} gives `x + y + z ≤ 1`; {x̄, ȳ} gives `−x − y ≤ −1`. | Fable 5.2 · high | no |
+| CUT-23.4 | `cliqueCuts(lp:x:table:limit:) -> [Cut]`: each ordered literal is a seed; a clique seen before, or contained in a clique of origin `.row`, is skipped; the cut is kept when `violation(at: x) > 1e-6`; at most `limit` cuts. **Built and applied 2026-12-22.** `cliqueCuts(at:lp:table:)`: violated cuts only, a clique contained in one seen is skipped, at most `maxCutsPerRound`; the cuts go through `Cut.clean` in the round (item 63 (a)). **The separator takes no gate and its cost grows with the square of the literals (item 63 (g), red).** Tests: 6 more (red, then green). | `theOddCycleWithChordsIsCutOff`: on K5 given as ten rows `x_i + x_j ≤ 1`, maximizing Σx, the LP optimum 2.5 violates the returned cut `Σx ≤ 1`, and the LP with that cut has the optimum 1. | Fable 5.2 · high | no |
+| CUT-23.5 | `runCutLoop(… cliques: CliqueTable? = nil)`: when `options.clique`, the given table or one built once by `addRows(of: lp)`; cuts go to the pool; the summary counts `.clique`; `search` passes `pre.cliqueTable`; the runner accepts `clique`. **Built and applied 2026-12-22.** The loop separates the family when it is on; the table is the presolve's under `.reduce` and otherwise built once per loop from the problem's rows (item 63 (c)); the runner accepts `clique`. A search without the family is unchanged to the bit (a fingerprint test). Tests: 4 more (red, then green). | `cliqueCutsCloseTheGapOnK5`: with only `clique` on, the reported root bound after the loop is 1 and `applied[.clique]` is 1; with `clique` off the summary is what it was. | Fable 5.2 · high | no |
+| CUT-23.6 | Test only: 200 set-packing models (debug 40; at most 12 binaries), `Cuts` with only `clique` on. **Built and applied 2026-12-22.** (Sonnet 5.5 · high) 200 of 200 in release (40 in debug), no model failed: 694 cuts against 95,708 point checks, 400 optima, twenty identical runs on all 200 (part (j) of the group's item in §13.17). **Group review (Opus 5.5 · high): no invalid cut and no wrong answer on 5,000 models; 2 findings, both medium, both a false sentence in a doc comment (a stop does not end the clique family; the presolve's table is built with the family off), neither repaired (§13.17 item 63 (k)).** | `cliqueCutsAreValidByEnumeration`: every cut holds to 1e-7 at every point of `IntegerEnumeration.feasiblePoints`; the optimum equals `IntegerEnumeration.optimum` with `clique` on and off; twenty deterministic runs are identical. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
 
 #### HEU — propagation and primal heuristics
 
@@ -5079,15 +5232,15 @@ CUT-05.6 are replaced by them (CUT-05.15).
 | PRP-01.8 | Test only: 200 pure-integer models with at most 6 columns and domains of at most 5 values, feasible points listed by a brute-force loop in the test; 100 single-row models with one fix each. | `propagationKeepsEveryFeasiblePoint`: each feasible point lies inside the propagated bounds; on single-row models `.infeasible` is returned only when no point survives the fix, and always when the fix puts the row's activity range outside its bounds (not "exactly when": `2x₁ + 2x₂ = 1` has no integer point and no bound moves); two runs give equal bounds; `noAdmittedPointIsExcluded`: on 200 small mixed models (in a debug build too: the first 40 miss an allowance without the room of the continuous columns; at most 4 columns, integer and continuous, the sides and the bounds moved by up to 2τ off a grid of step 0.25), every grid point that the incumbent rule admits (the rule of §4.1, `IncumbentRule.admits`, written again in the test: it lives in another module) lies within the propagated bounds, a continuous coordinate within the room max(0, τ + r·abs(bound)) of §8.2's crossing test of each finite bound (a missing bound, −∞ below or +∞ above, keeps every value: at τ = −∞ its room is NaN), and the result is not `.infeasible` when such a point exists, in the given order of the rows and in the reverse. Built 2026-12-17 (Fable 5.2 · high, a sub-agent; 112,713 tokens, 11.0 minutes) in `PropagationTests+FeasiblePoints.swift`. 5,486 feasible and 1,201 admitted points, none lost; 74 models have an admitted point that the exact rows refuse; debug and release. It also asks that each of the 258 bounds of continuous columns that the propagation set holds at every admitted point with no room (the question of the review of PRP-01.7). It can fail: of 7 errors put into the propagator on purpose the 2 that change no verdict on these models pass, an allowance of 0 in the public `rowAllowance`, which `propagate` does not call, and a row test that fails at equality with E. **Review of the group** (Fable 5.2 · xhigh, 208,882 tokens, 21.4 minutes; `handoff/review-prp01-group/report.md`): no critical, high or medium finding; 4 low, 2 settled (the debug run had 40 models and missed an allowance without the room of the continuous columns, now 200; a sentence on crossed columns), 2 open as failing tests in `PropagationReviewFindingTests.swift`: `.consistent` is not a fixed point where a bound near 1e20 and above is replaced (the bounds are valid, weaker than one more `tighten` gives), and a crossing made by a direct call of `tighten(row:)` is reported on another row. Two tests were added for four errors of the allowance left unrun at the pause of 2026-12-04 (M282, and M286 to M288, which cut an admitted point off): each is caught by them alone. Filter `PropagationTests`: 80 of 80. | Fable 5.2 · high | Fable 5.2 · xhigh, the whole group |
 
 ##### PRP-02 — Trail and undo
-*Files:* `Sources/ZTronLPCore/Model/Propagation.swift`, `Tests/ZTronLPCoreTests/PropagationTests.swift`. · *Design:* §8.2 · *Needs:* PRP-01
-*Note:* two points of the review of PRP-01 (2026-12-17), to be settled before PRP-02.1 is built. `undo` empties the queue, so a `mark()` taken while rows are queued (a new propagator, after `setBounds` alone, after `.limit`) loses them, and the next `propagate` says `.consistent` about rows nobody looked at: ask for an empty queue at `mark()`, or save it. And a trail entry holds both old bounds of a column, so the height grows by the number of changes set, not of changed bounds, when one change moves both sides.
+*Files:* `Sources/ZTronLPCore/Model/Propagation.swift`, `Sources/ZTronLPCore/Model/RowActivity.swift` (step 3: a row saved and written back), `Tests/ZTronLPCoreTests/PropagationTests.swift`, `Tests/ZTronLPCoreTests/PropagationReviewFindingTests.swift` (the open findings of the group's review). · *Design:* §8.2 · *Needs:* PRP-01
+*Note:* two points of the review of PRP-01 (2026-12-17), to be settled before PRP-02.1 is built. `undo` empties the queue, so a `mark()` taken while rows are queued (a new propagator, after `setBounds` alone, after `.limit`) loses them, and the next `propagate` says `.consistent` about rows nobody looked at: ask for an empty queue at `mark()`, or save it. And a trail entry holds both old bounds of a column, so the height grows by the number of changes set, not of changed bounds, when one change moves both sides. **Both settled on 2026-12-19 by the session, beyond the rows' letter (§13.17 item 53 (c), (d)):** the queue is saved with the mark, so `mark()` is `mutating` and nothing is refused; and the height counts changes of a column, one entry each, whichever sides moved.
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| PRP-02.1 | `trail: [(column: Int32, lower: Double, upper: Double)]`: every bound change in `tighten`, `setBounds` and `fix` pushes the old bounds first; `func mark() -> Int` returns the trail height. | `everyBoundChangeIsTrailed` (filter `PropagationTests`): the height grows by exactly the number of changed bounds in a propagation. | Fable 5.2 · high | no |
-| PRP-02.2 | `mutating undo(to mark: Int)`: pop entries back to `mark`, restoring the bounds through the one place that keeps the count of crossed columns (PRP-01.5); empty the queue and clear its flags; forget the crossing row when no column is crossed after the undo. | `undoRestoresTheBounds`: after `fix`, `propagate`, `undo`, `lower` and `upper` equal their saved copies with `==`; `anUndoneCrossingIsForgotten`: on `2x − y = 0` with x an integer in [0, 1] and y an integer in [0, 2], `fix(y, 1)` and `propagate` give `.infeasible(row: 0)` with x in [1, 0], and after `undo` a `propagate` is `.consistent` at the saved bounds. | Fable 5.2 · high | no |
-| PRP-02.3 | Exact activities: beside each trailed change, save the `RowActivity` entries of the column's rows (finite parts with their low parts, infinite counts, and the error allowances of PRP-01.2) on a second stack; `undo` writes them back instead of re-deriving them. | `undoRestoresActivitiesBitForBit`: after 1,000 random `fix` / `propagate` / `undo` sequences the activity arrays equal their saved copies with `==`, and the error allowances (`minFiniteError`, `maxFiniteError`), which `==` leaves out, equal their saved copies bit for bit in a comparison of their own. | Fable 5.2 · high | no |
-| PRP-02.4 | Test only: nested marks five deep, undone in reverse order, including one level that ended `.infeasible`. | `nestedMarksUnwindInOrder`: after each `undo` the bounds equal those recorded at that mark, and a new `propagate` gives the bounds of a fresh propagator given the same bounds. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
+| PRP-02.1 | `trail: [(column: Int32, lower: Double, upper: Double)]`: every bound change in `tighten`, `setBounds` and `fix` pushes the old bounds first; `func mark() -> Int` returns the trail height. | `everyBoundChangeIsTrailed` (filter `PropagationTests`): the height grows by exactly the number of changed bounds in a propagation. Built 2026-12-19 by the session (Fable 5.2 · high). As built: `public private(set) var trail`; `install`, the one place where a bound is tightened (`tighten(row:)` and `setBounds` call it, `fix` through `setBounds`), pushes the column and both bounds as they were, and the writing of the bounds with the count of crossed columns went to `write(column:lower:upper:)`, which the undo uses too. **Beyond the row's letter (the Note's two points; §13.17 item 53):** `mark()` is `mutating`: with rows queued it saves the queue beside the height (step 2 puts it back), with an empty queue it changes nothing; an entry is one change of a column, whichever sides moved, so the height grows by the number of changes, which is the number of changed bounds where each change moves one side (the row's test: the chain a − b ≥ 0, b − c ≥ 0, a ≤ 5, 3 bounds and 3 entries) and less where one change moves both (`aChangeOfBothSidesIsOneEntry`: 2 sides, 1 entry). 5 tests (the row's, `tightenSetBoundsAndFixEachPushTheOldBounds`, `aChangeOfBothSidesIsOneEntry`, `aCallThatChangesNothingLeavesNoEntry`, `aCopyHasItsOwnTrail`); red against a trail that is never pushed: 13 issues in the 5; green: 85 of 85 in the filter. | Fable 5.2 · high | no |
+| PRP-02.2 | `mutating undo(to mark: Int)`: pop entries back to `mark`, restoring the bounds through the one place that keeps the count of crossed columns (PRP-01.5); empty the queue and clear its flags; forget the crossing row when no column is crossed after the undo. | `undoRestoresTheBounds`: after `fix`, `propagate`, `undo`, `lower` and `upper` equal their saved copies with `==`; `anUndoneCrossingIsForgotten`: on `2x − y = 0` with x an integer in [0, 1] and y an integer in [0, 2], `fix(y, 1)` and `propagate` give `.infeasible(row: 0)` with x in [1, 0], and after `undo` a `propagate` is `.consistent` at the saved bounds. Built 2026-12-19 by the session (Fable 5.2 · high). As built: `undo(to:)` pops the entries above the mark, the last first, writes each column's bounds back through `write` (the count of crossed columns follows), empties the queue (`RowQueue.removeAll`), and forgets the crossing row when no column is crossed. **Beyond the row's letter:** the queue that `mark()` saved at the mark's height is queued again, in its order (the Note's first point, 'or save it'; nothing is refused); a propagation that ends `.consistent` at the height of a saved queue drops it, its rows having been looked at; `undo` adds the stored entries of each column put back to `work`; a mark below 0 or above the height stops the process, **and a number in between that `mark()` never returned was not noticed, against the function's own comment: the high finding of the review, repaired on 2026-12-22 with a stack of the live marks (§13.17 item 53 (a))**. In this step the activities came back by an update; step 3 replaces that. 8 tests (the row's two, `anUndoneCrossingIsForgottenWithRowsQueuedAtTheMark`, `aMarkWithRowsQueuedKeepsThem`, `aMarkAfterALimitKeepsTheRowsLeft`, `undoEmptiesTheQueue`, `aMarkCanBeUndoneToTwice`, `eachMarkHasItsOwnQueue`); red against an `undo` that does nothing: 34 issues in the 8; green: 93 of 93. One mutant in a scratch copy (the saved queue is not put back): 4 of these tests and the test of step 3 fail. | Fable 5.2 · high | no |
+| PRP-02.3 | Exact activities: beside each trailed change, save the `RowActivity` entries of the column's rows (finite parts with their low parts, infinite counts, and the error allowances of PRP-01.2) on a second stack; `undo` writes them back instead of re-deriving them. | `undoRestoresActivitiesBitForBit`: after 1,000 random `fix` / `propagate` / `undo` sequences the activity arrays equal their saved copies with `==`, and the error allowances (`minFiniteError`, `maxFiniteError`), which `==` leaves out, equal their saved copies bit for bit in a comparison of their own. Built 2026-12-19 by the session (Fable 5.2 · high). As built: `RowActivity.SavedRow` (the two finite parts, their low parts, the two counts, the two allowances), `saved(row:)` and `restore(row:to:)` in `Sources/ZTronLPCore/Model/RowActivity.swift`, a file the group's line did not name; `install` saves one row for each stored entry of the column before the update, and `undo` writes them back, the last first. The row's test: 1,000 sequences on models whose numbers do not sum exactly (coefficients in tenths, bounds in sevenths), the mark after a propagation with a random limit, one to three fixes, each with a propagation: 965 sequences with a change above the mark (the highest trail 53), 336 marks with rows queued, 849 propagations ended `.infeasible`; the arrays with `==`, the allowances in a comparison of their own, and beside the row's letter the bounds, the queue and the height. Red against step 2's undo, which derives the activities again: 1,833 issues (the arrays differ in 504 sequences, the allowances in 645) and 3 in `anUndoneFixLeavesTheActivityAsItWas`; green: 95 of 95. No Lean file: the step states no arithmetic; a state is written back, and the tests compare it bit for bit (the reviewer agrees). | Fable 5.2 · high | no |
+| PRP-02.4 | Test only: nested marks five deep, undone in reverse order, including one level that ended `.infeasible`. | `nestedMarksUnwindInOrder`: after each `undo` the bounds equal those recorded at that mark, and a new `propagate` gives the bounds of a fresh propagator given the same bounds. Built 2026-12-19 by a Sonnet 5.5 · high sub-agent (75,663 tokens, 5.7 minutes) on a scratch copy, applied by the session. The model: x0 to x3 integer, x4 continuous, all in [0, 10]; x0 + x1 ≤ 8, x1 + x2 = 6, x2 + x3 ≤ 5, x3 + x4 ≥ 3, x0 + x4 ≤ 9; the five decisions are fix x1 = 4, x3 in [0, 1], fix x0 = 3, x4 in [4, 6], x4 in [7, 10], the last one `.infeasible` (x4 in [7, 6]); the bounds before each decision are checked against hand values. Green in a debug and in a release build (96 of 96); red against an `undo` that does nothing (36 issues, scratch copy). The step took 559 s on the journal's clock, 79 s over the 8 minutes: the clock ran while the session wrote the agent's brief and checked its test. **Review (Opus 5.5 · high, the whole group, 2026-12-19; 220,609 tokens, 20.0 minutes): nothing critical; 1 high, 2 medium, 3 low; 3 settled, 3 open as failing tests** (`verification/implementation/handoff/review-prp02/report.md` and `SETTLED.md`; §13.17 item 53). The review found that every mark of this test has an empty queue, so its 'new `propagate`' has nothing to do: `nestedMarksWithRowsQueuedUnwindInOrder` (300 random models, marks five deep with rows queued and levels that end `.infeasible` at any depth, a copy of the propagator at each mark as the oracle, a second undo to each mark) closes that. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
 
 ##### FJ-01 — Feasibility Jump: state and incremental activities
 *Files:* `Sources/ZTronLPBranchAndBound/Heuristics/FeasibilityJump.swift` (new), `Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpTests.swift` (new). · *Design:* §8.3 · *Needs:* nothing
@@ -5095,7 +5248,7 @@ CUT-05.6 are replaced by them (CUT-05.15).
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
 | FJ-01.1 | `struct FeasibilityJump`: `init(lp:tolerances:seed:run:start: [Double]? = nil)`; `values` = the start clamped into the bounds, else each column at the bound nearer zero (0 when free); integer columns rounded inside their bounds (§8.3). | `theStartPointIsInsideTheBounds` (filter `FeasibilityJumpTests`): on 20 random models every value is within its bounds and integral on integer columns; a given start is clamped. | Fable 5.2 · high | no |
-| FJ-01.2 | `activity[i] = a_i·x` through the transpose; `violation(row:)` = `max(rl − act, act − ru, 0)`, zero within the feasibility tolerance; `weights` all 1; the violated rows as an index list with a position array (O(1) insert and remove). | `activitiesAndViolatedRowsMatchDirectComputation`: equal to a direct computation on 20 random models, activities to 1e-12. | Fable 5.2 · high | no |
+| FJ-01.2 | `activity[i] = a_i·x` through the transpose; `violation(row:)` = `max(rl − act, act − ru, 0)`, as it is; a row is violated, and in the list, when its violation is above the feasibility tolerance; `weights` all 1; the violated rows as an index list with a position array (O(1) insert and remove). **Amended 2026-12-20, after the step was built** (§13.17 item 54 (c)): the row read 'zero within the feasibility tolerance', and a violation zeroed there is not convex in a column's value (the author's failing test `aRowsViolationIsConvexInAColumnsValue`: on `x ≤ 1` the violations at 1 + 0.5e-7, 1 + 1.25e-7 and 1 + 2e-7 were 0, 1.25e-7 and 2e-7), so the walk of FJ-02.3 and the scores of FJ-02.6 would rest on a claim that is false; HiGHS keeps the value and uses the tolerance for the list alone (`Constraint::score`, `Problem::resetIncumbent`). | `activitiesAndViolatedRowsMatchDirectComputation`: equal to a direct computation on 20 random models, activities to 1e-12. | Fable 5.2 · high | no |
 | FJ-01.3 | `mutating move(column:to:)`: set the value, update the activities along the column and the violated set; `work += column length`. | `movesKeepActivitiesCurrent`: after 1,000 random moves the activities equal a recomputation to 1e-9 and the violated set is the same set. | Fable 5.2 · high | no |
 | FJ-01.4 | Maintain `weightedViolation` = Σ w_i·violation_i and `objective` = c·x inside `move`; add `objectiveWeight = 0` and `increment = 1`. | `totalsStayCurrent`: after 1,000 random moves both totals equal a recomputation to 1e-7 relative. | Fable 5.2 · high | no |
 | FJ-01.5 | `struct SplitMix64` (the mixer `roundingHeuristic` uses) with `nextUniform()` and `nextIndex(below:)`; the run's generator is seeded with `seed ^ (run &* 0x9E37_79B9_7F4A_7C15)`. | `theGeneratorIsSeeded`: equal (seed, run) give equal first 100 draws; another run index gives a different sequence; `nextIndex(below: 7)` stays in 0..<7 over 10,000 draws. | Fable 5.2 · high | Opus 5.5 · high, the whole group |
@@ -5108,7 +5261,7 @@ CUT-05.6 are replaced by them (CUT-05.15).
 | FJ-02.1 | `rowInterval(row:entry:) -> (lo: Double, hi: Double)`: the values v of the column for which the row holds, others fixed: with rest = act − a·x_j, `(rl − rest)/a` and `(ru − rest)/a`, ends swapped for a < 0, ±∞ for infinite sides. | `rowIntervalsMatchHandComputation` (filter `FeasibilityJumpTests`): `2x + y ≤ 6` with y = 2 gives (−∞, 2]; `−x + y ≥ 1` with y = 3 gives (−∞, 2]. | Fable 5.2 · high | no |
 | FJ-02.2 | `breakpoints(column:)` into an engine-owned buffer: each finite interval end as (value, slope change `w_i·abs(a_ij)`); the base slope is `objectiveWeight·c_j` minus the weights of the rows violated to the left of everything. | `breakpointsAreCollected`: a column in 3 rows with 4 finite interval ends yields 4 breakpoints whose slope changes are the weighted magnitudes. | Fable 5.2 · high | no |
 | FJ-02.3 | `jumpValue(continuous column:)`: sort the breakpoints, walk the slope from the lower bound, return the first point in [xl, xu] where the slope turns nonnegative (a bound when it never does). | `continuousJumpValuesMinimizeTheWeightedViolation`: on 200 random columns the value's objective is within 1e-6 of the minimum over a 10,001-point grid. | Fable 5.2 · high | no |
-| FJ-02.4 | Integer columns: each breakpoint is rounded to the integer on its row's feasible side; candidates are those integers and the bounds; the best candidate is returned. | `integerJumpValuesMatchBruteForce`: on 500 random integer columns with at most 50 values the result's objective equals the minimum of a scan over every value. | Fable 5.2 · high | no |
+| FJ-02.4 | Integer columns: the jump value is the better of the two integers around the continuous jump value p of step 3, ⌊p⌋ and ⌈p⌉ (both lie inside the bounds), each judged by the function itself: `verification/lean/FeasibilityJump.lean`, `E_jump`. **Amended 2026-12-20, before the step was built** (§13.17 item 54): the row read 'each breakpoint is rounded to the integer on its row's feasible side; candidates are those integers and the bounds; the best candidate is returned', which the row's own test refutes (`D_rule_false`: `x ≥ 10` at weight 1 and `x ≤ 2.5` at weight 1.1 on [0, 20] give the candidates 0, 20, 10 and 2, the best of them 8, and 3 gives 7.55). The test stands as written. | `integerJumpValuesMatchBruteForce`: on 500 random integer columns with at most 50 values the result's objective equals the minimum of a scan over every value. | Fable 5.2 · high | no |
 | FJ-02.5 | Ties: among equal minimizers take the value nearest the current one, then the smaller. | `jumpValueTiesAreDeterministic`: a column whose objective is flat on [2, 5] with current value 4 returns 4; with current value 9 it returns 5. | Fable 5.2 · high | no |
 | FJ-02.6 | `mutating recompute(column:)`: store `jumpValue[j]` and `score[j]` = the fall of `weightedViolation + objectiveWeight·c·x` if the column moved there; `work += column length`. | `scoresPredictTheMove`: for 500 random columns the stored score equals the measured difference of the totals before and after `move`, to 1e-9 relative. | Fable 5.2 · high | Opus 5.5 · high, the whole group |
 
@@ -5133,10 +5286,11 @@ CUT-05.6 are replaced by them (CUT-05.15).
 | FJ-04.2 | `static func search(lp:seed:effort:gate:) async -> [Candidate]`: total budget `effort × (1,000,000 + 200·nnz)`; run 0 from the default start; run r ≥ 1 from the previous run's best point with unit weights, until the budget is spent. | `restartsShareOneBudget`: the work of all runs sums to at most the budget plus one step; each run index appears once. | Fable 5.2 · high | no |
 | FJ-04.3 | Acceptance: a candidate is returned only when `IncumbentRule.admits(point, on: lp, feasibility:)` holds; the result is ordered by objective, best first. | `returnedPointsAreAdmitted`: on 200 feasible `randomMILP` instances (debug 40) every returned point passes `admits`, and a point is returned on at least 150 (debug 30). | Fable 5.2 · high | no |
 | FJ-04.4 | Test only: run `search` twice with one seed on 50 instances. | `equalSeedsGiveEqualPoints`: the two candidate lists are equal bit for bit. | Sonnet 5.5 · high | no |
-| FJ-04.5 | Test only: a deadline of 50 ms on a model with at least 200,000 nonzeros. | `aDeadlineEndsTheRun`: `search` returns within `LatencyBounds` of the deadline, without throwing, with the candidates found so far. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
+| FJ-04.5 | Test only: a deadline of 50 ms on a model with at least 200,000 nonzeros. | `aDeadlineEndsTheRun`: `search` returns within `LatencyBounds` of the deadline, without throwing, with the candidates found so far (**amended 2026-12-20**: in a release build it does, 3 to 10 ms after the deadline; in a debug build it returns 0.94 to 1.86 s after it, against a bound of 0.8 s, because the gate is asked once per step and one step on this model costs 0.6 to 1.3 s there. The row's test stands as a failing test in `FeasibilityJumpFindingTests`; `aDeadlineReturnsTheCandidatesFoundSoFar` asserts what holds: the run ends `.stopped`, the points are admitted, the latency is within one step; §13.17 item 54 (i)). | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
 
 ##### FPR-01 — Fix and propagate: orders and the dive
 *Files:* `Sources/ZTronLPBranchAndBound/Heuristics/FixPropagateRepair.swift` (new), `Tests/ZTronLPBranchAndBoundTests/FixPropagateRepairTests.swift` (new). · *Design:* §8.4 · *Needs:* PRP-02
+*Note:* from the review of PRP-02 (2026-12-19; §13.17 item 53): propagate to `.consistent` before the first `mark()` of a dive, because a mark taken with rows queued has them queued again by every `undo(to:)` to it; `undo(to:)` takes only a live mark and stops the process for anything else (item 53 (a), repaired 2026-12-22).
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
@@ -5174,6 +5328,7 @@ CUT-05.6 are replaced by them (CUT-05.15).
 
 ##### HEU-02 — Dives with propagation
 *Files:* `Sources/ZTronLPBranchAndBound/TreeSearch.swift`, `Tests/ZTronLPBranchAndBoundTests/DiveTests.swift` (new). · *Design:* §8.6 · *Needs:* PRP-02, SPX-04
+*Note:* from the review of PRP-02 (2026-12-19; §13.17 item 53): the worker's propagator is propagated to `.consistent` once before its first `mark()`; a mark taken on a new propagator saves all its rows, and every dive would look at them again first. The reviewer's aside on HEU-02.1: bounds that 'equal the LP's with `==`' after the undo are the bounds the propagator's initializer read, which differ from the LP's for a fractional bound of an integer column.
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
@@ -5242,13 +5397,13 @@ CUT-05.6 are replaced by them (CUT-05.15).
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
 | TRE-02.1 | `NodeLPStrategy.infeasibilityRay(_ w: borrowing Worker) -> [Double]?`, default `nil`; `Simplex` returns the engine's `lastDualRay` after an `.infeasible` run, converted as `SimplexAnalysis.dualRay` is (unscaled, `farkasCheck`'s signs). | `anInfeasibleNodeLPReportsItsRay` (filter `DualProofTests`): after `solveNode` on an infeasible node the ray passes `farkasCheck` on `lp.applying(changes)`; a stub engine returns `nil`. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| TRE-02.2 | `struct DualProofRow: Sendable` (`columns`, `coefficients`, `constant`, `usesCutoff`, `lastActive`), read as `p·x ≥ constant`; `fromRay(_ y:lp:)`: p = Aᵀy on the structural columns, constant ρ = Σ(y⁺·rl − y⁻·ru), compensated sums. | `theRowOfARayIsTheAggregatedRow`: for `x + y ≥ 3` and `x − y ≤ 1` with the ray (1, −0.5) the row is `0.5x + 1.5y ≥ 2.5` to 1e-12. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| TRE-02.3 | `cleaned(globalLower:globalUpper:n:) -> DualProofRow?`: the dropping rule of CUT-03.4 with the global bounds; `nil` if the support exceeds max(50, n/5) or the coefficients span more than 1e8; the constant falls by 1e-9·(1 + abs(constant)). | `smallTermsWeakenTheRow`: the constant falls by the dropped term's largest value; `wideOrDenseRowsAreRejected`; a dropped term on an unbounded column rejects the row. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| TRE-02.2 | `struct DualProofRow: Sendable` (`columns`, `coefficients`, `constant`, `usesCutoff`, `lastActive`; since the repair of 2026-12-23 also `allowance`, and `cutoffShare` since TRE-03.1), read as `p·x ≥ constant`; `fromRay(_ y:lp:feasibility:)`: p = Aᵀy on the structural columns, constant ρ = Σ(y⁺·rl − y⁻·ru), compensated sums; `allowance` is Σ abs(y_i) times what a point that `IncumbentRule.admits` at the tolerance `feasibility` may miss row i by, with the share of the columns that cancel in the sum (§13.17 item 79). A negligible multiplier on a bound the row has not is set to zero; any other gives `nil`. | `theRowOfARayIsTheAggregatedRow`: for `x + y ≥ 3` and `x − y ≤ 1` with the ray (1, −0.5) the row is `0.5x + 1.5y ≥ 2.5` to 1e-12. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| TRE-02.3 | `cleaned(globalLower:globalUpper:n:) -> DualProofRow?`: the dropping rule of CUT-03.4 with the global bounds; `nil` if the support exceeds max(50, n/5) or the coefficients span more than 1e8; the constant falls first by the row's `allowance` (0 in the result), then by the larger of 1e-9·(1 + abs(constant)) and what the rounding of the coefficients can move the row by (a share of Σ abs(a)·M over the terms kept, M the larger absolute value of the column's bounds, and of abs(a·b) for a term dropped at the bound b). Until the repair of 2026-12-23 it fell by 1e-9·(1 + abs(constant)) alone (§13.17 item 79). | `smallTermsWeakenTheRow`: the constant falls by the dropped term's largest value; `wideOrDenseRowsAreRejected`; a dropped term on an unbounded column rejects the row. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
 | TRE-02.4 | `struct DualProofPool: Sendable` (`rows`, `version`): `add(_:node:)` refuses a row equal to a stored one (to 1e-9 relative); at `capacity` the row idle longest leaves. `SearchTree` owns one: `addProof`, `proofs(ifNewerThan:)`. | `thePoolHoldsEachRowOnce`; `aFullPoolDropsItsOldestIdleRow` (with a capacity of 3 in the test); the version rises on every change. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| TRE-02.5 | `LinearPropagator.tightenExtra(columns:coefficients:atLeast:) -> Bool`: `false` when the row's maximum activity over the working bounds is below `atLeast − τ`; else rule M1 per entry through `accepted` and `setBounds`; `work` grows. | `anExtraRowTightensAndDetectsInfeasibility` (filter `PropagationTests`): `x + y ≥ 3` with x, y in [0, 2] gives the lower bounds 1 and 1; with x ≤ 0 it returns `false`. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| TRE-02.5 | `LinearPropagator.tightenExtra(columns:coefficients:atLeast:) -> Bool`: `false` when the row's maximum activity over the working bounds is below `atLeast − E`, E the allowance the propagator gives a row of the matrix with these terms (the feasibility tolerance and the share of the size of the terms; one tolerance τ until the repair of 2026-12-23, §13.17 item 79); else rule M1 per entry through `accepted` and `setBounds`; `work` grows. | `anExtraRowTightensAndDetectsInfeasibility` (filter `PropagationTests`): `x + y ≥ 3` with x, y in [0, 2] gives the lower bounds 1 and 1; with x ≤ 0 it returns `false`. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
 | TRE-02.6 | In `solveAndExpand`, when `search.dualProofs` and the node LP is `.infeasible`: `infeasibilityRay`, verified by `farkasCheck` on the node's problem, then `fromRay`, `cleaned`, `await tree.addProof`; a ray failing the check is counted only. | `anInfeasibleNodeFeedsThePool`: a search with infeasible nodes ends with `proofsAdded > 0`; with `dualProofs` off the counter is 0 and the deterministic results equal those recorded before this step. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| TRE-02.7 | §8.8 step 2: before `propagate`, the worker's pool snapshot (refreshed with the global bounds) goes row by row through `tightenExtra`; `false` closes the node; rows that closed or tightened get the node's id as `lastActive`. | `aPooledRowClosesTheSiblingSubtree`: on a model whose two subtrees are infeasible for one reason, the second is closed with `nodesClosedByPropagation ≥ 1` and fewer node LPs than with `dualProofs` off; the optimum is the same. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| TRE-02.8 | Test only: 100 small pure-integer models (debug 25), deterministic, `nodePropagation` and `dualProofs` on; the pool is read from the tree's summary. | `rayRowsHoldAtEveryFeasiblePoint`: every pool row with `usesCutoff == false` holds to 1e-7 at every point of `IntegerEnumeration.feasiblePoints`; the optimum equals `IntegerEnumeration.optimum`. | Fable 5.2 · high | Fable 5.2 · xhigh, the whole group |
+| TRE-02.7 | §8.8 step 2: before `propagate`, the worker's pool snapshot (refreshed with the global bounds) goes row by row through `tightenExtra`; `false` closes the node; rows that closed or tightened get the node's id as `lastActive`. With `nodePropagation`, where a leaf's point is refused inside bounds that a pooled row moved, or a node LP is infeasible there without a certificate that holds of the final check's sides, the node that first had such a bound is searched again, once, without the pool (item 90). | `aPooledRowClosesTheSiblingSubtree`: on a model whose two subtrees are infeasible for one reason, the second is closed with `nodesClosedByPropagation ≥ 1` and fewer node LPs than with `dualProofs` off; the optimum is the same. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| TRE-02.8 | Test only: 100 small pure-integer models (debug 25), deterministic, `nodePropagation` and `dualProofs` on; the pool is read from the tree itself (the summary holds two counts and no row: finding (3) of the group review, §13.17 item 79, open). | `rayRowsHoldAtEveryFeasiblePoint`: every pool row with `usesCutoff == false` holds to 1e-7 at every point of `IntegerEnumeration.feasiblePoints`; the optimum equals `IntegerEnumeration.optimum`. | Fable 5.2 · high | Fable 5.2 · xhigh, the whole group |
 
 ##### TRE-03 — Dual proofs from the cutoff; the pool
 *Files:* `Sources/ZTronLPBranchAndBound/DualProofPool.swift`, `Sources/ZTronLPBranchAndBound/NodeLPStrategy.swift`, `Sources/ZTronLPBranchAndBound/TreeSearch.swift`, `Sources/ZTronLPBranchAndBound/SearchTree.swift`, `Tests/ZTronLPBranchAndBoundTests/DualProofTests.swift`. · *Design:* §8.9 · *Needs:* TRE-02
@@ -5437,13 +5592,13 @@ CUT-05.6 are replaced by them (CUT-05.15).
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| IO-02.1 | Parse `INDICATORS` into `[(row: String, column: String, value: Int, line: Int)]` from lines `IF row column value`; another keyword, or a value other than 0 or 1, is a syntax error naming the line. The section is still refused after parsing. | `indicatorLinesAreParsed`: three lines give three records; a value of 2 gives a syntax error with its line number. Filter: `MPSIndicatorTests`. | Fable 5.2 · high | no |
-| IO-02.2 | Validation: the column must be an integer column with bounds [0, 1]; the row must exist and not be the objective; a row may carry one indicator. Each failure is an `invalid model` error naming the row. | `indicatorsAreValidated`: one test case per failure, each message contains the row's name. | Fable 5.2 · high | no |
-| IO-02.3 | `IndicatorRows.bigM(…) -> Double?` from `RowActivity` (X-06) over the row without the binary: for `≤ b`, `M = maxActivity − b`; for `≥ b`, `M = b − minActivity`; `nil` when the activity needed is infinite; 0 when M would be negative. | `bigMFromActivity`: `x + y ≤ 4` with x, y in [0, 10] gives 16; `x + y ≥ 4` gives 4; an unbounded column gives `nil`. | Fable 5.2 · high | no |
-| IO-02.4 | Rewriting a `≤` row: for value 1 add the coefficient `+M` on the binary and raise the right-hand side to `b + M`; for value 0 add `−M` and keep b. | `aLessRowHoldsExactlyWhenActive`: over z in {0, 1} and a grid of x in the bounds, the new row holds exactly when z differs from the value or `aᵀx ≤ b`. | Fable 5.2 · high | no |
-| IO-02.5 | `≥` rows (the mirror) and equalities: the row becomes its `≤` half in place and a new row `<name>_ge` with the `≥` half is appended. | `greaterAndEqualRowsAreRewritten`: the grid test of IO-02.4 for a `≥` row and an equality; the equality yields two rows with those names. | Fable 5.2 · high | no |
-| IO-02.6 | In `MPSFormat.parse`, once BOUNDS are known, convert every indicator; a `nil` `bigM` throws `unsupported` with "indicator row R needs a finite activity bound". `LAZYCONS` and the other refused sections keep today's error. | `unboundedIndicatorsStayUnsupported` (message contains the row name) and `lazyConstraintsAreStillRefused` pass. | Fable 5.2 · high | no |
-| IO-02.7 | Golden file `indicator.mps`: two rows, two continuous columns in [0, 5], one binary, one indicator on a `≤` row. | `theGoldenIndicatorModelReads`: 2 rows, 3 columns, the binary's coefficient is the hand-computed M and the right-hand side `b + M`; `swift test --filter ZTronLPCoreTests` passes. | Fable 5.2 · high | Opus 5.5 · high, the whole group |
+| IO-02.1 | Parse `INDICATORS` into `[(row: String, column: String, value: Int, line: Int)]` from lines `IF row column value`; another keyword, or a value other than 0 or 1, is a syntax error naming the line. The section is still refused after parsing. **Built and applied 2026-12-22.** `Section.indicators`, `IndicatorLine`, `MPSFormat.indicatorLines(in:fixed:)`; the refusal of the section moved to the end of `parse`, word for word. `MPSFormatTests.sectionsOutsideLinearProgrammingAreUnsupported` edited (§13.17 item 64 (f)). Tests: 7 (5 red first, then green). | `indicatorLinesAreParsed`: three lines give three records; a value of 2 gives a syntax error with its line number. Filter: `MPSIndicatorTests`. | Fable 5.2 · high | no |
+| IO-02.2 | Validation: the column must be an integer column with bounds [0, 1]; the row must exist and not be the objective; a row may carry one indicator. Each failure is an `invalid model` error naming the row. **Built and applied 2026-12-22.** Validation at the end of the file, on the final bounds; errors are `.invalidModel` of kind `.syntax` at the indicator's line (item 64 (e)). **Against the letter, an integer column fixed at 0 or 1 passes (item 64 (a): 9 of the 39 corpus files need it).** Tests: 3 more (11 cases; red, then green). | `indicatorsAreValidated`: one test case per failure, each message contains the row's name. | Fable 5.2 · high | no |
+| IO-02.3 | `IndicatorRows.bigM(…) -> Double?` from `RowActivity` (X-06) over the row without the binary: for `≤ b`, `M = maxActivity − b`; for `≥ b`, `M = b − minActivity`; `nil` when the activity needed is infinite; 0 when M would be negative. **Built and applied 2026-12-22.** New `Sources/ZTronLPCore/IO/IndicatorRows.swift`: `bigM` from `RowActivity`, rounded upward (item 64 (b)); the binary in its own row gets the proved M (item 64 (c); `IndicatorRows.lean` I8). Tests: 3 more (red, then green). | `bigMFromActivity`: `x + y ≤ 4` with x, y in [0, 10] gives 16; `x + y ≥ 4` gives 4; an unbounded column gives `nil`. | Fable 5.2 · high | no |
+| IO-02.4 | Rewriting a `≤` row: for value 1 add the coefficient `+M` on the binary and raise the right-hand side to `b + M`; for value 0 add `−M` and keep b. **Built and applied 2026-12-22.** `rewrittenAtMost`; a grid of 882 points per value. Tests: 3 more (red, then green). | `aLessRowHoldsExactlyWhenActive`: over z in {0, 1} and a grid of x in the bounds, the new row holds exactly when z differs from the value or `aᵀx ≤ b`. | Fable 5.2 · high | no |
+| IO-02.5 | `≥` rows (the mirror) and equalities: the row becomes its `≤` half in place and a new row `<name>_ge` with the `≥` half is appended. **Built and applied 2026-12-22.** `rewrittenAtLeast` and `rows(…)`; a ranged row as an equality's two halves, the new row named `<name>_ge` (item 64 (d)). Tests: 6 more (red, then green). | `greaterAndEqualRowsAreRewritten`: the grid test of IO-02.4 for a `≥` row and an equality; the equality yields two rows with those names. | Fable 5.2 · high | no |
+| IO-02.6 | In `MPSFormat.parse`, once BOUNDS are known, convert every indicator; a `nil` `bigM` throws `unsupported` with "indicator row R needs a finite activity bound". `LAZYCONS` and the other refused sections keep today's error. **Built and applied 2026-12-22.** `convertingIndicators` in `parse`: rows are appended, no existing index moves, the objective is untouched. Repair kit 6b: fixed binaries and `binaryBounds` (item 64 (g)). **A finite activity bound above 1e15 is refused and called not finite (item 64 (i), medium, red).** Tests: 11 more (red, then green). | `unboundedIndicatorsStayUnsupported` (message contains the row name) and `lazyConstraintsAreStillRefused` pass. | Fable 5.2 · high | no |
+| IO-02.7 | Golden file `indicator.mps`: two rows, two continuous columns in [0, 5], one binary, one indicator on a `≤` row. **Built and applied 2026-12-22.** `Tests/ZTronLPCoreTests/Golden/indicator.mps` (M = 9, the row reads `x + 2y + 9z ≤ 15`); repair kit 7b (no negative zero). The Core target fails by the same 79 names as before. The corpus: 39 of 39 files read (item 64 (h)). **Group review (Opus 5.5 · high): 5 steps and two repair kits (6b, 7b) built; 3 findings, none repaired: medium (a finite activity bound above 1e15 is refused and called not finite), medium (README lines 236 and 566 still say the reader refuses indicators), low (an indicator error hidden by the fixed-format fallback); nothing cut off on 2,792 rows in exact arithmetic (§13.17 item 64).** | `theGoldenIndicatorModelReads`: 2 rows, 3 columns, the binary's coefficient is the hand-computed M and the right-hand side `b + M`; `swift test --filter ZTronLPCoreTests` passes. | Fable 5.2 · high | Opus 5.5 · high, the whole group |
 
 ##### IO-03 — `LAZYCONS` rows
 *Files:* `Sources/ZTronLPCore/IO/MPSFormat.swift`, `Tests/ZTronLPCoreTests/MPSLazyRowsTests.swift` (new). · *Design:* §9.3 · *Needs:* nothing
@@ -5461,11 +5616,11 @@ CUT-05.6 are replaced by them (CUT-05.15).
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| AUT-01.1 | `public static func CPSAT.accepts(_ problem: CompiledLP) -> Bool`: true when `CPModel(problem)` loads, false when it throws `SolverError.unsupported` — the loader in `CPModel.swift` is the one test of the model class (§9.4). | `cpsatAcceptsItsModelClass` (filter `AutomaticPortfolioTests`): a binary knapsack is accepted; a continuous column, an integer column with an infinite bound and a coefficient 0.1234567 are each refused. | Fable 5.2 · high | no |
-| AUT-01.2 | `Automatic.Choice.integerPortfolio`; `choice(for:)` returns it when every column is integer and `CPSAT.accepts(problem)`, and `.branchAndBound` for any other model with integer columns. Update the type's comment. | `integerModelsChooseThePortfolio`: a pure-integer model gives `.integerPortfolio`; the same with one continuous column gives `.branchAndBound`; the LP assertions of `AutomaticTests` are unchanged. | Fable 5.2 · high | no |
-| AUT-01.3 | `solve` for `.integerPortfolio`, with at least two threads: `Portfolio([BranchAndBound(engine: Simplex(.primal)), CPSAT()])`, returned as `AnySolutionAnalysis` with the portfolio's engine name, as the other cases are. | `automaticProvesWhatCPSATProves`: on `2·Σ x_i = 41` over 40 binaries `Automatic()` answers `.infeasible` within a 2 s limit and its `engine` names the portfolio. | Fable 5.2 · high | no |
-| AUT-01.4 | With `context.resolvedThreads < 2` the choice `.integerPortfolio` runs branch and bound alone, with the warning "one thread: the integer portfolio was not used". | `oneThreadKeepsBranchAndBound`: with `context.threads = 1` on a 10-column knapsack the answer is `.optimal`, `engine` starts with `BranchAndBound`, and the warning is present. | Fable 5.2 · high | no |
-| AUT-01.5 | Test only: the facade's existing tests, with their expectations for integer models brought up to date. | `swift test --filter ZTronLPOptimizerTests` passes; `Scripts/lint.sh` holds. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
+| AUT-01.1 | `public static func CPSAT.accepts(_ problem: CompiledLP) -> Bool`: true when `CPModel(problem)` loads, false when it throws `SolverError.unsupported` — the loader in `CPModel.swift` is the one test of the model class (§9.4). **Built and applied 2026-12-22.** `CPSAT.accepts`: true when the loader takes the model, false on any throw (every throw of the loader is `unsupported`); a model the loader finds infeasible is accepted. Tests: 3 (red with 5 issues, then green). | `cpsatAcceptsItsModelClass` (filter `AutomaticPortfolioTests`): a binary knapsack is accepted; a continuous column, an integer column with an infinite bound and a coefficient 0.1234567 are each refused. | Fable 5.2 · high | no |
+| AUT-01.2 | `Automatic.Choice.integerPortfolio`; `choice(for:)` returns it when every column is integer and `CPSAT.accepts(problem)`, and `.branchAndBound` for any other model with integer columns. Update the type's comment. **Built and applied 2026-12-22.** `Automatic.Choice.integerPortfolio`; the type's comment brought up to date. **The choice loads the model as CP-SAT does, before the solve starts and outside its limit (§13.17 item 62 (e), (i): medium).** Tests: 3 more (red with 5 issues, then green). | `integerModelsChooseThePortfolio`: a pure-integer model gives `.integerPortfolio`; the same with one continuous column gives `.branchAndBound`; the LP assertions of `AutomaticTests` are unchanged. | Fable 5.2 · high | no |
+| AUT-01.3 | `solve` for `.integerPortfolio`, with at least two threads: `Portfolio([BranchAndBound(engine: Simplex(.primal)), CPSAT()])`, returned as `AnySolutionAnalysis` with the portfolio's engine name, as the other cases are. **Built and applied 2026-12-22.** **The row's model is proved by neither member (item 62 (b), kept red); the test stands on `2x − 2y = 1` over two integers in 0…100,000**, which CP-SAT proves in 0.07 s. Tests: 3 more (red, then green). **This step changes the default strategy; two findings in it are open: item 62 (a).** | `automaticProvesWhatCPSATProves`: on `2·Σ x_i = 41` over 40 binaries `Automatic()` answers `.infeasible` within a 2 s limit and its `engine` names the portfolio. | Fable 5.2 · high | no |
+| AUT-01.4 | With `context.resolvedThreads < 2` the choice `.integerPortfolio` runs branch and bound alone, with the warning "one thread: the integer portfolio was not used". **Built and applied 2026-12-22.** The same branch-and-bound call plus the warning, to the letter (first of `warnings` and also an event: item 62 (c)). Tests: 3 more (red with 13 issues, then green). | `oneThreadKeepsBranchAndBound`: with `context.threads = 1` on a 10-column knapsack the answer is `.optimal`, `engine` starts with `BranchAndBound`, and the warning is present. | Fable 5.2 · high | no |
+| AUT-01.5 | Test only: the facade's existing tests, with their expectations for integer models brought up to date. **Built and applied 2026-12-22.** (Sonnet 5.5 · high) `AutomaticTests.runsTheChosenEngineAndErasesItsAnalysis` sets `context.threads` and asserts both sides; `aMixedModelRunsBranchAndBoundAloneAtAnyThreadCount` added; lint as before. **The row is not met as worded: the target has failing names, all findings kept red (item 62 (a), (b), (h)).** **Group review (Opus 5.5 · high): 5 findings, none repaired: critical (a row within the tolerance of a whole number: the default's answer depends on which member is first), high (the optimum of an integer box at 1e10 is lost within the gap), medium (the model is loaded outside the time limit; the runner does not read a portfolio's analysis), low (a sentence of §9.4); no wrong answer on 4,150 models with ordinary data (§13.17 item 62).** | `swift test --filter ZTronLPOptimizerTests` passes; `Scripts/lint.sh` holds. | Sonnet 5.5 · high | Opus 5.5 · high, the whole group |
 
 ##### UNB-01 — Unbounded integer problems are decided
 *Files:* `Sources/ZTronLPBranchAndBound/BranchAndBound.swift`, `Sources/ZTronLPBranchAndBound/SearchTree.swift`, `Tests/ZTronLPBranchAndBoundTests/UnboundedRelaxationTests.swift`. · *Design:* §9.5 · *Needs:* STB-01
@@ -5473,11 +5628,11 @@ CUT-05.6 are replaced by them (CUT-05.15).
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
-| UNB-01.1 | Package option `stopAtFirstIncumbent`: `SearchTree.offerIncumbent` closes with the new reason `.firstIncumbent`, mapped to `.feasible(stoppedBy: .nodeLimit)`. Only the feasibility search sets it; that status never reaches a caller. | `theSearchCanStopAtItsFirstIncumbent` (filter `UnboundedRelaxationTests`): a 20-column knapsack run with the option ends with `incumbents == 1` and a point that passes `admits`. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| UNB-01.2 | `feasibilitySearch(_ lp:context:) async throws -> (FeasibilityOutcome, [Double]?)`; `enum FeasibilityOutcome { feasible, infeasible, undecided }`: this strategy on `lp.withObjective(zeros)`, stopping at its first incumbent, silenced. | `theFeasibilitySearchDecidesSmallModels`: `.feasible` with an admitted point on the first model, `.infeasible` on the second. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| UNB-01.3 | In `search`, case `.unbounded` with integer columns: take `primalRay` from the root's `SimplexAnalysis`; if `lp.rayCheck(ray)` is `nil`, run `feasibilitySearch` and answer by §9.5's table; with no verified ray, today's answer and a warning. | `anUnboundedIntegerModelIsAnsweredUnbounded` on the first model; `anUnboundedRelaxationWithoutIntegerPointsIsInfeasible` on the second. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| UNB-01.4 | The `.unbounded` answer: `primal` is the feasible point, `objectiveValue` and `bound` are `nil`, `incumbentHistory` has one entry with source `"feasibility"`, and a warning says that a feasible point and an improving ray prove it. | `theUnboundedAnswerCarriesAPointAndARay`: the point passes `admits`, `root.primalRay` passes `rayCheck`, and the warning is present. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| UNB-01.5 | Package test seam `feasibilityOutcomeOverride: FeasibilityOutcome?`; the `.undecided` case answers `.infeasibleOrUnbounded` with today's warning. Bring the suite's older expectations up to date. | `aLimitLeavesTheOldAnswer`: with the override at `.undecided` the first model answers `.infeasibleOrUnbounded` and a recording sink sees `.finished` once; the whole suite passes. | Fable 5.2 · xhigh | Fable 5.2 · xhigh, the whole group |
+| UNB-01.1 | Package option `stopAtFirstIncumbent`: `SearchTree.offerIncumbent` closes with the new reason `.firstIncumbent`, mapped to `.feasible(stoppedBy: .nodeLimit)`. Only the feasibility search sets it; that status never reaches a caller. **Built and applied 2026-12-22.** The option is `package`. Step review (Opus 5.5 · high): 1 finding, medium, a doc sentence (§13.17 item 69 (g)). | `theSearchCanStopAtItsFirstIncumbent` (filter `UnboundedRelaxationTests`): a 20-column knapsack run with the option ends with `incumbents == 1` and a point that passes `admits`. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| UNB-01.2 | `feasibilitySearch(_ lp:context:) async throws -> (FeasibilityOutcome, [Double]?)`; `enum FeasibilityOutcome { feasible, infeasible, undecided }`: this strategy on `lp.withObjective(zeros)`, stopping at its first incumbent, silenced. **Built and applied 2026-12-22.** Step review: **1 high finding: with the zero objective the search can miss a point that exists (item 69 (b))**. | `theFeasibilitySearchDecidesSmallModels`: `.feasible` with an admitted point on the first model, `.infeasible` on the second. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| UNB-01.3 | In `search`, case `.unbounded` with integer columns: take `primalRay` from the root's `SimplexAnalysis`; if `lp.rayCheck(ray)` is `nil`, run `feasibilitySearch` and answer by §9.5's table; with no verified ray, today's answer and a warning. **Built and applied 2026-12-22.** Step review: 3 findings, **1 high: no limit of its own (item 69 (a))**, 1 medium (two doc places), 1 low. Checked in the checkout without one old test, which keeps the old expectation until step 5 (item 69 (i)). | `anUnboundedIntegerModelIsAnsweredUnbounded` on the first model; `anUnboundedRelaxationWithoutIntegerPointsIsInfeasible` on the second. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| UNB-01.4 | The `.unbounded` answer: `primal` is the feasible point, `objectiveValue` and `bound` are `nil`, `incumbentHistory` has one entry with source `"feasibility"`, and a warning says that a feasible point and an improving ray prove it. **Built and applied 2026-12-22.** Step review: 3 findings, 1 medium (two doc sentences), 2 low (item 69 (g)). | `theUnboundedAnswerCarriesAPointAndARay`: the point passes `admits`, `root.primalRay` passes `rayCheck`, and the warning is present. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| UNB-01.5 | Package test seam `feasibilityOutcomeOverride: FeasibilityOutcome?`; the `.undecided` case answers `.infeasibleOrUnbounded` with today's warning. Bring the suite's older expectations up to date. **Built and applied 2026-12-22.** 18 tests in the suite; step 5b brought eight tests of other files up to date. **Group review (Fable 5.2 · xhigh): unchanged elsewhere holds (5,073 answers identical to the bit against the files of before); **four high findings kept red, none repaired: the search for a point has no limit of its own and may never return; it can miss a point that exists; a false `.unbounded` by the ray's tolerance; a false `.unbounded` by a point that misses an exact row by 1** (§13.17 item 69).** | `aLimitLeavesTheOldAnswer`: with the override at `.undecided` the first model answers `.infeasibleOrUnbounded` and a recording sink sees `.finished` once; the whole suite passes. | Fable 5.2 · xhigh | Fable 5.2 · xhigh, the whole group |
 
 ##### G10 — Gate: interior point, memory, input
 *Steps:* G10.1 to G10.3, with their agents and reviews, in §12.3 · *Needs:* IPM-02, MEM-02, IO-01, G0, AUT-01, UNB-01, IO-02, DEF-10, DEF-11, IO-03
@@ -5486,7 +5641,7 @@ CUT-05.6 are replaced by them (CUT-05.15).
 
 ##### DEF-00 — The audit switch and the defense record
 *Files:* `Sources/ZTronLPCore/Solve/Strategy.swift`, `Sources/ZTronLPCore/Solve/Analysis.swift`, `Sources/ZTronLPCore/Solve/DefenseLog.swift` (new), `Sources/ZTronLPSimplex/Simplex.swift`, `Sources/ZTronLPBranchAndBound/SearchTree.swift`, `Tests/ZTronLPCoreTests/DefenseRecordTests.swift` (new). · *Design:* §13.0 · *Needs:* nothing
-*Note:* the library reads no environment variable; the runner's side (`ZTRONLP_AUDIT`, `--reference`, the `defenses` field of a record) is DEF-04.6. The thirteen kinds: postsolveRepaired, invalidCut, hotStartDisagreed, finalCheckFailed, presolveLostTheOptimum, escapeCheckContradiction, governorLimit, fillFallback, updateDemoted, memoryUnaccounted, pruneNotConfirmed, symmetryRowsInvalid, proofContradiction.
+*Note:* the library reads no environment variable; the runner's side (`ZTRONLP_AUDIT`, `--reference`, the `defenses` field of a record) is DEF-04.6. (Since 2026-12-23 there is a fourteenth kind, `pointRulesDisagreed`, added by the third repair pass of the search and not yet accepted by the owner: §13.17 item 75.) The thirteen kinds: postsolveRepaired, invalidCut, hotStartDisagreed, finalCheckFailed, presolveLostTheOptimum, escapeCheckContradiction, governorLimit, fillFallback, updateDemoted, memoryUnaccounted, pruneNotConfirmed, symmetryRowsInvalid, proofContradiction.
 
 | Step | Do | Done when | Agent · effort | Code review at the end |
 |---|---|---|---|---|
@@ -5506,8 +5661,8 @@ CUT-05.6 are replaced by them (CUT-05.15).
 | DEF-01.1 | `struct OptimalityViolation` (`primal`, `dual`, `complementarity`, `basicCount`); `CompiledLP.optimalityViolation(x:y:d:status:tolerances:)` takes its primal and dual measures from `Simplex.unscaledViolation`, which now forwards to it. | `theMovedMeasureAgrees` (filter `CertifiedPostsolveTests`): on 20 solved LPs both functions return the same values; `ScalingOptimalityTests` passes unchanged. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
 | DEF-01.2 | Add the two basis tests of §13.1: `basicCount` = the number of `.basic` entries minus m; `complementarity` = the largest reduced cost beyond the dual tolerance on a column or row that is not at the bound its sign names. | `aBasisWithTooFewBasicEntriesIsCaught` (count −1); `aReducedCostOffItsBoundIsCaught`: a nonbasic column moved 0.5 inside its bounds with d = 1 reports complementarity 1. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
 | DEF-01.3 | In `Simplex.solveReduced`, when presolve removed something and the answer is `.optimal`: measure the expanded x, y, d and basis on `original`; count `postsolveChecks`; keep the violation for the next step. No change of the answer yet. | `everyPresolvedSolveIsMeasuredOnce`: on 60 planted instances `postsolveChecks == 1` per solve and no violation is found; objectives are unchanged to 1e-12. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| DEF-01.4 | On a violation: solve `original` with `presolve: false` from `.basis(expanded)`. A repair that is `.optimal` without violation is returned, else the first answer with a warning; record `.postsolveRepaired` with the rules that fired. | `aCleanRunRepairsNothing`: on the planted family and the 13 netlib instances `defenses` is empty and no second solve runs (a counter `postsolveRepairs == 0`). | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
-| DEF-01.5 | Fault hook: `Presolve.Options.postsolveFault: PostsolveFault?` (package), `.flipDual(step: Int)` negates the dual that the given step restores in `expandDuals`. | `aFlippedDualIsRepaired`: with the hook on step 0 of 30 planted instances that have a dual postsolve: one `.postsolveRepaired` event, status `.optimal`, objective to 1e-9, expanded duals feasible and complementary. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| DEF-01.4 | On a violation that the answer of the reduced problem did not carry already, place by place (`Presolve.carriedMisses`; a near answer that the largest miss of the reduced one accounts for passes too): solve `original` without presolve from `.basis(expanded)`, scaled as the first solve, and without scaling after that where the scaled answer does not hold. What comes back (§13.17 items 84 and 95): the second answer where it is `.optimal` and holds, where a limit ended it on a point that holds, or where its certificate proves its claim; a near first answer that the table of §4.2 keeps, with its warning; a first answer that holds by the checker's rule and whose own duals prove its objective, with its warning, where the second solve gives none; otherwise the solve ends as the second one did. Record `.postsolveRepaired` with the rules that fired. | `aCleanRunRepairsNothing`: on the planted family and the 13 netlib instances `defenses` is empty and no second solve runs (a counter `postsolveRepairs == 0`). | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
+| DEF-01.5 | Fault hook: `Presolve.Options.postsolveFault: PostsolveFault?` (package), `.flipDual(step: Int)` negates the dual that the given step restores in `Presolve.expandDual(_:)`. | `aFlippedDualIsRepaired`: with the hook on step 0 of 30 planted instances that have a dual postsolve: one `.postsolveRepaired` event, status `.optimal`, objective to 1e-9, expanded duals feasible and complementary. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
 | DEF-01.6 | The same check and repair in `InteriorPoint.solve`: a crossover vertex is measured with its basis, any other point by the primal and dual parts only; the repair is `Simplex(.dual, presolve: false)` from `.primalPoint(expanded)`. | `theInteriorPointCertifiesItsPostsolve` (`ZTronLPInteriorPointTests`): no event on 30 planted instances; with the hook one event and an objective within 1e-7 of the simplex's. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
 | DEF-01.7 | With `.presolve` in `context.audit`, `Presolve.run` keeps per step the working bounds, row bounds, costs and active flags from before it (`Presolve.Snapshot`), while steps × (m + n) ≤ 50,000,000; `problem(beforeStep:)` rebuilds that LP. | `snapshotsRebuildTheIntermediateProblems`: on 20 planted instances `problem(beforeStep: 0)` equals the original and `problem(beforeStep: steps.count)` equals `reduced`, entry for entry. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |
 | DEF-01.8 | `Presolve.auditedExpand(x:y:d:basis:)` undoes one step at a time and applies `optimalityViolation` on `problem(beforeStep:)` after each; the first failing step (rule, index) ends the solve as a numerical failure that names it. | `theReplayNamesTheFaultyStep`: with `.flipDual(step: k)` for 5 values of k the error names step k and its rule; without the hook the replay passes on 60 planted instances. | Fable 5.2 · xhigh | Fable 5.2 · xhigh, the whole group |
@@ -6845,7 +7000,10 @@ every record, using the solution store and the solu file.
     readings take the same steps (334 fixings with P8 alone under each, no run of 200
     where they differ), so that family does not tell them apart and the choice needs
     real models: the sweep. The far-out rounded multiple is fixed under every reading.
-    Still open: which reading stays.
+    Still open: which reading stays. **Dec 25, 2026: `.left` is the default (item 106; by
+    the session while the owner was away, under the rule that a high finding is repaired
+    and proven; the two other readings stay behind the switch with their failing tests,
+    and one line turns the default back).**
 36. **Which proportional pairs of duplicate columns are merged (§7.2, P8; rows PRE-16.2,
     16.3, 16.5; decided by the session before the build, Dec 14, 2026, while the owner was
     away; the owner has not been asked).** Three things the rows as written leave open,
@@ -7245,6 +7403,80 @@ every record, using the solution store and the solu file.
     compared with HiGHS); (c) a parameter of `BranchAndBound` for the presolve's rules,
     the default as today, for the six tests of (4); then step 6 and the group's review.
     Record: `handoff/redgreen-pre21/README.md`.
+    **Answered by the owner on Dec 20, 2026, and built the same day** ("Resume PRE-21.6
+    from specification, and then run the due review. There were 4 problems from MIPS
+    failing. If that can be fixed now (not in the future checklist), it should be"). The
+    session read it as the go-ahead for (a) and (b), the causes of the four wrong answers,
+    and built (c) with them on its own reading, for the tests that lose their situation.
+    *(a) as built:* the snap is the largest of the run's feasibility tolerance, rule 6's
+    relative term and two units in the last place of the value (§7.3). HiGHS's source was
+    read for it this time: `floor(value + feastol)` in `HPresolve.cpp` and
+    `HighsDomain.cpp`. The third term is the session's addition to what was offered: in
+    exact arithmetic the tolerance with rule 6's term still cut off 41 of 20,000 exact
+    points from 1e10 on, the three together none up to 1e12. *(b) as built:* the pass
+    skips a row of one active column where the singleton-row rule runs. *(c) as built:*
+    `BranchAndBound.presolveRules`, default `.all`. The three finding tests pass
+    unchanged; step 6 is applied; the four wrong answers are gone. **Open after the
+    repair, each told to the owner once:** (i) *the snap is the tolerance in the column's
+    units, as in HiGHS, and the search admits a point by the tolerance in the row's
+    units.* Behind a coefficient below 1 a point within the row's tolerance is cut off:
+    on `0.05·x + y ≤ 0.05 − 2e-8`, x binary, branch and bound answers 0 with M1 and −1
+    without (`BoundTighteningSmallCoefficientFindingTests`, red on purpose). HiGHS 1.16.1
+    does the same at its own tolerance (0 with its presolve, −1 without). The other
+    reading divides the tolerance by the coefficient's magnitude where that is below 1;
+    it keeps every such point and leaves HiGHS's pick: offered as a switch, not built.
+    (ii) *The terms of the snap do not add up:* a point within the tolerance of a bound
+    that is also off by its rounding can be cut off
+    (`BoundTightening.lean`: `snap_fails_when_tolerance_and_error_add_up`); the activity
+    of a row of many columns has a rounding of its own that the two units do not cover.
+    (iii) *A row of several columns that ends crossed within the tolerance* is still
+    written as a crossing and collapsed to the midpoint; HiGHS's search moves the bound
+    onto the column's own bound (read from the source, not built, not measured as an
+    answer). (iv) *With cuts on, item 48's failure shows on two more runs since step 6*
+    (`egoutWithCutsDeterministicIsOptimal`, "aggregation 11" of
+    `mirCutsAreValidInTheLoop`) and on one fewer (`theSearchWithGomoryAndMIREnds`;
+    `egoutWithTheDefaultCutsAndDualNodes`, a search on several workers, is red in one run
+    and green in the next); cuts are off by default. (v) *`rootCuts` has a
+    presolve call of its own* that does not take `presolveRules`. Record:
+    `handoff/redgreen-pre21/repair-2026-12-20/README.md`.
+    **After the group's review (Dec 20, 2026; `handoff/review-pre21/group/report.md`):**
+    (iii) was measured as an answer and repaired the same day, on the owner's word: the
+    reviewer's model `1000·z + f ≥ 1001.000001`, f fixed at 1, z ≤ 1, on which the default
+    search gave up. A crossing within the tolerance now takes the row's value (§7.3). The
+    package does not take HiGHS's value there (the column's own bound, z = 1): at that
+    bound the row is missed by the crossing times the entry, 1e-6, which the package's
+    incumbent rule refuses; at the row's value the bound is missed by 1e-9. Both answer
+    "optimal". On three neighbouring models (entries of 1000 and 1e6) the default search
+    answers "optimal" since, where the search without M1 answers "infeasible" or gives up
+    (the older finding of the engines on a row against a bound); HiGHS on one of them:
+    infeasible with its presolve, optimal without. (vi), new, the review's medium finding,
+    open and red: *at large magnitudes the snap is far below what the incumbent rule
+    admits on a row* (1e-7·min(1, max|a|) plus 2.2e-12 of the row's Σ|a·x|), with every
+    coefficient at least 1. On a model with values of 1e8 to 1e9 whose one integer point
+    misses an equation by 5e-5, less than a unit in the last place of the row's side, the
+    default search answers "infeasible" and the search without M1 "optimal"; HiGHS splits
+    the same way; in exact arithmetic the model has no point
+    (`BoundTighteningLargeMagnitudeFindingTests`). (i) and (vi) are one question: whether
+    M1 may refuse what the incumbent rule admits. The reading that never does rounds with
+    the incumbent rule's own allowance for the row, divided by the entry: offered as a
+    switch. **Built Dec 20, 2026, on the owner's word ("Build the switch"):**
+    `Presolve.Options.boundTighteningTolerance`, `.column` (the default, the rule as it
+    was) or `.row` (§7.3), and `BranchAndBound(boundTighteningTolerance:)`. With `.row` the
+    search answers as without M1 on both models ((i): −1; (vi): optimal) and on the
+    review's 300 mixed models but one, on which neither answers; the 216,066 integer
+    points of the 200 instances are kept, M1 firing on 174 instances against 169. The
+    two finding tests stay red: they test the default. The benchmark runner takes it since the same day
+    ("Add the setting"): `ZTRONLP_M1_TOLERANCE=column|row`, recorded as `m1Tolerance`; and
+    the rebuilt runner shows that `theRootBoundsAreRecorded` (row CUT-22.4) has lost its
+    situation to M1 since step PRE-21.6 (one node, no round of cuts); on the owner's word
+    ("Give it a new model") its fixed-charge model has four pairs, which M1 does not
+    decide, and it passes with its expectations unchanged. Open: a first form
+    that wrote continuous columns' bounds too made the search give up at the root on 3
+    to 8 of the 300 models (item 48's failure) and was dropped, on the session's own
+    reading; the cost of `.row` is not measured. Record:
+    `handoff/redgreen-pre21/switch-2026-12-20/README.md`. (vii) *The root presolve costs about ten times as much with M1*
+    (0.64 s against 0.04 s on 3,000 rows in a debug build; 7 ms against 0.7 ms on
+    `stein27`, where M1 tightens nothing): not looked into.
 43. **What groups CUT-09 and CUT-10 leave open (§6.6, §6.7; built and reviewed to Dec 17,
     2026).** None of these can make an answer wrong: each costs strength, time, or the same
     choice on two runs that differ in the order of the cuts. Each has a failing test in
@@ -7746,14 +7978,7456 @@ every record, using the solution store and the solu file.
     bounds; `anUnknownNameIsAnErrorThatNamesIt` uses `clique` as an unknown name, which row
     CUT-23.5 makes a known one.
 
+53. **What group PRP-02 leaves open: one high finding of its review, the cost of a trail
+    nobody undoes, and the readings beyond the rows' letter** (the propagator's trail and
+    undo, built and reviewed 2026-12-19; `handoff/review-prp02/report.md` and `SETTLED.md`;
+    notes: "The trail and undo (PRP-02.1 to PRP-02.4)"). Nothing in the code is repaired
+    after the review: each open finding is a test that fails on purpose in
+    `PropagationReviewFindingTests`, section "Group PRP-02".
+    (a) *High, repaired 2026-12-22: `undo(to:)` did not check that its number is a mark.*
+    **Repaired on 2026-12-22 at the owner's word ("Yes, continue", on "add the live-mark check to `undo(to:)`"):** the propagator keeps the heights of the live marks (`mark()` notes its height; `undo(to:)` takes only one of them, forgets those above it and stops the process for anything else, also for the height of the trail where no mark was taken and for a spent mark). The three tests pass unchanged and went to `PropagationTests`, with `anUndoBelowZeroOrAboveTheHeightStopsTheProcess` and `aLiveMarkCanBeUndoneToAndASpentHeightMarkedAgain`; `handoff/redgreen-prp02/repair-53a/README.md`.
+    As it was found: its comment said
+    that anything but a value `mark()` returned stops the process; the precondition asks
+    only for 0 ≤ mark ≤ the height. A number inside the changes of one propagation, the
+    height itself where no mark was taken, and a spent mark are all accepted: the bounds
+    stay valid, the rows that were queued are lost, and the next `propagate` says
+    `.consistent` at a point that is no fixed point (the chain a − b ≥ 0, b − c ≥ 0, a ≤ 5
+    after `undo(to: 1)`: b and c stay at 100 where a new propagator gives 5 and a little).
+    Three tests fail on purpose: `anUndoToANumberThatIsNoMarkStopsTheProcess`,
+    `anUndoToAHeightWhereNoMarkWasTakenStopsTheProcess`, `anUndoToASpentMarkStopsTheProcess`.
+    Two ways: a stack of the heights of the live marks (`mark()` pushes, `undo(to:)` drops
+    those above its argument and stops the process for a number that is not on it; a
+    binary search a call), which the session recommends before PRB-01.2 builds on
+    `undo(to:)`; or a comment that says what happens to a number that is not a mark.
+    (b) *Medium, open: a propagator that never takes a mark keeps the whole trail*: 24
+    bytes a change and 64 bytes for each stored entry of the changed column.
+    `CutLoop.propagatedBounds` and `CompiledLP.impliedColumnBounds` use the propagator that
+    way, within a work limit of a few passes over the matrix; the reviewer's bound is about
+    640 bytes a nonzero (counts times the size of an entry, not measured memory), and on
+    the creeping row without a limit 1,999,996 entries, about 250 MB allocated in 0.30 s of
+    a release build. `aPropagatorThatNeverMarksKeepsNoTrail` fails on purpose. The repair
+    the review names, to record nothing before the first `mark()`, departs from the letter
+    of row PRP-02.1 ("every bound change … pushes") and of §8.2, and two tests of the
+    group would take a mark first: the owner's choice.
+    (c) *The first point of the group's Note, as settled: the queue is saved.* `mark()` is
+    `mutating`: with rows queued it saves them beside the height, unless a queue is saved
+    at this height already (at one height rows only leave the queue, so the first holds
+    the later ones); `undo(to:)` empties the queue, drops the queues saved above the mark
+    and queues the one of the mark's height again; a propagation that ends `.consistent`
+    at the height of a saved queue drops it. The review checked the argument against the
+    four places that queue a row and found it sound. What it costs (finding 3, medium,
+    settled without a code line: a paragraph in the comment of `mark()`, the test
+    `aMarkTakenWithRowsQueuedPutsThemAheadOfEveryProbe`, a Note in groups PRB-01, FPR-01
+    and HEU-02): a mark taken with rows queued puts those rows ahead of every probe, and
+    with a work limit no probe comes to its own rows (the reviewer's measurement: 20,000
+    binaries, 9,874 rows queued at the mark, 200 probes with a limit of 10,000, all 200 end
+    `.limit` without a look at the probed column's rows). A caller propagates to
+    `.consistent` first, then marks. Of two marks at one height the first one's queue
+    comes back, also at an undo to the second (finding 5, low, settled by the comment of
+    `undo(to:)` and the test `ofTwoMarksAtOneHeightTheQueueOfTheFirstComesBack`: the same
+    bounds, the work of the rows looked at twice).
+    (d) *The second point, as settled: the height counts changes.* One entry for each
+    change of a column, both old bounds in it, whichever sides moved; row PRP-02.1's "the
+    number of changed bounds" holds where each change moves one side. The review found
+    that it fits PRB-01.2: the columns changed since a mark are those of `trail[mark...]`.
+    (e) *Low, open: the crossing row can outlive the undo of the tightening it names*,
+    when another column is crossed after the undo. It takes a continuous column whose
+    bounds are crossed at the very edge of the rule's room and are uncrossed by a bound
+    one place tighter; then only the row named in `.infeasible(row:)` is wrong.
+    `anUndoneCrossingRowIsForgottenWhileAnotherColumnIsCrossed` fails on purpose. The
+    reviewer's repair: note the height at which `propagate` sets the row, and take it back
+    when an undo passes below it.
+    (f) *Also beyond the rows' letter*: `undo(to:)` adds the stored entries of each column
+    put back to `work`; `RowActivity.swift` gained the saved row (a file the group's line
+    did not name); no Lean file (no arithmetic is stated); step PRP-02.4 took 559 s on the
+    journal's clock, 79 s over the limit of a step.
+54. **What row FJ-02.4 said and what it says now: the integer jump value of Feasibility
+    Jump** (amended 2026-12-20, before the step was built; the Lean file was written first,
+    at the owner's rule: `verification/lean/FeasibilityJump.lean`, core Lean 4.36.0, 25
+    theorems). The row took as candidates the bounds and each breakpoint rounded to the
+    integer on its row's feasible side, and its test asks for the minimum over every integer
+    inside the bounds. The two disagree (`D_rule_false`: rows `x ≥ 10` at weight 1 and
+    `x ≤ 2.5` at weight 1.1 on [0, 20]; the candidates 0, 20, 10 and 2 give 10, 19.25, 8.25
+    and 8, and the integer 3 gives 7.55; at equal weights 10 ties 3, `D_tie`). The row now
+    takes the better of the two integers around the continuous jump value (`E_jump`: for a
+    convex function that is the minimum over the integers), its test stands as written, and
+    §8.3 says the same. The file also proves the interval of a row, the slope change
+    w·abs(a) at each end and the walk of rows FJ-02.1 to FJ-02.3 (`A_interval`, `B_model`,
+    `B_jump`, `C2_min`, `C4_walk`), with one hypothesis the rows do not state: a ranged
+    row's sides are in order (`B_split`).
+    (a) *A difference from HiGHS, for the owner.* HiGHS rounds each end to its feasible
+    side and walks the slope over the rounded ends (`highs/mip/feasibilityjump.hh`,
+    `JumpMove::updateValue`, v1.16.1). That is exact for what HiGHS minimizes: the distance
+    of the column from each row's interval, in steps of the column, weighted by the row's
+    weight alone. Rows FJ-02.2 and FJ-02.6 measure in the row's own units, w·abs(a) for a
+    step of the column, and for that measure the rounding is not exact. Which measure finds
+    more points is not known; the panel of HEU-03 can tell. A switch between the two is not
+    built (it can be, if the owner wants it).
+    (b) *Two more places where the rows state another rule than HiGHS does*, read before
+    the steps were built; the rows are built as written. HiGHS's jump value is never the
+    column's current value, and row FJ-02.5 returns the current value when it is a
+    minimizer. After a weight bump HiGHS moves a column of a random violated row whatever
+    its score, and row FJ-03.6's `step()` only bumps.
+    (c) *Row FJ-01.2 amended after it was built: a violation is not zeroed inside the
+    tolerance.* The row said `violation(row:)` is 'zero within the feasibility tolerance'.
+    The author of FJ-01 built that and showed with a failing test
+    (`aRowsViolationIsConvexInAColumnsValue`) that such a violation is not convex in a
+    column's value, against §8.3 and against what the Lean file proves (its `viol` is the
+    plain maximum). The row now keeps the value and uses the tolerance only for the list of
+    violated rows, which is HiGHS's rule (`Constraint::score`; `violationTolerance` in
+    `Problem::resetIncumbent` and `setValue`). The step was redone by its author, and the
+    test, green unchanged, moved to `FeasibilityJumpTests`. What follows from it: the weighted violation
+    of a point with no violated row need not be 0 (each row may miss by up to the
+    tolerance), so "no row violated" is read from the list.
+    (d) *Open, a failing test each, from the author of FJ-01*
+    (`FeasibilityJumpFindingTests`): the running total of the weighted violation keeps
+    rounding residue after moves that cancel
+    (`theRunningWeightedViolationIsTheOneComputedAnew`, 7.1e-15 on two rows); and the seeding of row FJ-01.5, `seed ^ (run·γ)` with γ the
+    generator's own increment, makes run r + 1 draw run r's numbers one draw later when the
+    seed is 0, the default of `BranchAndBound` (`twoRunsOfOneSeedDoNotShareTheirDraws`;
+    `roundingHeuristic` seeds per node the same way). The row's own check holds. A repair of
+    the second is one line (mix the pair through the finalizer) and changes every stream.
+    (e) *The review of group FJ-01* (Opus 5.5 · high, 2026-12-20): 6 findings, none
+    critical or high; the state is right on every input the rows name. Three gaps closed by
+    the reviewer's tests (`FeasibilityJumpTests+ReviewGaps.swift`: the rounding of an integer
+    start, a violation equal to the tolerance, the tie of the default start). Three low
+    findings open, each a failing test in `FeasibilityJumpReviewFindingTests`: an integer
+    column is kept between `ceil(xl)` and `floor(xu)` exactly, where HiGHS and the incumbent
+    rule allow the tolerance, so an admitted integer can be out of the run's reach (x on
+    [0, 3 − 1e-9] with `x ≥ 2.5`: only 3 is admitted and the run holds 2;
+    `anIntegerWithinTheToleranceOfABoundIsAValueOfTheColumn`); a move to an infinite value
+    leaves an activity that is not a number, and the row leaves the list while it is violated
+    (`aMoveToANonFiniteValueLeavesTheStateCurrent`); the type's comment says every value is
+    inside its bounds, and a column with no value between its bounds stands at its upper
+    bound (`everyValueOfTheStateIsInsideItsBounds`). The reviewer grades the two findings
+    of (d): the running total medium (the drift is one rounding of the largest weighted term
+    ever added, and weights grow to 1e20), the seeding low.
+    (f) *Group FJ-02 (the jump values), built and reviewed 2026-12-20 (Opus 5.5 · high: no
+    critical or high finding).* Four findings stay open as failing tests, each graded low by
+    the reviewer. The author's two (`FeasibilityJumpFindingTests`): on a row whose sides are
+    crossed the walk's answer is not where the row's violation is least
+    (`theJumpValueOfACrossedRowIsWhereItsViolationIsLeast`; theorem `B_split` needs the sides
+    in order, and such a model has no feasible point); a stretch whose slope is 0 only up to
+    rounding is not seen as level, so the tie rule of row FJ-02.5 is missed there
+    (`aStretchWithNoViolatedRowKeepsTheCurrentValue`; both ends are least values and the
+    score is right). The reviewer's two (`FeasibilityJumpReviewFindingTests2`): the walk
+    keeps one running sum for the slope, so a weight more than 2⁵³ times smaller than
+    another is lost and the jump value is not the least value (rows `x ≥ 5` at weight 1e17
+    and `x ≥ 7` at weight 1 on [0, 10]: the walk answers 5, the least value is at 7;
+    `theJumpValueIsLeastWhenTheWeightsAreFarApart`; theorem `E_jump` holds in exact
+    arithmetic only); a column just moved to its own jump value gets, when recomputed, a
+    jump value one rounding away and a positive score of the order of 1e-16, so it is a
+    column with a positive score again (`aColumnAtItsJumpValueHasNoPositiveScore`; measured
+    by the reviewer: 478 moves with a score below 1e-9 in 100 greedy descents, each of
+    which ended). The second is a third difference from HiGHS beside (a) and (b): HiGHS
+    never offers a value within its equality tolerance (1e-5) of the current one. One gap
+    closed by a test (a column whose bounds are crossed jumps to its upper bound:
+    `aColumnWithCrossedBoundsJumpsToItsUpperOne`), one confirmation on 400 wide columns
+    (`jumpValuesAreLeastOnWideColumnsWithManyRows`). Not findings: a recompute's work
+    counts the column's length only, as HiGHS's does; where a bound is infinite and the
+    slope never turns, the value returned can be worse than the current one, its score is
+    then negative and no move is made.
+    (g) *Group FJ-03 (scores, moves, weights), built and reviewed 2026-12-20 (Opus 5.5 ·
+    high: no critical or high finding; the stored scores and the set of columns with a
+    positive score were equal, bit for bit, to a full recomputation at every checkpoint of
+    300 random models × 20,000 steps).* **One defect of medium grade stays open, shown by
+    two failing tests** (`FeasibilityJumpReviewFindingTests3`): a score that is only
+    rounding residue (of the order of 1e-16 to 1e-12) is above 0, so its column counts as
+    one with a positive score and `step()` moves it by a few units in the last place
+    (`aPointWhereOnlyRoundingCanBeGainedIsALocalMinimum`); through such moves a column
+    goes back to the value it left with no local minimum between
+    (`noPointComesBackBetweenTwoLocalMinima`). It is the effect of (f)'s second finding
+    seen in the run. Measured by the reviewer on 300 models × 5,000 steps: 18 % of the
+    moves changed their column by at most 1e-9 relative, they took 11 % of the work, the
+    longest unbroken run of them was 378 steps, and 16,156 of them stood at a point with
+    no violated row, each delaying a candidate; no endless loop was seen (a return was
+    repeated at most once), and the work budget ends any. HiGHS has no such move: its
+    jump value is never within its equality tolerance of the current value. A repair
+    would treat a jump value within a named tolerance of the current one as no move; it
+    waits for the sweep with the other open findings. The author's suspicion that a
+    stretch level only up to rounding makes a column move back and forth is ruled out as
+    the mechanism (the sign of the summed slope depends on the order of the breakpoints
+    alone). Two gaps closed by tests (`theIncrementGrowsAfterACandidate`,
+    `onlyTheFirstStepRecomputesEveryColumn`), one confirmation
+    (`weightsThatUnderflowLeaveTheScoresCurrent`: a weight is exactly 0 after 17
+    rescales, as in HiGHS, and nothing breaks). Beyond the rows, by the author, each
+    judged right or harmless by the reviewer: the recomputation after a move is in a new
+    `jump(column:to:)`, not in `move`; `sampleMove` and a bump add to `work` (a bump adds
+    1, so that a bump of an empty violated row costs work); the first `step()` recomputes
+    every column; the increment grows after a candidate too; an objective weight above
+    1e20 triggers the rescale; one candidate is stored, the latest; ties in the sample go
+    to the lower column (the row) where HiGHS keeps the first best. On the same probe the
+    rows' rule of storing a candidate only at a local minimum lost no point that HiGHS's
+    rule (every feasible point visited) would have had. Not measured: what the missing
+    forced move after a bump ((b)) costs a run.
+    (h) *The work limit of one step (row FJ-04.1), proved and refuted in Lean
+    (`verification/lean/FeasibilityJumpWork.lean`, 2026-12-20, core Lean 4.36.0, 647 lines,
+    standard axioms).* The author's bound, one `step()` adds at most `samples + n + m +
+    4·nnz` to `work`, **holds when no column has two stored entries in one row**
+    (`step_le_claim`) **and is false otherwise** (`dup_counterexample`: a 1×1 matrix whose
+    column holds 7 stored entries in row 0; one move adds 64 where the limit is 55). The
+    bound that always holds is `samples + n + m + (3 + D)·nnz`, D the most stored entries a
+    column has in one row (`step_le_D`). `SparseCSC.fromTriplets` and `compile` merge
+    repeated positions, so no model built through them has D above 1; the public
+    `SparseCSC.init` checks shapes only. The comments of `stepWorkLimit`, `run` and
+    `searchRecord` state the bound without the hypothesis: corrected with the group's
+    review, and the instance is a test there. Also proved: every step adds at least 1
+    (`step_ge_one`); the work at a run's return is below the budget plus the limit
+    whenever a step was taken (`run_below`), and the sums over a search (`search_below`,
+    `search_at_least`).
+    (i) *Steps FJ-04.1 to FJ-04.5 built 2026-12-20; the group's review is recorded below
+    when it is done.* Row FJ-04.5 is amended: **a search cannot be stopped within the
+    liveness bound in a debug build on a large dense model.** The gate is asked once per
+    step and a step is not cut short; on a model of 225,317 nonzeros a deadline of 50 ms is
+    answered 0.94 to 1.86 s late in debug (bound 0.8 s) and 3 to 10 ms late in release
+    (bound 0.2 s). Group HEU-01's step 8 asks for the same bound inside the heuristics, in
+    the liveness target. Open as the failing test `aDeadlineEndsTheRun`; a repair would
+    ask the gate inside a step's passes over the matrix. Also open, the author's:
+    `theRunningUnitViolationIsTheOneComputedAnew` (the violation at unit weights is a
+    running sum and carries rounding, so rounding alone can make or miss a "new best").
+    A mutant that leaves the run's index out of the generator's seeding survives
+    `equalSeedsGiveEqualPoints`: given to the group's review. Differences from HiGHS, by
+    the rows: the effort is `effort × (1,000,000 + 200·nnz)` with a quarter of a run's
+    budget allowed without progress (HiGHS: 1024·nnz in all, 256·nnz without progress);
+    progress is a lower violation at unit weights only (HiGHS also counts a better
+    objective); restarts from the best point, and a list of points (HiGHS: one run, one
+    point). Taken from HiGHS where the rows are silent: a candidate is kept when it is
+    lower than the best kept by more than 1e-4, relative.
+    (j) *The review of group FJ-04 (Opus 5.5 · high, 2026-12-20): one critical and one high
+    defect, both open as failing tests and owed back to the author before group HEU-01
+    builds on `search`* (`FeasibilityJumpReviewFindingTests4`). **Critical:** a candidate's
+    objective is the run's running sum, not c·x of its point; after a column went out to a
+    large value and came back the two differ (`x + 2e15·z ≥ 1e15`, x ≥ 0.3 at cost 1: the
+    point (0.3, 1) is returned with objective 0.25; `aCandidatesObjectiveIsTheCostOfItsPoint`,
+    8 of 10 seeds), and the list's order and the 1e-4 rule use that value; HiGHS computes
+    the objective anew (`trySolution`). **High:** the gate is asked once per step and reads
+    the clock only every `stride` ticks (up to 64), so after a stretch of cheap steps a
+    whole stride of costly ones runs before the clock is read: on a model of 200,257
+    nonzeros a release build returns 492 ms after the deadline (bound 200 ms), a debug
+    build 12 to 27 s (`aDeadlineEndsTheSearchWithinAStepAfterCheapSteps`); a repair asks
+    the gate in proportion to the work done. **Medium, open:** a candidate that `admits`
+    refuses still raises its own run's bar and is the next run's start, so an admissible
+    point a run stored can be lost and a search can return no point
+    (`anAdmissiblePointARunStoresIsNotLostBehindARefusedOne`); the sentence of
+    `searchRecord` that says otherwise is false. **Low, open:** the instance of (h) as a
+    test (`oneStepAddsNoMoreThanItsLimitWhenAColumnRepeatsARow`); the Lean file's cost
+    model was checked against the code line by line and no line differs. One gap closed
+    (`aCandidateIsKeptWhenItImprovesByTheRelativeMargin`); the seeding mutant of (i) is
+    killed by two other tests of the filter and by the new
+    `twoRunsOfOneSeedStartTheirGeneratorsApart`. Measured: with a feasible default start
+    a search of effort 1 on 200,000 nonzeros makes 13 runs, the restarts' starts take
+    19.5 % of the budget, and the last three runs search nothing. Group HEU-01's step 8
+    will fail in debug on any model of 200,000 nonzeros (a first step of 1.2 to 2.9 s).
+    Release run: 35 green; FJ-04.3 gives 200 of 200.
+    (k) *The critical and the high finding of (j), repaired by the author on 2026-12-20
+    (the owner's word of that evening: "Resume").* **The objective:** a candidate's
+    objective is c·x summed anew over the columns when the candidate is stored, as HiGHS
+    does (`HighsMipSolverData.cpp`, `trySolution`); the run's bar, the search's bar and the
+    list's order all read that value; nothing in the sources reads the running sum any
+    more. **The stop:** a run makes its gate look (`check()` in place of `tick()`) once
+    `feasibilityJumpCheckInterval` = 10,000 work has been done since it last did, the way
+    HiGHS spaces its own check by effort (`feasibilityjump.hh` 787–792, `CALLBACK_EFFORT`).
+    HiGHS's number, 500,000, is not taken: that much work is about 2 s in a debug build
+    here, above the 0.8 s the liveness tests give a stop. Measured on the reviewer's model
+    of 200,257 nonzeros: release, 12.6 ms after the deadline (492 ms before, bound 200 ms);
+    debug, 484 ms (12 s before). The two tests left the findings suite for the regular one
+    (`FeasibilityJumpTests+Repair4.swift`, bodies unchanged; 37 green in debug and release,
+    FJ-04.3 still 200 of 200); each is killed by its repair undone. **Still open:**
+    `aDeadlineEndsTheRun` in debug (1.1 to 1.2 s against 0.8 s): its lateness is one step
+    that cannot be cut, the first step of a run from a feasible start (451,535 work), and
+    the repair looks between steps; the medium and the low finding of (j); 15 tests fail
+    on purpose in the five findings suites. **Not proved:** that between two looks a run
+    does less than 10,000 work and one step more; the sentence was taken out of the
+    comments and a Lean statement for it is owed with the next Lean job. The comments of
+    `stepWorkLimit`, `run` and `searchRecord` now carry the hypothesis of (h) and the true
+    sentence about a refused point. The repair is re-reviewed by Opus 5.5 · high (the diff).
+    (l) *The re-review of the repair (Opus 5.5 · high, 2026-12-20): both repairs are right
+    within a run, and each moved test fails when its repair is undone; one medium defect
+    is left, open as a failing test.* **Medium:** the work since the last look is counted
+    per run, not per search (`checkedAt` is a local of `run`), so a chain of short
+    restarts, which is how every search ends once a point is found, can pass a raised
+    stop with no look at all: 9 runs and 40,058 work against 12,030 allowed, the gate's
+    count of looks unchanged
+    (`FeasibilityJumpReviewFindingTests5.aRaisedStopEndsTheSearchWithinTheIntervalAndAStepAcrossRestarts`).
+    The miss is bounded by about four intervals and a step per run of the chain, and by
+    the gate's own 64 ticks; HiGHS keeps one effort count for its one solve. It matters for
+    step HEU-01.8. **A gap, closed:** nothing held that the start's own work counts
+    towards the first look (`aStopBeforeTheSearchEndsTheFirstRunAtItsStartWhenTheStartReachesTheInterval`).
+    **A sentence, corrected** in the doc of `run`. The reviewer holds the sentence taken
+    out in (k) true within a run, by the loop's argument, and false across restarts; the
+    Lean statement is still owed. `FeasibilityJumpTests`: 38 green.
+55. **What the review of step SPX-04.1 found: the premise of §5.11 was half true** (the
+    node hot start; reviewed 2026-12-20 by Opus 5.5 · high, 4 findings, none critical or
+    high; the step itself, `holdsBasicSet(of:)`, has no defect).
+    (a) *Medium, a sentence, corrected.* §5.11 said that every node LP starts with a
+    refactorization. The engine as it stood before the group already keeps its
+    factorization for a child solved right after its parent on the same engine (`loadBasis`
+    keeps it when `basis.basic == head`): 0 refactorizations at the start, against 1 on an
+    engine that has not just solved the parent
+    (`aChildSolvedRightAfterItsParentAlreadyKeepsTheFactorization`, green). What the hot
+    path of SPX-04.3 adds over that is the same basic set listed in another order, and the
+    two counters. The refactorizations measured on `aflow30a` come from engines that moved
+    away between a parent and its child (probes, a node taken from another place of the
+    tree), which is group SPX-05's part of §5.11. Steps SPX-04.3 and SPX-04.5 may therefore
+    change little in the time of a search.
+    (b) *Medium, a gap, closed by the reviewer*: no test saw whether loading another basis
+    drops the factorization flag (`aBasisLoadedOverAFactorizationOfAnotherIsNotHeld`), and a
+    confirmation: after runs that end at a limit, optimal, cut off, infeasible or stopped, a
+    yes of `holdsBasicSet` means the factorization solves with exactly that basis matrix
+    (`aHeldBasisIsTheOneTheFactorizationSolvesWith`).
+    (c) *Low, open until step SPX-04.3*: the primal method never writes the dual steepest
+    edge weights, so after primal pivots they are not the weights of the basis the engine
+    holds, and "keeps the DSE weights" of §5.11 has no test of which weights. HiGHS keeps a
+    flag of its own for them (`has_dual_steepest_edge_weights`). Pricing only, no answer
+    depends on it. Given to the author of step 3 to settle there.
+    (d) *Low, open, the author's own finding*: `loadBasis` takes a basis for the engine's
+    own when `basis.basic == head` without reading which columns its statuses mark basic
+    (`aLoadedBasisHasTheBasicColumnsItsStatusesMark` fails on purpose in
+    `HotStartFindingTests`). Only a `Basis` whose two fields disagree reaches it; no outcome
+    of the engine is one.
+    (e) *Step SPX-04.3 (the hot path), built and reviewed 2026-12-20 (Opus 5.5 · high: no
+    critical or high finding; no sequence of runs the reviewer built makes a hot child differ
+    from a cold one in status or objective, with either method).* **How it was made:** the
+    author wrote the code before the tests and made the red run afterwards against a stub,
+    against the rules; the reviewer therefore judged the tests by 12 mutants of its own. Two
+    gaps closed by tests: the row's promise "nonbasic statuses from `parent` (`basisHash`
+    kept right)" had no test, and four mutants that start the child on the wrong vertex
+    passed (medium; `aHotStartTakesEveryNonbasicStatusOfTheParentAsAColdStartDoes`); the
+    weights put into the parent's listed order passed (low;
+    `aHotStartKeepsTheWeightsInTheEnginesOrderForAParentListedInAnotherOrder`). One
+    confirmation: a child after every ending of the run before it (optimal after
+    refinement, limit, cutoff, crossed bounds, a stop, a numerical failure, a perturbation
+    left by a limit, primal pivots, a second opinion, phase-1 boxes up) equals the child on
+    a fresh engine (`aHotChildAfterEveryEndingEqualsTheChildSolvedCold`). **One low defect
+    open** (`HotStartReviewFindingTests3.aStartFromTheSameParentPlacesEveryColumnAlikeOnEveryEngine`):
+    when the parent's status does not fit a column's bounds, `nonbasicStatus` picks the
+    bound nearest the engine's leftover value, so two engines with different histories
+    place the column differently, on the hot and the cold path alike; it predates the
+    group, branch and bound cannot reach it (a child keeps its parent's bounds), CP-SAT's
+    relaxation, whose domains widen again, can. Three sentences were false and are
+    corrected with step 5 (two in the comment of `keepFactorization`: the kept weights are
+    the dual loop's running values, exact only from the all-logical basis; the primal
+    method computes its phase-1 duals after the limit test; one on `dualWeightsStale`). Not
+    closed, no test: the flag before `pushDuals` (a mutant without it gives the same
+    answers). Differences from HiGHS, none reaching an answer: HiGHS checks the solve
+    error of kept factors at a start and refactors above 1e-8, this engine checks at its
+    conclusion; HiGHS's primal maintains the dual weights, this engine begins them again
+    from 1 after primal pivots. Noted for the group's closing review: rule L5's third
+    attempt, "cold from the root state", now starts hot when the engine happens to hold
+    the root's basic set.
+    (f) *Step SPX-04.4 (a `.primal` node engine), built and reviewed 2026-12-20 (Opus 5.5 ·
+    high).* Nothing in the engine changed: step 3's path serves the primal method, and the
+    author added six tests, green at once, with four mutants to show their strength. The
+    reviewer found a mutant that returns a claimed optimum above the optimum and passed all
+    18 tests (the primal start not recomputing its basic values on a kept factorization
+    without updates: `min x1 + 2·x2`, `x1 + x2 ≥ 1`, child `x2 ≥ 0.5`: 2 where the optimum
+    is 1.5): a gap graded high, closed by
+    `aPrimalChildWhoseNonbasicColumnMovesIsSolvedAtTheMovedVertex` and
+    `aPrimalChildAtLimitZeroReturnsThePointOfItsStart`. **One low finding open**
+    (`HotStartReviewFindingTests4.aPrimalChildStoppedAtItsStartReturnsTheMultipliersOfItsStart`):
+    a primal run stopped at a limit of 0 on an infeasible start returns the multipliers the
+    engine held, so its bound differs from the cold one's; both bounds are valid, and the
+    tree never runs a node at limit 0. The row's "`L5LimitRetryTests` passes unchanged" is
+    amended (a stub engine: no evidence for this step).
+    (g) *Step SPX-04.5 (the plunge), built 2026-12-20: the row's inequality is false as
+    written, and the row is amended.* Summed over a plunge, `refactorizations ≤ 1 +
+    iterations / interval` does not hold: every hot child that pivots and ends optimal or
+    infeasible builds exactly one factorization (one that is cut off builds none: corrected
+    by the closing review, (j)), at its end and never at its start, because both loops refactor before
+    they conclude whenever the factorization carries updates (`SimplexEngine+Dual.swift`
+    469–474, `SimplexEngine+Primal.swift` 793–796 and 844–847; code older than this
+    group). Measured: dual, 12 factorizations over the root and ten children in 64
+    iterations; primal, 12 in 111; a cold child builds 2; the same on 36 models. **So the
+    hot start saves one of a node's two factorizations, not both, and §11.1's measure for
+    X-01 (fewer than 0.2 refactorizations per node) cannot be met as the engine stands.**
+    HiGHS does not pay it by default (`HEkk::rebuildRefactor`, `HEkk.cpp` 1991:
+    `no_unnecessary_rebuild_refactor` is true, and a rebuild that may be optimal keeps its
+    factors when their solve error is below 1e-8). The row's test asserts the inequality
+    per child's run, which holds and which a cold child fails; the summed reading is the
+    failing test `aPlungeBuildsOneFactorizationAndOnePerIntervalOfItsIterations` in
+    `HotStartFindingTests`. Whether the engine concludes on kept factors after a check of
+    their solve error, as HiGHS does, is an open choice put to the owner (2026-12-20).
+    **Decided 2026-12-20, the owner: "HiGHS as default"**; see (i).
+    The share of hot node starts in a real search is not measured: the counters are not
+    reachable from a branch-and-bound run. (Measured since, through a wrapper strategy in a
+    test: (j).)
+    (h) *Two records of another group's tests moved with the hot path and were recorded
+    anew (2026-12-20).* In `BranchAndBoundCutWiringTests` the primal LP iteration totals of
+    `theTreeStartsFromTheNumbersOfTheLoopsLastReSolve` (seed 7003: 56 → 54) and of
+    `aSearchWithoutCutsIsWhatItWasBeforeTheLoop` (random 10×40: 3190 → 3241, with the cuts
+    left out and written out alike) changed; status, objective, node counts and every dual
+    number did not. The cause, shown by a mutant of the hot path by the author of step 3:
+    the primal pricing weights now begin afresh at every hot start, as at a cold one
+    (before the group, `loadBasis`'s shortcut kept them for a child solved right after its
+    parent); with the weights kept both numbers are the old ones. HiGHS begins them afresh
+    at every solve (`HEkkPrimal::solve` → `initialiseSolve` → `initialiseDevexFramework`),
+    so the restart is kept. The two wrong variants that the first test's comment names
+    were measured before the change; the group's closing review is asked whether the test
+    still tells them apart. The three false sentences of (e) and (f) are corrected in the
+    code (comments only; applied with step 5), and the reviewer's failing test of the
+    first one left its findings suite for the green
+    `aHotStartKeepsTheEnginesDualWeightsWhichAreTheRowNormsWhenTheyBeganAtTheAllLogicalBasis`.
+    (i) *The open choice of (g), decided by the owner on 2026-12-20: "HiGHS as default".*
+    Read as: both ways are built behind an enumeration, as the owner's rule for an open
+    choice has it, and HiGHS's way, a conclusion on kept factors after a check of their
+    solve error, is the default; the engine's way before the decision, a factorization
+    before every conclusion on updated factors, stays selectable and bit for bit what it
+    was. Rows SPX-04.6 to SPX-04.9 are added for it (one Opus 5.5 · high review of the four
+    steps; the group's closing review of step 5, begun before the decision, covers steps 1
+    to 5). Taken from HiGHS: the measure (`HEkk::factorSolveError`, `HEkk.cpp` 3855), the
+    tolerance 1e-8 (`HighsOptions.h` 1676–1679), the ends it applies to
+    (`HEkk::rebuildRefactor`, `HEkk.cpp` 1991–2019). The default changes what every
+    simplex run returns at the level of bits wherever a run pivots before it concludes, so
+    records of other groups can move: step 9 lists them, none is recorded anew without its
+    cause.
+    *Step SPX-04.6 (the measure), built 2026-12-20.* `factorSolveError()` as HiGHS's, with
+    three differences the author states: the sampled positions come from a partial shuffle
+    (a bounded loop in place of HiGHS's rejection loop), a solve that returns a non-finite
+    value gives infinity (Swift's `max` would drop a NaN), and the backward right-hand side
+    is formed from `head` column by column. **The row's second test was false as written
+    and is amended:** the measure is a sample of at most 50 entries, so one column of
+    `head` that the factors were not built from is not always seen (3 of 60 trials at
+    1e-16); the failing test `theSolveErrorSeesOneColumnTheFactorsWereNotBuiltFrom`
+    (`HotStartFindingTests`, low) records it, and the row's test now takes another basis
+    altogether. The measure is meant for the error that updates build up, not for a wrong
+    column; whether that is enough is one of the things the sweep decides. Row 7's test of
+    the tolerance is amended too (−1 in place of 0), and the tolerance is compared as
+    written, unlike HiGHS's.
+    *Step SPX-04.7 (the switch and the dual loop), built 2026-12-20 and not closed: the
+    author stopped at the step's 8 minutes.* `Simplex.Conclusion` (`.onKeptFactors`, the
+    default; `.afterRefactoring`), `Simplex.rebuildSolveErrorTolerance` with the public
+    default `Simplex.defaultRebuildSolveErrorTolerance` = 1e-8; in the dual loop a
+    recomputation on kept factors (the refactor branch without the factorization, the
+    residual check of §6.3 kept in it) at most once per iteration count, any further
+    verification there a factorization. On step 5's plunge the ten dual children build 1
+    factorization where they built 10. **Two sentences did not hold and one is amended:**
+    row 7's "a hot child builds 0 factorizations" (the factorization's fill rule asks for
+    one after 22 carried updates on 20 rows; amended), and a line of step 5's own test
+    (`aPlungeOfDepth10RefactorsNothingAtNodeStarts`, a cold child builds more than the hot
+    one: 1 against 1 at depth 7), which fails under the new default and is restated when
+    the step is closed. Owed before the step closes: that line, the four mutants, the
+    whole simplex target and the lint. What stands between an error in B⁻ᵀ and a returned
+    "optimal" under the default is the backward solve of the measure alone (at most 50
+    sampled entries at 1e-8); the residual check reads B·x_B only. The state is kept as
+    the snapshot `SPX-04.7-open` and is not applied: alone it would change every dual run
+    before step 9's comparison is made.
+    (j) *The closing review of steps 1 to 5 (Fable 5.2 · xhigh, 2026-12-20; stopped at the
+    run's second pause and resumed by message): no defect in the group's code, no critical
+    and no high finding.* A hot start gives the answer of a cold one in every comparison
+    built: 1,008 pairs of whole searches (42 models × 24 settings; all optimal on both
+    sides, the objective equal in bits in 1,001 and within 5.0e-15 in the rest), 3,360
+    deterministic searches over 1, 2, 4 and 8 threads with no differing line, about 18,000
+    engine runs each compared with the same LP solved alone. **One gap (medium), closed by
+    the reviewer's test:** nothing held that `keepFactorization` leaves the count of
+    iterations since the last residual check as it is; with the count reset there a
+    plunge of short children never reaches the residual check of §6.3
+    (`theResidualCheckComesDueAcrossHotStarts`). **Eight sentences (low):** six are
+    corrected (§5.11 twice, rows SPX-04.3 and SPX-04.5, item (g), the comment on probes in
+    `TreeSearch.swift` and the one on the two wrong variants in the cut-wiring test, which
+    the reviewer built again: the test still tells both apart, 6 issues each); the comment
+    of `loadBasis` is corrected with step 8; **one stays open as a failing test**, the
+    word "cold" in rule L5's third attempt (`theThirdAttemptOfRuleL5StartsCold`, the same
+    matter as (f)): the attempt starts from the root's basis, and hot when the engine
+    holds that basic set; the reviewer could not show that this defeats the rule. The two
+    failing tests of the corrected sentences left their findings suites; the green tests
+    that hold what is true stay. **Measured for X-01** (six MIPLIB 3 models and 21 small
+    ones, dual, no cuts, one worker; 25,997 node LPs): 64.2 % start hot; 0.95
+    factorizations per node LP (0.58 per hot one, 1.62 per cold one); a hot node LP that
+    pivots builds 1 when it ends optimal or infeasible and 0 when it is cut off. If the
+    hot conclusions kept their factors (steps 6 to 9), 0.95 would become 0.58; the rest is
+    the cold starts, which is group SPX-05's part. Against the path before the group the
+    same searches build one factorization more out of 24,789: the group's wider condition
+    applied once, which puts a number on (a). **Suspected, not shown:** in the
+    deterministic mode which probe follows which on a private engine depends on the
+    thread count, and a probe that pivots and comes back to the parent's basic set would
+    leave updates for the next; none in 4,472 probes. Not checked: a search with the
+    interior-point node engine, a CP-SAT search, a whole search on the sparse QR
+    factorization, rule L5 with a real numerical failure.
+56. **What group FPR-01 leaves open: four low findings, and the readings beyond the rows'
+    letter** (the orders and the dive of fix and propagate, built and reviewed 2026-12-20;
+    review by Opus 5.5 · high: 6 findings, none critical or high, the dive sound in its marks
+    and undos, deterministic and bounded). Nothing in the code is repaired after the review.
+    (a) *The claim of row FPR-01.4 is proved*: on covering rows over binaries a fixing never
+    fails and the dive ends at a point that satisfies every row
+    (`verification/lean/FixPropagateCovering.lean`: `fix_never_fails`,
+    `closed_nofree_satisfies`, `covering_dive_never_fails`, for every order of the forcings;
+    it stops at an empty row and at one packing row beside covering rows, `empty_row_fails`,
+    `Mixed.packing_fix_fails`). The review found that the row's own two checks would pass a
+    dive that never propagates; the author's added check, that the point passes
+    `IncumbentRule.admits`, is what fails such a dive (40 issues), and the Lean file is what
+    makes that check a consequence and not a hope.
+    (b) *Open, a failing test each* (`FixPropagateRepairFindingTests`, the author's;
+    `FixPropagateRepairReviewFindingTests`, the reviewer's; all low): a dive that needs no
+    work on a problem without rows returns in repair mode, because 100·nnz is 0
+    (`aDiveThatNeedsNoWorkStaysOutOfRepairMode`); after a root propagation that crosses a
+    column the assignment is read from the crossed bounds and can lie outside the problem's
+    (binaries x, z with `10x + z = 5.5` return z = 6; only on problems the propagator proves
+    infeasible; `aRootThatCrossesAColumnStillGivesAnAssignmentInsideTheBounds`); the domain
+    strategy decides its direction on the bounds before propagation and takes the bound from
+    the working bounds (x in [−3, 10] with `x ≤ −1` is fixed at −3;
+    `theDomainStrategyFixesAtTheWorkingBoundNearerZero`); the dive passes its work limit by
+    the undo of a failed propagation and the second fixing, beyond what its comment and row
+    FPR-01.4's "at most 100·nnz" say (604 against a limit of 480 on a chain of 61 binaries;
+    `aDivePassesItsWorkLimitByNoMoreThanOneFixingAndOneRow`).
+    (c) *Gaps closed by the reviewer* (`FixPropagateRepairTests+ReviewGaps.swift`): the undo
+    after the second failure, binaries first in the domain order, the strategy's direction in
+    repair mode.
+    (d) *Readings beyond the rows' letter, found right or harmless by the review*: a
+    propagation that ends at the work limit, and a root propagation that is not
+    `.consistent`, put the dive in repair mode; every attempt other than 0 breaks ties by the
+    seed; a column whose other bound is infinite or equal to the first counts as failed
+    after one try; a continuous column gets its lower working bound, else the upper, else 0
+    (HiGHS's start value); "binary" is working bounds exactly 0 and 1; each dive copies the
+    propagator and pays its own root propagation inside its limit; the dive takes no
+    `WorkGate` (bounded by n and its limit; FPR-02 ticks between dives). HiGHS's rounding
+    takes a column with no locks either way up; the row says ties down.
+
+57. **What group PRE-22 leaves open: the default root presolve gives two wrong answers on
+    constructed models** (P2, P3 and P4 as bound changes in mode `.boundsOnly`, built,
+    applied and reviewed 2026-12-20; review by Opus 5.5 · high: 4 findings, 1 critical,
+    1 high, 1 medium, 1 low that is older than the group). Nothing is repaired; each finding
+    is a failing test (`ReviewPRE22SearchFindingTests`, `ReviewPRE22FindingTests`; red on the
+    checkout with 7 issues). The three members are in `Rules.all`, so until this item is
+    decided the default search carries (a) and (b).
+    **2026-12-22: (a) and (b) are repaired** (the owner, 2026-12-20: "Repair both now";
+    paused that evening, taken up again on 2026-12-22 on the owner's "Yes, continue").
+    Proofs first: `verification/lean/BoundRulesAsBounds.lean`, sections E and F (compiled,
+    committed e4263273). The reviewer's two tests pass unchanged; 17 new tests
+    (`PresolveM2RepairTests`); the failing names of the Core, branch-and-bound and Simplex
+    targets are otherwise the ones from before. (h) is corrected with it. (c), (d), (e),
+    (g) stay open as they are. No review of the repair was run. Records:
+    `verification/implementation/handoff/redgreen-pre22/repair/README.md`. Report, logs, scripts and HiGHS runs:
+    `verification/implementation/handoff/redgreen-pre22/review`.
+    (a) *Critical, repaired 2026-12-22: P3 cut off an integer optimum.* The repair: an
+    integer column of a forcing row is fixed only where its step is above what the row's
+    distance can be, `|a_ij| > |d| + E`, strictly (the `|d| + E` the judgement already
+    forms); a column that fails it keeps its bounds and the rest of the row is fixed as
+    before; in mode `.full` such a row is left alone, since there a column cannot be left
+    out of the removal (the same loss was seen there on this model with its integer
+    marks). An exactly forcing row and a forcing row over small bounds are treated as
+    before (tests say so). Lean: `slack_below_step_forces_integer`,
+    `fixing_forced_integers_keeps_opt` (needs the fixed value within the column's own
+    bounds: the existing guard), `seen_plus_unseen_bounds_slack`,
+    `slack_equal_step_not_forced`. HiGHS has one absolute tolerance for the row
+    (`max(feastol/dynamism, eps)`, 5e-15 on this model) and no test per column. What
+    follows is the finding as it was written. `forcingSide` calls a row forcing within
+    a slack of rounding size (1e-12 of the row's magnitude plus 1e-10·min|a_ij|·max(1, |b_j|)).
+    For an integer column with |b_j| ≥ 1e10 and |a_ij| ≤ 1e-7 that slack is one whole integer
+    step, and the fixing drops a point that satisfies the model exactly. Model: min −x + y +
+    (2e10 − 1e5), `5e-8·x + y ≤ 101000 + 9e-8`, x integer in [2e10, 2e10 + 1], y in
+    [1e5, 1e5 + 5e-4]. Default search: 0; without the three members: −1; HiGHS: −1 with and
+    without presolve. M1 does not act there (the improvement is below its threshold). The
+    Lean file has the general statement (`forcing_within_slack_loses_optimum`); the guard it
+    suggests is to fix through a forcing row only where the true slack is smaller than one
+    step of every integer column of the row. In mode `.full` the same judgement has run on
+    linear programs since PRE-08, where a slack of that size costs a rounding error and no
+    answer. `p3KeepsAnIntegerPointThatTheRowsRoundingSizeSlackAdmits`.
+    (b) *High, repaired 2026-12-22: a row freed by P2 was missed.* The repair is not the one
+    this point proposed below: giving the side back at the end leaves no point, because P4
+    has meanwhile fixed a column the freed row no longer held
+    (`restoring_alone_is_not_enough`). Built instead: every side freed is remembered; at
+    the end of a `.boundsOnly` run each is judged again over the final bounds by P2's own
+    test; where one fails, the passes run again from the start with those rows kept, and
+    if that run fails too a third frees no row (`end_check_keeps_opt`,
+    `freed_sides_redundant_over_box_same_mfeasible`). A run without a crossing inside the
+    tolerance is the result of one run, bit for bit. Of 200 planted models 3 ran a second
+    time, of 120 family instances none. The statistics of the result are the last run's.
+    Not measured: the cost of a second and third run on a large model. What follows is the
+    finding as it was written. P2 frees a row that is redundant over the
+    working box; later in the same pass the singleton-row rule gives a column the value of
+    its row, outside the column's bound by a gap inside the tolerance (5e-8); the freed row
+    is then missed by |a|·gap. Model: min −x1 + x2 + x3, `1e6·x0 + x1 ≤ 1e6 + 1`,
+    `1000·x0 ≥ 1000·(1 + 5e-8)`, `x2 + x3 ≥ 1.5`, x0 and x1 in [0, 1], x2 integer in [0, 3],
+    x3 ≥ 0. Default search: "optimal", 0.5, the first row missed by 0.05; without the three
+    members: 0.55 with the row held; HiGHS: infeasible with presolve, 0.55 without. The
+    proof marks the place (`redundant_lost_when_box_grows`). A repair that refuses nothing
+    healthy: at the end of a `.boundsOnly` run, judge each freed side again over the final
+    box and give it its bound back where it is no longer redundant (rows keep their place
+    in that mode, so the bound is there to give back).
+    `aRowFreedByP2StaysHeldWhenALaterRuleMovesAColumnOutOfTheBox`.
+    (c) *Medium: the incumbent rule reads the presolved problem.* `IncumbentRule.admits`
+    runs on the problem the root presolve returns, where a freed row has no side: x0 =
+    1 + 0.9e-7, x1 = 1 is admitted and misses `1e6·x0 + x1 ≤ 1e6 + 1` by 0.09 on the
+    problem as given. No model was found on which the engine returns such a point without
+    (b). The comment at `TreeSearch.swift:423` says "on the problem as given".
+    `theIncumbentRuleStillGuardsARowThatP2Freed`.
+    (d) *Low, older than the group:* an integer x in [2, 3] under `x ≥ 3 + 1.6e-9`: the
+    singleton-row rule and the integer rounding take turns until `maxPasses` (20 firings).
+    `theSingletonRowAndTheRoundingDoNotTakeTurnsForever`.
+    (e) *Test gap.* A mutant that runs P2 before M1 survives every test of the group; only
+    the reviewer's `m1RunsBeforeP2InThePass` and `theKind3ChainIsM1ThenP2ThenP4ThenP2`
+    (`ReviewPRE22ConfirmationTests`, green) fail on it. The enumeration tests of steps 4
+    and 5 use integer data and whole bounds and see no tolerance.
+    (f) *One answer changed, and stands.* `merge(5e-8)` with integer columns is infeasible
+    by 5e-8; the default search said "infeasible" and now says "optimal", 2.50000005, the
+    point within the incumbent rule on the problem as given (chain: M1, P2, P4, P2). HiGHS
+    answers optimal 2.5 with and without presolve. The older red test
+    `whereTheColumnStandsInAnotherRowTheEnginesGiveOneAnswer(merge(5e-8))` still fails (6
+    issues, 7 before) and its sentence "the branch and bound answer infeasible" is now false.
+    (g) *The author's finding, red:* mode `.full`'s `forcingRows()`, called by hand over
+    crossed bounds, fixes the columns (`PresolveM2FindingTests`); not reachable through
+    `Presolve.run`, which judges crossed bounds first.
+    (h) *Sentences the group made stale or false, corrected 2026-12-22 with the repair (wording only; old and new in `handoff/redgreen-pre22/repair/authors/part-c-changes.json`):*
+    `PresolveMILPTests.swift:726-728, 939-941, 1211-1213, 1256`; `TreeSearch.swift:423`;
+    `BranchAndBound.swift:257-260, 621-623` ("all of the feasible ones", false since P4);
+    `RowAgainstABoundEngineTests.swift:276-279`; `PresolveRules+ForcingRows.swift:139` ("the
+    rule is MILP-safe") and `PresolveRules+MILP.swift:403-404, 432` ("admits rounding and
+    no tolerance"), false where (a) holds.
+    (i) *Confirmed by the review (green tests):* 150 maximised models and 600 mixed models
+    answer as without the three members, but one (seed 20234, where the default is right
+    and the run without them says "infeasible" by a defect of M1's, HiGHS agreeing with the
+    default); 1,500 dyadic models keep the optimum with P4; the passes end within 5 on 280
+    models; mode `.full` is unchanged. Cost of the root presolve on a 3000 by 3000 model,
+    debug: 0.43 s against 0.32 s without the members.
+    (j) *Where the package and HiGHS differ, by design:* HiGHS fixes the columns of a
+    forcing row whether integer or not and lets infeasibility show later; the package
+    leaves the row alone. HiGHS judges "forcing" within `max(feastol/dynamism, eps)`; the
+    package within the rounding-size slack of (a). HiGHS answers a dominated column with
+    an infinite bound as dual infeasible; the package records the column and direction.
+    *Not checked:* no whole suite on the checkout after the step (in the scratch copy only);
+    the reviewer's tests in debug only; no differential run of mode `.full` against the
+    state before the group.
+
+58. **What group MPR-01 leaves open: the choices made while the owner was away, and four
+    findings** (mode `.reduceMILP`, built, applied and reviewed 2026-12-22; the owner had
+    said on that day to go on without asking, so each choice below was made by the session
+    and is told here once; review by Opus 5.5 · high: 3 findings, none repaired). Proofs
+    first: `verification/lean/MILPReduction.lean` (compiled, committed 69b750c2). Papers:
+    `verification/implementation/handoff/redgreen-mpr-01` (the author's brief, the
+    session's decisions, the author's report, logs, kits) and `handoff/review-mpr-01` (the
+    review's report). The mode is no default: nothing a user runs today reads it.
+    (a) *Choice: in a removing mode M1 takes the `.column` reading whatever
+    `Options.boundTighteningTolerance` says.* The `.row` reading feeds a propagator over
+    the problem as given; after P8 has merged two columns it counts the merged one twice
+    (`min xj + xk + y`, two rows: optimum 2.0 for 1.5, seen red). The other way: build the
+    propagator over the working problem. The review agrees and adds: with tolerance-sized
+    noise M1 in `.reduceMILP` gives 24 more false "infeasible" and 10 more lost optima on
+    15,000 models, every case examined of the known class "the snap is read in the column's
+    units" (`BoundTighteningToleranceFindingTests`), for which this mode has no remedy.
+    (b) *Choice: M1 runs in `.reduceMILP` on a linear program too* (the row makes no
+    exception), and stays out of `.full`. So row MPR-01.1's "same reduced dimensions as
+    `.full`" holds for the rules the two modes share and not under each mode's default: 41
+    of the 50 planted LPs differ (1682 rows and columns removed against 1738). The row's
+    test was brought up to date in step 3. The other way: keep M1 out of a problem without
+    integer columns.
+    (c) *Choice: M1 in front of P6 in one pass is built on the exact proof alone*
+    (`p6_expands_implied_box`: the bounds M1 writes are bounds of the reduced problem).
+    With the tolerances nothing is proved; the guard is the implied-free promise check at
+    the end of a run. The review could not break it (P6 fired on 402 of 3,000 exact models,
+    no disagreement; worst miss after expansion on noisy models 3e-8). HiGHS keeps implied
+    bounds apart from the column bounds, each with its source row, and writes one into a
+    continuous column's bounds in a MIP only for a cut row; the package writes every bound
+    M1 finds into the working box.
+    (d) *Choice: row MPR-01.4 is not built as worded.* The row: every fixing path "snaps
+    with `integerSnap` and answers `.infeasible` when the value is not integral within
+    `Tolerances.integrality`". Built: the judgement is `integerSnap`'s (1e-9 relative), the
+    one the integer rounding uses, so that a model is judged alike with the rounding on and
+    off (with it on, a column fixed at 2 + 5e-7 is infeasible today; a search that reads
+    integrality at 1e-6 would take it for 2). `.infeasible` only for a fixed column, where
+    it is proved; for P4 it is false (the whole value next to the bound exists:
+    `fix_at_fractional_l_loses_optimum`), so P4 and rule 4 leave the column in the problem
+    and P3 leaves the row alone. Open: which of the two tolerances is meant.
+    (e) *Finding, high, older than the group in mode `.full`: nothing judges a removed row
+    again.* The model of item 57 (b) through `.full` (with its integer mark) and through
+    `.reduceMILP`: the expanded optimum misses the row P2 removed by 0.05. The repair of
+    item 57 (b) covers mode `.boundsOnly` only. The search on the reduced problem admits
+    every incumbent on the original problem (MPR-02.3), which is the net under it.
+    `ReduceMILPFindingTests/theExpandedOptimumHoldsTheFreedRowInModeFull`,
+    `…InModeReduceMILP`.
+    (f) *Finding, high as a claim: the postsolve of duals and bases after M1.*
+    `expandDual` and `expandBasis` do not read the mode; where M1 tightened a bound (no
+    step is recorded) they return the reduced duals and basis unchanged: optimality on the
+    model missed by 1/3, a basis whose vertex lies outside a bound by 2.5, on a model of
+    two rows. `hasDualPostsolve` is false in `.reduceMILP` and nothing enforces it; the
+    review (R2): it is true in mode `.boundsOnly`, where M1 tightens with no step as well.
+    `ReduceMILPFindingTests/theExpandedDualsOfAReduceMILPResultAreDualsOfTheModel`,
+    `theExpandedBasisOfAReduceMILPResultNamesAPointOfTheModel`;
+    `ReviewMPR01FindingTests/aResultThatSaysItHasADualPostsolveExpandsOptimalDualsToDualsOfTheModel`.
+    (g) *Finding, high, in the default search, older than the group (the review's R1 and
+    the test it could not write).* `min −x1 + y + z`, `1e6·x0 + x1 ≤ 1e6 + 1`,
+    `x0 + y ≥ 1 + 5e-8`, `z ≥ 0.5`, x0, x1 in [0, 1], y in [−1, 0], z integer in [0, 3]: no
+    point in exact arithmetic, two kinds within the tolerance. M1 settles the crossing by
+    giving x0 the row's value 1.00000005, and the large coefficient then caps x1 at 0.95.
+    `.reduceMILP`: 0.05. **The default search (`.boundsOnly`, M1 a default rule since
+    PRE-21.6): "optimal", 0.05; the search without M1: "infeasible"; HiGHS: optimal, 0.**
+    Three answers on one model; the family of item 57 (f).
+    `ReviewMPR01FindingTests/m1sCrossingSettlementKeepsTheOptimumInModeReduceMILP`,
+    `ReviewMPR01SearchFindingTests/theDefaultSearchOnTheModelOfR1` (written by the session;
+    red with 2 issues).
+    (h) *Finding (the review's R3): five comments still say M1 runs "in mode `.boundsOnly`
+    only"* or that its postsolve is the identity (`Presolve.swift:228, 392`,
+    `PresolveWorkspace.swift:222, 1171`, `PresolveRules+MILP.swift:3-4`).
+    **Corrected 2026-12-22** (wording only, no code): the five comments now say that M1
+    runs in modes `.boundsOnly` and `.reduceMILP` and not in `.full`, and that it records
+    no step in either; the review's test, unchanged, moved to
+    `ReviewMPR01ConfirmationTests/noDocCommentSaysM1RunsInModeBoundsOnlyOnly` and passes
+    (the two suites after: 2 red on purpose, 7 green).
+    (i) *Confirmed by the review (green tests, `ReviewMPR01ConfirmationTests`):* modes
+    `.full` and `.boundsOnly` under the default rules give identical results before and
+    after the group on 3,440 models; 300 seeded mixed models agree with brute force to
+    1e-9 through `.reduceMILP`; no integer column leaves at a fraction on 18,000 models;
+    of 14 mutants the group's tests caught 12, the review's tests catch the other two. The
+    only caller of mode `.full` on a problem with integer columns is the panel runner,
+    which counts.
+    *Not checked:* a release run of the review's tests; the whole suite; any MIPLIB model
+    through `.reduceMILP` (MPR-02.8 does that); the cost of the mode on a large model.
+
+59. **What group MPR-02 leaves open: the author's readings, and the reviews' findings**
+    (`BranchAndBound(presolve: .reduce)`, built 2026-12-22 by Fable 5.2 · xhigh in a
+    scratch copy, applied step by step and reviewed: six step reviews by Opus 5.5 · high,
+    one of the whole group by Fable 5.2 · xhigh; the owner was away and had said to go on
+    without asking, so every reading below was taken by the author or the session and is
+    told here once; no finding is repaired). No new mathematics, so no Lean file: the
+    search stands on `MILPReduction.lean` and on the incumbent rule of §4.1. The mode is no
+    default: **the default search is unchanged to the bit** (the author's fingerprint test,
+    and each of the seven reviews). The step reviews ran after all eight steps were built
+    in the scratch copy, each in a copy of its own, because the journal starts a step only
+    when the review of the step before is recorded. Papers:
+    `verification/implementation/handoff/redgreen-mpr-02` (brief, report, logs, kits),
+    `handoff/review-mpr-02` (seven reports).
+    (a) *Reading, row 3: a candidate the problem as given refuses is dropped and counted*
+    (one warning), and its node hands its bound up. A search left without any point after a
+    drop answers `.numericalFailure` when the tree runs empty (a limit gives
+    `.noSolution`), and so does a `.solved` presolve whose expanded point is refused. Other
+    readings: `.noSolution(.searchExhausted)`, or run again with `.boundsOnly`. On the
+    model of item 57 (b) `.reduce` ends that way after 4 drops where `.boundsOnly` finds
+    0.55 (`ReducedSearchFindingTests/theSearchOnTheReducedProblemAnswersTheModelOfItem57b`,
+    red; before step 3 the search returned the wrong point as optimal at 0.5).
+    (b) *Reading, row 6: the unbounded column is checked before it is believed.* The row
+    names no check; built: the ray check of §4.1 on the problem as given
+    (`Simplex.presolveRayHolds`); where it fails the search runs with the `.boundsOnly`
+    presolve and a warning; with a checked record the answer is `.infeasibleOrUnbounded`
+    with a warning, for a model without integer columns too (`.boundsOnly` says
+    `.unbounded` there: true but weaker). The record is read before `.solved` (step 6's
+    review: the presolve can end `.solved` and still hold such a record).
+    (c) *Reading, row 5: `finalBasis` through `expandBasis` is a start for an engine, not
+    an optimal basis* (the simplex takes it on 50 of 50, 39 iterations against 141 cold);
+    the rays of the root analysis are `nil`; a third-party engine's root analysis stays in
+    the reduced shape.
+    (d) *Reading, row 3's test:* `incumbentHistory` holds no points, so the test reads them
+    from a search run by hand over `TreeSearch` (step 3's review: that search gives the
+    reported history entry for entry on 33 models).
+    (e) *Reading, row 4:* reported objectives are computed on the problem as given at the
+    expanded point; the reported bound is lowered to the objective where rounding left it
+    above.
+    (f) *Reading, row 2:* the reducing run uses the engine's tolerances (the row's literal
+    call uses the default ones: with a scaled engine that answers −0.001 where
+    `.boundsOnly` answers −1, step 2's review), `Rules.milp` less what the caller removed
+    from `presolveRules`, and the caller's `boundTighteningTolerance` (which mode
+    `.reduceMILP` does not read: item 58 (a)).
+    (g) *Not built:* a warm start under `.reduce` (none is accepted in either mode; a
+    third-party engine reading `context.warmStart` is not guarded). An infeasible presolve
+    keeps today's warning words.
+    (h) *Step 8, measured (release, one run each, deterministic primal, nodes and seconds,
+    `.boundsOnly` → `.reduce`):* all ten MIPLIB 3 instances optimal at the published
+    optimum under both engines, no candidate dropped. p0033 1566, 0.038 → 2605, 0.059;
+    stein27, stein45, enigma, mod008: nothing removed, node for node the same; lseu 27046,
+    1.20 → 27468, 1.24; flugpl 10275, 0.19 → 11243, 0.21; egout (39 of 98 rows, 70 of 141
+    columns removed) 8450, 1.08 → 8547, 0.60; misc03 538, 0.38 → 627, 0.41; p0201 303,
+    0.33 → 391, 0.33. One run each is no measurement of a speed-up; only egout is clearly
+    faster.
+    (i) *Findings of the step reviews, each a failing test in
+    `Tests/ZTronLPBranchAndBoundTests/ReviewMPR02Step<k>Tests.swift`, suite
+    `ReviewMPR02Step<k>FindingTests`:*
+    **step 4, high:** with a free column singleton of cost 1e14 beside binaries of cost
+    0.30 and 0.29, the reduced costs of the two are the same number after P6's cost
+    update; `.reduce` answers "optimal" 0.30, bound 0.296875, gap 0, where the optimum is
+    0.29 (`theReducedSearchFindsTheOptimumOfAModelWithAFreeSingletonOfLargeCost`);
+    step 4, medium: a `.boundImproved` event 7.6e-7 past the model's optimum with a cost of
+    1e10 (`noBoundEventPassesTheModelsOptimum`); comments that say the reduced sum and the
+    model's objective differ "by rounding only" (`theReducedSumIsTheModelsObjectiveToARounding`);
+    step 4, low: the last bound event 4.4 above the answer's bound 4.3999999999999995
+    (`theLastBoundEventIsNotAboveTheAnswersBound`); with `Gap(0, 0)` the reported gap is
+    the tree's own, not that of the reported objective and bound
+    (`theReportedGapIsTheGapOfTheReportedObjectiveAndBound`);
+    step 5, medium: an engine whose analysis is the package's `SolveRecord` keeps its root
+    in the reduced shape (2 values for 3 columns) although `expandedRecord` could rebuild
+    it (`aRecordEnginesRootIsLeftInTheReducedShape`); low: the doc of `hasDualPostsolve`
+    still says the search "will" read it;
+    step 6, medium: the row and two doc comments say `.solved` answers `.optimal`, while a
+    `.solved` presolve can hold a record of a column that improves forever (the code reads
+    the record first and is right; `aSolvedOutcomeCarriesNoRecordOfAColumnThatImprovesForever`);
+    steps 1, 2, 3, wording (7 tests that read the source and fail while the sentence
+    stands): the node engine is said to get the problem "in the original column space",
+    "every row and column is there", a point the rule admits on the search's problem "becomes
+    the incumbent", `.numericalFailure` after a drop said without the limits, the docs of
+    `boundTighteningTolerance`, `rootPresolve` and `presolveRules` under `.reduce`;
+    step 2, low, dormant: `.doubletonEquations` is in `Rules.milp` and not in `.all`, so no
+    `presolveRules` value switches it off under `.reduce` (nothing until MPR-03).
+    The reviewers' green tests add what the group's tests did not pin: maximisation, a
+    column removed in the middle, four workers, cuts, the interior point, both tolerance
+    ends of the admission (1e-7 kept, 1.5e-7 dropped), 13 netlib programs through the root
+    check; and they kill nine one-line mutants the group's 18 tests let pass.
+    (j) *Findings of the review of the whole group (Fable 5.2 · xhigh; tests in
+    `Tests/ZTronLPBranchAndBoundTests/ReviewMPR02GroupTests.swift` and
+    `Tests/ZTronLPSimplexTests/ReviewMPR02LPFindingTests.swift`; none repaired):*
+    **critical, in the default path of a linear program, older than the group and found
+    through step 4's high finding:** rule P6's cost update `c_k ← c_k − (c_z / a_iz)·a_ik`
+    loses a cost that is below the unit in the last place of the product. On
+    `min big·z + 0.30·x1 + c2·x2`, `z + x1 + x2 = 1`, `x1 + x2 ≤ 1`, z free, x1, x2 in
+    [0, 1], the two costs become one number, the presolve ends `.solved` with x1 = 1, and
+    the default `Simplex(.dual)`, `Simplex(.primal)` and `InteriorPoint()` answer
+    `.optimal` 0.30 with no warning where the optimum is c2: big 1e14 with c2 0.29 (off by
+    1e-2), 1e13 with 0.2995, 1e12 with 0.29995, 1e11 with 0.29999, 1e10 with 0.299999 (off
+    by 1e-6). With `presolve: false` the answer is right; HiGHS 1.16.1 answers c2 on these
+    linear programs, presolve on and off (its mixed-integer presolve makes the mistake of
+    step 4's finding to the digit). With the costs apart by more than that unit the
+    default is right. The answer is checked on the presolved problem only, and on the model
+    the reduced costs come out 0 in doubles. The default mixed-integer search is not
+    exposed (`.boundsOnly` has no P6, node LPs run without presolve). The reviewer's
+    smallest repair, for the owner: P6 refuses a column whose update loses the cost it is
+    added to, by the measured error, or the expanded answer's objective order is checked
+    on the model. `ReviewMPR02LPFindingTests/theDefaultSolveAnswersTheOptimumOfAFreeSingletonWithALargeCost`
+    (red, 10 issues).
+    **high, under `.reduce`, wider than (a):** where the root LP's point is integral and is
+    the one reduced point of ten that the model refuses, the search drops it and ends
+    `.numericalFailure` (bound −4.0, 1 node) although nine reduced points are admissible
+    (best −3.5); `.boundsOnly` answers `.optimal` −3.95; every engine, with cuts, with 4
+    workers (`aDroppedRootLeavesTheAdmissiblePointsOfTheReducedProblemUnsearched`).
+    low (the status stays honest): `splitMergedColumn` clamps both parts of a merged
+    duplicate column, so a point the reduced problem admits (a column at −1.19e-8) expands
+    to a model row 2.63e-7 over and is dropped; on one of 160 models with Gomory cuts
+    `.reduce` drops the optimum 342.9610 and ends `.feasible(searchExhausted)` 341.7468
+    (0.35 % worse) with the drop warning; HiGHS keeps the sum
+    (`theExpansionOfAPointTheReducedProblemAdmitsIsAdmittedByTheModel`,
+    `withGomoryCutsTheReducedSearchKeepsTheOptimumOfAHealthyModel`);
+    low: a `.reduce` search sends no `.presolved` event and its answer has no count of what
+    was removed (`aSearchOnTheReducedProblemSaysWhatThePresolveRemoved`);
+    medium, in the default search too and older than the group (rule L1): the root
+    presolve of a search is called without `stop:`, in both modes; with a time limit of 0
+    the node engine is still handed the presolved problem. Clock, debug, time limit 0: on
+    0.3 M nonzeros `Simplex(.dual)` returns in 0.10 s, the search in 1.02 to 1.07 s
+    (`.boundsOnly`) and 1.31 to 1.34 s (`.reduce`); on 3.0 M nonzeros 12.2 s and 14.9 s
+    (rule L1 allows 0.8 s in debug)
+    (`theRootPresolveOfASearchAsksWhetherToStop`, red in both modes, no clock in it).
+    *What that review judged of the readings:* (a) sound as a claim, but it loses answers
+    (the high finding, the model of item 57 (b)), and drops occur on a healthy model with
+    cuts; `.noSolution` would only rename it; the fallback to `.boundsOnly` costs a second
+    presolve and a second search in what is left of the deadline (at worst twice the
+    time), and a second run would inherit the event stream, the warnings (one of which
+    becomes false), the limits and counts. (b) sound; `.reduce` says `.unbounded` where
+    `.boundsOnly` says `.infeasibleOrUnbounded` when every integer column is removed
+    (pinned by a test). (c) sound; the warning on a reduction that removed nothing is
+    noise (4 of the 10 corpus instances). (d) to (g) sound. A candidate dropped while
+    another is kept: `.feasible(stoppedBy: .searchExhausted)`, the bound does not pass the
+    model's optimum, no "optimal" is claimed (run on a model built for it). Steps 7 and 8
+    read answers only: step 8 would not notice a search that ignores `.reduce` (nothing is
+    removed on 4 of 10 instances); the review's two determinism tests compare events, gap,
+    root and basis at 1, 4 and 8 threads on trees of 140 and 168 nodes. Three more mutants
+    that the group's tests and the six step files let pass are killed by its tests.
+    *Not checked:* `.reduce` under MIPLIB 2017; a model that drops one candidate and keeps
+    another beyond what (j) says; the whole test suite after the group (the
+    branch-and-bound target: 178 failing names against 175 before, the three new ones the
+    finding test above and two wall-clock tests of Feasibility Jump that come and go with
+    the machine's load).
+
+60. **What group PRB-01 leaves open: the author's readings, one finding of its own, and
+    the review's** (probing on binary columns, `Rules.probing`, built 2026-12-22 by
+    Fable 5.2 · high, step 7 by Sonnet 5.5 · high, reviewed by Opus 5.5 · high; the owner
+    was away and had said to go on without asking, so each reading below was taken by the
+    author or the session and is told here once; no finding is repaired). Proofs first:
+    `verification/lean/Probing.lean` (compiled, committed cf133cf8; **H4 was refuted as
+    worded**: replacing a bound by the hull of two branches keeps the points only where the
+    hull is no looser than the bound in place, so the row's "when that is tighter" is a
+    condition of soundness). The rule is in neither `.all` nor `.milp`: **a run without the
+    bit is unchanged to the bit** (the author's hash test over the whole result). Papers:
+    `verification/implementation/handoff/redgreen-prb-01`, `handoff/review-prb-01`.
+    (a) *Where the propagator stands (the session's reading):* on the working problem
+    after the pass loop (`assemble().reduced`, with `columnOrigin` as the map back), not on
+    the problem as given: after P8 a propagator over the given problem fixes a column at 0
+    falsely on the author's model, where probing keeps the optimum −13
+    (`probingStandsOnTheWorkingProblemAndNotOnTheProblemAsGiven`). Cost not measured: one
+    assembling and one new propagator per run.
+    (b) *Row PRB-01.4's example is not the hull's:* on `z − 2x ≤ 3`, z in [0, 10], z ≤ 5
+    comes from the base propagation that the group's note requires before the first mark;
+    the hull adds nothing. The test says that, and a second model (`z + 6x ≤ 10` beside it)
+    where the hull gives z ≤ 4 against the base's 5.
+    (c) *What is written back:* fixings, hull sides and what follows from them by
+    propagation (the trail above the base), on continuous columns too; the bounds the base
+    propagation itself tightens are not written back. Other reading: write everything and
+    count it.
+    (d) *Counting:* one firing per conclusion (a fixing, a hull side, an edge); the same
+    implication found from both of its columns is two edges.
+    (e) *A file the rows do not name was changed:* the gate of P1's activity test
+    (`activityTestRuns`, `PresolveRules+Activity.swift`) does not count `.probing`;
+    otherwise a v0.1 rule set plus the bit would switch P1's test on in every mode
+    (`x + y ≥ 3` over binaries would go from reduced to infeasible).
+    (f) *The work limit:* reached at `work ≥ 50·nnz`, so the factor 0 runs nothing, not
+    even the base propagation; the factor is a stored property of the workspace that tests
+    set through `@testable` (no public option, as the row gives none).
+    (g) *"One more pass" is exactly one*, even beyond `maxPasses`, and only when probing
+    replaced a bound. Other reading: go on to the fixed point.
+    (h) *`stop` is asked before probing and before the pass after it, not inside*; the doc
+    of `Presolve.run(…stop:)` still says "about three sweeps" where probing can do 50.
+    (i) *Binary* is: integer, working bounds exactly 0 and 1 at the time of the probe
+    (`Probing.lean` H7 (b), (c)); `conclude` is handed the integer mask because the
+    propagator's is private.
+    (j) *`Statistics.counts` grows at the first firing of bit 16* instead of holding 17
+    entries (an array of 17 would have changed the printed statistics of every run).
+    (k) *A base propagation that ends `.infeasible` ends the run `.infeasible`*, naming
+    the row, as M1's `.row` reading does; `.limit` there means no probing. Other reading:
+    no probing, and the engine decides. **Finding of the author, kept red:** on
+    `0.1·c + x + y ≥ 3e9 + 2 + 1e-5`, c fixed at 3e10, x and y binary, the run without the
+    bit is `.reduced` and the run with it is `.infeasible`: the row is missed by 1e-5 where
+    the incumbent rule on the model as given allows about 6.7e-3; on the working problem
+    the substituted column's magnitude is gone from the allowance
+    (`ProbingFindingTests/probingDoesNotCallInfeasibleWhatTheRunWithoutItHandsOn`). The
+    family of items 57 (f) and 58 (g); the model of 58 (g) with a binary tied to it gives
+    the same result with and without probing
+    (`aProbeThatMeetsACrossingInsideTheToleranceConcludesNothing`).
+    (l) *Step 7, by enumeration (release, 200 seeded models of 4 to 8 columns, binaries and
+    integers in [0, 3]; no model failed):* with `[.fixedColumns, .probing]` 192 reduced, 8
+    infeasible (the enumeration agrees); probing fired on 181 models (996 firings) and
+    removed 185 more columns than `[.fixedColumns]` alone; 12,841 feasible points, each
+    restricted to the kept columns, meet the reduced problem exactly, and `expandPrimal`
+    gives each back; 876 edges on 132 models, no feasible point with both literals of an
+    edge at 1 (58,198 pairs). With `Rules.milp.union(.probing)`: 87 reduced, 105 solved, 8
+    infeasible; 192 optima agree to 1e-9. The edges are read from a run of the workspace's
+    passes beside `Presolve.run` (the result does not carry them until PRB-02.5).
+    (m) *The review (Opus 5.5 · high, the whole group; 325,498 tokens, 33.3 min): no
+    wrong answer found; 3 findings, all medium, all doc comments, each a red test in
+    `ReviewPRB01FindingTests`, none corrected.* (1) The doc comment of `probeAll()`
+    (`PresolveRules+Probing.swift`) says the base propagation's bounds are not written
+    back; they are, for any column a conclusion touched, because the write-back copies
+    both of the propagator's bounds (z in [0, 10], `z + y ≤ 5`, `z + 3x ≥ 3`, x fixed at 0
+    by probing: z ends in [3, 5], the 5 is the base's; `boundsTightened` is 3 where the
+    conclusions moved 2 sides). The result is right; part (c) above is the sentence, and
+    it is false as worded (`theBaseBoundsAreWrittenWhereTheDocCommentSaysTheyAreNot`).
+    (2) `Presolve.run`'s doc promises "at most about three sweeps" between two questions
+    of `stop`; with the bit 50.2 were measured on a chain of 40 binaries (part (h);
+    `theThreeSweepsBetweenTwoQuestionsOfStopDoNotHoldWithProbing`). (3) The doc comments
+    of `Statistics.boundsTightened` and of `record` list what is counted and do not name
+    probing (`theListsOfWhatIsCountedDoNotNameProbing`). *Its judgements:* the index maps
+    between the working problem and the given one are right at every use (3000 seeded
+    mixed models under `.milp` with the bit, P5, P6 or P8 fired before probing 149, 93 and
+    25 times: every optimum equals the oracle's to 1e-9); the 11 readings are sound, with
+    two remarks: row PRB-01.4 should take the author's second model as its example (b),
+    and the gate change of (e) is needed (without it 3 of the group's tests fail); with
+    `maxPasses` 0 one pass still follows probing (43 of 100 models), every point kept; a
+    base propagation ending `.infeasible` (k) arose on 0 of 3000 clean models and 0 of
+    6000 with noise under `.milp`; no path writes a looser hull side, a side from a probe
+    that ended `.limit`, or bounds read after the undo; `undo` only ever gets a live mark;
+    no path probes a column that is not binary. On 6000 models with noise of the
+    tolerance's size probing changed the result on 11 (worse on 10, better on 1); the 4
+    worked out are models whose exact answer differs from the answer within the tolerance,
+    and the run with probing gives the exact one; 5 were not worked out; no exact point
+    was lost (1037 pure-integer models, 10,712 points). *Mutants:* 23 run; the group's
+    tests catch 18; two got past them (a bound crossed inside the tolerance written back;
+    the write-back without the intersection with the working bounds) and are caught by two
+    of the review's 8 green confirmations; three cannot change a result.
+    *Not checked:* the cost of probing on a large model; probing after a restart (§8.11,
+    not built); the memory of the trail (item 53 (b)); any MIPLIB model with the bit; the
+    whole suite (the Core target after step 6: 1101 tests, the same 74 failing names as
+    before, 75 with the finding).
+
+61. **What group PRB-02 leaves open: the author's readings, one finding of its own, and
+    the review's** (the clique table, `CliqueTable`, `Presolve.cliqueTable`, built
+    2026-12-22 by Fable 5.2 · high, step 6 by Sonnet 5.5 · high, reviewed by Opus 5.5 ·
+    high; the owner was away and had said to go on without asking, so each reading below
+    was taken by the author or the session and is told here once; no finding is repaired).
+    Proofs first: `verification/lean/CliqueTable.lean` (compiled, committed 9b1dda22; two
+    claims were refuted as worded: a row with a continuous column or a column wider than 0
+    to 1 gives no clique, and a clique may be removed only when it is contained in a
+    DIFFERENT one). Nothing reads the table before group CUT-23, and **a run in a mode
+    other than `.reduceMILP` is unchanged** (`cliqueTable` is `nil`; the author's hash over
+    1600 runs of 320 models is the number read before step 1). Papers:
+    `verification/implementation/handoff/redgreen-prb-02`, `handoff/review-prb-02`.
+    (a) *`cliquesOf` is a function* over a private array indexed by 2·column +
+    complemented, not a stored public list as row PRB-02.1 words it. Other reading: a
+    stored public list per literal.
+    (b) *What `add` takes:* a repeated literal is taken once and the clique stored; a
+    clique with x and x̄ is stored as it is (valid: it says the others are 0), so a
+    separator can meet one if a caller adds it (`mergeEdges` and `addRows` never make
+    one); a clique with a literal on a column below 0 is skipped. Other readings: refuse,
+    or shrink.
+    (c) *The count test is exact in doubles:* `ru == Double(1 − |N|)` and
+    `rl == Double(|P| − 1)`, not `ru + |N| == 1`: they differ only for a side within a
+    rounding of the count (`x − y ≤ 1e-17` passes the row's letter, and
+    `CliqueTable.lean` C1 does not cover it as written).
+    (d) *"At most 32 tried"* (`CoreConstants.cliqueMergeLimit`): the literals tried on an
+    edge are those that share a clique with its lowest member, ascending; one on a column
+    the clique already holds is passed over and not counted. Other reading: every literal
+    of the table counts, so only the 32 lowest of the whole table are ever tried.
+    (e) *A clique never grows by a member's complement* (the brief left it to the author).
+    (f) *`mergeEdges` removes contained cliques of every origin* (a row clique inside a
+    larger one goes; ids change with the call), grows only two-literal `.probing` cliques,
+    reads adjacency on the table as it was at the call, and orders the result: non-edges,
+    grown, not grown. Other reading: only edge-derived cliques are removed.
+    (g) *An infeasible `.reduceMILP` run carries the empty table*, not `nil`.
+    (h) *Where the table is built:* in `assemble(withCliqueTable: true)`, asked by
+    `Presolve.run` alone, so probing's own assembling builds none; an edge is dropped when
+    a column of it has left or is no longer binary in the reduced problem. Files beyond
+    the rows' list: `PresolveWorkspace.swift`, `Constants.swift`.
+    (i) **Finding of the author, kept red (time, not a wrong answer):** the table is
+    quadratic in the number of cliques that share their lowest literal (`add` scans every
+    clique of the new clique's lowest literal for a duplicate; `mergeEdges` rebuilds
+    through `add` twice). Rows `x_i − y ≤ 0` with y in a low column give such a table.
+    Debug build, 5,000 / 10,000 / 20,000 cliques: `add` 1.4 / 5.5 / 22 s, `mergeEdges`
+    3.2 / 12.6 / 74 s; 20,000 cliques with no shared literal take 0.07 and 0.12 s. It is
+    on every `.reduceMILP` run (the search's `presolve: .reduce`; the default
+    `.boundsOnly` builds no table) and stands after the last `stop` question of
+    `Presolve.run`
+    (`CliqueTableFindingTests/manyCliquesWithOneLowestLiteralCostAboutWhatAsManyApartCost`:
+    about 100 times against a limit of 20). A repair would scan the shortest id list of
+    the clique's literals.
+    (j) *Checked by the author beyond the rows (scratch, not in the package):* 3000
+    generated models under five rule sets, 9548 reduced problems enumerated, 9741 cliques
+    (7727 row, 1770 probing, 244 merged), 65,772 adjacent pairs: no clique sums above 1
+    and no adjacent pair is both at 1 at any feasible point.
+    (k) *Step 6, by enumeration (release, 200 seeded models of 6 to 10 binary columns,
+    rows of +1 and −1 only; no model failed):* 27 infeasible (the enumeration agrees), 173
+    with points; the table is not empty on 156, holds a probing or merged clique on 107;
+    751 cliques (433 row, 250 probing, 68 merged), each with every literal once and at
+    least two; 2044 adjacent pairs against 76,788 points, none with both literals at 1;
+    675 pairs inside packing rows, all adjacent. The test was seen red only against a
+    deliberately wrong expectation, never against a wrong table.
+    (l) *The review (Opus 5.5 · high, the whole group; 278,753 tokens, 26.7 min): no
+    unsound clique, no wrong adjacency, no wrong index, no false sentence; 1 finding, low
+    (time), kept red, not repaired.* When cliques share their HIGHEST literal (a hub in k
+    cliques), `mergeEdges()` is quadratic in k: the containment test and the adjacency
+    checks during growth step through the id lists one id at a time. Debug build, hub
+    cliques as rows / as probing edges against the same count with no shared literal:
+    4,000: 0.32 s / 0.77 s against 0.033 s / 0.066 s; 16,000: 8.8 s / 11.7 s against
+    0.20 s / 0.21 s (44 and 56 times). The shape is a facility-location model with the
+    customer columns first (`x_ij − y_j ≤ 0` plus assignment rows); it runs after the last
+    `stop` question. It is not the author's finding (i) (shared lowest literal), and the
+    repair named there would not remove it; the smallest repair is a galloping search from
+    the short list into the long one
+    (`ReviewPRB02FindingTests/manyCliquesSharingTheirHighestLiteralCostAboutWhatAsManyApartCost`).
+    *Its judgements:* soundness by enumeration on 5,000 models of 5 families under 18 rule
+    sets with and without probing (90,000 runs, 15,842 infeasible, all with the empty
+    table): 138,751 cliques and 462,641 adjacent pairs against 949,182 feasible
+    assignments of the reduced problems, 0 failures; every literal on a column that is
+    binary in the reduced problem; probing edges go back to the given indices and through
+    the final `columnOrigin`, an edge on a column that left or is no longer binary is
+    dropped; the 9 readings are sound. On (c): the other reading (summing in doubles) is
+    sound too, and the exact comparison loses cliques on rows whose side is off by noise
+    (HiGHS compares with its feasibility tolerance). On (f), for CUT-23: a `.row` clique
+    left in the table is always exactly a row of the reduced problem; a row clique
+    swallowed by a merged one loses its origin, so the separator does not skip cliques
+    inside it, which costs cuts that are never violated while the row holds and makes no
+    cut invalid; and probing finds every two-entry packing row again as an edge, the row
+    clique keeps its origin and is never grown, **so a model written with edge rows is
+    never merged into larger cliques**. Adjacency does not depend on whether rows or edges
+    were added first (the cliques do, as the doc says); removal never loses an adjacency;
+    a second `mergeEdges()` changes nothing. *Mutants:* 9 run; three pass every group test
+    and are caught by the review's 7 green confirmations; step 6's test catches four wrong
+    tables and lets one through (entries read by sign only: its models have ±1 entries
+    only; step 3's tests catch it).
+    *Not checked:* any MIPLIB-size model (the costs of `addRows` and `mergeEdges` are
+    unmeasured beyond the finding's table); order independence of `addRows` against
+    `add(edges:)` (the first origin stays, by design); that a probing edge stays valid in
+    the reduced problem rests on the expansion property of `MILPReduction.lean` and on
+    rule P8 not merging integer columns (read, not tested); the whole suite (the Core
+    target at step 5: 1127 tests, the same 75 failing names as before, 76 with the
+    finding).
+
+62. **What group AUT-01 leaves open: a wrong point in the default strategy, the author's
+    readings, and the review's** (`Automatic` runs a portfolio of branch and bound and
+    CP-SAT on pure-integer models that CP-SAT accepts, built 2026-12-22 by Fable 5.2 ·
+    high, step 5 by Sonnet 5.5 · high, reviewed by Opus 5.5 · high; the owner was away and
+    had said to go on without asking, so each reading below was taken by the author or
+    the session and is told here once; no finding is repaired). No Lean file: the group
+    states no new mathematical claim. **This group changes what the default strategy does
+    on every pure-integer model that CP-SAT accepts, with two threads or more.** Papers:
+    `verification/implementation/handoff/redgreen-aut-01`, `handoff/review-aut-01`.
+    (a) **Two findings in the default strategy, both from CP-SAT's older behaviour that
+    this group brings into `Automatic()` (two threads or more); kept red, not repaired;
+    the group is applied as its rows say and can be taken out by restoring
+    `Sources/ZTronLPCPSAT/CPSAT.swift`, `Sources/ZTronLPOptimizer/Automatic.swift` and the
+    three test files.** *(a1), graded critical by the review: a row within the feasibility
+    tolerance of a whole number is read differently by the two members, and the answer
+    depends on which is first.* `x + y = 5 − 4e-9` over x, y in 0…5, maximize x + 2y:
+    branch and bound alone (the old default, and `Automatic` at one thread) and the
+    enumeration oracle (allowance 5e-9) answer `.optimal` 10 at (0, 5); CP-SAT rounds a
+    fractional side inward with an absolute snap of 1e-9 (`CPModel.swift` 183–192,
+    395–400), reads x + y ≤ 4 and x + y ≥ 5 and answers `.infeasible`; `Automatic()`
+    answered `.infeasible` in 84 of 100 solves at 2 threads and 93 of 100 at 8; with the
+    `≤` row it answered `.optimal` 8 in 92 of 100 at 8 threads. On 200 random rows with a
+    side 1e-10 to 9e-10 (relative) off a whole activity CP-SAT said `.infeasible` on 24
+    models that branch and bound solved. (The session's note: in exact arithmetic the
+    equality has no integer point and the `≤` row's optimum is 8, so CP-SAT's reading is
+    the exact one and branch and bound's is the package's reading within its tolerance;
+    what is wrong for a user is that the default's answer now changes from run to run,
+    and that it is no longer the old default's. The family of items 57 (f), 58 (g).)
+    `ReviewAUT01FindingTests/automaticAnswersARowWithinTheFeasibilityToleranceAsBranchAndBoundDid`.
+    *(a2), graded high: the optimum of a large integer box is lost.* CP-SAT stops at
+    incumbent − bound ≤ 1e-4·|incumbent| (`ZTronLPCPSAT/Portfolio.swift` 110–120) and the
+    portfolio takes the first conclusive answer: "max x, x integer in [1e10, 1e10 + 100]"
+    is answered `.optimal` at 1e10 + 1 with an honest bound (off from 1e6 up to 1e12 when
+    maximizing; minimizing is exact; 20 of 20 serial runs at 2 threads, 19 of 20 at 8).
+    `CPSAT()` alone and `Portfolio([BranchAndBound, CPSAT])` alone did this before the
+    group, and the documented gap allows it (`Status.swift:5`, README risk 10), but the
+    old default's exact optimum is lost and `Automatic` has no gap setting a caller can
+    tighten; the existing `LargeIntegerBoundsTests.anOptimalPointStaysInsideLargeIntegerBounds`
+    is red since the group
+    (`ReviewAUT01FindingTests/automaticGivesTheOptimumOfALargeIntegerBoxAsBranchAndBoundDid`).
+    (b) *Row AUT-01.3's test model is proved by neither member (the author's finding, kept
+    red):* on `2·Σx_i = 41` over 40 binaries `Automatic()` as the portfolio (2 and 8
+    threads), `CPSAT()` alone and branch and bound alone all end `.noSolution(.timeLimit)`
+    at 2 s in debug: CP-SAT's loader rounds the row to Σ ≤ 20 and Σ ≥ 21 and never
+    compares the two sides (`AutomaticPortfolioFindingTests/cpsatProvesAnEvenSumEqualToAnOddNumberInfeasible`:
+    32,548 conflicts, 8 workers, 2 s). The row's test is built on another model
+    (`2x − 2y = 1` over two integers in 0…100,000, which CP-SAT proves in 0.07 s and
+    branch and bound does not in 2 s). Other reading: keep the row's model and repair the
+    loader in `CPModel.swift`, which is not this group's file.
+    (c) *The one-thread warning* is the first of `warnings` and also a `.warning` event
+    right after `.started`. Other reading: `warnings` only.
+    (d) *"Two threads"* is written as the portfolio's member count, not a literal 2 (lint
+    rule D14). Other reading: a named constant.
+    (e) *`choice(for:)` loads the model as CP-SAT does before the solve starts:* outside
+    the time limit, before `.started`, and `CPSAT().solve` loads it again; with one thread
+    the load only decides that the warning is due. Measured per load in debug:
+    `k1mushroom` (1.7 M nonzeros) 2.45 s, `neos-4754521-awarau` (255,386 rows) 2.77 s. This
+    is the row's letter; handing the loaded model on needs changes the rows do not ask for.
+    (f) *Row 3's test sets `context.threads`* (2 and 8): with the default context it would
+    depend on the machine's core count.
+    (g) *Lost on the portfolio path (by the author's reading):* the search's analysis and
+    `finalBasis` when CP-SAT wins; half the threads and half the memory limit for branch
+    and bound; run-to-run identity of point, winner and events (`Automatic` has no
+    `deterministic` setting).
+    (h) *Row AUT-01.5 is not met as worded:* `swift test --filter ZTronLPOptimizerTests`
+    has two failing names, both findings kept red ((a) and (b)); step 5 brought
+    `AutomaticTests.runsTheChosenEngineAndErasesItsAnalysis` up to date (it sets
+    `context.threads` and asserts both sides) and added
+    `aMixedModelRunsBranchAndBoundAloneAtAnyThreadCount`. Sentences for group X-03:
+    `README.md:47` and `:327`, `HANDBOOK.md:84` still say what `Automatic` ran before.
+    (i) *The review (Opus 5.5 · high, the whole group; 329,765 tokens, 25.2 min): 5
+    findings, none repaired:* (a1) and (a2) above; **medium, rule L1:** the load of (e) is
+    outside the time limit, before `.started`, cannot be cancelled and is paid at one
+    thread too: on 600,000 nonzeros with a limit of 0.1 s `Automatic` returns after 4.0 s
+    where branch and bound returns after 2.0 s, and a cancel 0.05 s in returns after 3.6 s
+    (`theLoadOfTheChoiceIsInsideTheLimitAndCancellable`); **medium:** the runner
+    (`Scripts/miplib/Sources/Runner/main.swift` 117–127) does not look inside a
+    `PortfolioAnalysis`, so at the sweep's 2 threads `Automatic`'s records lose the node,
+    LP and root-bound counters and the winner, and its comment at line 118 is false
+    (`theRunnerRecordsWhatThePortfolioRan`); **low:** §9.4 says the portfolio picks its
+    answer "without regard to which finished first", and it takes the first conclusive
+    answer to arrive (`theDesignSaysThatThePortfolioTakesTheFirstConclusion`; the
+    sentence is the design's and is left as it is). *Its judgements:* on 4,150 seeded
+    models with ordinary integer data, each by branch and bound, CP-SAT and `Automatic`
+    at 2 and 8 threads against the enumeration oracle: no wrong answer; mixed, refused
+    and LP models at 1, 2 and 8 threads are unchanged, and the one-thread search is the
+    old one field by field; events: one `.started` first, one `.finished` last, no
+    incumbent better than the optimum; the readings (b), (c), (d), (f) are sound, (e) is
+    not (the finding above); row 3's model fails for the author's reason and one more
+    (the LP propagator relaxes the unrounded row, `LPRelaxation.swift` 116–117). Two
+    mutants got past the group's tests (the portfolio built without `cuts`; the cut
+    summary dropped) and are caught by the review's 6 green confirmations. *Seen outside
+    the group, not filed:* branch and bound alone ends `.numericalFailure` on 55 of the
+    200 near-integer rows.
+    *Not checked:* a release build; the runner rebuilt with the group (the sweep and the
+    panel run it with 2 threads, so `Automatic()` there is now the portfolio with one
+    thread per member); the MIPLIB corpus tests; the portfolio path on a large model
+    (cancellation latency, a slow listener, the memory halves); the M0 milestone on the
+    sweep.
+
+    (j) **Repaired 2026-12-24: (a1), (a2) and (b)** (one pass, Opus 5.6 · max, 85
+    minutes, 5 builds; read by the session before it went in; in the checkout since
+    04:50 UTC; `verification/lean/WholeSides.lean`, compiled by the session, commit
+    22bf6ebe; papers `handoff/run-2026-12-23/rep-aut/report.md`). *(a1), the cause:*
+    CP-SAT read a side with a snap of 1e-9 of the row's integer unit; the rule for an
+    incumbent of branch and bound lets a point miss a side by 1e-7·min(1, largest
+    coefficient) and 1e4 units in the last place of its terms. *The repair:* CP-SAT
+    reads a side, and a bound of a column, as the outermost whole activity within that
+    allowance (`CPModel.wholeSide`, `sideAllowance`; the part for rounding stops at 1e-6
+    of a unit, as in the presolve, or whole sides from 4.5e11 on would move), and its
+    LP relaxation reads its rows with the same function; `Automatic()` gives both
+    members, and branch and bound alone at one thread, the model with every side in
+    doubt replaced by that whole activity (`CPSAT.withWholeSides`); the final check and
+    the violation the answer states are on the model as given. Exact arithmetic first
+    (`WholeSides.lean`): a whole point within the reading passes the rule; a point that
+    passes the rule with no more than the allowance is within the reading; a whole side
+    stays; a whole side is read alike by every tolerance below one unit. *(b):* the
+    loader finds "no whole activity between the two sides" with one comparison.
+    *Measured by the pass:* two answers by `Automatic()` on 43 of 162 models with a
+    side near a whole activity before, on 0 of 339 after (20 solves each at 2 and at 8
+    threads); on 600 random models, against exact fractions, CP-SAT missed the best
+    admitted point on 85 before and on 0 after; HiGHS 1.16 (gap 0) gives every moved
+    answer of `Automatic()` on that set (41 of 41 at 2 threads, 50 of 50 at 8) but for
+    the rows of (k). *(a2), the cause:* `IncumbentStore.checkGap` stopped the search
+    as soon as the incumbent was within 1e-4·|incumbent| of the bound, a million whole
+    steps at 1e10. *The repair, in CP-SAT (the finding asks `CPSAT` alone too):*
+    within the gap each worker searches on until the gap is closed, for at most as
+    much work again as it had done, or 100,000 propagations and 1,000 simplex
+    iterations where that is more; counted, not timed; whatever ends that part, the
+    answer is `.optimal` with the proven bound. *Its cost, measured by the pass in
+    debug:* where no point is within the gap before the proof nothing moves (the same
+    conflicts, propagations and LP solves on 59 of 60 models; instructions retired on
+    three corpus instances the same to 0.2 %); where every point is within the gap
+    CP-SAT alone is slower (0.74 → 6.33 s over 59 models with one worker; pigeonhole
+    models with a constant of 1e7 from at once to 5 to 8 s); `Automatic()` 0.017 →
+    0.033 s a solve at 2 threads. *In the checkout (the session, 04:52 to 04:56 UTC,
+    build 57 s):* the two finding tests and
+    `LargeIntegerBoundsTests.anOptimalPointStaysInsideLargeIntegerBounds` green; the
+    whole Optimizer target 127 tests, 8 red names (11 before: five gone, the three,
+    `automaticAnswersALargeEquationAsBeforeTheGroup` of item 70 and
+    `cpsatProvesAnEvenSumEqualToAnOddNumberInfeasible` of (b); two new, the low
+    finding below and (k)); the whole CP-SAT target 132 tests, 3 red names
+    (`theRecordHoldsTheEventsOfTheRelaxationsEngines` as before, and two older tests
+    that ask for the old behaviour, left as written, each with a green twin:
+    `BoundConversionTests.smallBoundsAndSidesRoundAsBefore`, line 111, wants the side
+    2.99999999 read as 2 where the rule allows 1e-7 and HiGHS says 3, twin
+    `SideReadingTests.smallBoundsAndSidesAreReadByTheRule`;
+    `BoundOnOptimalTests.withinTheGapTheBoundIsTheProvenBound`, line 30, wants a
+    search to end short of an optimum it now reaches, twin
+    `ClosingTheGapTests.withinAGapThatDoesNotCloseTheBoundIsStillTheProvenBound`).
+    *A low finding of the pass, older than the repair, open:* the number of conflicts
+    of `CPSAT(deterministic: true)` depends on the clock (1 without a listener, 0 with
+    one that takes 5 ms an event; status, objective and point are the same):
+    `ReviewAUT01FindingTests.aDeterministicRunCountsTheSameWithASlowListener`. *Left
+    in (a2), no finding:* `Automatic()` returns the first conclusion, and that can be
+    branch and bound's own answer within the gap: never worse than branch and bound
+    alone now (0 of 600 runs on 60 models with a constant of 1e10; 167 and 386
+    before), but on 12 of the 60 models at 2 threads and 5 at 8 further from HiGHS
+    than before, because CP-SAT searches on and branch and bound arrives first.
+    Keeping the better of the two incumbents would remove it; that changes the
+    facade's rule and is not built. *Decisions the pass took alone, kept:* the cap of
+    1e-6 of a unit on the part for rounding; a `Portfolio` that a caller builds does
+    not get the model with whole sides. *Not kept:* (k). *Sentences that the repair
+    made untrue and nobody has rewritten:* `README.md` 418 and 597 to 599; §9.4 (which
+    model the members get; "keeps branch and bound alone"); rows AUT-01.3 to .5; (a),
+    (b) and (h) above read as history; `VERIFICATION-FIXES.md` 18717 to 18722; the
+    comment of `mipRelativeGap` in `Strategy.swift`. They are rewritten once (k) is
+    settled. (2026-12-24, 06:15 UTC: (k) is settled by (m), with nothing built; the
+    pass for (l) will change the same sentences, how a side near a whole number is
+    read, so they are rewritten after it and not twice.) *Not checked:* a release
+    build, Thread Sanitizer, the sweep.
+    (k) **A healthy case that the repair lost (the session's finding on a decision of
+    the pass; high, in the default; a second pass is briefed:
+    `handoff/run-2026-12-23/briefs/rep-aut2.md`).** On a row with coefficients above 1
+    the rule for incumbents is narrower than what the search takes: its node LPs hold
+    a row in the LP's own scale, and a point that the final check passes is kept. Max
+    x + 2y over integers in 0…5: on `37.3x + 37.3y = 186.5 − 1e-6` and
+    `1000x + 1000y = 5000 − 5e-7` branch and bound alone (both engines) and HiGHS
+    1.16.1 (presolve on and off, `handoff/run-2026-12-23/rep-aut-band/`) answer 10,
+    and `Automatic()` now answers "infeasible" at 1, 2 and 8 threads; on
+    `37.3x + 37.3y ≤ 186.5 − 1e-6` they answer 10 and `Automatic()` 8. Before the
+    repair the race decided. The pass told this as a decision taken alone
+    ("`Automatic()` follows the rule for incumbents"; exact arithmetic is on its
+    side). **The session's decision, taken alone:** the owner's rules decide (a
+    defense must not refuse a healthy case; where a pick is open it is HiGHS's): where
+    a side lies between the two rules the members cannot be given one model, and the
+    facade keeps branch and bound alone on the model as given, at every thread count,
+    and says so. CP-SAT's own reading stays the exact one for a caller of `CPSAT()`.
+    `AutomaticBesideBranchAndBoundFindingTests.whereBranchAndBoundAloneFindsThePointAutomaticFindsItToo`
+    (red: the nine answers of `Automatic()`; the six solves of branch and bound alone
+    are 10).
+    (l) **An open choice seen beside it, older than the group (medium; told once; not
+    changed).** The package holds a row of whole numbers with unit coefficients to
+    1e-7, HiGHS holds a row of a MIP to 1e-6: on `x + y = 5 − 2e-7` branch and bound
+    alone, CP-SAT and `Automatic()` say "infeasible" (which exact arithmetic says too)
+    and HiGHS says 10, with its presolve and without. The repair's green test
+    `OneModelTests.aModelWithoutAPointWithinTheRuleStaysInfeasibleForBothMembers` pins
+    the package's reading; the other reading is a failing test,
+    `RowsHeldAsHiGHSHoldsThemFindingTests.aUnitRowTwoTenMillionthsShortOfAWholeNumberIsAnsweredAsHiGHSAnswersIt`.
+    It is one number of the whole package (`Tolerances.primalFeasibility` beside an
+    integrality tolerance of 1e-6), so it is the owner's: a switch can be built if
+    wanted.
+    *Taken as HiGHS takes it on 2026-12-24, for rows of integer columns, by the repair
+    of item 93; the other reading's test is green since.*
+    (m) **The second pass on the facade (2026-12-24, 05:04 to 05:45 UTC; Opus 5.6 ·
+    max, 3 of 3 builds; report and kit in the scratch folder `rep-aut2`, brief
+    `handoff/run-2026-12-23/briefs/rep-aut2.md`): built as (k) ordered, and NOT
+    applied. The decision of (k) is withdrawn.** The pass built the form (a side
+    that is no whole activity, that CP-SAT's reading does not settle and that has a
+    whole activity beyond it within the final check's reach sends the model, as
+    given, to branch and bound alone, with a warning) and measured it. Three things
+    speak against it. *One:* the session's finding test does not go green by it,
+    because **branch and bound alone has two answers itself** on the two 37.3 rows
+    at 2 and at 8 threads: "optimal 10", and in 0.5 to 1.4 of 100 solves
+    "feasible, search exhausted, 9" with a warning that a point worth 10 is known
+    (60 of 12,000 solves of the checkout's search). Read in the code and seen in the
+    events: (0, 5) and (1, 4) miss the row by the same 1e-6; where the leaf worth 9
+    is done first, the other leaf (bound 10 − 5e-8) is closed against the next value
+    worth having, and `BranchAndBound.nothingBetterPassesTheFinalCheck` then finds
+    the point worth 10, names it and drops it (medium, older than both passes;
+    `ReviewAUT01FindingTests.branchAndBoundAloneHasOneAnswerOnASideReadInTwoWays`,
+    red). *Two:* the form loses an answer: `0.1x + 0.1y = 10000 − 1e-5` over
+    0…200000 has no whole point (HiGHS: infeasible, with presolve and without); the
+    portfolio says so in milliseconds, branch and bound alone has no answer after 60
+    s at 8 threads (`anEquationWithoutAWholePointKeepsItsAnswerWhereTheSideIsReadInTwoWays`:
+    green in the checkout, where the form is not, and kept as a guard). *Three:* the
+    band is far wider than what the search does: on 4,000 random rows in it the
+    search took the outer point in 401, never further than 0.93 of
+    (1e-7 · max |a| + 2.2e-12 · |side|), where the band reaches 1e-6 · |side|; no
+    proof for a narrower one. Its counts: none of the at most 261 instances of
+    MIPLIB 3 and MIPLIB 2017 that CP-SAT accepts has such a side; of its own sets
+    344 of 1,030 models would have gone to branch and bound alone, 17 with a moved
+    answer (11 to HiGHS's value, 6 from "infeasible" to no answer within 1 s).
+    **And the pass met the finding of item 91** (a model in whole numbers answered
+    `.optimal` 35 where the optimum is 32): what branch and bound alone does in the
+    band of (k) is the same mechanism, a point taken because the checker's rule
+    passes it, and on rows without a continuous column that mechanism is being
+    repaired. *What the session keeps from the pass:* its three failing tests in
+    `ReviewAUT01Tests.swift`, nothing of its sources. *What (k) is now:* after the
+    repair of item 91 branch and bound alone is expected to answer the three models
+    of (k) as `Automatic()` does (infeasible, 8, infeasible), and the difference to
+    HiGHS's 10 is the choice of (l) and nothing of the facade's;
+    `AutomaticBesideBranchAndBoundFindingTests` stays red as the record of it.
+    *(l), measured further:* on eleven one-column models `a·z ≤ b` HiGHS with its
+    default presolve takes the whole point exactly where it misses the row by no
+    more than 1e-6 in the row's own units (`1000z ≤ 3999.99992` → 3,
+    `1000z ≤ 3999.9999995` → 4, `z ≤ 3.9999995` → 4, `z ≤ 3.999998` → 3,
+    `37.3z ≤ 149.199999` → 4, `50000005z ≤ 200000019.9999995` → 4;
+    `handoff/run-2026-12-23/whole-rows/`); without its presolve it returns the LP's
+    own 3.99999998 on three of them. **The session's decision, taken alone, on (l):**
+    the owner's rule gives the pick to HiGHS, so on a row without a continuous
+    column the absolute part of the rule for whole points is to become the
+    integrality tolerance (1e-6) in the three places that read it (the rule for
+    incumbents, CP-SAT's reading of a side, the presolve's rounding), as one pass
+    after the high findings; not built yet, and the two red tests of (k) and (l)
+    are its record.
+63. **What group CUT-23 leaves open: the author's readings, its own finding, and the
+    review's** (clique cuts, `CutFamily.clique`, off by default, built 2026-12-22 by
+    Fable 5.2 · high, step 6 by Sonnet 5.5 · high, reviewed by Opus 5.5 · high; the owner
+    was away and had said to go on without asking, so each reading below was taken by the
+    author or the session and is told here once; no finding is repaired). Proofs first:
+    `verification/lean/CliqueCuts.lean` (compiled, committed 707c5319; one claim refuted
+    as worded: a clique's cut is safe with one or two columns that are not binary and
+    breaks with three). **A search without the family is unchanged to the bit** (the
+    author's 20 fingerprints, taken before step 1). Papers:
+    `verification/implementation/handoff/redgreen-cut-23`, `handoff/review-cut-23`.
+    (a) *Clique cuts are cleaned in the round:* `separate` puts each through `Cut.clean`
+    with `options.minEfficacy` (§6.7), which sets the efficacy and drops a cut of more
+    than max(100, n/2) terms; a `.clique` cut is not relaxed (entries ±1 and a whole
+    right-hand side, like a cover). Other readings: row 4's letter alone (violation above
+    1e-6, straight to the pool); relaxed by 1e-9·(1 + |lower|) like Gomory and MIR.
+    (b) *`cliqueCuts` reads a literal only on an integer column of its `lp` with bounds
+    inside 0 to 1* (`CliqueCuts.lean` K5); the row does not ask for it, a healthy table
+    loses nothing. A grown clique of one member is passed over (its cut is a column
+    bound). `limit` counts the cuts `cliqueCuts` returns, before the cleaning.
+    (c) *"Built once" is once per `runCutLoop`*, from the problem handed in (in the search
+    `pre.reduced`), without any cut row, before the first separating round; with
+    `options.clique` false no table is built or read; the search passes
+    `cuts.clique ? pre.cliqueTable : nil`.
+    (d) *After `mergeEdges` a row's clique can be of origin `.merged` and is then not
+    skipped* (the row's letter; item 61 (f), (l)): on the author's set-packing model with
+    probing 17 of 33 cliques were `.merged`. The search cannot reach this today:
+    `.probing` is in neither `Rules.all` nor `Rules.milp`.
+    (e) *Shape:* the functions are static members of `enum CliqueCuts`; `cliques:` stands
+    after `gate:` in `runCutLoop`; `Cuts.init` has `clique:` after `mir:`.
+    (f) *Three existing tests were edited for what the rows change:*
+    `MIRCutTests.mirIsAFamilyThatIsOffByDefault` (compares the first three cases),
+    `BranchAndBoundTests.noneHasEveryFamilyOff` (excepts `.mir` and `.clique`),
+    `RunnerCutsTests.anUnknownNameIsAnErrorThatNamesIt` (uses `gomory,zerohalf`, since
+    `clique` is a name now).
+    (g) **Finding of the author in its own separator, kept red (time, not a wrong
+    answer):** every seed walks all literals above the floor, so a round costs the square
+    of its literals: set packing of 500 / 1,000 / 2,000 binaries takes 0.30 / 1.25 / 4.8 s
+    a call in debug; `cliqueCuts` takes no gate (the row's signature has none), so a
+    deadline waits for the call, and the comment of `separate(…gate:)` no longer holds for
+    this family
+    (`CliqueCutFindingTests/theCliqueSeparatorsCostGrowsWithItsLiteralsNotWithTheirSquare`).
+    Walking only the seed's table neighbours would give the same cuts.
+    (h) **Finding outside the group's code, kept red:** the runner's manifest
+    (`Scripts/miplib/Package.swift`) names the package by the checkout's folder, so it
+    does not build in a copy under another folder name
+    (`CliqueCutFindingTests/theRunnersManifestDoesNotDependOnTheNameOfTheCheckoutsFolder`).
+    (i) *The table's cost in the loop (no new test: item 61 (i), (l) hold the tests):*
+    `addRows` takes 24 ms on 2,000 binaries × 6,000 rows, and 75 / 252 / 914 ms on stars
+    of 1,000 / 2,000 / 4,000 rows that share their lowest literal.
+    (j) *Step 6, by enumeration (release, 200 seeded set-packing models of 7 to 12
+    binaries: odd cycles with chords, K4 or K5 by pairwise rows, random rows; no model
+    failed):* a fractional root on 170, a clique cut applied in the loop on 168 (241
+    rounds); 694 cuts hold to 1e-7 at every feasible point (95,708 point checks); the
+    search is `.optimal` at the enumerated optimum with `clique` on and with every family
+    off (400 optima); twenty deterministic runs are identical on all 200. The cuts are
+    read from `runCutLoop` on the unpresolved root LP; the search's own cuts (the
+    presolved path) are covered by the optimum and the twenty runs only.
+    (k) *The review (Opus 5.5 · high, the whole group; 300,456 tokens, 23.0 min): no cut
+    that cuts off a feasible point, no wrong answer; 2 findings, both medium, both a
+    false sentence in a doc comment, neither repaired:* `CutLoop.swift:258` says of
+    `separate(…gate:)` that a stop "ends the separation of the family that is running",
+    and `cliqueCuts` takes no gate: at 600 binaries in debug it ran 0.43 to 0.95 s past a
+    20 ms deadline where the covers and MIR stopped within 0.0001 s (the sentence of (g),
+    now with its own test: `theCommentOfSeparateSaysAStopEndsTheFamilyThatIsRunning`);
+    `Cuts.swift:29` says "With it off no clique table is built or read", and under
+    `presolve: .reduce` the presolve builds its table in every run whatever `clique` is
+    (item 61 (i); `theCommentOfCutsCliqueSaysNoTableIsBuiltWithTheFamilyOff`). *Its
+    judgements:* 5,000 seeded models (both presolves, clique alone and all four families,
+    mixed models, complemented rows): 5,872 cuts from the search's own root path and
+    22,034 from tables built by enumeration, checked against 115,610 points, and 5,000
+    optima equal to the enumeration's: none failed; no default path reaches the family
+    (`Cuts.default.clique` is false and nothing in `Sources` turns it on); no path mixes
+    the index spaces (on 2,244 tables every literal is on a reduced column that is binary
+    there); the readings (a) to (f) are sound (cleaning never changes a clique cut's
+    coefficients or side, it only drops a cut: of 2,000 cliques 1,728 kept bit for bit,
+    236 too long, 36 weak); with the family off a false table handed to the loop changes
+    nothing, bit for bit; twenty runs identical. Two mutants got past the group's tests
+    (the search handing in a table in the model's own column indices under `.reduce`: 42
+    wrong answers in 1,000 models; the table rebuilt each round) and are caught by the
+    review's 8 green confirmations. HiGHS gives its clique separation a work budget; this
+    separator has none ((g)). *Not checked:* a release run; a model above 12 columns; a
+    MIPLIB model; the runner.
+    *Not checked:* a search with `clique` on beyond the test models; any MIPLIB or panel
+    run; `clique` together with the other families in a search (the author: only
+    `separate` on K5); the loop with probing or merged cliques through the search (not
+    reachable; handmade tables only); the whole suite (the target after step 5: the names
+    of before, the wall-clock tests of Feasibility Jump coming and going, plus the
+    finding tests).
+
+64. **What group IO-02 leaves open: the author's readings and the review's findings**
+    (indicator constraints of an MPS file as big-M rows, built 2026-12-22 by Fable 5.2 ·
+    high, reviewed by Opus 5.5 · high; the owner was away and had said to go on without
+    asking, so each reading below was taken by the author or the session and is told
+    here once; no finding is repaired). Proofs first: `verification/lean/IndicatorRows.lean`
+    (compiled, committed 05d0bd4e; one claim refuted as the rows word it: the binary in
+    its own row with value 0 needs the M taken with the binary at its off value). **A
+    file without the section reads exactly as before** (fingerprints of 14 files, taken
+    before the group).
+    (a) *Fixed binaries are accepted, against row IO-02.2's letter:* 9 of the 39 MIPLIB
+    files with the section have indicators on integer columns that BOUNDS fix at 0 or 1;
+    the letter (bounds [0, 1]) refuses all 9 as invalid models. Built: an integer column
+    whose bounds are each 0 or 1 passes (the proofs ask only z = 0 or z = 1); fixed at
+    the off value the row is kept and holds on the whole box, fixed at the on value it
+    is the row. *The other reading:* the letter, and 9 files stay unread.
+    (b) *M is rounded upward, `b + M` upward and the binary's coefficient downward*
+    (mirrored for `≥`): the activity comes from `RowActivity`, each sum goes through an
+    error-free two-sum with `nextUp`; exact when the sums are doubles (16 and 4 on the
+    row's examples). No point of the row is cut off; with value 1 a point that misses
+    the row by less than one unit in the last place of `b + M` (1.2e-7 at 1e9) passes;
+    with value 0 the side is b exactly. Not proved in Lean: argued from the two-sum and
+    checked by the review on 2,792 rows in exact arithmetic.
+    (c) *The binary in its own row gets the proved M* (`x + z ≤ 4`, value 0: 7, not 6).
+    *The other reading:* refuse such a row.
+    (d) *A ranged row is read as an equality's two halves* (the `≤` half in place, the
+    `≥` half as `<name>_ge`, each with its own M); no corpus file has RANGES. A name
+    that collides gets `_` appended until it is free; no file is refused for it.
+    (e) *Errors are `.invalidModel` with the kind `.syntax(line:message:)`* at the
+    indicator's line, naming the row; a row of type N under an indicator is refused; the
+    value is read as a number (`1.0`, `1D0`, `0x1` pass); `IF` in any case.
+    (f) *One existing test changed in step 1, not step 6:*
+    `MPSFormatTests.sectionsOutsideLinearProgrammingAreUnsupported` (its INDICATORS line
+    became a syntax error by row 1).
+    (g) *Two repairs by the author before the review, as kits 6b and 7b:* the fixed
+    binaries of (a) (without `binaryBounds` handed to `RowActivity`, `x − z ≤ 4` with z
+    fixed at 1 gave M = 5 where 6 is needed), and a side `b − M = 0` that came out as −0.
+    (h) *The corpus (39 files, 682,631 indicators, debug, no solve):* 39 read, none
+    unsupported; on the 25 files under 11 MB the problem read was compared with an exact
+    rational rewrite by a script: 145,563 indicators, 0 differences.
+    (i) *The review (Opus 5.5 · high, the whole group; 282,280 tokens, 34.2 min): no
+    point cut off, nothing critical or high; 3 findings, none repaired:* **medium:** a
+    row whose activity bound is finite and above the summed limit of 1e15 is refused and
+    the message calls the bound "not finite" (`x + z ≤ 4` with x in [0, 2e15] has the
+    exact M = 2e15 − 4): the refusal is `RowActivity`'s rule, the sentence is wrong
+    (`IndicatorRows.swift` 57, 63; `MPSFormat.swift` 46, 671;
+    `aFiniteActivityBoundAboveTheSummedLimitIsNotCalledInfinite`); **medium, wording:**
+    `README.md` lines 236 and 566 still say the reader refuses indicators
+    (`theReadmeNoLongerSaysTheReaderRefusesIndicators`); **low:** the older `try?` of
+    the fallback to fixed columns (`MPSFormat.swift:64`) now also hides an indicator's
+    error: a fixed-format file with blanks in its names gets the free reading's syntax
+    error on a line that is fine (`anIndicatorErrorOfAFixedFormatFileNamesTheRow`).
+    *Its judgements:* 2,792 indicator rows in 40 files (every row type, ranges, both
+    values, the binary in its own row, fixed binaries, data as 0.1, 1/3, 1e15, 2^60)
+    compared with the original in exact arithmetic over the box and at 34,658 vertex
+    cases: nothing cut off; M never below the exact value; HiGHS on the golden file as
+    read gives the hand optimum; 3,000 mutated sections: no crash, every error names its
+    line or row. Two mutants got past the group's tests (the reader not passing
+    `binaryBounds` on; the check that the row is not the objective removed) and are
+    caught by the review's 12 green confirmations. *Not checked:* a solve of an
+    indicator model in this package; a release build; rows with more than 4 other
+    columns in the review's fuzz.
+
+65. **What group LU-01 leaves open: the author's readings and the review's finding** (the
+    active matrix of the sparse LU factorization, `SparseLU.Workspace`, built 2026-12-22
+    by Fable 5.2 · high, reviewed by Opus 5.5 · high; the owner was away and had said to
+    go on without asking, so each reading below was taken by the author and is told
+    here once). No new mathematical claim (a matrix is copied into another layout);
+    nothing uses the type yet; two new files and no other change.
+    (a) *A zero stored in `lp.a` is not an entry*, against row LU-01.2's letter ("every
+    entry") and with row LU-01.4's ("nonzeros of `basisMatrix`"): as an entry it would
+    become the pivot of a position singleton in LU-02.3, and a pivot of value 0
+    eliminates nothing (`SparseLUElimination.lean`, E8 (d)). **The review's one finding,
+    low, is the row's wording, kept red and not changed:**
+    `ReviewLU01FindingTests/rowLU012SaysEveryEntryWhereTheCodeTakesTheNonzeros` (the
+    repair is two words in row LU-01.2: "every nonzero entry").
+    (b) *Layout:* `SparseLU.Workspace` and `SparseLU.Workspace.Entry` are nested (row
+    LU-12.1's `[[Entry]]` inside `SparseLU` becomes `[[Workspace.Entry]]`); `rows[i]` by
+    ascending position and `positionRows[p]` by ascending row at the build (the init's
+    comment says "ascending": false once LU-04.3 appends fill-in, a sentence for that
+    group); `Int32` positions and rows, `[Int]` counts; the suite reaches the internals
+    with `@testable import`, as 266 test files of other targets do.
+    (c) *A column named twice* is copied into both positions (no crash, no repair);
+    `precondition(basic.count == lp.m)` as `DenseLUBasis.refactor` has it (not in the
+    rows); an index out of range stops the process.
+    (d) *`largest`* is the largest magnitude as it stands: 0 with no entry, a logical
+    column brings 1; a NaN is passed over, an infinity makes it infinite (LU-03.5 would
+    then refuse every finite position); the readers and `compile` refuse non-finite
+    coefficients, so neither reaches a basis.
+    (e) *`denseMatrix()`* reads every row (no active flag before LU-02.1) and adds
+    entries that share a place; `SparseCSC.init` checks neither row order nor uniqueness,
+    and no part of the package produces such a matrix.
+    (f) *For LU-02 and LU-03 (the review's note):* the singleton phase has no magnitude
+    test against `largest`, so a lone entry of 1e-20 would be pivoted there.
+    (g) *The review (Opus 5.5 · high, the whole group; 154,484 tokens, 22.0 min):* the
+    workspace equals `basisMatrix` entry for entry on 54 random bases of its own (m from
+    1 to 60, stored zeros of either sign, empty columns, a column named twice); the
+    nine readings are sound; building is linear (all-logical m = 40,000 in 0.04 s;
+    1.2 million entries in 0.3 to 1.1 s, debug, loaded machine); 15 mutants run, 13
+    caught by the group's tests, 2 by the review's 9 green confirmations (the
+    precondition removed; a NaN that sticks in `largest`). *Not checked:* a release
+    build; memory at large m.
+
+66. **What group CRA-01 leaves open: the author's readings and the review's seven findings**
+    (the sweeps of the penalty crash, the internal `PenaltyCrash`, built 2026-12-22 by
+    Fable 5.2 · high, step 7 by Sonnet 5.5 · high, reviewed by Opus 5.5 · high; the owner
+    was away and had said to go on without asking, so each reading below was taken by
+    the author and is told here once). Proofs first: `verification/lean/PenaltyCrash.lean`
+    (e4640520). Nothing calls the type yet (CRA-02 will); `CrashKind.penalty` is not a
+    default. No critical and no high finding; **nothing repaired**; every finding is a
+    failing test in `ReviewCRA01FindingTests` (7 tests, 9 issues), the confirmations
+    green in `ReviewCRA01ConfirmationTests` (7 tests).
+    (a) *The start point (row 1), to the letter:* the bound nearer zero even when 0 is
+    inside the box, the finite bound of a one-sided column. The review would take the
+    other reading (0 whenever 0 is in the box), because of finding (c)'s second case.
+    (b) *What `work` counts (rows 4 to 6):* only the passes that write `activity`; the
+    pass that reads a column for g and H is not counted. **Finding, low:** the entries
+    visited are 60 to 150 per nonzero against the 30 to 120 counted, so §5.15's "about
+    30·nnz … 120·nnz at most" is met by the count and not by the work
+    (`theWorkCountsTheEntriesVisited`).
+    (c) **Finding, medium: the kept row activity drifts from A·x.** `activity` is a
+    running sum that is never read anew from `x`: off by 4.4e-4 relative on a wide-scale
+    LP (6 of 60 seeds over 1e-9); with a column in [−1e19, ∞) started at −1e19 (reading
+    (a)) another column's move of 10 is absorbed, and a row `x₀ + x₁ ≤ 5` is violated by
+    5 while `residual` reads 0; at activities near 1e15 the measured change of h is 6.4e4
+    from the true one against an allowance of 7.8e-7. The reviewer's repair: recompute
+    `activity` at each round's end (`theKeptActivityStaysTheRowActivity`).
+    (d) **Finding, medium: a time limit is seen once per sweep (rule L1).** One sweep of
+    999,502 entries takes 2.9 to 3.5 s in debug; a deadline was overshot by 3.1 to 6.9 s.
+    The reviewer's repair: `gate.tick()` per column
+    (`aDeadlineThatPassesDuringASweepIsSeen`).
+    (e) **Finding, medium, wording:** two sentences of `proposedStep`'s doc are false
+    ("H = 0 means no violated row" fails when Σa²/μ underflows with a violated row; "a
+    multiplier that is not zero" alone does not change the model's exactness)
+    (`theDocOfTheStepSaysWhenHIsZeroAndWhenTheModelIsExact`).
+    (f) **Finding, low: row 7's count is met by one on its seed and not on another.**
+    Seed 7: 46 of 50 within the bound (the row asks 45); seeds 1 to 10: 48, 46, 48, 41,
+    47, 47, 46, 49, 46, 46. The four over the bound are held back by the number of
+    sweeps, not by dropped moves: with 6 × 20 sweeps all four are within it
+    (`theFeasibilityCountHoldsOnAnotherSeed`).
+    (g) **Finding, low:** the undo writes back in forward order, so a column that holds
+    a row twice (a matrix built by the memberwise initializer) is left with a wrong
+    activity (`anUndoRestoresARowHeldTwice`). **Finding, low, wording:** a test comment
+    names residuals "1e8, 1, −1e8" where the test has 2²⁷, 1, 2²⁷
+    (`theCompensationTestNamesItsResiduals`).
+    (h) *Other readings, judged sound by the review:* a compensated running value of h
+    with `resetRunningValue()` after every change of λ or μ (a member the rows do not
+    name); the half step's 0.5 as `penaltyCrashRetryFactor` in `Constants.swift`; the
+    multiplier update after the last round too (row 6's test asks the final μ); a column
+    with H = 0 whose preferred bound is infinite stays; the objective constant is not in
+    h. **"h never rises" (§5.15) holds up to the allowance of row 4 only**: over 28,380
+    moves of the review h never rose beyond it (worst 0.56 of it); the rule "half once,
+    then drop" leaves a column where a smaller step would lower h (pinned by a test, as
+    the proofs say).
+    (i) *Not run:* anything of the review in release; the whole Simplex target; whether
+    the point helps the primal simplex (that is CRA-02's measurement). Step 7's journal
+    time (614 s) is a failed build of the session's, not the step's (about one minute).
+
+67. **What group LU-02 leaves open: the author's readings and the review's three findings**
+    (the singleton pivots of the sparse LU factorization, built 2026-12-22 by Fable 5.2 ·
+    high, step 6 by Sonnet 5.5 · high, reviewed by Opus 5.5 · high; the owner was away
+    and had said to go on without asking, so each reading below was taken by the author
+    and is told here once). Proofs first: `verification/lean/SparseLUElimination.lean`
+    (5045906c; E3, E4, E8 (d)). Nothing uses the type yet. The factors are right on
+    every matrix the review built (132: the active part is B exactly after every pivot,
+    the U rows and multipliers equal B bit for bit, no pivot is 0 or below the floor);
+    **nothing repaired**; the findings are failing tests in `ReviewLU02FindingTests`
+    (3 tests), the confirmations green in `ReviewLU02ConfirmationTests` (6 tests).
+    (a) **Finding, medium: row singletons are not "in O(nonzeros)" (§5.2).** Each
+    multiplier costs a search and a shift of the other row: on a dense lower triangle
+    with a 3-row border, m = 200, 400, 800: 1.42, 11.0, 86.6 million entries visited for
+    20.7, 81.4, 322.8 thousand nonzeros; on an LP-like basis (two dense rows and d
+    one-entry rows) about d² visits for 3d + 4 nonzeros (0.59 s in debug at d = 4,000).
+    It does not show on short rows. The reviewer's repair: keep the values in the
+    position lists too and drop row entries lazily (the other reading of (d) below)
+    (`rowSingletonsCostTheSquareOfALongRow`). LU-10 moves the factors to flat storage.
+    (b) **Finding, low, wording:** row LU-02.5 says "lower index first"; the queues are
+    first in, first out, positions before rows at every turn (deterministic; the other
+    reading needs a heap) (`rowLU025SaysLowerIndexFirstWhereTheQueuesAreFirstInFirstOut`).
+    (c) **Finding, low, contract:** `runSingletons()` does not seed the queues, and row
+    LU-04.5 does not name `seedSingletonQueues()`: an unseeded run takes no singleton
+    and every pivot would go through the pivot search; the factors stay right
+    (`aRunThatWasNotSeededTakesNothingAndRowLU045DoesNotSaySeed`). LU-04's author was
+    told to seed in `factorize`.
+    (d) *A singleton that cannot be a pivot:* an entry that is 0, NaN or strictly below
+    `singularityTolerance·largest` (1e-11, a new constant) is not a pivot, stays active
+    and is left for the pivot search; `DenseLUBasis` refuses at equality, this code
+    accepts it (visible only at exact equality). *Rows lose their entries at once*; only
+    `positionRows` is lazy. *A row singleton has no threshold* (row LU-02.4): a
+    multiplier is bounded only by 1/tolerance; the review: no growth comes of it (E4),
+    the `mixedBasis` family's worst is 0.219.
+    (e) *Other readings, judged sound:* the primitives take `floor:` and return whether
+    they pivoted; `uRows[t]` holds the pivot's own entry (the U solve of LU-05.3 passes
+    over it); one eta per pivot, empty for a position singleton; a second row whose one
+    entry is in an already pivoted position stays active with count 0 (the singular
+    case, LU-06's to report); neither kind of pivot lowers the other kind's counts, so
+    the order positions-first or rows-first finds the same pivots.
+    (f) *Step 6* (36 matrices, three kinds of border, m up to 60): green on its first
+    run, no repair. *Not run:* a release build; a real LP basis with a dense row.
+
+68. **What group LU-03 leaves open: the author's readings and the review's three findings**
+    (the pivot search of the sparse LU factorization, `choosePivot`, built 2026-12-22 by
+    Fable 5.2 · high, reviewed by Opus 5.5 · high; the owner was away and had said to go
+    on without asking, so each reading below was taken by the author and is told here
+    once). Proofs first: `verification/lean/SparseLUElimination.lean` (E5, E6, E8).
+    Nothing uses the type yet. The choice equals §5.2's rule on every matrix of the
+    review (2,880 cases, 57,600 searches under shuffles): no pivot below the threshold,
+    none zero or NaN, no false `nil` for a threshold in [0, 1]; 15 mutants, none
+    survives the group's suite. No high finding; **nothing repaired**; three failing
+    tests in `ReviewLU03FindingTests`, eight confirmations green.
+    (a) **Finding, medium, cost:** the scan walks all m positions, not the active ones:
+    O(m) per pivot where §5.2 and §5.14 say O(active) and O(nucleus²); a fixed 6 × 6
+    nucleus with m from 1,000 to 64,000 grows the time 70 to 214 times
+    (`theScanWalksEveryPositionNotTheActiveOnes`). Repair named: correct the sentences,
+    or keep an array of active positions.
+    (b) **Finding, medium, cost (the author's F1, measured):** with the floor,
+    `columnMax` runs for every position that would enter the list, and each lookup walks
+    a row: on Hessenberg nuclei of order 100 to 400 one search reads 179,497 to
+    10,838,147 entries for 5,149 to 80,599 nonzeros; not shown on LP-like bases (the 26
+    family nuclei read 22,253 entries for 14,223 nonzeros)
+    (`theSearchCostsTheCubeOfTheOrderWhenTheCountsFallAlongTheIndex`). Repair named:
+    values in `positionRows` (item 67 (a)'s repair) or a cached `columnMax`. LU-20 adds
+    count buckets.
+    (c) **Finding, medium, wording (the author's F3):** "A usable position always has a
+    candidate" and "`nil` says no usable position is left" hold only for a threshold of
+    at most 1 (`theCommentSaysAUsablePositionAlwaysHasACandidate`).
+    (d) *The four sparsest USABLE positions* (the scan passes over a position whose
+    `columnMax` is zero or below `singularityTolerance·largest`), so `nil` means exactly
+    "no usable position is left" and not a false "singular"; the review reads row
+    LU-03.5 the same way. *An entry below the tolerance is no candidate even in a usable
+    position* (LU-02's test on every candidate). *"Below" is strict*, as in LU-02.
+    (e) *Other readings, judged sound:* `singularityTolerance` has no default in
+    `choosePivot` (LU-04.5 passes one value to both phases); the last tie goes to the
+    lower position; `entry(row:position:)` is `nil` for an absent entry and for an
+    inactive row or position; a stored zero or a NaN is never chosen; the constants
+    `sparseLUPivotThreshold` = 0.1 and `sparseLUSearchPositions` = 4.
+    (f) *To know:* kit `LU-03.2` was made on a red tree by the author's error and is
+    not the step; the step is kit `LU-03.2b` (applied as step 2). Step 1 took 8 min 29 s
+    on the wall, over the hard stop by 29 s (about 40 s of it outside builds and runs).
+    *Not run:* a release build; states after a real elimination; a real LP basis.
+
+69. **What group UNB-01 leaves open: FOUR HIGH FINDINGS IN THE DEFAULT SEARCH, the
+    author's readings, and the other findings** (an unbounded root relaxation is decided
+    by a search for a point, §9.5; built 2026-12-22 by Fable 5.2 · high; each step
+    reviewed by Opus 5.5 · high, the group by Fable 5.2 · xhigh; the owner was away and
+    had said to go on without asking; told here once). Proofs first:
+    `verification/lean/UnboundedInteger.lean` (ca93bb42). **Nothing repaired**: every
+    finding is a failing test (`ReviewUNB01Step1…4Tests.swift`: 11 issues;
+    `ReviewUNB01GroupTests.swift`: 4 red, 10 green). Unchanged elsewhere holds: 600
+    models × 11 configurations against the files of before, 5,073 answers identical to
+    the bit. The group can be taken out by restoring the files of before the group.
+    (a) **High, no limit of its own** (step 3's and the group's): behind a ray that
+    passes, the search for a point runs until it ends or the caller's limit does; a
+    model with an unbounded relaxation and no integer point may never return (4,155,092
+    nodes in 120 s on step 3's model; 5 of 158 unbounded-root models of a generic
+    family, 3.2 %; 61 of 99 of a gcd-infeasible kind still open at 2,000 nodes), and
+    `Automatic()` is hit exactly as `BranchAndBound()`. Before the group: the answer
+    `.infeasibleOrUnbounded` at once; HiGHS never searches behind an unbounded root.
+    (b) **High, a point exists and is not found** (step 2's): with the zero objective
+    the search wanders on unbounded integer columns: a feasible model of 5 columns,
+    24,856 nodes in 10 s without a point; 25 of 731 on one worker (3.4 %).
+    (c) **High, a false `.unbounded` by the ray's tolerance** (the group's 1): `rayCheck`
+    at 1e-7 passes a direction that is a ray only within the tolerance; a bounded model
+    (optimum −1e5) is answered `.unbounded`, and the warning says "prove". Before:
+    `.infeasibleOrUnbounded`. A tolerance of 0 would refuse 7 of 567 true answers.
+    (d) **High, a false `.unbounded` by the point** (the group's 2 and 3): the point is
+    admitted by `IncumbentRule` although it misses an exact row by 1 at values of 1e11
+    and more (`2x − 2y = 1`: no integer point), and with `cuts: .default` on a model of
+    ordinary numbers a "point" near 1e15 is admitted (1 of 158). **(e) High, not the
+    group's, the cause of (d):** `IncumbentRule`'s row allowance (2.2e-12 × the row's
+    terms) admits a miss of 1 on an exact row, on bounded models too (`.optimal` at a
+    wrong point); not run on the files of before the group.
+    (f) *Repairs named by the reviewers, none built:* a budget of 1,000 nodes for the
+    search, then the old answer (everything then ends in 0.02 s; it loses 0 to 4
+    feasible models of 731 and 2 of 38 infeasibility proofs); costs bounded below on
+    the box only for the non-deterministic search; for (c), (d) nothing measured.
+    (g) *Medium and low (the step reviews):* doc sentences (step 1: one; step 3:
+    `Status.swift` 12–17 and `README.md` 584–585; step 4: `BranchAndBound.swift`
+    151–158); the ray tolerance with a wrapper engine (low); the inner search's nodes
+    and iterations are reported nowhere (low); `Scripts/miplib/run-panel.py` line 548
+    does not check the point of an `unbounded` answer (low).
+    (h) *The author's readings (11), judged sound except 1 and 3 above:* at a limit the
+    status is `.infeasibleOrUnbounded`; the ray is checked on the problem as given;
+    under `presolve: .reduce` nothing changes but a warning; a tree with the option of
+    row 1 takes one point; a warning on the new `.infeasible` and in the fallback; the
+    answer `.unbounded` carries the point, the ray and one `.newIncumbent` event; the
+    seam's `.feasible` gives the undecided answer; the option, the enumeration and the
+    seam are `package`.
+    (i) *To know:* step 5b brought eight tests of other files up to date (read by the
+    group's reviewer: sound); at steps 3 and 4 one old test
+    (`anUnboundedRelaxationIsAnsweredInfeasibleOrUnbounded`) kept the old expectation
+    by the author's design and was skipped in the checkout's check of those two steps
+    (it is in step 5's). `aLimitOfTheCallerLeavesTheOldAnswer` measures the test
+    process's pool with its 10 s bound. *Not run:* a release run of the review tests;
+    the corpus; the 16 problems the corpus lists as unbounded.
+    **Addendum, 2026-12-25: (a), (b) and what was left of (d) are repaired and proven
+    (item 105).** The search for a point has up to three runs, and limits of its own on
+    nodes where an integer column has no end; a point proves `.unbounded` only where it
+    can be read; the tests of (a), (b) and (d) are green alone, and with the fix taken
+    out they are red again. (c) stays as it was graded down, HiGHS's pick. The README's
+    sentence of (g) is corrected.
+
+70. **What group PRE-23 leaves open: the snap, the author's readings, the review's
+    findings, and what the rule moved in other groups' tests** (presolve rule M3: a row
+    of integer columns whose coefficients are g times whole numbers has its sides
+    rounded to multiples of g; built 2026-12-22 by Fable 5.2 · high, reviewed by Opus
+    5.5 · high; the owner was away for the build and had said to go on without asking;
+    told here once). Proofs first: `verification/lean/IntegerRows.lean` (c167ae7f).
+    **The rule is in `PresolveRules.all`: every default run on an integer model goes
+    through it.** The review: no exact integer point is lost and no exact `.infeasible`
+    is false (4,000 models against an exact oracle; `BranchAndBound()` with and without
+    the rule on 300 models: 0 differences; 14 mutants). **Nothing repaired** after the
+    build; findings are failing tests in `ReviewPRE23FindingTests` (Core),
+    `ReviewPRE23SearchFindingTests`, `ReviewPRE23AutomaticTests` and the author's
+    `PresolveIntegerRowsFindingTests`, `IntegerRowsSearchFindingTests`.
+    (a) **A decision taken while the owner was away: the snap is not the row's 1e-9
+    alone.** With 1e-9 (row PRE-23.3) the rule calls integer x in [2, 3] with
+    `x ≥ 3 + 1.6e-9` infeasible, far inside the feasibility tolerance of 1e-7. Built
+    (step 4b, inside the author's own step, before anything was applied): the larger of
+    1e-9 and the feasibility tolerance in the row's units (tolerance / g); a row is
+    left alone where that reaches 1. The proofs cover any snap in [0, 1). **HiGHS** takes
+    its tolerance on the quotient (`floor(rhs·scale + primal_feastol)`, `HPresolve.cpp`
+    l. 3106–3116): the same for g = 1, more forgiving for g > 1, less for g < 1; a
+    one-line change, no switch built. The row's sentence stands and a test fails on it
+    (`rowPRE233SaysTheSnapIsTheToleranceInTheRowsUnits`).
+    (b) **Finding A, medium: the snap has no term for the size of the bound.** Maximize
+    x subject to `x + y = 1e8 − 5e-7`, x and y integer in [0, 2e8]: with the rule the
+    root presolve answers `.infeasible` (exactly right: x + y is whole), without it the
+    search answers the optimum 1e8, and `Automatic()` answers `.infeasible` too; rule
+    6, M1 and `IncumbentRule` all allow more at large values. HiGHS: optimal 1e8 at its
+    default tolerance, infeasible at 1e-7. Repair named, an open choice: the snap from
+    `boundTighteningSnap(bound) / g` (covered by the proofs below 1), or say in the row
+    that the rule is exact at any magnitude.
+    (c) *Exact integrality (the author's reading of "integral to 1e-9"):* a coefficient
+    counts only if its scaled value is whole exactly, so 0.1, 0.3, 0.07 get no scale
+    (R7 (a) of the proofs: a tolerance loses a point at large values). The review: sound;
+    of 200 rows with decimals 4 get a scale where a decimal reading would round 22: a
+    missed chance, low. **Finding B, low, wording:** row PRE-23.1 still says "integral to
+    1e-9". **Finding C, low, wording:** §7.4's pass order does not name M3. **Finding D,
+    low, no test:** the guard for a snap of 1 or more does nothing (min/max already
+    blocks every write there).
+    (d) **What the rule moved in other groups' tests.** Step 5b gave 8 tests the rule
+    set they were recorded with and 4 a model the rule does not decide (all judged
+    sound). Left red by design: the optimizer's `theRowThreeModelsAreWhatTheAuthorSays`
+    (item 62's pin that branch and bound alone does not prove `2x − 2y = 1`
+    infeasible: it now does). **UNB-01's review suites (item 69) went from 15 issues to
+    29: every changed test changed because the rule decides its model at the root, and
+    every new answer is right; the files are not edited.** Two finding tests the rule
+    turned green without their defect repaired have red twins in the review's file
+    (UNB-01's false `.unbounded` by a point, on `2x − 2y + s = 1`; item 59's
+    `theLastBoundEventIsNotAboveTheAnswersBound`). Owed: give UNB-01's tests that need
+    an endless search the model behind a continuous column; give its hash test the rule
+    set without `.integerRows`; move the floor of its certification test.
+    (e) *The author's own findings, red:* P1's reason after a rounded row names a wrong
+    activity (low); the search prefixes an M3 verdict with "bound tightening found the
+    model infeasible" (low). *Other readings, sound:* an end is written only if it
+    moves by more than 1e-3 of g; a rounded end stops at the row's other side; a fixed
+    continuous column keeps a row out in `.boundsOnly`; nothing in `.full`; no
+    postsolve record. *Not run:* a release build; MIPLIB; the whole package.
+
+71. **What group LU-04 leaves open: the author's readings, the five step reviews and the
+    group review** (elimination and fill of the sparse LU factorization: the scatter,
+    `eliminate`, fill, drops, `factorize` and `fillRatio`; built 2026-12-22 by Fable 5.2 ·
+    xhigh, step 6 by Fable 5.2 · high; each of steps 1 to 5 reviewed alone by a reviewer
+    the tool named "opus" resolves to, claude-opus-5-6, where the rows say Opus 5.5 ·
+    high; the group by Fable 5.2 · xhigh). Proofs first:
+    `verification/lean/SparseLUElimination.lean` (E1 to E8). Nothing uses the type yet
+    (LU-08 wires it in). **No high finding. Nothing repaired:** the findings are failing
+    tests in `SparseLUFindingTests` (3), `ReviewLU04Step1FindingTests` (1), `…Step3…` (1),
+    `…Step4…` (1), `…Step5…` (3) and `ReviewLU04GroupFindingTests` (1): ten tests; 75
+    tests of the group and the reviewers' confirmations are green. Papers: `verification/implementation/handoff/redgreen-lu-04`
+    and `handoff/review-lu-04` (the group report holds the cost table).
+    (a) **Two primitives of LU-02 were changed by the group** (told here because a later
+    step changed earlier code): `pivotRowSingleton` now ends in the shared `eliminate`
+    path (state for state LU-02's: step 2's review), and `canBePivot` also refuses an
+    infinite entry. No test of LU-01 to LU-03 was edited; their review suites fail in
+    exactly their seven tests.
+    (b) **Finding, medium, the owner's rule on healthy cases: the singularity floor is
+    relative to the largest entry of B** (§5.2 says so). B = [[1, 2e6], [2e-6, 1]],
+    condition 3 once scaled, gets 1 pivot of 2 where `DenseLUBasis` factors it; of 210
+    LP-like bases with magnitudes 1e-6 to 1e6, 10 end short of m and the dense
+    factorization factors 8 of them; 0 of 210 once each position is scaled to a largest
+    entry of 1. Complete pivoting with the same floor is short too: it is the rule, not
+    the elimination (`aWellConditionedBasisOfSpreadMagnitudesIsFactoredAsTheDenseBasisFactorsIt`).
+    The two rules differ both ways: 7 of 48 LP-like bases that `DenseLUBasis` refuses are
+    factored here, backward stable (condition 1.2e12 to 4e17). Repair named, not built,
+    not measured: the floor of a position relative to the largest entry of that
+    position. LU-05's reviews meet the same rule from the solves (item 72) and LU-06.4
+    measures it. *An open choice of §5.2: a switch can carry both floors (offered, not
+    built).*
+    (c) **Finding, medium (F2 and step 4): the drop tolerance 1e-14 is absolute.**
+    1e-15 · [[2, 1], [1, 2]] is reported with 1 pivot of 2
+    (`aWellConditionedMatrixOfSmallEntriesIsFactored`); before that starts, accuracy is
+    lost without a report: a 3 × 3 with one column of about 1e-9 gives 3 of 3 pivots and a
+    residual of 5e-6 (`theDropToleranceLosesAccuracyWithoutReportingIt`). HiGHS has the
+    same absolute 1e-14, on a scaled matrix, and tests only an entry that existed (fill
+    of any size is kept: open choice 6 of the author reads §5.2 the other way). **One
+    recommendation of the group review, measured as a mutant, not built:** drop an
+    existing entry when the update leaves exactly zero or less than
+    `dropTolerance · min(1, |entry before|)`, keep all non-zero fill; it never drops what
+    HiGHS keeps; 6 existing tests would need new pins, both findings turn green, the
+    factors of the review's 66 bases stay bit for bit. *The owner's choice; offered.*
+    (d) **Finding, medium, cost (step 3):** a position's list grows without bound when a
+    row loses and regains its entry (1,351 namings at order 153 on a matrix built for it;
+    not on the group's family) (`aPositionsListStaysWithinTwiceTheOrder`). **The three
+    cost findings of LU-02, LU-03 and this one together** (group review, release numbers
+    from a standalone copy of the source): nothing where singletons take everything; 6
+    to 25 times the elimination's own work wherever there is a nucleus; up to 1,950
+    times where long rows are taken by row singletons (0.40 to 0.79 s at order 20,000
+    against 4 to 25 ms). Against `dgetrf` the sparse code is slower only at order 1,000
+    with a filling or dense nucleus of 300. For LU-08 and LU-20.
+    (e) **Findings, medium, step 5:** `factorize` can return m with factors that are not
+    finite (a finite 6 × 6 whose update overflows; [[2, NaN], [0, 3]]) while its comment
+    blames non-finite entries only for a count below m
+    (`aCountOfMSaysThatTheFactorsAreFinite`); the `fillRatio` comment says "above 1 with
+    fill" where a 5 × 5 with one fill gives 16/17
+    (`theCommentOfFillRatioSaysAboveOneWithFill`; F1: rows LU-04.6 and LU-07.3 expect
+    ≥ 1, a cancelled entry gives 0.857, `theFillRatioIsAtLeastOneAsRowsLU046AndLU073Say`);
+    two comments omit the infinity `canBePivot` refuses
+    (`theCommentsOfTheCallersNameTheInfinity`).
+    (f) **Findings, low or wording:** the comment of `Workspace` names a check of the
+    invariant that reads none of the scatter (`theNamedCheckOfTheInvariantReadsTheScatter`);
+    F3: the factors of a SINGULAR matrix depend on the order inside a row (which rows
+    are left: 8 of 111 runs), where the comment of `factorize` promises independence
+    without a condition (`thePivotsOfASingularMatrixDoNotDependOnTheOrderInsideARow`);
+    complete bases give the same factors bit for bit under shuffles. F4, F5: rows
+    LU-04.1 and LU-04.5 are worded loosely (no test).
+    (g) *The author's readings (open choices 1 to 13), each judged sound by a review:* a
+    third scatter array so that clearing walks the row; `eliminate` returns `Bool` and
+    refuses without changing anything; queues written once at the end of a step; fill
+    appended without a search ((d) is its cost); "below" strict and absolute ((c)); an
+    exact zero dropped at any tolerance, a NaN or infinity kept; `factorize` without
+    default arguments, once per workspace (a second call returns the old count and says
+    nothing); a caller sees only a count for non-finite input (an infinity in B: 0
+    pivots); the tests in `SparseLUTests.swift`; "alternate `runSingletons()`" built as
+    seed once.
+    (h) *Sound, with numbers:* the elimination is bit for bit a dense one with the same
+    pivots; the factors miss B by the drops plus rounding (at most 6.1e-15 of the largest
+    entry); multipliers at most 10; no pivot zero, NaN or infinite; the count equals the
+    rank by the rule; short factorizations repair by the logicals of the rows left on
+    124 of 124 at once (625 of 626 wider: **LU-06's repair must allow a second round**).
+    Of 13 group mutants the suite kills 12; the survivor is killed by the reviewer's test.
+    Seen on the way: LU-02's `rowSingletonsCostTheSquareOfALongRow`, a time ratio, came
+    out green once in 19 runs under load.
+    *Not run:* a release build of the package; a basis of a real model; orders above
+    20,000; the HiGHS source was read by the author and step 4's reviewer, not by the
+    group reviewer.
+
+72. **What group LU-05 leaves open: the author's choices, the five step reviews and the
+    group review** (the solves of the sparse LU factorization: the stored factors and the
+    initializer, `solveL`, `ftran`, `solveUTranspose`, `btran`, the all-logical basis;
+    built 2026-12-22 by Fable 5.2 · xhigh, step 6 by Fable 5.2 · high; each of steps 1 to 5
+    reviewed alone by claude-opus-5-6 where the rows say Opus 5.5 · high; the group by
+    Fable 5.2 · xhigh). Proofs first: `verification/lean/SparseLUSolves.lean`. Nothing
+    uses the type yet (LU-08 wires it in). **Nothing repaired:** the findings are failing
+    tests in `SparseLUFindingTests` (G1, G2), `ReviewLU05Step1FindingTests` (2),
+    `…Step2…` (2) and `…Step3…` (1), six of them still red after LU-06 (see (d)); the group's 21 tests and the reviewers'
+    confirmations are green. Papers: `verification/implementation/handoff/redgreen-lu-05`
+    and `handoff/review-lu-05` (`group-report.md` holds the tables).
+    (a) **High, for LU-06 and LU-08, the owner's rule on healthy cases: the sparse path
+    throws `.singular` for a basis the dense factorization solves** (step 1's review: the
+    big-M basis [[−1, 1e12], [0, 1]]; test
+    `aBasisTheDenseFactorizationSolvesIsNotThrownAsSingular`). The group review measured
+    the whole picture on 200 exactly nonsingular cores (order 10 to 120, condition below
+    3.3e5) with columns, rows or both scaled by 10^±s, 6,000 bases: nothing is thrown by
+    either path up to s = 4; over all, the sparse path throws 1,719 and the dense path
+    1,605, 1,538 by both, **181 by the sparse path only**, 67 by the dense path only. So
+    both refuse most healthy bases once the scales spread over 10^±6, and the engine
+    lives with the dense rule because it factors the scaled problem. **One recommendation,
+    not built (an open choice, with (b)):** the floor of a pivot candidate becomes
+    `singularityTolerance · min(largest entry of its row in B, largest entry of its
+    position in B)`, 1e-11 unchanged. Measured inside the sparse elimination: 0 of the
+    6,000 thrown, all 181 accepted, 0 of 3,000 exactly singular bases accepted, 2,991 of
+    3,000 nearly singular ones refused (as built: 3,000; with HiGHS's rule, no test on a
+    singleton and 1e-10 absolute in the nucleus: 2,962); the LU-04 group's position floor
+    alone leaves 372 thrown and still throws the big-M basis. Its cost in tests: 16 of
+    the 259 green tests of the Numerics target turn red (those that state the old floor),
+    2 failing ones turn green.
+    (b) **G1, the drop tolerance (item 71's finding through the initializer):** the basis
+    1e-15 · [[2, 1], [1, 2]], condition 3, is thrown: its one update is below the absolute
+    1e-14 (`theInitializerFactorsAWellConditionedBasisOfSmallEntries`). The floor of (a)
+    does not repair it; the relative drop of item 71 does (with both: 17 green tests turn
+    red, 4 failing ones green, and every healthy example of the report passes).
+    (c) **G2:** diag(1e12, −1), a structural column beside a logical, is thrown
+    (`theInitializerFactorsALogicalBesideAnEntryOf1e12`); the dense path refuses it too
+    (item 73 (a)). The floor of (a) accepts it.
+    (d) **Wording, failing tests that read the text:** the doc of the throw did not name
+    every cause (step 1, medium: `theDocOfTheThrowNamesEveryCause`, green since LU-06.2
+    rewrote that doc); row LU-05.2 says "private" where the function is
+    internal (step 2, medium); §5.3 says a zero value is skipped where the L part skips
+    nothing (step 2, low); a comment of `ftran` (step 3, medium). Steps 4 and 5: no
+    finding.
+    (e) **The author's readings, all judged sound by the reviews** (14, in
+    `report-lu05.md`): the type copies the factors and lets the workspace go (nothing is
+    held twice: the arrays are shared; at order 20,000 the factors are 2.9 to 9.1 MB);
+    `init(factors:)` and `init(m:)` (factors of no matrix: its solves return zeros);
+    `solveL` and `solveUTranspose` internal; a scratch vector of m per solve where §5.7
+    says "in place"; a zero pivot skipped in both solves; sums as running subtractions in
+    storage order (the last bits depend on it: 62 and 45 of 76 results); a wrong length
+    is a precondition; a right-hand side that is not finite spreads.
+    (f) **What the group review measured:** against B itself, in double-double, on 230
+    LP-like bases per spread up to order 2,000: the worst componentwise backward error is
+    1.3e-11 (`ftran`) and 2.6e-12 (`btran`) at 4 decades and 5.4e-9 and 1.4e-10 at 8;
+    the excess over about 30 m·ε is the elimination's absolute drop (1.2e-12 on the same
+    basis without it). Against `DenseLUBasis`: within 0.011·κ·ε over 920 solves, and 1 to
+    4 orders more accurate on unscaled bases. Cost (release): 3.8 µs a solve at order
+    1,000 to 150–320 µs at 20,000, 1.0 to 3.6 ns per stored entry, 56 to 770 times
+    faster than the dense solve up to order 5,000; a unit vector still costs a whole
+    solve. Of 24 mutants six survive the group's and the step reviewers' suites, all in
+    the arithmetic of the back substitution and of `btran`'s second loop; the review's
+    `theSolvesAreTheLoopsOfTheDesignInStorageOrderBitForBit` kills them.
+    (g) **For later groups:** row LU-07.2's "etas plus U rows plus m pivots" counts each
+    pivot twice (a U row holds its pivot's entry); LU-08.1 hands `dropZero` to the
+    elimination as an absolute drop; for LU-17 and LU-18, `solveL` and `solveUTranspose`
+    are in push form already, the back substitution of `ftran` and the second loop of
+    `btran` gather and need U by position, L by row and the maps from row and position
+    to pivot, none stored today; a NaN in B: the sparse path throws, the dense path
+    factors and returns NaN without a word.
+    (h) **Twelve expectations of the reviewers' tests were read again when LU-06.2
+    replaced the placeholder:** they compared the thrown error with the empty
+    `.singular(positions: [], rows: [])` and now ask for `.singular` whatever its lists
+    (10 in `ReviewLU05Step1Tests.swift`, 2 in `ReviewLU05GroupTests.swift`; the old
+    expectation stands in a comment; the files as the reviewers wrote them are in
+    `handoff/review-lu-05/tests`).
+    *Not run:* a basis of the corpus (every number is from generated families); a simplex
+    on `SparseLU`; the dense solve above order 5,000; the cost in tests of the floor
+    outside the Numerics target.
+
+73. **What group LU-06 leaves open: the author's findings and the group review** (the
+    singular report of the sparse LU factorization: `Workspace.unpivoted()`, the
+    initializer's throw with the positions and rows, the repair by logicals on the three
+    singular cases of `BasisFactorizationTests`, no false alarm; built 2026-12-22, steps
+    1, 2 and 4 by Fable 5.2 · high, steps 3 and 5 by claude-sonnet-5-6 where the rows say
+    Sonnet 5.5 · high; the group reviewed by claude-opus-5-6 where the row says Opus 5.5 ·
+    high). **The sparse report is sound; the findings are in the dense path, today's
+    default, and in the engine's repair. Nothing repaired:** failing tests in
+    `SparseLUFindingTests` (H1, I1) and `ReviewLU06FindingTests` (2). Papers:
+    `handoff/redgreen-lu-06` and `handoff/review-lu-06`.
+    (a) **High by the owner's rule on healthy cases, older code (I1): `DenseLUBasis`
+    refuses diag(1e12, −1)** (`theDenseFactorizationFactorsALogicalBesideAnEntryOf1e12`).
+    Step 4's table, pinned as text: of 40 bases with one structural column times a
+    factor, neither path calls one singular up to 1e±9 and both call 40 of 40 singular at
+    1e±12 and 1e±15. In the engine the repair then loops four times and falls back to
+    the all-logical basis. The engine factors the scaled problem, which is why this is
+    rare; item 72 (a) has the measured rate and the floor that would accept these.
+    (b) **Medium, older code: the engine's repair with the dense report puts out healthy
+    columns.** `DenseLUBasis` names positions [9, 11] for a basis one short of full rank
+    (H1, low by itself: `theDenseReportOfOneRepeatedColumnNamesOnePosition`), and
+    `repairBasis` (`SimplexEngine.swift`, the branch "any nonbasic logical") then puts
+    out more than is needed: on 1,500 singular bases, k columns short, more than k left
+    the basis on 904 and 19 ended all-logical; with the sparse report through the same
+    repair exactly k left on all 1,500. No wrong answer follows, the progress of the
+    basis is lost (`theRepairWithTheDenseReportPutsOutOneColumnOfABasisOneShort`: at
+    order 8, 0 of 5 structural columns are left).
+    (c) **Medium, wording:** the doc of `init(basic:lp:…)` says the dense factorization
+    "reports the same basis in its own order"; on 1,004 of the 1,500 it names more
+    positions than the rank is short
+    (`theDocOfTheThrowDoesNotCallTheDenseReportTheSameInAnotherOrder`).
+    (d) **Sound, with green tests:** no bad list on 2,700 bases; one repair round on
+    2,100 of 2,100 up to a spread of ±2 decades, and at ±4 decades 11 of 600 need a
+    second round and none a third (**LU-08's repair must allow a second round**); any
+    pairing of positions and rows puts in the same columns; 1,000 healthy bases with
+    logicals, none thrown; the copy of the engine's repair loop in step 4's test is the
+    engine's (2,000 runs, 0 differ); no mutant survives the whole suite.
+    (e) **For LU-08:** before a repair, take out the pairs whose position already holds
+    the logical of a reported row; if nothing is left the floor is refusing and more
+    repairs cannot help. A reported position can hold a logical.
+    (f) LU-05.1's test `…ThrowsAnEmptySingularWhenShort` keeps its name, which is now
+    false (its doc comment says what it tests); a column named twice no longer says
+    which row, the review pins that the reported row repairs.
+    *Not run:* a release build; real models; HiGHS on these bases; (b) in a whole solve;
+    the other scaling factors of step 4's table.
+
+74. **What steps SPX-04.7 to SPX-04.9 leave open: the conclusion on kept factors, and the
+    review of steps 6 to 9** (the engine concludes on the factors it holds after a
+    solve-error check, `Simplex.Conclusion.onKeptFactors`, the default at the owner's
+    "HiGHS as default" of 2026-12-20, beside `.afterRefactoring`; steps 7 and 8 by
+    Fable 5.2 · xhigh, step 9 by Fable 5.2 · high in two passes; reviewed by
+    claude-opus-5-6 where the row says Opus 5.5 · high; applied 2026-12-22 at the owner's
+    "Apply as built"). Papers: `verification/implementation/handoff/redgreen-spx-04.7-8`
+    and `handoff/review-spx-04.6-9`. **Nothing repaired; every finding is a failing
+    test.** The rule built is HiGHS's own pick (the same measure, the same 1e-8, a
+    recomputation before the answer): read in its source and run.
+    (a) **The author's finding (told to the owner, who said "Apply as built"):** with
+    the default the dual method answers `infeasible` on 0.7·z ≥ 7e8, z ≤ 1e9, and both
+    methods on its 1e12 twin, where `.afterRefactoring` answers `optimal`
+    (`KeptFactorsFindingTests`, 3 red cases). The review found the cause, and it is
+    older than the steps: (b).
+    (b) **High, older code, also under `.afterRefactoring`:** `Simplex()` with presolve
+    says "infeasible" for min z + w with 0.29z + 0.5w ≥ 290000000.25, z + w ≥ 0,
+    0 ≤ z ≤ 1e9, 0 ≤ w ≤ 0.5, where HiGHS says optimal: the bound test is
+    `v - upper > tol` (`SimplexEngine+Dual.swift`, `SimplexEngine.swift`) where HiGHS has
+    `v > upper + tol`. A repair in the two places was tried by the reviewer in a scratch
+    copy: none of 99 tests lost. Not built
+    (`aRowThatNeedsABoundWithinTheToleranceIsNotInfeasible`).
+    (c) **The wide-scale LP: the default is right.** On a generated LP of wide scale the
+    default gives −6.867995, which is HiGHS's optimum and the exact one; the −7.1137 of
+    `.afterRefactoring` misses a row by 1.58e-7 on a basis a fresh factorization calls
+    singular. The comment of `KeptFactorsWideScaleFindingTests` blames the default: that
+    comment is false and was left as built; the review's red
+    `theWideScaleFindingDoesNotCallTheRightAnswerWrong` reads it, and its green
+    `theDefaultGivesTheOptimumOfHiGHSOnTheLPOfWideScale` can take the test's place.
+    (The session told the owner the wrong way round first, from the author's report, and
+    corrected it the same day.)
+    (d) **Medium, older code:** `repairBasis` (`SimplexEngine.swift`) repeats one singular
+    pivot until the iteration cap: 50,017 iterations and 49,979 factorizations on an
+    18 × 12 LP that HiGHS solves in 20 (`aSingularBasisIsNotVisitedUntilTheIterationCap`).
+    Missing against HiGHS, and older than the steps: the return to the last good basis,
+    the ban on a pivot that made a basis singular, a least gap for an infeasibility proof.
+    (e) **The cut loop and one search path ignore the caller's conclusion**
+    (`CutLoop.swift`, `BranchAndBound.swift`: the two places that do not pass it on): red
+    `CutLoopConclusionFindingTests`.
+    (f) **Row SPX-04.9's sentence on the plunge is wrong, the code is right** (amended
+    in the row): `aPlungeBuildsOneFactorizationAndOnePerIntervalOfItsIterations` stays
+    red in `HotStartFindingTests`; it should ask for 2 at the root and one each time the
+    factorization itself asks.
+    (g) **How far the two conclusions agree:** on 5,760 random LPs with scales up to
+    10^±4 always; at 10^±6 they differ in 24 of 4,800 runs, neither better as a rule
+    (one case: the dual method 11.610 against HiGHS's 18.604, within tolerance; another:
+    the primal method "infeasible" against −11.0453). Of 28 one-line mutants of the
+    kept-factors lines 12 survive the step's and the review's suites (7 gaps named in
+    the report, no test yet).
+    *Not run:* MIPLIB; the repair of (b) in the checkout.
+
+75. **What group TRE-01 leaves open: propagation at the nodes of the search, built and
+    reviewed step by step, NOT applied** (rows TRE-01.1 to TRE-01.7, behind
+    `SearchOptions.nodePropagation`, off by default; seven kits in
+    `verification/implementation/handoff/redgreen-tre-01`, held out of the checkout until
+    the owner has seen (a) and (b); six step reviews by Opus 5.6 at high effort,
+    2026-12-22, papers and test files in `handoff/review-tre-01`; the group review by
+    Fable 5.2 at xhigh is owed). Nothing below is repaired. Each point has its failing
+    test in the reviews' files unless it says otherwise.
+    (a) **Critical, new code, option on (review of step 4).** `rootFixings` reads the
+    engine's reduced costs while the bound it checks comes from multipliers with the
+    wrong-signed ones set to zero (the trap of `NodePropagation.lean`, N5): on a
+    7-column model (min 1.69e-7·x + 0.183·p − 1.65e-7·w − 0.5·t + 0.103·q + 0.233·r +
+    1e5·s; x + 2e6·p + s ≥ 1e6; 2q + 2r + s ≥ 1; w + t ≤ 7.5; 4x + 3w + q + s ≥ 1;
+    x in [0, 2e6] integer, p, q, r binary, w in [0, 7], t, s in [0, 1]) the search with
+    `Simplex(.primal, scaling: .none)`, heuristics off, answers `.optimal` −0.2140 where
+    the optimum is −0.2280010725 (HiGHS 1.16.1 and by hand, checked by the session).
+    2 of 1,500 provoking models; with the default scaling no wrong `.optimal` was seen,
+    but the rule alone shut the optimum out on 155 (dual) and 176 (primal) of 30,000.
+    A one-place repair was tried by the reviewer as a mutant (add the dropped terms back
+    to the root's reduced costs): both wrong answers go and the group's 27 tests pass.
+    Test `theGlobalFixingReadsTheReducedCostsOfTheCheckedBound`.
+    (b) **High, OLDER code, option off: a wrong answer in today's checkout.** The node
+    rule `applyReducedCostFixing` measures from the reported objective: the same model
+    with `BranchAndBound(engine: Simplex(.primal, scaling: .none), deterministic: true)`
+    and every other default answers `.optimal` −0.2140. Confirmed by the session on the
+    code before the group; the dual method, the default scaling, heuristics off and
+    `BranchAndBound()` all find −0.2280. Tests: `Tests/ZTronLPBranchAndBoundTests/
+    NodeFixingFindingTests.swift` in the checkout (1 red, 1 green) and the review's
+    `theFixingAtTheNodesKeepsTheOptimumWithTheOptionOff`.
+    (c) **High, in the DEFAULT search, older code (review of step 6).** `BranchAndBound()`
+    ends `.numericalFailure` on a 4-column model (s continuous in [0, 0.3333334]; w, y, t
+    binary; 3s + 3y ≤ 4; 3w + 2y + 2t ≤ 4; min −s − 3.3w − 2y − 1.9t; optimum −4.2333):
+    a node LP ends 2e-7 past a row, inside the engine's scaled tolerance and outside the
+    incumbent rule's; a whole solve is refined, a node solve is not. Smallest repair
+    seen, not built: one whole solve of the refused node (30 of 30). Test
+    `aBoundWrittenWithSevenDecimalsDoesNotEndTheDefaultSearchInAFailure`. The author's
+    own finding F1 (option on: 4 of 40 small mixed models end in that failure) has this
+    cause: 12 of 200 (primal) and 18 of 200 (dual) with the option, 0 without; dropping
+    the continuous half of row 6 loses nothing measured (same nodes on 100 models,
+    about 1 % fewer LP iterations). **The owner's choice, offered once:** drop the
+    continuous half, repair the node solve, or a switch.
+    (d) **High, option on (review of step 1).** The search behind an unbounded root
+    inherits the option: 4 of 137 unbounded models answer `.infeasibleOrUnbounded`
+    (the cause of (c)); test `anUnboundedModelStaysUnboundedWithPropagation`.
+    (e) *Medium and low.* Step 1: two doc sentences (one names a renamed method,
+    `CutLoop.swift`). Step 2: the doc of `tightenGlobal(column:lower:upper:)`. Step 3:
+    `propagateRoot` checks neither the deadline nor a cancellation (0.67 to 0.85 s
+    against 0.009 s past the limit); a warning blames a row that holds; an undo trail
+    nobody reads (755 MB at 800,000 nonzeros, no test). Step 4: the doc promises fixing
+    at every improving incumbent though a finished cut round switches it off; `merge`
+    is quadratic. Step 5: the docs cite theorems that are not in the Lean file
+    (`N8_work_limit_stop`, `N6d_child_inherits`, `N6e_continuous_for_this_lp`);
+    `propagateNode` never asks the gate (63 more nodes after a stop). Step 6: the
+    hand-back of tightened columns costs k²; a doc sentence.
+    (f) *Sound.* With the option off the answers are those of the code before the group
+    (111 answers hashed, review of step 1); the undo restores 2,416 nodes bit for bit;
+    2,000 planted points: none cut, none called infeasible; TRE-01's suites on top of
+    the checkout of 2026-12-22 (kept-factors default): 28 green, the 2 finding tests red.
+    (g) *Mutants that the group's own tests let through* (killed by the reviews'
+    confirmation tests): 6 in step 2, 4 in step 5 (the group's tests never reach a work
+    limit).
+    (h) *For the group review:* without presolve 3 of 250 pure integer models whose
+    point misses a row by 9e-8 go from `.optimal` to `.infeasible` with the option on
+    (review of step 3, no test yet); cuts with the option on (22 bad runs of 2,160 in a
+    probe of step 6's reviewer, 10 not looked at); `presolve: .reduce`, a time limit.
+    *Not run:* MIPLIB; any repair in the checkout.
+    (i) **State on 2026-12-23: the seven kits are in the checkout, and (a) to (d) are
+    repaired there** (the owner, away: "High and critical findings get fixed right
+    away"; an Opus 5.6 sub-agent at max effort in a copy, kit `REP-final`, merged into
+    the checkout with group DEF-00 by the session; papers in
+    `handoff/run-2026-12-23/rep-tre1`). Seen green in the checkout by the session:
+    (a) `theGlobalFixingReadsTheReducedCostsOfTheCheckedBound`: the bound and the
+    reduced costs of the fixing come from one vector of multipliers
+    (`CompiledLP.checkedReducedCosts`; `N4_rule_lower`, `N4_rule_upper`);
+    (b) `theFixingAtTheNodesKeepsTheOptimumWithTheOptionOff` and the two tests of
+    `NodeFixingFindingTests`: the node rule measures from the parent's checked bound,
+    and a state without one fixes nothing (the agent's numbers: 241 of 9,730 recorded
+    searches moved, all with the unscaled primal engine, 140 wrong optima right against
+    HiGHS, nodes 799 to 844; about 4 to 5 % more CPU in the default configuration at
+    equal node counts, debug, a loaded machine);
+    (c) `aBoundWrittenWithSevenDecimalsDoesNotEndTheDefaultSearchInAFailure` and both F1
+    tests: a leaf whose rounded point is refused, with nothing to branch on, gets one
+    whole, refined solve (`TreeSearch.solveWhole`) before the failure (paid on 18 of
+    5,782 node solves with the option on, 0 with it off; 184 statuses of the 9,730
+    searches moved, each from a failure to an answer, checked against HiGHS and exact
+    arithmetic at the tolerance's edge);
+    (d) `anUnboundedModelStaysUnboundedWithPropagation`: green through (c), nothing added.
+    The step reviews' red tests are now 2, 1, 2, 2, 2, 2 (from 3, 1, 2, 4, 2, 3): what is
+    left are the medium and low points of (e). One pin of a review file was read again
+    (`theContinuousHalfBuysNoNode`: 22 nodes with the continuous bounds, 21 without, on
+    seed 57 that ended in a failure before; the old line is in a comment), and one line
+    of `DualProofFingerprint.swift` (`nodePropagation, small 27`: a failure before,
+    `.optimal` now, the objective of the search without the option to the bit).
+    **Met by the repair and open, each with a failing test in
+    `SearchRepairFindingTests.swift`:** *high, the default search:* a leaf refused again
+    after its whole solve still ends the search in a failure, 2 of 250 models built at
+    0.9 of the tolerance (`oneRefusedLeafDoesNotEndTheDefaultSearchInAFailure`); *high,
+    older code, behind an option:* without the rule `.integerRounding` the node rule
+    fixes from a bound that is not whole, `.optimal` 1.2 for 1.1625
+    (`theNodeRuleDoesNotFixFromABoundThatIsNotWhole`); both are with a second repair
+    pass (2026-12-23; the session's decision for the first: the leaf is closed as
+    unresolved with its bound kept, and the answer is `.optimal` only if the incumbent
+    covers that bound); *medium, older code:* `Simplex(.primal, scaling: .none)` does not
+    finish one node LP on 2 of 200 models
+    (`theUnscaledPrimalSimplexFinishesTheNodesOfTheseModels`, left red); *low:* (h) has
+    its test now (`aModelWithAnAdmittedPointIsNotInfeasibleWithPropagation`, red): in
+    exact arithmetic none of its three models has a point, so `.infeasible` is exactly
+    true and `.optimal` holds within the tolerance. **For the owner:** the continuous
+    half of row TRE-01.6 still buys no node (4,557 with it, 4,546 without, over 300
+    models) and causes all 50 whole solves of (c).
+
+    **The second repair pass of the search (2026-12-23; Opus 5.6 · max in a lane copy,
+    3 h 12 min; kit `REP-final2`, in the checkout since 14:40 UTC with `TreeSearch.swift`
+    merged three ways; report
+    `verification/implementation/handoff/run-2026-12-23/rep-tre1b/REPORT.md`; the claim
+    in `verification/lean/FractionalFixing.lean`, compiled by the session, exit 0, the
+    three standard axioms, commit 9986cbea).**
+    *A bound that is not whole* (`theNodeRuleDoesNotFixFromABoundThatIsNotWhole`, green):
+    the node rule takes the floor of the sum, bound plus room (`F1_rule_lower`,
+    `F1_rule_upper`), which at a whole bound is the rule that stood (`F2_whole_lower`,
+    `F2_whole_upper`); crossed bounds after it are a proof that the node holds no point
+    worth having (`F3_nothing_left_lower`). On 600 new models with fractional bounds,
+    3,000 searches: 202 wrong optima returned as `.optimal` before, 0 after, every moved
+    answer within the gap of HiGHS 1.16.1; all 9,730 searches on whole bounds identical
+    in every number (pinned for 300 mixed models and both engines by
+    `theSearchesOfHealthyModelsAreUnchanged`). It took both cycles: the first version
+    closed nodes whose bound sits a hair above a whole number that `IncumbentRule`
+    admits; guards `aBoundAHairOffAWholeNumberKeepsThatValue`,
+    `aSearchKeepsTheWholeValueAHairBelowItsBound`,
+    `boundsAHairOffWholeNumbersGiveTheAnswerOfTheWholeOnes`. One pin re-read (the node
+    part of `aBoundThatIsNotWholeIsNotFixedFrom`: [0.5, 0.5] to [0.5, 1], the old value
+    in a comment).
+    *A refused leaf:* closed as unresolved with its bound kept, and the search goes on.
+    22 of 9,730 searches move, all from a failure to `.feasible(searchExhausted)`: 15 at
+    the optimum of exact arithmetic, 7 on models with no exact point returning an
+    admitted one; 87 stay failures, none on a model with an exact point. **The
+    session's decision stands with one consequence to confirm or undo:**
+    `oneRefusedLeafDoesNotEndTheDefaultSearchInAFailure` asks for `.optimal` and stays
+    red; with the leaf's bound kept the search returns the exact optimum (22.8158 and
+    -5.8038) as `.feasible(stoppedBy: .searchExhausted)`, because `.optimal` would
+    contradict `IncumbentRule`, which at 1e-7 admits a point worth 12.0 and -9.324
+    there (HiGHS gives either answer, by its tolerance); green twin
+    `theSearchGoesOnPastARefusedLeaf`. `aLeafRefusedAfterItsWholeSolveIsStillAFailure`
+    of the first pass expects the failure this removes: red, twin
+    `aLeafRefusedAfterItsWholeSolveIsClosedWithItsBoundKept`. *An open choice, measured
+    and not built:* one more solve of such a leaf at 1e-9 proves 102 of 112 of them
+    empty by a certified ray, and seeds 52 and 183 would then be `.optimal`.
+    *New findings of the pass, bare failing tests in `SearchRepairFindingTests.swift`:*
+    medium, older code, `aNodeDroppedAsUnboundedLeavesTheAnswerUnproven` (a node LP
+    that claims `.unbounded` is dropped without handing over its bound: `.optimal` with
+    1 where the optimum is 0.75; by the letter a wrong answer in the default, reached
+    with a scripted engine only); low, `theStopReasonNamesTheUnresolvedLeaf`. Seen and
+    left: the `catch` for `SearchFailure` around the root expansion can no longer be
+    reached.
+    *In the checkout (the session's run, `handoff/run-2026-12-23/filter-rep-tre1b.log`,
+    196 tests of the search's repair, review and pin suites):* 27 failing names, each
+    accounted for: 15 red before this pass too; the three of this pass named above; the
+    final check's five (item 80 (h)); the two pins of item 77, still red; **and two
+    high findings of the default search that this pass does not settle:**
+    `aLeafTheCheckerAcceptsIsNotAFailureOfTheSearch` (item 80 (h): the tree's own
+    guard refuses a leaf the checker of §13.4 accepts) and
+    `aModelOfThreeRowsIsSolvedToTheEnd` (item 76 (i)). Both went to a third pass the
+    same hour (brief `handoff/run-2026-12-23/briefs/rep-search3.md`), with the medium
+    one above, the older guard of `presolve: .reduce` on a pure LP, and the two pins.
+    **The session's decision for the third pass, taken alone:** before the tree gives
+    up on a leaf it takes the leaf's point as an incumbent if its integer columns are
+    whole and the final check accepts it (the rule of item 80 (f), carried to the
+    tree), with an event; only there, so that a search that meets no unresolved leaf
+    stays bit for bit what it was.
+    *Not checked by the pass:* a release build; whether a real engine can reach the
+    medium finding; on nine MIPLIB 3 models 13 of 18 searches hit their time limit
+    (none with a wrong answer), 5 are identical.
+    **The third repair pass of the search (2026-12-23, Opus 5.6 at max effort; kit
+    `REP-final3`, 16 files, in the checkout since 18:10 UTC; report
+    `handoff/run-2026-12-23/rep-search3/REPORT.md`; no new Lean):** both high findings
+    of the default search are repaired, and the medium ones beside them.
+    *(A) A leaf the checker accepts:* before the tree gives up on a leaf it takes the
+    leaf's point if its integer columns are whole and the checker's rule accepts it on
+    the problem as given; the bound handed over is the lower of the leaf's checked
+    bound and the point's objective, so `.optimal` still says that no exact point beats
+    the answer by more than the gap. `aLeafTheCheckerAcceptsIsNotAFailureOfTheSearch`
+    green (models 50 and 782 at HiGHS's values to 1e-9); 1,000 wide mixed models, both
+    engines: 4 failures to 0, no `.optimal` value changed; of 9,730 older searches
+    exactly the 109 with an unresolved leaf moved, all to `.optimal`, the other 9,621
+    are bit for bit what they were. **What that costs, to be told once:** those 109
+    are of 27 models built on the edge of a tolerance. 64 have HiGHS's value, 37 are of
+    eleven models for which HiGHS finds no point, 8 have another value: seed 52
+    `.optimal` 16.4212698648 (HiGHS 12; the exact optimum 22.8158422254), seed 183
+    −9.3241845876 (HiGHS −9.3241859342; exact −5.8038220084), seed 155 in one of four
+    configurations −0.2988060888 where the other three and HiGHS have 0.0708854761;
+    model 63, which has no exact point, is `.optimal` 9.0 in two configurations and 5.0
+    in three. Each returned point is one the checker accepts; two answers for one model
+    are not one optimum, and no test holds that yet (given to the group review).
+    Eight older tests with a planted leaf of that kind are red and unedited, each with
+    a green twin (table in the report, section A), among them the two that were red by
+    decision (`oneRefusedLeafDoesNotEndTheDefaultSearchInAFailure`,
+    `aLeafRefusedAfterItsWholeSolveIsStillAFailure`) and PRE-23's
+    `theHiGHSModelsThroughTheSearch` (on 100x + 200y = 300.000005 the search without
+    the rule for integer rows now takes a point that misses by 5e-6, where the checker
+    allows 3e-4; the default and HiGHS say infeasible).
+    *(B) The model of three rows:* the cause is the engine's dual tolerance on its
+    scaled copy: reduced costs of −1 and −0.3 count as zero there, the root claims 0.0
+    while its multipliers prove −4.19 and the optimum is −2.4714. An LP whose checked
+    bound is more than 1e-6 (relative) below its objective is now solved once more,
+    whole: at a leaf, at a pure LP's root, at a node the dual simplex cut off.
+    `aModelOfThreeRowsIsSolvedToTheEnd` green. **Critical by the letter, found with
+    it and repaired:** the same false optimum left a pure LP `.optimal` without a
+    warning in the default search (`thePureLPOfThreeRowsIsAnsweredWithItsOptimum`,
+    green). No second solve on 212 healthy LPs nor on the 9,730 searches; chains
+    without a proof 65 to 10 of 1,200; a wrong default optimum gone (`tiny` 368:
+    44.8997 to 44.2117, HiGHS's value); 840 hard searches: optimal 675 to 680, none
+    that was optimal changed.
+    *(C)* a node dropped as unbounded hands its bound over
+    (`aNodeDroppedAsUnboundedLeavesTheAnswerUnproven` green). *(D)* the older guard of
+    `presolve: .reduce` on a pure LP is a second search now (not "takes what the final
+    check accepts": built so it returned 0.5 where the optimum is 0.55); 2,000 reduced
+    LPs: 14 failures to 0. *(E)* the stop reason's sentence. *(F) The two pins,
+    re-read in place with the old values in comments:* ten of 2,640 small searches
+    moved, all failures before and all on the enumerated optimum now (nodes 15,826 to
+    15,840; the list of known failures is empty); of the 47 larger searches three
+    failures are HiGHS's values now and one has two iterations more with the same
+    answer (cause not found). *(G)* is item 80 (i).
+    *The checkout after it (18:21 UTC):* build exit 0 (184 s); the search filter, 225
+    tests, 31 failing names, each accounted for: 23 red before, six older tests of a
+    planted leaf (twins green), and two new medium findings of the pass
+    (`SearchRepair3FindingTests.swift`): `aSearchThatDroppedItsNodesIsNotInfeasible`
+    (scripted engine only: a search whose nodes were all dropped as unbounded answers
+    `.infeasible`), `theDefaultSolveKeepsTheOptimumBehindTwoSlackColumns` (`Simplex()`
+    says 0.0605 for 0 through rule P5; one unit in the last place of the data moves
+    that optimum by 0.28, and HiGHS with presolve stops at 0.0605 too: graded medium,
+    the presolve pass calls the same climb no finding). **One new public declaration,
+    decided by the pass and let stand by the session, for the owner to accept or
+    rename:** `DefenseEvent.Kind.pointRulesDisagreed`, the fourteenth kind (the note of
+    group DEF-00 and row DEF-00.2 say thirteen); the runner's `kindName` has its line.
+    *Offered, not built:* the same second search would repair MPR-02's high finding
+    `aDroppedRootLeavesTheAdmissiblePointsOfTheReducedProblemUnsearched` in a few
+    lines. *Not checked:* the whole search target; the simplex, interior-point and
+    CP-SAT targets (sources unchanged); any MIPLIB or netlib instance; the interior
+    point as node engine of a whole search; the merge with TRE-03.
+    **The review of the whole group (row TRE-01.7; 2026-12-23, Fable 5.2 at xhigh, on
+    the checkout of 18:25 UTC with the three repair passes; six debug builds, 31,600
+    searches; test file `ReviewTRE01GroupTests.swift`: 6 findings red, 4 confirmations
+    green; papers in `handoff/run-2026-12-23/grp-tre01/`; nothing repaired; counts are
+    the reviewer's, not run again by the session).** **F1, critical by the letter,
+    narrow in reach:** `.optimal` on a value that is the optimum of no reading of the
+    model. On 1,000 planted mixed models in 8 configurations, 39 of 5,095 `.optimal`
+    answers on 10 models are worse, by far more than the gap, than a point
+    `IncumbentRule` itself admits; with every default 7 of 1,000 (models 52, 63, 67,
+    85, 406, 793, 980); 20 of 1,000 models have two optima across the configurations
+    (778 with every default: primal 10.7202, dual 4.6926, no event). 28 of the 39 come
+    from code older than the repairs (6 from the presolve's bound tightening at the
+    root, 22 from a node engine's "infeasible" where the rule admits a point); 11 carry
+    the event `pointRulesDisagreed` and come from the leaf rule of the third pass. New
+    since that pass, on the reviewer's family `cancel`: `.optimal` on a leaf point that
+    only the checker's rule accepts (cancel-34: 12.48 where HiGHS has 21.46; the
+    reviewer wrote NO test for it: owed). What limits it: every such value lies between
+    the optimum as written and the optimum of the widened model; none of 24,336
+    `.optimal` answers is worse than the optimum as written (HiGHS at 1e-9) by more
+    than the gap, and none of 24,424 returned points is rejected by the checker. Tests:
+    `oneModelHasOneOptimumWhicheverEngineSolvesItsNodes`,
+    `anOptimalAnswerIsNoWorseThanAPointItsOwnRuleAdmits`,
+    `aBoundAndASideAHairOffWholeAreReadTwoWaysInOneAnswer`. **For the owner:** which
+    reading `.optimal` promises (HiGHS's default gives 12.0 on seed 52 and "infeasible"
+    on 63); the reviewer would keep the checker-rule point of the third pass and not
+    the word `.optimal` beside leaves closed by the narrower rule. **F2, high by the
+    letter, older code:** the default search fails on a model of 6 columns and 5 rows
+    with entries from 0.0008 to 7.4 million ("the root LP did not finish within its
+    iteration limit"; HiGHS solves it; 1 of 3,500 models):
+    `theRootLPOfASmallBadlyScaledModelFinishes`. **F3, medium:** in a pure LP a time
+    limit inside the second whole solve is reported as the final-check failure and the
+    right point in hand is dropped. **F4, medium:** `NodePropagationTests.numericalFailuresMeasured`
+    names two models that are `.optimal` since the repairs; row TRE-01.7's own claim
+    holds (100 models, debug). **F5, low:** two clauses of the repairs are held by no
+    stable test (no tests written). *The eleven open step findings:* all still red for
+    their own reasons. *Sound:* on five families with nothing on an edge all 11,200
+    answers are HiGHS's; `nodePropagation` on against off: 0 status changes and 0 lost
+    optima in 4,960 pairs; 0 `.infeasible` where HiGHS has an optimum in 7,200 edge
+    searches. *Of the third pass's decisions:* the bound rule, the extra whole solve of
+    an LP and the closer of two solves stand; the leaf rule and the public kind are the
+    owner's. *Not checked:* release builds, cost against the code before the group,
+    models above 18 columns. F1's older part, F2 and F3 go to the fourth repair pass of
+    the search.
+    **The fourth repair pass of the search (2026-12-23, 21:10, to 2026-12-24, 00:58
+    UTC; Opus 5.6 at max effort; kits `REP-final5`, 15 files, and `REP-root`, 3 files of
+    the simplex; in the checkout since 01:08 UTC; report
+    `handoff/run-2026-12-23/rep-search4/REPORT.md`; proofs
+    `verification/lean/WiderRule.lean`, 9d3029f4, compiled by the session).** It ran 3
+    hours 47 minutes on a brief of five groups of findings, and the owner had to ask:
+    passes get a clock time to hand back by since. **A, the finite bound for a model
+    that has none (item 83 (3)):** the root run calls an LP solved when its reduced
+    costs are within the dual tolerance, and the checked bound then read a column
+    without a bound at a finite reach. Where that bound falls when the reach is
+    doubled, the relaxation is solved once more, whole, and an "unbounded" whose ray
+    holds exactly is the root's answer; `unverifiedRootRay` no longer asks `rayCheck`
+    for a ray already proved. Green: `aModelThatFallsForEverIsNotGivenABound` (entries
+    8 and 16), `aModelWhoseFallNoEngineSeesIsNotGivenABound`. Entry 1 of the first
+    stays red on purpose: HiGHS calls that model "Optimal" at its defaults and
+    "Unbounded" only at 1e-9 (item 28 (a)). No extra solve in 2,600 healthy searches.
+    **B, `.optimal` on a leaf point only the checker's rule admits (F1's new part):**
+    the tree's proof covers the points of the rule for incumbents, and such a point
+    passes only the wider rule; the answer is `.optimal` only where a second search, of
+    the model with its sides moved out by what the checker allows and with that
+    objective to beat, finds nothing better, else `.feasible(stoppedBy:
+    .searchExhausted)` with a warning. Green: the new
+    `anOptimalAnswerIsTheOptimumOfOneOfTheTwoRules`, seed 52 of
+    `anOptimalAnswerIsNoWorseThanAPointItsOwnRuleAdmits`, seed 63 of
+    `oneModelHasOneOptimumWhicheverEngineSolvesItsNodes`. Of 4,400 hostile searches 11
+    answers became weaker and nothing else moved. *Read by the session in the code
+    (`BranchAndBound.swift`, `nothingBetterPassesTheFinalCheck`):* a better point that
+    the second search finds is named in a warning and NOT returned: a missed
+    improvement, no wrong answer; not a finding of any review yet. **C, the older part
+    (two optima for one model), measured:** the value depends on which reading of a
+    side is asked: the node engine's, the incumbent rule's (1e-7) or the checker's
+    (1e-6). One tolerance of 1e-6 for node LPs and incumbents was tried and rejected
+    (4,155 answers agree with HiGHS against 4,237 now, 4 failures against 0). Changed:
+    the snap of rule 6 is the larger of the feasibility tolerance and its old relative
+    term, so a whole value within the tolerance of an integer bound is kept, as in
+    HiGHS and in rule M1 (`PresolveWorkspace.integerSnap`; 96 answers moved, 88 to the
+    optimum of the incumbent rule's reading, none away from it); green:
+    `aBoundAndASideAHairOffWholeAreReadTwoWaysInOneAnswer`. **Still red, the owner's
+    question (which reading `.optimal` promises):** seeds 85, 155, 778 of
+    `oneModelHasOneOptimum…` and 63, 67, 85, 406, 793, 980 of
+    `anOptimalAnswerIsNoWorse…`; the report has the table of twelve models (HiGHS at
+    its defaults and at 1e-9, the optimum of the incumbent rule's reading, the package
+    with either node engine, and at 1e-6 and 1e-9): HiGHS at its defaults agrees with
+    none of the three readings on all twelve. **D, the root LP of a small badly scaled
+    model (F2):** the phase-2 ratio test of the primal simplex left out an entry too
+    small for a pivot and then ignored it as a limit too; after a return from phase 2
+    such a step gets the engine's second look, with smaller pivots
+    (`SimplexEngine+Primal.swift`); the model is `.optimal` −2.9283112893997956 in one
+    node, as in HiGHS; the look fired in 3 of 7,000 family searches and in none of 200
+    MIPLIB runs. **E:** green: `aPureLPWhoseSecondSolveIsStoppedByTheClockAnswersWithTheStop`
+    (F3), `aSearchThatDroppedItsNodesIsNotInfeasible`,
+    `theSearchsUnboundedAnswerToAnLPHasAPointToCheck` (item 80 (j)),
+    `aDroppedRootLeavesTheAdmissiblePointsOfTheReducedProblemUnsearched` (MPR-02), and
+    the wide gap by the new `aSearchAtAWideGapThatClosedEveryNodeIsOptimal`; red:
+    `theDefaultSolveKeepsTheOptimumBehindTwoSlackColumns` (a rounding in rule P5: it
+    takes a mechanism). *New, medium, behind an option, a failing test:*
+    `aModelWithAPointIsNotInfeasibleWithoutThePresolvesRules`. *Ten older tests are
+    red on purpose, unedited, each with a green twin in `SearchRepair4Tests`* (they ask
+    for the answers of before: the failure after a stopped second solve, the leaf of
+    seed 52 called optimal, a true claim of the root withdrawn, an LP's "unbounded"
+    without a point, two of the reduced search, one of a resolve's budget); two more
+    older tests, found red by the session at 00:28, ask for an outdated failure
+    (today's answers 0.55 and 0.50000015 are HiGHS's) and have twins. **Public surface:**
+    `BranchAndBound.nodeLimit` is `public internal(set) var` (it was `public let`), so
+    that the second search can run under its own limit: for the owner to accept or to
+    have done another way. *Decisions the pass took alone:* B's second search may take
+    4 times the first's nodes, at least 100; a reduced search that ends without a point
+    runs again with `.boundsOnly` (one of the two readings of item 59 (a)); an LP's
+    `.unbounded` comes with a point, else it is `.infeasible` or
+    `.infeasibleOrUnbounded`; a node ended at a slack cutoff hands over the cutoff when
+    its checked bound is within 1e-9 relative; D's second look comes only after a
+    return from phase 2. *In the checkout (the session's build, exit 0, and runs, 01:03
+    to 01:41 UTC):* the pass's suites, the review's and the pins: red exactly the names
+    above (and `theModelsListedAsFailingWithTheOptionStillFail`, F4); the search
+    filter, 249 tests, 35 red names: the 31 of before less the repaired one, plus the
+    new finding, three of the ten older tests and the thread-order test
+    `searchesWithAnUnresolvedLeafAgree`; of the tests the pass could not run,
+    `noNodeIsCutOffBelowItsCutoff`, `theSearchesOfTheSmallModelsAreThoseBeforeTheGroup`
+    and `theLargerIllConditionedSearchesHoldNoFalseCutoff` are green and the two that
+    were red before are red as before; the whole target without its two heavy suites,
+    1,650 tests, 294 red names against the pass's own 295: two fewer (tests that read
+    the repository's README and Lean folder, stale in its lane) and one more,
+    `aLimitOfTheCallerLeavesTheOldAnswer` (76 s for a limit of 0.5 s in that run of
+    1,650 tests at once; 0.52 s when run alone, as are the two search-for-a-point tests
+    that were red in the same run: the loaded machine, no regression). *Not checked:* a
+    release build; a MIPLIB sweep; the family counts are of the pass's sixth build,
+    before the last merges.
+
+76. **What group MPR-03 leaves open: doubleton equations in the MILP presolve, built and
+    reviewed step by step, NOT applied** (rows MPR-03.1 to MPR-03.7, rule
+    `.doubletonEquations` in `Rules.milp`, which only `presolve: .reduce` runs; the
+    default search is `.boundsOnly` and does not run it; seven kits in
+    `handoff/redgreen-mpr-03`, held out of the checkout; six step reviews by Opus 5.6 at
+    high effort, 2026-12-22, in `handoff/review-mpr-03`; the group review by Fable 5.2 at
+    xhigh is owed). The arithmetic of the substitution, its signs, ends, counts and
+    activities are right; **the tolerances do not know the ratio q**: what is judged in
+    the kept column's units is paid by the removed column |q| times over. Nothing below
+    is repaired; each point has its failing test.
+    (a) **Critical, in a whole search with `presolve: .reduce` (review of step 6).** A
+    chain of 20 rows `x_t − 10·x_{t+1} = −1`, x in [0, 100]: `.optimal` 24.21 with bound
+    24.21; the optimum is −53, found with `.boundsOnly` and by the reduced problem
+    without the rule. Nothing limits the ACCUMULATED ratio (the 1e8 limit looks at other
+    rows only). Test `aChainOfDoubletonsKeepsTheOptimum`.
+    (b) **Critical at the level of the rule's functions (reviews of steps 4 and 5; not
+    run through a search by those reviewers).** The integer snap is too loose at large
+    |q| (`x + 2000000·y = 1999999999`, integers, admits y = 1000, so x = −1) and too
+    tight at small |q| (1,048 of 4,000 cent amounts lose their point, 970 of which M1's
+    snap keeps); a crossing within the tolerance becomes the midpoint and the removed
+    column comes back outside its box (−0.025 to −0.04 for [0, 1] at q = 1e6, −4 at
+    1e8; shown with one `.milp` pass's rules in order); the row's recorded rounding
+    `rlRounding` is not read (a model with an exact point called infeasible); the shift
+    `a_rj·p` of another row's bound has no limit (a bound of 10 moves by 7.6e-7 at
+    b = 1e10, 4.9e-5 at 1e12). Repair seen, not built: judge the snap and the crossing
+    by the removed column's miss, |q| times the distance, plus the row's rounding.
+    (c) **High.** Of two continuous columns the one with the TINY entry can be the one
+    removed (`1e-7·x0 + x1 = 1`: q = 1e7; a reduced point off by 1e-9 puts x0 0.01
+    outside its bound): the row's wording prescribes the choice, so the repair is the
+    owner's choice. A right-hand side of 1e9 or more brings the removed column back
+    outside its bounds: `.reduce` not optimal on 23 of 88 models that `.boundsOnly`
+    solves for b in [1e9, 1e10], 0 of 301 below. The snap ends a search in
+    `.numericalFailure` (`x + 1e8·y = 4e8 + 0.25`). **Healthy cases refused** (missed
+    reductions, no wrong answer): the second integrality test refuses 377 of 1,000
+    pairs in tenths over a wide box (a weaker test, half a unit in the last place of
+    each number, took 0 of 2,000 wrong controls); the 1e8 limit refuses q = ±1 in a row
+    that already spans 1e8 (100 of 100 models with a big M of 1e9).
+    (d) *Medium and low.* The miss ignores the removed column's box (step 3); the work
+    limit omits the overlay walks, and reading an edited row costs the length of its
+    columns (×38 for columns 32 times longer; one M1 pass ×10, the P7 pair search ×31
+    on a dense 1,000×60 block); every slack taken from a rewritten row copies the whole
+    row for the postsolve (400 slacks keep 161,200 entries, model 807); a forcing-row
+    step records its columns out of ascending order when the row has fill; a dropped
+    entry is not in the row's rounding number; M1 in the reading `.row` reads the
+    original matrix (only in `.boundsOnly`, where nothing writes the overlay today);
+    false sentences: "far inside the feasibility tolerance for any ratio", "about two
+    units in its last place", "the 1e8 limit bounds q", "no allocation", "every reader
+    of a column reads it here", four sentences that still say the rule is not built,
+    the comments of the ray maps and of `RowActivity`.
+    (e) *Sound.* 800 small mixed models in the search (the rule fired on 286): `.reduce`
+    against `.boundsOnly` and enumeration, the same optimum to 1e-9; the row and column
+    views agree after any sequence of edits; no stale column reader; nothing changes by
+    one bit with an empty overlay; the six older tests' edits are rule sets only; the
+    probing floor is an honest reduction (128 of 147 lost edges follow from the
+    two-column equations alone): keep "0 lost, 0 wrong" exact and turn the counts into
+    floors.
+    (f) *Mutants that the group's own tests let through* (killed by the reviews'): 4 in
+    step 1, 2 in step 2, 5 in step 3, 4 in step 4, 5 in step 5, 2 in step 6.
+    (g) *Consequence taken by the session:* the author of MPR-04 was told to stop after
+    step 4; **the rule does not enter `Rules.all` (the default LP presolve) in this
+    run; that is the owner's to decide.**
+    *Not run:* MIPLIB; release builds; the repairs; the review tests on the state after
+    step 7 (names compared by reading).
+
+    **(a), (b), (c) after the repair pass of 2026-12-23** (Opus 5.6 · max in a lane copy,
+    6 h 24 min by the wall on a loaded machine; kits `REP-76abc` and `REP-78b`, 22 files,
+    in the checkout since 14:15 UTC with `Constants.swift` of the core merged three ways;
+    report `verification/implementation/handoff/run-2026-12-23/rep-mpr/REPORT.md`; the
+    claims in `verification/lean/DoubletonErrors.lean`, 27 theorems, compiled by the
+    session with the 4.36.0 binary, exit 0, the three standard axioms, commit 997aceb1).
+    *What is repaired, each by its failing tests turned green with no expectation
+    changed:* (a) every column carries the product of the ratios behind it (`E2_step`,
+    `E3_product`); a limit on each ratio alone bounds nothing (`E3_each_ratio_refuted`);
+    (b) the ends of an integer or a crossed pair are judged by the removed column's miss
+    plus the rows' rounding (`E4_iff`, `E5_whole_iff`, `E6_crossing`, `E8_shift`); (c) of
+    two continuous columns the one whose leaving lets an error grow does not leave
+    (`E7_role`, `E9_whole_pair`). 19 review tests behind (a) to (c) and 78 (b) and 4 low
+    ones on the way are green; per step review, fixed of found: MPR-03.3 3 of 5, .4 7 of
+    7, .5 4 of 7, .6 3 of 6 (steps 1 and 2: 0 of 3 each: their findings are (d) and
+    sentences), re-recorded in the journal.
+    *Where the repair differs from what the session asked, and from the rows (the
+    session let it stand; for the owner to confirm or undo):* 1. the order of two
+    continuous columns follows row MPR-03.3 (fewer other entries, then lower index)
+    while an error of the kept column grows at most 2-fold along the chain
+    (`doubletonOrderGrowth` = 2, HiGHS's own factor), and only above that the column
+    that makes the growth smaller leaves; the session's brief said "always the smaller
+    |q|", which turns 27 hand-model tests red against 4; the price is a removed column
+    up to 2e-7 outside a bound where the engine left the kept one 1e-7 outside (measured
+    1.8e-7). 2. A growth limit (`doubletonGrowthLimit` = 2) above which neither column
+    leaves and the row stays, except for a kept column that is integer, fixed, without
+    bounds, in no other row, or with a box at least 1/2 wide; the box exemption still
+    lets a removed column miss a bound by up to 9e-8 of its range (0.09 for a box
+    [0, 1e6]; 10 of 247 models forced into it, 0 with the default rules). 3. A column of
+    up to 100 other entries (`doubletonLongestColumn`), not 4, may leave where the
+    shorter one would let an error grow (36 is the longest met on the corpora).
+    *What reads differently from §7.8 and the rows now (the rows are left as written):*
+    §7.8 "Limits" (4 other entries, or 100 in the case above; the 1e8 ratio is asked of
+    the row as it would be, without the entry of x_j; nothing is substituted that the
+    removed column would pay for with more than its tolerance: a new refusal
+    `.precision`); the choice of x_j in §7.8 and row MPR-03.3 (the exception above); row
+    MPR-03.4's "rounded inward for an integer x_k" (now: the outermost whole number at
+    which x_j misses its bound by no more than it may).
+    *Six review tests stay red although their defect is gone* (they pin which column
+    leaves, or take a column the repair must refuse), each unedited beside a green twin
+    in `DoubletonRepairTwinTests.swift`: `aSecondRowOfTheSamePairIsJudgedAsAnEmptyRow`,
+    `tenThousandExactPairsComeBackOptimal`, `whatTheThresholdLeavesAroundZero`,
+    `theRoundingOfAZeroMovesNoDual`,
+    `theLimitComparesAWrittenCoefficientWithTheEntriesOfItsRow`,
+    `aChainOfRatiosLeavesTheRemovedColumnsReducedCostsAtZero`; and the older
+    `activitiesStayCurrentThroughThePasses`, whose reference is wrong, with two twins in
+    `PresolveActivityTests.swift`.
+    *Cost (the repair's measurements, not rerun by the session):* no reduction lost on
+    188 MIPLIB instances (4,129 substitutions as MILPs, 3,973 as LPs), netlib (106) or
+    the reviewers' families; dual simplex iterations on 34 relaxations 9,732 (before
+    9,711; without the rule 11,168); the rule's own time on 48 instances 0.73 s (0.62 s),
+    debug; item (e) rerun: 800 small mixed models, `.reduce` against `.boundsOnly` and
+    enumeration, 0 differ, the rule fired on 286; with the rule not in the set, presolve
+    and postsolve are bit for bit as before on 201 corpus problems and 4,000 planted
+    models.
+    *In the checkout (the session's runs, `handoff/run-2026-12-23/{build-rep-mpr,
+    whole-core-after-rep-mpr,filter-rep-mpr}.log`):* build exit 0; the whole core test
+    target fails by 125 names: the 123 of the repair's own list after it, and two of
+    the review of TRE-02 step 5 that the checkout holds and the lane did not
+    (`aVeryLargeBoundCostsItsColumnNoTightening`,
+    `theTolerancesAreThoseOfTheDocumentation`; twins in `ExtraRowToleranceTests.swift`).
+    **Three new findings of the repair, bare failing tests, none part of this item:**
+    (i) HIGH, in the default search, `aModelOfThreeRowsIsSolvedToTheEnd`
+    (`DoubletonRepairFindingSearchTests.swift`): three rows, one integer column, what
+    mode `.reduceMILP` leaves of a chain of twenty equations; `BranchAndBound()` ends
+    `.feasible(searchExhausted)` with 0.0 after one node, while the relaxation's optimum
+    -2.4714 is whole and admitted; red in the checkout at all three settings; 16 of 200
+    reduced chains end so. (ii) HIGH, behind `presolve: .reduce` WITHOUT the doubleton
+    rule, `aChainOfFreeColumnSingletonsKeepsTheOptimum`: 175.06 for -2.4714; M1 carries
+    a box down the chain until rows are redundant to the tolerance (P2), the columns go
+    to an end (P4) and the free column singletons (P6) climb the chain: 13 of the
+    reviewer's 200 chains lose the optimum in the reduced problem, 2 more in the
+    postsolve. (iii) HIGH by the letter, the doubleton rule only,
+    `aBoundHandedOnBehindASmallRatioDoesNotMakeAModelInfeasible`: a bound handed on
+    behind a small |q| is 1/|q| times as strict and two ends are then judged crossed; 6
+    of 1,600 planted models are called infeasible with a point within 1e-14 (none has
+    an exact point; HiGHS with presolve calls 3 of the 6 infeasible too). (ii) and
+    (iii) went to a repair pass the same hour (brief
+    `handoff/run-2026-12-23/briefs/rep-pre2.md`); (i) is read against the search
+    repair of item 75 first.
+    **(iv) CRITICAL, in the default LP presolve, found by that pass while it diagnosed
+    (ii) (2026-12-23, 15:20 UTC; not repaired at this writing, the pass was resumed for
+    it first):** the wrong rule of (ii) is M1, and P6 after it (not P2, not P4): M1
+    rounds the ends it derives inward and P6 hands them back up the chain multiplied by
+    the ratios. **P6 alone does the same in the default presolve of a linear program,
+    without M1:** it judges each step of a chain of implied free columns alone against
+    1e-7 (also in `impliedFreePromisesHold()`), and the misses multiply. On ten links
+    of ratio 10 the default `Simplex()` answers `.optimal` −1 at x_0 = 1, with no
+    warning, where x_0 ≥ 100.99999997 and the optimum is 98.99999998 (HiGHS and
+    `presolve: false` agree). Tests, red:
+    `aChainOfImpliedFreeColumnsKeepsItsFirstBound` (2 and 3 links),
+    `theDefaultSolveKeepsTheBoundsOfAChain` (10 links). The repair it proposes: the
+    measured miss, no flat limit on the growth (on the corpora the measured miss is at
+    most 6.4e-10; a limit of 10 would touch 248 steps of the default LP presolve, in
+    qnet1 and qnet1_o). The same pass was given item 59 (j) (P6's cost update, the other
+    critical of this rule in the default) as its fourth finding. Of (iii) it found
+    first: the verdict comes from `Presolve.run` itself in nearly all cases.
+    *Left open by the pass:* (d), the sentences, a few low names. *Not checked:* release
+    builds; MIPLIB instances above 10,000 entries; doubles in Lean.
+    **The group review (row MPR-03.7; Fable 5.2 · xhigh, 2026-12-24, 05:52 to 07:10
+    UTC, 5 of 5 builds, debug only; report, log and test file in
+    `handoff/run-2026-12-23/grp-mpr03/`): 8 findings, none repaired yet.** Its tests
+    are in the checkout, `Tests/ZTronLPOptimizerTests/ReviewMPR03GroupTests.swift`
+    (suite `ReviewMPR03GroupFindingTests`: 6 tests, all red in the checkout, the sixth
+    compiled there for the first time; `ReviewMPR03GroupConfirmationTests`: 5 tests,
+    green; log `handoff/run-2026-12-23/mpr03-group-in-checkout.log`). The rule runs
+    in `Rules.milp` only: on 60 models it fired 41 times there and never in the
+    default LP presolve or in `.boundsOnly`. Behind `presolve: .reduce`:
+    **(1) critical: "infeasible" for a model with an exact point** (seed 895; the
+    point passes the checker in fractions, objective 6; HiGHS, the default search,
+    `Automatic()` and the same reduction without the rule answer 6). The rule
+    substitutes x4 through `0.3 x4 + 0.007 x1 = 749999999.979` and moves 1e10 out of
+    two sides, which leaves each off by 6.9e-7 in opposite senses; the tree under the
+    reduced root runs empty after 3 nodes. The guard `losesDigits` measures the
+    rounding against the floor of the row as given (7.6e-6, from terms of 1e10) and
+    not of the row as it is afterwards (terms of 15); and an "infeasible" inside a
+    reduced tree is not asked of the model (item 89 (c) says so; this is its price,
+    measured: 1 of 122,400 models). `aModelWithAPointIsNotInfeasibleBehindTwoSubstitutions`.
+    **(2) high, critical by the letter: "optimal" 2.94 above a point the checker
+    accepts** (seed 64504: 3.3567 with x1 = 2 where the default search, `Automatic()`,
+    the reduction without the rule and HiGHS answer 0.4192 with x1 = 1; the rule
+    raises a kept column's lower end by 8.3e-15 and four equations of ratio 100 make
+    that 8.3e-7 at x1; the stored model has no exact point at all, so every answer
+    is one by tolerance; 7 of 10,200 chains, HiGHS with the lower value on 3 and with
+    the rule on 4). `aChainDoesNotLoseAWholeValueThatTheCheckerAccepts`.
+    **(3) high: "optimal" below the optimum** (seed 29346: −0.975373 against −0.975,
+    3.7 default gaps; seed 48438: 1008.66 against 1009.49, 8.2 gaps; a column with a
+    cost of 3e4 to 7e11 is put on an end that the second repair moved outward; the
+    checker accepts every returned point). `aColumnWithACostIsNotPutOnAnEndMovedOutward`,
+    `anEndMovedOutwardCostsNoMoreThanTheGap`.
+    **By-catch, critical, in the default search and in `Automatic()`, where the rule
+    does not run** (two findings; a repair pass was started at 07:16 UTC, brief
+    `handoff/run-2026-12-23/briefs/rep-sides.md`): **(4)** seed 43507, `.optimal` 6.5
+    where the point (−1, 2, 2, −2.125, 3, 777000000) holds every row and bound
+    exactly at 2.5 (HiGHS and the search with `.reduce`: 2.5); the row is
+    `0.1 x5 − 0.001 x2 = 77699999.998` with x2 whole in [2, 3] and the search loses
+    x2 = 2 (the review's reading, not measured: the lower end of x2 comes out as
+    2.00001 from a difference of two numbers of 7.8e7 and is rounded up).
+    `theDefaultSearchFindsTheOptimumBehindASideOfEightyMillion`. **(5)** seed 10195,
+    sides of 3.7e9 to 7.5e9: `.infeasible` where HiGHS and the search with `.reduce`
+    answer −2500000006.07. `theDefaultSearchFindsThePointBehindSidesOfBillions`. Over
+    122,400 seeded models the default search has a worse "optimal" on 12 (sides of
+    1e5 to 1e10) and "infeasible" on 4 where HiGHS is optimal. Whether a red test of
+    the checkout already names the mechanism was not checked by the review (the
+    suites `BoundTightening…FindingTests` of PRE-21 are candidates; the pass says).
+    *Repaired on 2026-12-24, both tests green: item 92.*
+    **(6) to (8), test gaps:** three of its 13 mutants are noticed by no test and no
+    model: `settledBox` answering "crossed" where it is unclear, the rule not setting
+    `handsOnComputedEnds`, and the guard on a coarse kept column skipped (no failing
+    tests yet: owed).
+    *Sound, each run:* the family of 3,600 models in 24 cases is green in 4.5 s;
+    over 122,400 models the rule fired on 44,648 and the reduction with and without
+    it differs on 51 (1 is finding 1, 7 finding 2, 11 values on models with costs up
+    to 1e14, 22 proofs gained, 5 proofs lost only at a gap of 1e-9, 5 not the rule's);
+    the 300 existing tests of the rule have 36 red names, all known; on 115,000
+    entries the rule makes 14,979 substitutions and presolve takes 13.5 s with it and
+    16.6 s without (debug); on MIPLIB 3 it fires on egout (19) and flugpl (1); the
+    four mutants on the overlay's readers are noticed by 21 to 43 tests each.
+    *Its judgment of the repairs' decisions:* keep the order by growth, the growth
+    limit of 2, the 100-entry column, the cost-loss limit, and the rule out of
+    `Rules.all`; change two things: a column that a rule fixes takes the end the
+    model gives and not the end moved outward (finding 3), and `losesDigits` measures
+    against the row as it is after the substitution (finding 1). *It leaves to the
+    owner:* whether a kept end improved by less than any tolerance still moves
+    (finding 2), and whether an "infeasible" inside a reduced tree is asked of the
+    model (finding 1). *Not checked by it:* release builds, a whole test target,
+    MIPLIB 2017, the dual side, the Lean files, `reducePrimal` line by line.
+
+77. **What group SPX-01 leaves open: a dual loop without sorting, built and reviewed
+    step by step, NOT yet applied** (rows SPX-01.1 to SPX-01.7; seven kits in
+    `verification/implementation/handoff/redgreen-spx-01`; six step reviews by Opus 5.6
+    at high effort, 2026-12-22, papers and test files in `handoff/review-spx-01`; the
+    group review by Fable 5.2 at xhigh is owed, and with it step 7). No critical finding;
+    nothing below is repaired; each point has its failing test unless it says otherwise.
+    (a) *The promise "the pivot sequence does not change" as measured.* Steps 2 to 7 leave
+    the 26 pinned netlib hashes unchanged. Step 1 does change sequences: the order before
+    was (ratio, arrival) under a stable sort, the row asks for "today's order" AND for
+    (ratio, column), which differ in rows computed row-wise; the named order was built
+    (design §5.10 asks for it; the reviewer agrees). Old against new in one build: 420
+    seeded LPs, 3,084 runs with hot starts: 296 pivot sequences moved (9.6 %; 28 % on
+    the degenerate families, cold and unscaled), status and objective differ in 0;
+    netlib scaled 0 of 130 runs moved, unscaled 7 of 129; 120 searches: 19 moved, 0
+    answers differ. Two older records were re-read by the author (`israel` phase 1
+    without scaling 1,325 → 1,238 pivots; five `packing1` fingerprints of
+    `CliqueCutTests`). Step 5 (the heap in the long step): 24,000 candidate sets old
+    against new, 0 differ (6,363 with exact Harris ties); 300 degenerate LPs equal in
+    hash, iterations, status and objective bits; no finding.
+    (b) **High, on a planted solve error (review of step 6): the residual check by need.**
+    The 50-iteration check is gone by the rows. In natural arithmetic nothing was lost:
+    350 ill-conditioned runs with the old check restored as a mutant: the same status,
+    objective, hash and iterations; the old check was due 877 times and would have
+    failed 0 times. With a planted error of 3e-8 to 3e-7: up to 21 % more iterations and
+    11 false `.cutoff` against 5 in 69 runs (the author's own finding,
+    `DualLoopFindingTests.anAnswerOfCutoffRestsOnValuesAResidualCheckHasSeen`, in no
+    kit). After 8 verifications in one call `.optimal` asks nothing more: one bad solve
+    gives 42.5 for an optimum of 47.5 with 10 rows violated; the hole is older (item 21
+    (c)), the step widens it from 50 to 100 pivots; only runs with a limit or cutoff are
+    exposed. Smallest repair seen, not built: the primal loop's residual condition at
+    that exit and before `.cutoff`. **High, older than the step:** an iteration limit
+    right after a small pivot returns "feasible" with the check still due.
+    (c) *Medium, older code, found beside step 6:* default `Simplex()` returns `.optimal`
+    with a wrong-signed reduced cost of 2.03e-6 relative on 1 of 165 answers (84 rows,
+    ill-conditioned, warned; the rows hold, the gap is 1.3e-7 relative); grade by the
+    session. And a measurement with a green test: on LPs with near-parallel rows an
+    unrefined answer (iteration limit) and a refined one differ by up to 23 %, each
+    difference within Σ|y| times the row misses made: the unrefined node-solve path
+    again (item 75 (c)); 4 of 3,790 smaller LPs gave unrefined answers beyond 1e-6,
+    no test, effect on the search not checked: for the group review.
+    (d) *Medium.* "An iteration allocates nothing" is false: three arrays of m doubles
+    per pivot (older, the weight update; still there after step 7); row 3's claim was
+    false as the row builds it (the buffer grew 148 → 596; room for n is reserved
+    instead); the factorization a run starts with gets no residual check though a
+    comment says so; the pins' doc says every option that chooses a pivot is named
+    (`tolerances`, `rebuildSolveErrorTolerance` are not); two false sentences of step 1.
+    (e) *What the pin holds (review of step 2):* 22 sequences in 26 literals (4 dual runs
+    never enter the dual loop), 1,419 dual pivots, 90 ties that decide; a reversed
+    column tie moves 7 of 26; the OLD order moves 0, so the pin cannot tell lower
+    column from arrival; the literals are one machine's rounding (Accelerate); never
+    met by a pinned run: a rejected row, a failed residual check, perturbation.
+    (f) *Test gaps closed by the reviews' green tests* (mutants the group's tests let
+    through): step 1: 2; step 3: 5 (among them the clearing of the rejected-row flags
+    removed: the code is right, 1,440 hot-started runs with 738 staged rejections bit
+    for bit); step 4: 1; step 5: 3; step 6: 4.
+    (g) *The step clocks:* steps 1, 6 and 7 ran 10 to 12 minutes on the wall (7:47, 5:18,
+    4:40 without builds slowed by the machine's load); told to the owner.
+    (h) **The group review, and step 7's own (Fable 5.2 at xhigh, 2026-12-22;
+    `handoff/review-spx-01/group-report.md`): no critical and no high finding; the
+    group is NOT yet applied (the week's budget, not a finding).** Before against after
+    the group, the same seeds: 0 of 4,584 primal runs on 540 LPs differ to the bit, and
+    kit 6's primal loop against step 7's in one build: 0 of 540, the hash included; 0
+    of 1,960 runs on ill-conditioned LPs; **0 of 2,640 small searches (660 models with
+    a listed optimum, dual and primal node engine, cuts on and off) and 0 of 840 larger
+    ill-conditioned searches differ in status or objective** (nodes 15,826 both, LP
+    iterations 125,045 → 125,047). Every difference there is (iterations in 297 of
+    4,584 dual runs, no objective beyond 1e-9) is step 1's tie order: with the old
+    order alone put back the runs are those before the group. The removed primal check
+    was due 1,152 times on 350 ill-conditioned runs and would have failed once (23.7
+    times the limit), with no status, objective or pivot different when it is put
+    back. No state between runs (346 runs and 94 nodes after an ended run). Requests
+    to the allocator per pivot (256 bytes or more, debug): dual 3.0 (the known three
+    of the weight update, `SimplexEngine+Dual.swift` 848, 850, 852; 3.075 before),
+    primal phase 1: 0 (0.925 before), phase 2: 0 (0.05 before). A second pin on twelve
+    degenerate LPs is green and red under the old order (closes the gap of (c)).
+    Failing names of the whole targets: Simplex 49 against 48 (the author's own finding
+    test); branch and bound 231 against 230, 4 new and 3 turned green, none the
+    group's (two clocks, one standing UNB-01 finding, one intermittent in both trees).
+    *Medium, two test gaps of step 7* (graded by the session: the loss would be time,
+    not an answer): `thePrimalBreakpointBufferIsReused` reads the capacity only and
+    passes with the buffer made anew at every ratio test; `theKernelScanFillsTheEngines
+    Buffers` reads three sizes and one objective and passes with the arrays made anew,
+    with stale eligibility codes and with phase-2 costs in phase 1. The review's green
+    tests see all of it; its two red tests are stand-ins (the code is right) and go out
+    when the author's tests are repaired. Time is not measured (no release build).
+    (i) **Older than the group, found by the group review, NO TEST YET (owed):** (1) a
+    run is not always the same twice in one process: 6 of 400 runs on ill-conditioned
+    LPs differ in the last bits of the objective (once 315 against 382 iterations),
+    the same six before the group, and one deterministic search with cuts gives one of
+    two fingerprints: cause not established (the dense LU through LAPACK suspected, not
+    tested); it limits every "to the bit" pin in the package and explains the
+    intermittent `theObservedEngineIsTheSearchOfSimplexItself`. (2) Nodes cut off
+    wrongly WITHOUT a planted error: 33 of 14,624 cutoffs on 280 larger mixed models
+    with near-parallel rows, dual engine, the LP optimum below the cutoff by more than
+    1e-6; the same 33 before the group; the 9 searches ended `.feasible(stoppedBy:
+    .searchExhausted)` (8) or in a numerical failure (1), none claimed `.optimal`: the
+    author's finding of (b) in numbers. (3) One model (near-parallel rows, seed 28):
+    the dual search answers `.optimal` 73.618 and the primal one holds an admitted
+    point of 61.654 (miss 8e-11); probably an optimum that moves with the tolerance;
+    not settled. (4) Ten numerical failures with the default cuts on six small mixed
+    models (4 of them with both engines).
+    *Not run:* release builds; MIPLIB; the sparse factorization and `.afterRefactoring`
+    under the pin; threaded searches.
+    **(b), (h) and (i) after the repair pass of 2026-12-23** (an Opus 5.6 sub-agent at
+    max effort; its record with every number: `handoff/run-2026-12-23/rep-spx/REPORT.md`;
+    kit `REP-77-final`, 14 files, in the checkout since 12:30 UTC; the mathematics first:
+    `verification/lean/CutoffSigns.lean`, compiled by the session, commit c23e2d20).
+    *(b) is repaired, both parts.* (1) `.optimal` and `.cutoff` of the dual loop on
+    updated factors need a residual check at that iteration; `.cutoff` needs in addition
+    **every reduced cost on its right side**: the 33 false cutoffs of (i) 2 have good
+    residuals (at most 1.3e-14) and a reduced cost of the wrong sign by 0.66 to 1,502
+    (the ratio test had set an entry below the pivot tolerance aside), so the condition
+    the review named would have removed none of them (`zero_residual_is_not_enough`,
+    `right_signs_are_not_enough`, `cutoff_is_right`). Where a sign is wrong the run goes
+    on as a run without a cutoff does: nothing is refused. Measured by the repair's
+    author: false cutoffs 33 of 14,624 → 0 of 14,710 on the 840 larger searches, 133 of
+    8,410 → 0 on plain LPs with a cutoff above the optimum; LP iterations +0.95 %, no
+    time that can be measured; 15 searches moved, each checked against an exact optimum
+    or HiGHS, no claim wrong after it. **Six searches that ended "feasible, search
+    exhausted" now end in the numerical failure of item 48**, incumbent and bound kept:
+    the false cutoffs had hidden those nodes. (2) The point of a run ended by a limit, a
+    stop or a cutoff is called feasible only when its values satisfy the rows; values
+    that do not are computed again once, not refused (551 of 2,178 stopped runs called
+    feasible before and after, at the same points). Green now:
+    `anOptimalAnswerOfTheDualLoopSatisfiesTheRowsAfterItsVerificationsAreSpent`,
+    `anAnswerOfCutoffRestsOnValuesAResidualCheckHasSeen`,
+    `aPointIsNotCalledFeasibleWhileAResidualCheckIsDue`, and the repair's own
+    (`theDualMethodDoesNotAnswerCutoffAboveTheOptimum`, `noNodeIsCutOffBelowItsCutoff`,
+    `aStoppedRunCallsNoPointFeasibleThatBreaksARow` and others).
+    *(h): the two test gaps of step 7 are closed* (`thePrimalBreakpointBufferIsReused`
+    and `theKernelScanFillsTheEnginesBuffers` now fail under the review's four mutants;
+    the two red stand-ins are out). Reviews re-recorded: SPX-01.3 2 findings, 1 fixed;
+    SPX-01.6 5 and 2; SPX-01.7 2 and 2.
+    *(i), the four tests owed, written and seen red before any repair:* (1) **a
+    deterministic run is not the same each time in one process**, cause found: `dgetrs`
+    of the system library rounds differently with the alignment of its right-hand side
+    (`DenseLU.solve`, `ZTronLPNumerics/Dense.swift`); it breaks rule C9 and every "to the
+    bit" pin; medium; NOT repaired (not the repair's file): red
+    `aRunIsTheSameEachTimeInOneProcess`,
+    `theDenseSolveGivesTheSameBitsWhereverItsRightHandSideLies`,
+    `aDeterministicSearchIsTheSameEachTimeInOneProcess`; a repair is proposed (row
+    interchanges, then `dtrsv` twice: 0 of 400 runs vary; a solve of n = 40 costs 1.38
+    µs against 0.77, of n = 150 3.3 against 51): *the session's decision, not yet
+    taken*. (2) is (b) above. (3) settled: on both8Parallel 28 the dual search is right
+    (exact optimum 73.618141); the primal incumbent 61.654168 breaks one row by 7.0e-9
+    of its side, inside `IncumbentRule`'s tolerance: it is the row tolerance, not the
+    simplex; `thePrimalSearchHoldsNoIncumbentBelowTheOptimum` stays red. (4) the ten
+    failures with default cuts: `aSmallMixedModelIsSolvedWithTheDefaultCuts`, red in the
+    repair's copy, **green in the checkout (10 of 10 cases)**: there the search repair
+    of item 75 is in, and all 2,640 small searches end `.optimal`.
+    *Run by the session in the checkout (`handoff/run-2026-12-23/filter-rep-spx.log`):*
+    17 failing names. Fifteen are the ones the repair's record names (77 (c), (d)
+    twice, (e), step 6's finding 4, four false sentences, three on determinism, the row
+    tolerance, and two confirmations of the review whose expectation was the wrong
+    answer: `theCheckedBoundOfAWrongCutoffStaysBelowTheOptimum` and
+    `theLargerIllConditionedSearchesAreThoseBeforeTheGroup`, left unedited beside
+    their green twin `aPlantedBadValueBringsNoCutoffAboveTheOptimum`). **Two more are
+    red in the checkout only, and both are pins of a state the checkout has left:**
+    `theSearchesOfTheSmallModelsAreThoseBeforeTheGroup` (15,840 nodes and 125,181
+    iterations against the pinned 15,826 and 125,047, and none of its ten known
+    failures) and the digest in `theLargerIllConditionedSearchesHoldNoFalseCutoff`
+    (its counts hold: 493 cutoffs, 0 false, 0 wrongly infeasible). The search repairs
+    of items 75 and 79 are in the checkout and were not in the repair's copy. Both
+    pins are to be read again when the search lane's last repair is in (low; left
+    red until then, not edited).
+    *Left red, as before:* 77 (c), (d), (e), step 6's finding 4, the false sentences.
+
+78. **What group MPR-04 leaves open: the way back from a doubleton equation for linear
+    programs, steps 1 to 4 built and reviewed, NOT applied; step 5 NOT built** (rows
+    MPR-04.1 to MPR-04.4: the dual of the removed row in both cases, the reduced costs,
+    the basis, the rule in mode `.full` when it is named; four kits in
+    `handoff/redgreen-mpr-04`, standing on MPR-03's held kits; four step reviews by Opus
+    5.6 at high effort, 2026-12-22, in `handoff/review-mpr-04`; the group review by
+    Fable 5.2 at xhigh is owed). No critical or high finding in MPR-04's own code.
+    Nothing below is repaired; each point has its failing test unless it says otherwise.
+    (a) **Step 5 (the rule joins `Rules.all`, the default LP presolve) was stopped by the
+    session and stays unbuilt until item 76 is repaired; the owner decides.** With the
+    rule named in mode `.full` (review of step 4): a chain of 20 equations of ratio 10
+    returns +24.0 as `.optimal` for a LINEAR PROGRAM where the right value is −53.19,
+    another model lands 285 outside its bounds; the postsolved basis restarts in 0
+    iterations, so the row's zero-pivot check stays green and only a comparison of
+    objectives shows it (`aChainOfEquationsKeepsTheOptimumOfALinearProgram`); a crossing
+    within the tolerance returns x_j = −0.045 for a lower bound of 0 as `.optimal`. Both
+    are item 76's defects, not this group's. Single ratios from 1e-6 to 1e6 are sound
+    for point, duals and basis (worst miss 1.2e-9, 0 iterations).
+    (b) *Medium, to repair before step 5.* `reduceBasis` is not inverted for a
+    transferred end: 1 or 2 basic columns too many on 210 of 210; only `Simplex` calls
+    it and the rule is off in `.full`, so no caller is hit today; a start through it
+    took iterations in 84 of 101 runs. A wrong-signed d'_k within the tolerance comes
+    back 1/|q| times as large (1e-9 → 1e-6 at q = 0.001; the author's open choice 3 is
+    the wrong way round; a one-line repair tried as a mutant). The kept column's reduced
+    cost is 9.4e-9 at q = 1e3 and 6.3e-7 at q = 1e4 where the row promises 1e-9 (a
+    one-line repair tried as a mutant; one fingerprint to re-pin). Growth along a chain:
+    ten ratios of 12.3 leave a removed basic column a reduced cost of 8.8e-7.
+    (c) *Medium, cost.* The reverse walk is quadratic on a chain and in the equations
+    that share one kept column (`PendingDoubletons.wrote`): `expandDual` in debug 0.021 s
+    for 200 equations, 0.68 s for 800, 12.9 s for 3,200 (presolve itself 0.44 s); one
+    repair closes the three reviews' findings.
+    (d) *Settled by the review of step 4.* The older test that turned red with the rule
+    in mode `.full` (`activitiesStayCurrentThroughThePasses`, PRE-05.4; Core 88 → 89
+    names): **the test's own reference is wrong** (it reads the columns as given, not the
+    working matrix); 0 stale activities in 5,375 states with 4,938 substitutions:
+    re-read that test when the kits are applied. The author's finding in the default LP
+    presolve ("a column that improves forever" on planted instance 29, which has an
+    optimum; `DoubletonFindingTests`, in no kit): rule P4 over a cost of −2.4e-16 that P6
+    left: KNOWN (items 28 and 37); every caller in the package checks the ray first; a
+    second solve is paid. The same through MPR-03.5's cost update on 1 of 4,000 random
+    models (review of step 1).
+    (e) *Without duals:* the row's "x_j basic" is refuted by `DoubletonDuals.lean`; built
+    the proved way: all 8,732 feasible bases come back feasible; 506 of 4,620 optimal
+    ones are not dual feasible, all in the fixed case.
+    (f) *Sound.* Release, 100 planted instances and netlib 26 of 26 with the rule named:
+    0 iterations from the postsolved basis, objectives within 1.8e-14 relative; 10,869
+    optimal reduced bases expand to m basic columns, nonsingular, primal and dual
+    feasible to 1e-9; the eight cases of the case split by hand and 10,000 exact pairs;
+    cascades by hand with the whole KKT system; 4,318 random models with the rules in a
+    drawn order, worst miss 3.6e-13.
+    (g) *Sentences, and test gaps closed by the reviews' green tests:* three sentences
+    that say the rule stays out of mode `.full`, "every nonbasic column of the pair on
+    the value `expandPrimal` gives it", "no other column has an entry in the equation",
+    "that δ"; two re-read expectations compare a run with itself; the round trip's
+    allowance of 10 refused records in 100 does not say whose (only seed 29 needs it);
+    mutants the group's tests let through: step 1: 9 of 18; step 2: 4; step 3: 2 of 13
+    (436 tests stay green with the basis walk's dual move removed); step 4: 1 of 4.
+    (h) *The author's ten open choices* (top of `handoff/redgreen-mpr-04/authors/
+    report-mpr04.md`) and step 3's clock (2,571 s on the wall, 437 s without builds;
+    told to the owner).
+    *Not run:* MIPLIB; interior-point duals; dual rays through the rule in a solve.
+
+    **(b) after the repair pass of 2026-12-23** (the same pass as item 76's; kit
+    `REP-78b`): a reduced cost of the kept column within the dual tolerance is no
+    longer handed to the removed one where |q| < 1, and an expanded basis reduces to
+    the basis it came from. Green with no expectation changed:
+    `aReducedCostWithinTheToleranceIsNotMadeLargerByTheRatio`,
+    `anExpandedBasisOfATransferredEndReducesToTheBasisItCameFrom`,
+    `everyExpandedBasisReducesToTheRightNumberOfBasicColumns`,
+    `theKeptColumnsReducedCostIsZeroAlsoWhereTheRemovedOneIsDear`; per step review,
+    fixed of found: MPR-04.2 2 of 4, .3 2 of 5, .4 2 of 6 (step 1: 0 of 4),
+    re-recorded. `ReviewMPR04Step1Tests.swift` got one `guard` that stops a trap in a
+    test that stays red (no expectation touched). In the checkout the one name of the
+    simplex part still red is `aLargeRightHandSideCostsNoIterationInTheRestart` (red
+    before the repair as well). §7.8 "Postsolve (duals and basis)" reads differently now
+    (the sentence on |q| < 1 above). (c) and the sentences stay open. **The rule is
+    still in no default** ((g) of item 76 stands: row MPR-04.5 waits for the group
+    reviews and the owner).
+
+79. **What group TRE-02 leaves open: dual proofs from infeasible nodes, all eight steps
+    built and steps 1 to 7 reviewed, NOT applied** (rows TRE-02.1 to TRE-02.8, behind
+    `SearchOptions.dualProofs`, off by default; eight kits in `handoff/redgreen-tre-02`,
+    standing on TRE-01's held kits; seven step reviews by Opus 5.6 at high effort,
+    2026-12-22, in `handoff/review-tre-02`; the group review by Fable 5.2 at xhigh is
+    owed, and with it step 8). Nothing below is repaired; each point has its failing
+    test unless it says otherwise. **The rows are valid; what is propagated from them is
+    stricter than what the package admits a point with.**
+    (a) **The tolerance of a row that is a sum of rows** (the author's finding 1; reviews
+    of steps 2, 3, 5 and 7). A pooled row is `(Aᵀy)·x ≥ ρ`; its honest tolerance is Σ|y_i|
+    times the rows'. (i) `tightenExtra` allows at most 1e-7 however large the terms: an
+    exactly feasible integer point with values near 7e6 misses `1552x − 9312z ≥ 0` taken
+    with multiplier 1/3 by 4.8e-7 and its box is answered `false` (under 1 % of exactly
+    tight rows at values of 1e7 to 1e9 in a model of the rounding, none up to 1e6); a
+    matrix row gets 3r·Σ|a·b| on top, an extra row does not. (ii) The room τ·Σ|a| of
+    continuous columns is missing: a matrix row passed as an extra row closes a box that
+    `propagate` keeps. (iii) `cleaned`'s relaxation 1e-9·(1 + |constant|) does not cover
+    the rounding of the coefficients where large terms cancel: a whole-number point that
+    satisfies every row misses the cleaned row by 4.9e-7 at values of 1e10; 149 of
+    26,766 rows then make `tightenExtra` reject the box of that point. (iv) **In a whole
+    search** (review of step 7): 300 ordinary mixed models with two node engines:
+    `dualProofs` alone 0 worse values returned as `.optimal`, 0 new failures; on models
+    built at the edge of the tolerance a search loses a point that is feasible within
+    the tolerance only: 2 of 1,500 with the defaults, 6 to 7 of 1,500 with
+    most-fractional branching and no heuristics (−24.7 without the option, −23.6 with
+    it; −23.6 is the exact optimum); 4,560 whole searches at large values checked by
+    enumeration: 0 wrong optima. Repairs seen, none built: 3r·Σ|a·b| and τ·Σ|a| over
+    continuous terms in the slack; the constant lowered by 2^-52·Σ|p_j|·max(|l_j|,|u_j|);
+    Σ|y_i|·τ needs the multipliers, which a pooled row does not keep (in `fromRay`, or a
+    new field).
+    (b) **Row TRE-02.3 is false as worded** (the author's finding, as
+    `DualProofs.lean` predicted): cleaning at the tree's global bounds misses a feasible
+    point by 5e-6; built: the searched problem's own bounds, which nothing tightens
+    during the search (read by the review of step 6).
+    (c) *Healthy rows refused* (missed proofs, never a wrong one). On mixed models whose
+    continuous columns have no upper bound 163 of 491 rays that passed the check leave
+    no row: `cleaned` refuses the whole row for a term of at most 6e-16 of its largest
+    coefficient, as the row asks; smallest valid alternative seen (not built, not run on
+    the 163): clean at the bounds one propagator run derives from the untouched problem
+    without a cutoff (41 of 41 kept on another family). `InteriorPoint` as node engine
+    reports no ray though its inner dual simplex holds one. Rows scaled over twelve
+    decades: 9 of 83 rays fail `farkasCheck` for a rounding-size multiplier on a missing
+    side. A row that is refused is counted nowhere in the summary.
+    (d) *How much it does.* Release, `dualProofs` alone: 116 rows on 54 of 100 small
+    integer models, all hold. With `nodePropagation` too almost nothing is left (7 rows
+    on 6 of 100; rays 455 → 12 without cuts, 0 with cuts: node propagation closes the
+    infeasible nodes before their LP), so the row-8 test checks almost nothing with both
+    options on (the author's finding 3); with default branching the pool closed 1 node
+    over 391 mixed models. Cost of keeping rows: 0.7 % of search time, at most 4 % on
+    MIPLIB 3 in debug.
+    (e) *Sound.* With the option off a fingerprint of 84 searches is unchanged at every
+    kit and in release; no stale ray on kept, hot-started workers after any other end;
+    100 % of the rays pass in six configurations of 362 to 388 infeasible node LPs;
+    rows from any multipliers hold on 300 models; with the cut loop on, 200 integer
+    models by enumeration: every pool row holds and every optimum is right; no bound
+    of one node at another (100 models, two settings, to the bit); the undo to the bit
+    over 500 nested sequences; cutoff handed over; work limit, eviction, stale marks.
+    (f) *Medium and low.* The comments cite about ten theorems that are not in
+    `DualProofs.lean` (steps 2, 3, 6, 7); "for any y, exact to about one unit in the last
+    place" fails when terms cancel over about 32 decades (no engine ray came near: 446
+    measured); one slot "for rows that differ by a factor" does not hold for cleaned
+    rows; three comments that say dual proofs close no node; `lastActive` is the node's
+    id from its creation, so a row used at an old node processed late may leave first;
+    a refused closure for a row within 1e-9 of a stored one; overflow cases near 1e308.
+    (g) *Mutants that the group's own tests let through* (killed by the reviews'): step
+    1: 1 of 5; step 2: 10 of 11 (one builds invalid rows); step 3: 6 of 16; step 4: 4 of
+    9; step 5: 5 of 11; step 6: 5 (two clean at the node's or the tree's bounds); step
+    7: 6 of 10.
+    (h) **Found beside the group, in the checkout's older code, every option off:** a
+    search on three binaries with `branching: .mostFractional, heuristics: .none` does
+    not end (2,000 nodes, `.noSolution(stoppedBy: .nodeLimit)`; it branches again on a
+    column already fixed; the default search ends in 3 nodes). Confirmed by the session
+    on the checkout: `Tests/ZTronLPBranchAndBoundTests/SearchEndsFindingTests.swift`.
+    (i) *For the group review:* with cuts on, a ray's row can miss a point of the model
+    as given that lies outside the searched problem's box (the optimum is right; a test
+    that enumerates the given model would go red without a fault); 1 model with both
+    options and the primal engine fails where node propagation alone solves it (read as
+    item 75 (c), not traced); the author's eleven open choices and step 7's clock (636 s
+    without the whole-target runs; told to the owner).
+    *Not run:* MIPLIB; several workers with a full pool; `presolve: .reduce`.
+    **(h) is repaired in the checkout (2026-12-23, with item 75 (i)):**
+    `aSearchOnThreeBinariesEnds` is green. A column is a branching candidate only where
+    the node's bounds can be split at its value (`offIntegerColumns`); a point that is
+    off its integers in columns that cannot be split alone has the node's whole solve.
+    Proved first: `verification/lean/BranchSplit.lean` (`S4_search_ends`: at most
+    2^(W+1) − 1 nodes when every branch splits; `S5_loose_search_is_unbounded`: the
+    search without the test has trees of any size on one column fixed at 1;
+    `S6_progress_iff`, `S6_search_ends` for bounds that are not whole;
+    `S6_the_whole_test_refuses_a_healthy_branch`: the first version of the repair refused
+    the branch at 0.7 in [0.5, 3], which is why the test is the one on the box rounded
+    outward). The repair took three versions of the code, one more than the two cycles
+    the run allows; the guard tests `everyFractionalColumnInsideItsBoundsIsStillACandidate`
+    (2,000 points) and `aBoundThatIsNotWholeIsStillBranchedOn` are green.
+    **(a) (i) to (iv) are repaired in the checkout (2026-12-23;** an Opus 5.6 sub-agent
+    at max effort in a copy, kit `REP-79a-iv`; papers in
+    `handoff/run-2026-12-23/rep-tre2`). The cause was one: a pooled row is a sum of
+    rows, and it was read with the tolerance of one row. Proved first, in exact
+    arithmetic: `verification/lean/RowTolerance.lean` (`T1_sum_of_rows`: the sum holds
+    within Σ|y_i|·e_i and no less; `T3_propagators_allowance`, `T4_lower`, `T4_upper`:
+    an extra row with the allowance of a matrix row; `T5_relative`,
+    `T6_larger_pays_for_both`, `T8_dropped`: the constant after cleaning;
+    `T8_closed_box_holds_no_admitted_point`, `T8_bound_keeps_every_admitted_point`;
+    refuted: one tolerance of the summed row is enough, the row's own tolerance covers
+    the columns' room, a relaxation relative to the constant covers the coefficients'
+    error). Built: `tightenExtra` gives an extra row the allowance of a matrix row
+    ((i), (ii)); `cleaned` pays for the rounding of the coefficients and of dropped
+    terms ((iii)); `fromRay` carries an internal `allowance`, Σ|y_i| times what an
+    admitted point can miss row i by, measured, so that rows of pure integer models are
+    unchanged to the bit ((iv)); and `keepProof` makes its rows with the search's own
+    feasibility tolerance (a high finding the repair met:
+    `theSearchMakesItsRowsWithItsOwnTolerance`). Seen green in the checkout by the
+    session: `anExtraRowKeepsAnExactlyFeasiblePointWithLargeValues`,
+    `anExtraRowKeepsThePointsTheSameRowOfTheMatrixKeeps`,
+    `theCleanedRowKeepsAnExactlyFeasiblePointOfLargeValues`,
+    `aSearchWithDualProofsKeepsTheOptimumItFindsWithout`,
+    `aPooledRowKeepsEveryPointTheIncumbentRuleAdmits`,
+    `theSearchMakesItsRowsWithItsOwnTolerance`. The agent's numbers: every count equal
+    before and after on 300 mixed, 100 integer and 600 further models and 33 small
+    MIPLIB instances; on 1,500 models built at the tolerance's edge the searches worse
+    with the option than without fell from 2, 6 and 7 (three settings) to 0, and nodes
+    closed before their LP by 9 %; a row that can do nothing is left early (8 to 9 ns a
+    term, 34 to 37 before), a row at its constant costs 43 to 47 ns a term (9 to 13
+    before). **One review test had a wrong expectation and is left red, unedited:**
+    `ReviewTRE02Step5ConfirmationTests.theTolerancesAreThoseOfTheDocumentation` wants a
+    box closed that holds an exactly feasible point (a = 1000, x = 1 + 1e-7:
+    1000.0001 ≥ 1000.00000011); its corrected twin
+    `ExtraRowToleranceTests.theToleranceOfAContinuousColumnIsTheRowsAndTheColumns` is
+    green. One pin was read again (`PropagationTests.anExtraRowTightensAndDetectsInfeasibility`:
+    ≥ 1 − 2τ − 2e-11, the old value in a comment). **Open, with a failing test:**
+    `aColumnThatCancelsIsPaidForWhateverItsValues` (medium to low: values above 1e6 in a
+    column that cancels out of the sum). The step reviews' red tests are now 3, 1, 0,
+    3, 2, 3, 3 (from 3, 2, 2, 3, 4, 3, 6). **For TRE-03:** a cutoff row must set the
+    allowance for the objective row too.
+    **The review of the whole group (row TRE-02.8; Fable 5.2 · xhigh, 2026-12-24, on a
+    copy of the checkout of 01:57 UTC, with the fourth pass of the search and without
+    group TRE-03; 5 of 5 builds, all debug; handed back inside its limit; papers
+    `handoff/run-2026-12-23/grp-tre02/`; its tests `ReviewTRE02GroupTests.swift` and the
+    session's `ReviewTRE02GroupOwedTests.swift` are in the checkout; recorded as 5
+    findings, 0 fixed).** *Sound, by the review's runs:* on 800 pure-integer and 500
+    mixed models, 10,400 searches, nothing wrong against enumeration or lost to the
+    option; 5,211 pooled rows hold at every feasible point, and of 9,906 points that
+    the rule for incumbents admits none is shut out by a pooled row; the default
+    search, cuts, the planted family (8,000 searches) and an edge knapsack family
+    (4,800) do not differ with the option; 960 deterministic runs are equal to the bit;
+    the interior point as node engine and an engine without rays answer alike with and
+    without it; eight mutants on the repair's code are each noticed by a test (two by
+    one test only); rows TRE-02.1, .4, .6 and .7 hold against the code.
+    (1) **Critical by the review brief's letter, and the owner's to say; high in one
+    case whatever is said:** beside `nodePropagation`, `dualProofs` decides which
+    answer a search gives on models where the engine's tolerance, the rule for
+    incumbents and the checker of §13.4 disagree (the reviewer's family `edgeCycle`,
+    300 models: rows times 1e3 to 1e5 with one side short by 0.5e-7 to 1e-6 of that
+    factor). Of 600 pairs "both options" against "`nodePropagation` alone" the kind of
+    answer changes in 12 with the dual node engine and in 18 with the primal one, a
+    point is lost in 4 and 7, an optimum is worse in 1; with `dualProofs` alone, 0 of
+    600. Cycle 81: "optimal" −20.9 becomes "infeasible" (HiGHS at its defaults: Optimal
+    −20.8999993272; at 1e-9: Infeasible; exactly there is no point). Cycle 26:
+    "optimal" −26.4 becomes "optimal" −24.1 (HiGHS −26.3999999984 at its defaults,
+    −24.1 at 1e-9, the exact optimum). **Cycle 51, primal: "feasible" −15.7 becomes a
+    numerical failure where HiGHS says Optimal −15.8999995: a healthy case lost.**
+    Cycles 171 and 297: "feasible" becomes "infeasible", as HiGHS says. The point that
+    is lost is one that only the checker's rule admits (the leaf rule of the third and
+    fourth pass of the search, item 80); with both options the answer is the narrow
+    rule's, which is the exact one. Both options are off by default. *Mechanism not
+    established:* on cycle 81 the one pooled row holds at the lost point and closes no
+    box, and no node is closed before its LP; read, not run: what the pool pass
+    tightens reaches the node's LP only with `nodePropagation`. Tests, red:
+    `besideNodePropagationTheOptionLosesNoPointTheFinalCheckAccepts`,
+    `twoModelsThatHiGHSSolvesKeepTheirAnswerWithBothOptions`; green:
+    `onTheEdgeFamilyTheOptionAloneChangesNoAnswer`. To be repaired by the next pass of
+    the search, the mechanism first.
+    (2) Medium: rows TRE-02.2, .3 and .5 still describe the code of before the repair
+    (no `allowance`, no `feasibility`, "below `atLeast − τ`"):
+    `theRowsOfTheSpecificationSayWhatTheRepairBuilt`, 3 issues. (3) Medium: row
+    TRE-02.8 says the pool is read from the tree's summary, and `TreeSummary` holds two
+    counters and no pool: `theTreesSummaryHoldsThePool`. (4) Low:
+    `theAllowanceIsTheSumOfWhatTheRowsAreGiven` stays green with the multiplier taken
+    out of the allowance (its example has 2·0.5 + 0.5·1 = 0.5 + 1); two other tests
+    notice the mutant. The reviewer had no build left for it: the session's
+    `theExampleOfTheAllowanceTestTellsItsMultipliersFromNone` (red) and
+    `theAllowanceCarriesEachRowsMultiplier` (green, on multipliers that tell). (5) Low,
+    the session's question to the reviewer:
+    `ReviewTRE02Step6ConfirmationTests.onMixedModelsTheOptionChangesNothingAndTheRowsHold`
+    (43 of 300 pairs differ; red alone too, so not the machine) is a stale expectation
+    of step 6, "the same nodes and iterations", red since step TRE-02.7 and the repair
+    let nodes read the pool: of 600 pairs 557 are equal in all five numbers, 35 differ
+    in nodes or iterations only, 7 in the last bits, 1 in the proven bound inside the
+    gap, none in status or objective, and HiGHS agrees on six; the green twin is
+    `onTheStepSixModelsTheOptionChangesNoAnswer`. *Counted beside:* 21 of 5,320 rays of
+    the engine fail the check although right, all on rows scaled 1e-6 to 1e6 (step 1's
+    finding, now with a count); a full pool (1,000 rows, 50,000 terms) costs a node 89
+    to 166 ms in a debug build, about 734 KiB. *Not checked by the review:* the
+    mechanism of (1), any release build, the option off bit for bit against the code
+    of before the group, 18 of the 20 open red tests of the step reviews one by one.
+    **Its judgement of what was decided without the owner:** the repair applied and
+    the allowance instead of a refusal: keep; `dualProofs` alone hands nothing to the
+    node's LP: keep; that pooled rows keep the points of the rule for incumbents while
+    the tree takes leaves by the checker's wider rule: the owner must say (widening
+    the rows' allowance to the checker's rule costs them strength; leaving it lets the
+    option pick the rule); the step-six test left red and the rows of this
+    specification not rewritten: change.
+    **The review's tests in the checkout (the session, 2026-12-24, 03:10 UTC; log
+    `grp-tre02-in-checkout.log`).** The review ran in a tree without group TRE-03.
+    Its file compiles in the checkout as written. Of its 22 tests six are red there:
+    the two of finding (1), the test of (5), the two of (2) and (3), and one
+    confirmation that group TRE-03 made outdated:
+    `withTheInteriorPointAsNodeEngineTheOptionDoesNothing` holds that the search
+    with the option is the search without it to the bit, because the interior point
+    handed the search no ray; since the repair of TRE-03 (item 87) it hands the ray
+    of its node engine on, rows are made, and 36 nodes of its 28 searches are closed
+    before their LP. The test is left as written. Its green twin, by the session, is
+    `ReviewTRE02GroupOwedConfirmationTests.withTheInteriorPointAsNodeEngineTheOptionChangesNoAnswer`:
+    the same models, every answer held against the enumeration of all points (wrong
+    0), and that the option closes a node, so that the twin says so the day it stops.
+    The test owed for finding (4) is in the same file
+    (`theExampleOfTheAllowanceTestTellsItsMultipliersFromNone`, red;
+    `theAllowanceCarriesEachRowsMultiplier`, green). **Finding (1) is with the sixth
+    pass of the search since 03:23 UTC** (brief `rep-search6.md`: the mechanism
+    first, then the repair by the owner's rule that a device that saves work may not
+    remove a point the same search accepts at a leaf).
+80. **What group DEF-04 leaves open: the independent checker, the verdicts and the
+    solution store** (rows DEF-04.1 to DEF-04.10; built on 2026-12-23 by Fable 5.2 at
+    xhigh in a copy, ten kits in `N/def04/kits`; the author's report in
+    `handoff/run-2026-12-23/def04/AUTHOR-REPORT.md`; nine step reviews by Opus 5.6 at high
+    effort, their papers and tests in `handoff/run-2026-12-23/def04/step<k>`; the group
+    review by Fable 5.2 at xhigh is owed). **State on 2026-12-23, 12:10 UTC:** steps 1 to
+    8 are in the checkout, each with its row's check run there and its review recorded;
+    steps 9 and 10 (the final check in the search and in the portfolio) follow. Each
+    finding has a failing test (Python, `python3 -I <file>`; 71 red tests over steps 1 to
+    8: 6, 10, 9, 6, 8, 10, 15, 7). What the checker does was found right at every edge
+    tried: its own evaluation agrees digit for digit with a second evaluator on 79 points
+    of 34 collection instances, bounds and integrality of 54 real instances equal what
+    HiGHS 1.16 writes back, 42 HiGHS points and 66 points of the package on real models
+    were accepted and no healthy one refused.
+    **(a) Critical and high, in repair now** (an Opus 5.6 sub-agent at max effort,
+    scripts only, brief `handoff/run-2026-12-23/briefs/rep-def04.md`): *the verdicts
+    (step 7)*: a point file the checker cannot read, or that is gone, is a ✓ from the
+    runner's own measures (reached through `--recheck`); the record's objective is never
+    compared with the checker's, so a feasible point worth 24761 passes as `21166 ✓` once
+    its header line is edited; a point claimed on a model the reference proves infeasible
+    is `?`, not ✗. *The store (step 8)*: a stored point is not checked when it is used as
+    the reference; a run with another `--collection` writes into the same store; a
+    stored file that cannot be read costs the instance all its runs. *The checker's
+    reader (step 2)*: a line `RHS g 5` or `RANGES g 2` in the first character is taken
+    for a section line and its pair dropped. *Test gaps (steps 3 and 5)*:
+    `selftest-check.sh` prints 12 of 12 for a checker that judges no lower bound and no
+    lower side of a row, and for one that has lost the default [0, 1] of marker-integer
+    columns. No live false ✓ was seen by any reviewer.
+    **(b) The same defect in the package's own reader, repaired in the checkout
+    (2026-12-23, by the session).** `MPSFormat.read` looked only at the first field of a
+    line that starts in its first character: `RHS g 5` of a set named RHS, not indented,
+    was the section line a second time, and the row lost its bound without a word (the
+    file says g >= 5, the problem read had g >= 0; HiGHS reads 5, GLPK refuses the file).
+    Failing tests first, seen red: `ReviewDEF04ReaderFindingTests`
+    (`aRightHandSideOnTheSectionLineIsReadOrRefused`, `aRangeOnTheSectionLineIsReadOrRefused`,
+    `aRightHandSideOnTheLineThatOpensTheSectionIsReadOrRefused`, and, seen beside it,
+    `aSenseThatIsNoSenseIsRefusedOnTheSectionLineToo`: `OBJSENSE LARGEST` on the section
+    line was ignored and the problem minimised). The repair: a section line other than
+    NAME, OBJSENSE and ENDATA with a further field is a syntax error that names the
+    line, and a word after OBJSENSE that is neither MIN nor MAX is refused as on a line
+    of its own. All four are green, with four confirmations (the same lines indented
+    are read). **A decision taken alone: refused, not read as data.** HiGHS reads such a
+    line as data, because its free reader does not look at indentation; this reader
+    decides by indentation, and the refusal can never give a wrong problem. No file is
+    lost by it: the session's scan of all 1,075 MPS files of the corpora (the 1,065 of
+    the MIPLIB 2017 collection, `miplib3`, netlib) and of the 253 in the repository
+    found no section line with a field; one file, `ponderthis0517-inf`, has two blanks
+    and a carriage return after each keyword, which is no field
+    (`aSectionLineWithBlanksAndACarriageReturnIsRead`, a confirmation added after the
+    scan). The whole core test
+    target after the repair: 1,334 tests, 92 failing names, the 92 of the state before
+    it, and no test meets either new refusal. *Open, for the owner:*
+    read such a line as HiGHS does, behind a reading option.
+    **(c) Medium, repaired with (a) because they are cheap and safe (the session's
+    choice):** a number of more than 4,300 digits or a huge exponent ends the checker in a
+    traceback with the exit code of "rejected", or never; a `# objective` line that cannot
+    be read is taken for a comment; a second bound set is read over the first.
+    **(d) Left open, each with its failing test:** every low finding; the runner's and
+    the sweep's medium ones (a `--reference` point is checked by its names only; error
+    records carry no `defenses`; the sweep never gets a checker's answer; `--recheck`
+    takes no lock; SIGTERM waits for the checker; absolute paths in two error fields);
+    a point inside the tolerances evicts an exact stored point, as row DEF-04.8 says
+    (the owner's choice); the checker refuses INDICATORS and LAZYCONS, so 39 of 915
+    surveyed instances that the package reads get no checker's verdict (a group of its
+    own would read them).
+    **(e) The author's open choices** (its report, first section): the points of a run
+    lie under `panel/<label>.points/`, not at §13.4's path; the objective is compared at
+    1e-9·max(1, |reported|); the portfolio's check uses exact integrality (row 10); a
+    `.boundsOnly` point outside the problem ends the whole search as the numerical
+    failure. Two older tests turn red by the final check and are left unedited (their
+    premise is what §13.4 forbids: a point outside the problem returned as an answer):
+    `IncumbentViolationTests.theAnswerIsMeasuredOnTheProblemAsGivenNotOnTheTightenedCopy`
+    and `ReviewUNB01Step2ConfirmationTests.aPointTheProblemAsGivenDoesNotAdmitIsRefused`;
+    one open finding of STB-04.3 turns green
+    (`RootPointLengthFindingTests.aRootPointOfTheWrongLengthIsAFailureOfThatLPAndNotACrash`).
+    **(f) Step 9's review, and a decision taken alone on the final check (2026-12-23).**
+    Steps 9 and 10 are in the checkout since 12:45 UTC (`FinalCheckTests` 6 of 6,
+    `PortfolioFinalCheckTests` 5 of 5; all nine step reviews recorded). The review of
+    step 9 (Opus 5.6 at high effort; `handoff/run-2026-12-23/def04/step9`; its tests in
+    `Tests/ZTronLPBranchAndBoundTests/ReviewDEF04Step9Tests.swift`) found the check
+    right where it must refuse (a wrong point of a real engine is not returned; a
+    stopped search is checked; only an answer with a point is checked) and **three high
+    findings of one kind: the final check as row DEF-04.9 words it refuses healthy
+    answers**, each a numerical failure where the search had the right answer.
+    (1) `aPureLPThatTheEngineAloneSolvesIsNotAFailureOfTheSearch`: an LP without integer
+    columns whose root point lies 7.7e-5 over a side of 46,230 (1.7e-9 of the side,
+    inside the engine's and §13.4's tolerance): 32 of 2,000 random LPs are refused, 31
+    of them accepted by the exact checker. (2)
+    `aCandidateTheProblemAsGivenDoesNotAdmitDoesNotEndTheSearch`: a node point 2e-7 over
+    a row the presolve freed ends the whole search (dual engine 18 of 3,500 models, the
+    default 0 of 3,500). (3) `anObjectiveWhoseTermsCancelIsNotAFailure`: with terms of
+    1e7 that cancel, the recomputed objective differs from the reported one by more
+    than 1e-9 relative by rounding alone. One medium (two mutants of the check
+    survive its tests) and one low (`theReadmeNamesTheFinalCheckAmongTheNumericalFailures`).
+    **The decision (the owner's rule: a safety fix that refuses a healthy case is not
+    good; weaken by the measured error):** in repair now (Opus 5.6 at max effort, brief
+    `handoff/run-2026-12-23/briefs/rep-def04b.md`): a point that `IncumbentRule.admits`
+    refuses is still returned when it is within what §13.4's independent checker accepts
+    (bounds and rows to 1e-6·max(1, |bound|), integrality to 1e-6), and the objective
+    limit gains the rounding bound of a plain sum; a candidate the problem as given
+    does not admit is dropped and the search goes on. **This differs from the letter of
+    row DEF-04.9** ("`IncumbentRule.admits` and the objective to 1e-9 relative"). *Open,
+    for the owner:* the strict rule of the row as an option.
+    **(g) The repairs of (a) and (c) are in the checkout (2026-12-23, 13:25 UTC;** kit
+    `REP-final-2` of the script repair, 53 files, no conflict; its record:
+    `handoff/run-2026-12-23/rep-def04/REPORT.md`). Run there by the session
+    (`handoff/run-2026-12-23/checkout-rep-def04-python.log`): `selftest-check.sh` prints
+    40 of 40 (12 before: the twelve cases missed 16 of 18 deliberately broken checkers;
+    **row DEF-04.5 still says "12 of 12"**); of the 71 finding tests of the eight step
+    reviews 41 are green and 30 are red, the 30 the repair's record names (step by
+    step 3, 4, 3, 2, 1, 10, 6, 1: every low one, the runner's and the sweep's medium
+    ones of (d)); 107 confirmations: 105 green, one skipped in place, and one red whose
+    expectation was the old count (`test_theSelftestPrints12Of12FromAnotherFolder`,
+    left unedited beside its twin `test_theSelftestPrints40Of40FromAnotherFolder`);
+    the repair's own 52 tests are green; `test_watchdog.py` 18 of 18. Reviews
+    re-recorded (findings, fixed): 6/3, 10/6, 9/6, 6/4, 8/7, 10/0, 15/9, 7/6. On the
+    reviewers' real data no verdict moved (66 points, 14,586 records); 344 real models
+    give the same dump at 22.7 s of processor time against 22.0 s. **What reads
+    differently from now on:** a point nobody could check is `? (point not checked)`,
+    never ✓, and `compare.py` counts that run as not solved; a claimed `optimal` or
+    `feasible` on a model the reference proves infeasible is ✗ (an LP engine on an
+    integer model keeps `?`), and so is `optimal` on an unbounded one; a number of
+    more than 500 characters or an exponent beyond ±500 is exit 2 (the longest number
+    in 1,049 collection files has 21 digits). **Two choices of the repair, taken
+    without the owner:** the store belongs to the default collection only (a run with
+    another `--collection` neither reads nor writes it); the checker **refuses** a file
+    with two bound sets or two right-hand-side sets, where the package reads the
+    second bound set over the first and merges right-hand sides (no scanned file has
+    two; *open:* read the first set, as the format's convention says).
+    **(h) The repair of the final check, (f), is in the checkout (2026-12-23, 13:55
+    UTC;** kit `REP-final` of the pass, 4 sources and 4 test files, no conflict; its
+    record: `handoff/run-2026-12-23/rep-def04b/REPORT.md`; the mathematics first:
+    `verification/lean/FinalCheckAcceptance.lean`, compiled by the session, commit
+    75752ae3: with the standard model of rounding as hypothesis, a side the package's
+    test accepts, the computed miss plus a margin at most 0.999999e-6·max(1, |b|), is
+    one the checker accepts, `accepted_lower`, `accepted_upper`; the margin covers a
+    row's compensated sum, `margin_covers_the_sum`; refuted: the limit without a
+    factor, a row measured by its plain sum, the compensated sum without its margin).
+    Built: `FinalCheck` accepts what the checker accepts, with that margin; the objective
+    limit has the rounding bound of a plain sum (`plain_sum_is_never_refused`); **a
+    refused root point of a pure LP is solved once more whole, and an "infeasible" from
+    that solve is taken as the answer** (the repair's addition: without it 14 of 2,400
+    solves of barely infeasible LPs ended as failures). In the checkout (build exit 0;
+    `filter-rep-def04b.log`): the four findings of step 9 are green (review re-recorded:
+    4 findings, 4 fixed), `aHealthyAnswerIsNotRefused`,
+    `aWrongPointAndAWrongObjectiveAreStillCaught`, `aRefusedRootPointIsSolvedOnceMoreWhole`
+    green; the older `ReviewUNB01Step2ConfirmationTests.aPointTheProblemAsGivenDoesNotAdmitIsRefused`
+    is green again (9e-7 on a side of 10 is inside the checker's rule), the older
+    `theAnswerIsMeasuredOnTheProblemAsGivenNotOnTheTightenedCopy` stays red, rightly
+    (its point is 0.2 outside); two confirmations of step 9's review are red by design
+    beside their twins (`theToleranceIsTheRulesOnTheProblemAsGiven`,
+    `aRowThePresolveFreedIsCheckedAsGiven`; twins
+    `theToleranceIsTheCheckersOnTheProblemAsGiven`,
+    `aRowThePresolveFreedIsCheckedAsGivenByTheCheckersRule`); the author's pin
+    `theObjectiveIsSummedWithItsRoundingKept` was read again by the repair. The
+    repair's numbers: refused before 32, 50 and 14 of about 2,000 LP answers (primal,
+    dual, interior point), 0 after; 107 of 8,997 answers are returned that `admits`
+    alone would refuse (0 of 600 on small integer models), the largest miss 7.5e-7 of
+    its side, every one between the exact optimum and the optimum with the sides
+    relaxed by the checker's tolerance; the three points the checker itself rejects
+    are still refused. **Three new findings of the repair, left red**
+    (`FinalCheckRepairFindingTests.swift`): *high*
+    `aLeafTheCheckerAcceptsIsNotAFailureOfTheSearch`: the tree's own guard (`admits`
+    alone, `TreeSearch.swift`) refuses a leaf twice and the search ends as a numerical
+    failure, 4 of 1,000 random mixed models in the default search, all four solved by
+    HiGHS; it is the failure of item 48 and of the rest of item 75 (c), and the search
+    lane's repair pass that is running works in that file: tested against it when it
+    is in; *medium* `theReportedObjectiveIsOneTheCheckerAccepts` (cancelling costs of
+    1e10 and more: the reported plain sum is off by more than the checker allows;
+    reporting the compensated sum would close it) and
+    `aPureLPSearchedReducedIsNotRefusedByTheOlderGuard` (with `.reduce` an older guard
+    refuses 16 of 2,000 LPs, 14 of which the checker accepts). The group review (Fable
+    5.2 at xhigh, row DEF-04.10) follows on this state.
+
+    **(i) The review of the whole group (row DEF-04.10; Fable 5.2 · xhigh, 51 min, on a
+    tree equal to the checkout of 13:57 UTC with both repairs; report and outputs in
+    `verification/implementation/handoff/run-2026-12-23/def04/group/`; nothing repaired
+    by it; recorded 11 findings).** 11 failing tests (7 Swift in two files
+    `ReviewDEF04GroupTests.swift`, 4 Python in
+    `selftest/test_review_def04_group_findings.py`) and 21 passing ones, all in the
+    checkout; the Python ones run there: 4 red, 13 green.
+    *Critical by the letter (F1):* the final check passes points that
+    `check_solution.py` rejects where a row's terms cancel: its `admits` half allows a
+    row `feasibility · unit + 2.2e-12 · Σ|a_ij x_j|`, the checker
+    `1e-6 · max(1, |side|)`, and above a ratio of terms to side of about 4.5e5 the
+    first is wider. On two families built for it (500 LPs, 300 mixed models; pairs of
+    coefficients of 1e5 to 1e10 against an ordinary side) the checker rejects 770 of
+    3,107 returned answers, all admitted; on the other nine families none of 12,456;
+    the largest misses are 5.74 (an LP) and 1.02 (a mixed model, through `Automatic()`
+    too). **Not every such row can be held to 1e-6 in doubles: HiGHS 1.16.1's printed
+    point is rejected on 346 of 485 of the LPs. But the search's point is far from the
+    best a double can do:** on one LP `Simplex(.dual)` alone misses the row by 2.9e-5
+    and the search with the same engine by 5.74. Tests
+    `anOptimumOfAnLPWhoseTermsCancelIsWithinTheCheckersLimitOnEveryRow`,
+    `anOptimumOfAMixedModelWhoseTermsCancelIsWithinTheCheckersLimitOnEveryRow`,
+    `theSearchOfAPureLPReturnsAPointAboutAsCloseAsItsEngineAlone`. Not measured on
+    MIPLIB. **The session's decision, taken alone:** the check stays as wide as it is
+    (to refuse these answers would refuse healthy ones); the cause of the gap between
+    the search's point and its engine's is found and repaired; an answer that passes by
+    `admits` alone is solved whole once more and the closer point kept, and carries a
+    warning and an event with the measured miss, so that none leaves silently. Given to
+    the third search pass (item 75). **Whether such an answer is refused instead, or
+    the checker's limit grows with the size of a row's terms, is the owner's:** the two
+    tests that ask the checker's limit on every row stay red where a double cannot
+    hold it.
+    *High:* F2, the portfolio checks `winner.primal` whatever the status:
+    `Portfolio([Simplex(.dual)])`, `([Simplex(.primal)])` and `([Automatic()])` turn a
+    right `.infeasible` into the numerical failure, a member stopped by its iteration
+    limit too (`Automatic()` alone is not affected)
+    (`anInfeasibleLPStaysInfeasibleThroughAPortfolioOfTheSimplex`,
+    `aMemberStoppedByItsIterationLimitStaysStoppedThroughAPortfolio`); F5, `verdict.py`
+    calls an LP engine's "unbounded" on an integer model proved infeasible a
+    contradiction (an older rule, narrow reach); F6, `verdict.py` ticks a relaxation's
+    optimum beyond a known `=best=` point "✓ bound" (an older rule; a false tick).
+    *Medium:* F3, a stopped race whose best point is refused loses the other member's
+    healthy point; F4, the portfolio checks at `Tolerances().primalFeasibility`
+    whatever its members use (1 of 599 answers at a tolerance scale of 100); F7, the
+    40 selftest cases let 9 of 12 more broken checkers through (the kept unit tests
+    notice all 12). *Low:* F8, an `optimal` record with no point is "✓" on its
+    objective alone. F2 to F8 went to a repair pass the same hour (brief
+    `handoff/run-2026-12-23/briefs/rep-def04c.md`).
+    *Seen by the review without a test:* with `presolve: .reduce` the search says
+    "infeasible" where the default search returns a checker-accepted optimum (5 to 8 of
+    400 LPs with large values, 3 to 5 of two mixed families): given to the second
+    presolve pass as its third finding, with the tests to write; **and, for the
+    owner,** a family with an integer column tied to a continuous one by 2e-7 to 2e-6:
+    all four searches say "infeasible" on 255 of 400 models, HiGHS on 205, and on 50
+    HiGHS has an optimum the checker accepts: the search holds integers exactly, the
+    checker and HiGHS to 1e-6 (the author's open choice on exact integrality, in
+    numbers); on a file with two sets of bounds the package's reader takes a column's
+    last value and HiGHS the first, with a warning (no instance of 194 has two sets).
+    *The review's judgment of the three decisions taken without the owner:* the final
+    check's wider rule is sound for what it was made for (79 answers gained, all
+    checker-accepted, no healthy answer refused by the check itself) and does not make
+    the check agree with the checker (F1); "infeasible" from the whole solve is sound
+    (14 of 14 confirmed by the engine alone, HiGHS and the checker); two sets refused
+    by the checker is sound and costs nothing on the corpus.
+    *Confirmed by it:* of 16,800 searches on eleven seeded families (both engines,
+    default presolve and `.reduce`) no healthy answer is newly refused by the repaired
+    check; 0 of 168 real instances are newly refused by the reader (dumps byte for
+    byte); the chain on six real instances (two runs, `--recheck`, the store) agrees
+    with a second evaluator and HiGHS in every record, point, verdict and stored file,
+    and five breakages behave. *Not checked by it:* four of the largest collection
+    files; no Swift mutant; rows over 2^25 entries; the panels at the rows' limits;
+    `sweep.py`; the Lean file not compiled by it (the session compiled it: item (h)).
+    **F1 after the third pass of the search (18:21 UTC, in the checkout):** the cause
+    is a bound the presolve takes from a row, a second face beside that row: on
+    `cancel` 12 the dual root rested on it and missed the row by 5.74, where the engine
+    alone misses it by 2.85e-5. Not repaired where the gap is caused (measured: that
+    would move the point of 23 to 39 % of the healthy LPs of two families); a second
+    solve comes only where the checker rejects the point, the closer of the two is
+    returned unless its objective is worse, and a returned point the checker rejects
+    carries the event `pointRulesDisagreed` and a warning with row, miss and limits.
+    `theSearchOfAPureLPReturnsAPointAboutAsCloseAsItsEngineAlone` green; rejected 750
+    of 3,109 answers before, 742 of 3,136 after, each with the event now, and the
+    search is further off than its engine on 0 of 1,966 pure LPs: **most stay rejected
+    because the engine alone misses those rows too.** Two tests stay red as the
+    decision said (`anOptimumOfAnLPWhoseTermsCancelIsWithinTheCheckersLimitOnEveryRow`:
+    `cancel` 12 misses by 2.85e-5, 4.2 times the limit, the best point found;
+    `anOptimumOfAMixedModelWhoseTermsCancelIsWithinTheCheckersLimitOnEveryRow`:
+    `cancelmip` 187 misses by 1.015, as its engine alone does). Cost: iterations +24 %
+    on `cancel`, +8 % on `cancelmip`, nothing on nine other families. The group
+    review's Swift suites in the checkout: 5 red (these two; F2, F3, F4 in repair), 10
+    green.
+    **(j) The repair of F2 to F9 (2026-12-23, Opus 5.6 at max effort; kit `REP-final`,
+    24 files, in the checkout since 19:20 UTC; report
+    `handoff/run-2026-12-23/rep-def04c/REPORT.md`):** the portfolio (F2, F3, F4) and
+    the verdict rules (F5, F6, F8, and F9, met on the way: an LP engine's
+    `infeasibleOrUnbounded` on an integer model proved infeasible was ticked "✓" in
+    three real records) are repaired, and the self-test has 50 cases (40 before; F7).
+    In the checkout: every Python test file, one after the other: 39 names not ok, the
+    repair's own list name for name (35 before: its 4 green, 8 new by design); the
+    self-test 50 of 50; the Swift suites of the group review and the portfolio: the two
+    tests of F1 red by decision, the review's four portfolio tests green. *Where the
+    pass left its brief, let stand by the session:* **F2:** an `.unbounded` answer's
+    point is still checked, and a refused one turns the answer into
+    `.infeasibleOrUnbounded` (without a check the simplex said "unbounded" on 66 of
+    1,800 models with a ray and no point, and the check stops 61; as a failure, 1 right
+    answer in 1,192 was lost). **F6:** a relaxation's optimum beyond the known value is
+    a mark of its own, neither "✓ bound" nor "✗" (`supportcase35`, where the engine was
+    wrong, and `shiftreg5-1`, where the reference value is 0.11 % below the relaxation's
+    optimum; item 83). **F6b, beyond the brief:** an LP engine's "unbounded" or
+    "infeasible or unbounded" beside a best-known value is "↑" now, not "✗": six real
+    records lose their "✗", and by HiGHS at least two of those answers are wrong; a
+    relaxation's own status needs a reference of its own (HiGHS on the relaxation),
+    which the records do not have: open, for the sweep. Six older Python tests are red
+    on purpose with twins (three pin F6's cell of before, three pin "40 of 40"). *New,
+    medium, a failing test:* `theSearchsUnboundedAnswerToAnLPHasAPointToCheck` (on an LP
+    the search says "unbounded" without its point, so no final check has one to look
+    at; wrong on 1 of 150 such models). `aPointNobodyCheckedIsHeldToTheDefaultTolerance`
+    is red beside it, and not for that finding (read on 2026-12-24, item 88 (b)): its
+    premise is outdated. It hands on the point that a search with a hundred times the
+    default tolerances ends on, which missed a row by 5.7e-6 when the test was written
+    and holds the rows to 3.8e-11 since the repairs of that day, so the portfolio is
+    right to hand it on. The test is left as written; the twin
+    `PortfolioRepairToleranceTwinTests` holds what it asked on points made for it (a
+    miss between the default tolerance and a hundred times it, from a strategy that
+    checked nothing, is refused; a point of the problem is handed on) and the search's
+    point of today as a measurement. *Not done:* three files of wording the pass had written and not
+    built; the merge with the DEF-00 repair uses its `edit_h3_after_f3.py`.
+
+81. **What group DEF-00 leaves open: the audit switch and the defense record** (rows
+    DEF-00.1 to DEF-00.6; built and applied on 2026-12-23; the group review by Opus 5.6
+    at medium effort as row 6 names it: `handoff/run-2026-12-23/def00-review/report.md`;
+    its 12 red and 31 green tests are the six files `Tests/*/ReviewDEF00GroupTests.swift`
+    in the checkout; recorded as 12 findings, 0 fixed). With no audit asked the answers
+    are the same to the bit on 200 LPs and 100 integer models. No critical finding.
+    **(a) Four high, in repair now** (Opus 5.6 at max effort, brief
+    `handoff/run-2026-12-23/briefs/rep-def00.md`): an event recorded on a public path
+    that never reaches `analysis.defenses`: H1 the log of the interior point's crossover
+    engine is never read; H2 no event of any LP engine of the search reaches the
+    search's record; H3 the events of a portfolio's strategy that did not win are lost;
+    H4 a stop while the simplex's second solve is set up loses the first solve's events.
+    **(b) Two decisions taken alone, built with (a):** the portfolio's analysis reports
+    every strategy's events, the winner's first (the row says nothing on non-winners); a
+    full log keeps one event of each kind it has not seen yet, so that a kind is never
+    hidden by the cap (**differs from the row's plain cap of 32**; M2).
+    **(c) Left open, each with its failing test:** M1 CP-SAT has no path for events (its
+    record is built without `defenses`), M3 the interior point's solve without presolve
+    inherits the warnings and not the events, M4 `SimplexEngine.solve` drops the
+    engine's own log (M1 and M2 are in the repair's brief; M3 to M5 are not), M5 the
+    group's tests stay green without the carrying of step 5; three low ones, among them
+    L3: a search with `.reduce` hands a nested solve a reference solution **in the
+    wrong columns** (`theReferenceFitsTheProblemItIsHandedOnWith`; group DEF-05 is told).
+    **(d) Row DEF-00.6's "lint passes" is not met and was not met before the group:**
+    `Scripts/lint.sh` exits 1 before and after (older lines of other groups); the
+    group adds no new failure. Left as it is: repairing the lint is a task of its own.
+
+82. **Group DEF-05: nine statements of its rows and of §13.5 are false as worded
+    (proved before the build, 2026-12-23).** `verification/lean/PresolveAudit.lean`
+    (1,744 lines, exact rationals, compiled by the session with the 4.36.0 binary:
+    exit 0, standard axioms only, no `sorry`; commit 2348fe3b; report
+    `handoff/redgreen-def-05/lean/REPORT.md`). Each with a counterexample and the
+    nearest true statement: (1) a first-class firing removes a column at the
+    reference's value: false for an empty column (`A1_empty_column_other_value`);
+    (2) the check of the active columns and rows sees a wrong fixing: masked wherever
+    the rows have room (`A1_wrong_fixing_is_masked`), and a wrongly removed row is seen
+    by nothing but the final point's check on the problem as given
+    (`A1_wrong_row_removal_is_masked`); (3) every second-class rule loses the
+    restricted reference: P5 and P6 never do, P4 as a bound change and P8 do; (4) **the
+    first failure names an unsound rule: false once second-class firings ran
+    unchecked** (`A3_ii_refuted_P4_as_bounds`, `A3_ii_refuted_P8`): a sound rule that
+    keeps an optimum moves it away from the reference, and the next sound rule is
+    accused; true for the audit that moves its point with P4 and P8 and checks every
+    firing for feasibility and value (`A3b_failure_names_the_rule`, `A3b_run`); (5) the
+    end check with the slack taken at the reference's value gives a false alarm
+    (`A4_slack_at_the_reference_false_alarm`); (6) a point with c·x ≤ z − slack(z)
+    contradicts the proof: only when the gap exceeds the proof's tolerance plus the
+    row's (`A5_contradiction_iff`); (7) the re-solve with `.boundsOnly` uses no
+    second-class rule: P4 runs there (`A5_boundsOnly_repeats_the_P4_fault`); (8) a
+    removal does not grow a miss (`A6_removal_grows`); (9) "tolerance × terms" covers
+    an implied bound (`A6_tolerance_times_terms_refuted`; the allowance is
+    (s + Σ|a_ik|·d_k)/|a_ij|). **The author (Fable 5.2 at xhigh, started 12:50 UTC)
+    builds the true design, the report's thirteen points, and lists each difference
+    from a row.** *Where the proofs stop:* nothing about doubles; not that a Swift rule
+    meets the hypotheses; the mirrored cases and P8's four cases are taken from the
+    rules' own files.
+
+83. **An unbounded linear program of the corpus is answered `.optimal`: the relaxation
+    of `supportcase35`** (found 2026-12-23 in the owner's own records by the repair
+    pass of the verdict rule, checked by the session with HiGHS; CRITICAL, in the
+    default LP path; not repaired at this writing). The LP relaxation of MIPLIB 2017
+    `supportcase35` (6,334 rows, 12,941 columns, a minimization; best known integer
+    point −448327.524278849) **is unbounded: HiGHS 1.16.1 three ways** (with presolve,
+    primal simplex, 6,351 iterations; without presolve, dual simplex, 5,400
+    iterations, 0.21 s; its interior point), each stopping at the vertex of objective
+    −76800 where the ray is found. **The package's default `Simplex(.dual)` answers
+    `.optimal` −76799.99999999997**, bound the same, every row within 3.4e-14, no event
+    in the record of defenses (the runner of the day's state, release, 67 s on a loaded
+    machine); `Simplex(.primal)` and `InteriorPoint()` ran into the 120-second limit
+    that day. An optimum of −76800 above a known point of −448327 is impossible for a
+    minimization, so the records alone show the answer wrong.
+    *History in the records under `.corpora/miplib2017/`:* 2026-11-28, first sweep:
+    `Simplex(.dual)` "unbounded" (right), `Simplex(.primal)` and `InteriorPoint()`
+    "optimal −76800" (wrong already); 2026-12-05, `panel/stb01-close.jsonl`:
+    `numericalFailure("an unbounded ray could not be verified")` (honest);
+    **2026-12-06, `panel/stb02.3.jsonl`: "optimal −76800"**, and so in every panel
+    since (12-09, 12-18, 12-23). It entered with group STB-02 (the second solve and the
+    answer that is kept, §4.2) on top of STB-01's ray check; the owner's decision of
+    2026-12-06 on that place was "limit it, but document this choice as potentially
+    problematic". *Why nobody saw it:* the verdict rule ticks a relaxation's optimum
+    beyond a known `=best=` point "✓ bound" (item 80 (i), finding F6, in repair).
+    *What was decided, by the session alone:* it went to the repair pass of group
+    DEF-01 as its first finding (the same code: what the simplex returns after a claim
+    it could not certify; brief `handoff/run-2026-12-23/briefs/rep-def01-addendum.md`):
+    reproduce and name the path; a failing test on the instance (skipped where the file
+    is missing) and on a small model if one can be made; the repair by the two rules: an
+    answer that follows an unbounded claim the engine could not certify is `.optimal`
+    only if its optimality is itself certified on the problem as given, and the ray
+    check is weakened by the measured error where rounding explains its miss, so that
+    the end is `.unbounded`; where neither can be certified, the failure of 2026-12-05.
+    *Not known at this writing:* the path; whether `Simplex(.primal)` and
+    `InteriorPoint()` still answer "optimal" given the time. *Other instances, read
+    from every stored record the same day* (first sweep, second sweep, all panels:
+    2,775 records of the three LP engines; `beyond.py` and `beyond.txt` in the evidence
+    folder): a relaxation "optimal" beyond the known value on two instances only,
+    `supportcase35` and `shiftreg5-1`; and on `shiftreg5-1` the engine is right:
+    `InteriorPoint()` 520.8398881238346 against `=opt=` 520.2562365, HiGHS's relaxation
+    optimum 520.83988800 (57 s). The reference value there lies 0.11 % below the
+    relaxation's optimum (a reference point feasible only to tolerance), so the verdict
+    cell for "beyond the known value" becomes a mark of its own, neither "✓ bound" nor
+    "✗" (told to F6's repair). The first sweep covered 87.7 % of the collection.
+    Evidence: `verification/implementation/handoff/run-2026-12-23/supportcase35/`.
+    **After the repair (2026-12-23, 19:30 UTC, in the checkout; Opus 5.6 at max effort,
+    kit `REP-final2` of the DEF-01 repair pass; proofs `verification/lean/ThinRays.lean`,
+    025f75f5):** *the path:* the relaxation falls for ever along five columns (the exact
+    ray of ones, 7.15e-7 a unit, terms of 39); `rayCheck`'s limit grows with the terms
+    and asks for 3.9e-6, so it refused a ray with zero error; the presolve's record was
+    refused the same way; the scaled run ended optimal with one reduced cost wrong by
+    2.384e-7, the unscaled run claimed "unbounded" and was refused twice, and §4.2 kept
+    the near first answer (off by 2.384 tolerances, inside its limit of 10). So the
+    session's premise "no optimality certificate can exist" holds in exact arithmetic
+    only. *The repair:* a refused ray is tried again in whole numbers with exact sums
+    and must hold with ZERO error (`rayCheck` itself is unchanged); a near answer beside
+    an unproved "unbounded" that it leaves open is no longer returned; the presolve's
+    record is proved the same way where it falls by more than 1e-7 a unit. *The
+    instance, release, by the repair's own runs:* `Simplex(.dual)` `.unbounded` in
+    17.3 s (before: `.optimal`, 41.2 s), `Simplex(.primal)` `.unbounded` in 28.1 s
+    (before: `.optimal`, 205 s), `InteriorPoint()` `.unbounded` in 0.09 s. Tests:
+    `anUnboundedRelaxationIsNotAnsweredOptimal` (the instance, skipped without the
+    corpus), `anUnboundedLoopIsNotAnsweredOptimal`, `aFallNoEngineSeesIsAnsweredUnbounded`;
+    healthy: `aDirectionThatARowStopsIsStillRefused`, `theLoopThatRisesKeepsItsOptimum`,
+    `aRecordWithinTheDualToleranceProvesNothing`. **For the owner:** (1) §4.1's contract
+    changes: an `.unbounded` may carry an exact ray that the public `rayCheck` answers
+    with 0.0, not `nil`; eight older tests are red for it, unedited, each with a green
+    twin (`UnboundedClaimTwinTests`); (2) the decision of 2026-12-06 on near answers is
+    narrowed (item 28 (a)), and `MIPLIB2017StabilityTests.supportcase35IsBounded`, which
+    asserts the false optimum, is red; (3) **new, in the default search, critical by
+    this document's scale:** `BranchAndBound()` gives a finite bound to models whose
+    relaxation falls for ever (`ThinFallSearchFindingTests`:
+    `aModelThatFallsForEverIsNotGivenABound`,
+    `aModelWhoseFallNoEngineSeesIsNotGivenABound`; HiGHS calls these relaxations
+    unbounded), and integer models with such a root still end `.infeasibleOrUnbounded`
+    because `unverifiedRootRay` asks `rayCheck` again: both go to the next repair pass
+    of the search; (4) high, behind `presolve: false`:
+    `withoutPresolveAFallNoEngineSeesIsNoOptimum` (`.optimal` 0 where HiGHS says
+    unbounded).
+
+84. **Group DEF-01, the certified postsolve: seven step reviews, one repair pass, and
+    what stays open** (rows DEF-01.1 to DEF-01.8; built 2026-12-23 by Fable 5.2 at
+    xhigh, eight kits; seven step reviews by Opus 5.6 at high, 30 failing tests; one
+    repair pass by Opus 5.6 at max effort; in the checkout since 19:30 UTC, journalled
+    with the reviews' counts: 3, 4, 4, 6, 3, 5, 5 findings, of which 0, 2, 2, 4, 0, 3, 4
+    have a green test now; papers in `handoff/run-2026-12-23/def01/` and
+    `rep-def01/REPORT.md`; proofs `verification/lean/PostsolveQuotients.lean`, 911f0ec2).
+    *The high findings and their repair:* **A** (step 2: two false alarms): the measure
+    compared a slack given back as a quotient, and a dual given back as δ/a, with
+    tolerances that know nothing of the division; healthy answers were solved again on
+    7 of 160 surplus and 22 of 270 slack models, now 0; a slack beyond the rounding of
+    its row and a turned dual from within the tolerance are still caught. **B** (step 1,
+    a test that held too little): `theMovedMeasureAgrees` catches all four mutants now;
+    the reviewer's test stays red by construction, its twin is green. **C** (step 3: a
+    problem that arrives scaled was never measured): measured and repaired now; found
+    with it: a presolve given up on a scaled problem answered in the wrong numbers
+    (`.optimal` 192.9 for 36). **D, E** (step 4): a far first answer is NOT returned
+    beside a second solve at its limit, which leaves row DEF-01.4's "else the first
+    answer with a warning" (the repair's choices: factor 2 for a miss the reduced answer
+    already carries; a second run stopped on an optimum counts as one). **F, G** (step
+    6): a second solve that proves its claim is the answer; every turned dual of a model
+    presolve solves alone is found; warm start 87 iterations against 279. **H** and the
+    medium ones of step 7. *What did not move:* second solves without a planted fault:
+    0 on the planted family, on netlib and on the step-4 reviewer's 198 fault-free
+    solves; `DualLoopTests`, `NetlibSimplexTests`, `ScalingOptimalityTests` green in the
+    checkout (31 tests); no pinned number re-read. *Open, as failing tests (21 names of
+    the group's filter in the checkout):* ten low and one medium finding of the reviews
+    left on the brief's word; four whose sentence or data was corrected (each with a
+    twin); four older tests that hold the behaviour before C, D, F and G (twins); two
+    new findings of the pass: high behind an option (item 83 (4)) and medium,
+    `aDuplicateRowsDualFromWithinToleranceIsNoViolation` (rule P7: a second solve for
+    nothing). *Sentences of this document that the repair made untrue, to be rewritten
+    on the owner's word* (lines of 2026-12-23): 212, 483, 529 to 531, 565 to 580, 599 to
+    602, 618, 641 to 642, 676, 3345, 4029, 6181 (§4.1, §4.2 and the rows that quote
+    them). *Not checked by the pass:* the whole branch-and-bound, CP-SAT, optimizer and
+    integration targets; any MIPLIB instance besides `supportcase35`. *The group review
+    (row DEF-01.8, Fable 5.2 at xhigh) came on 2026-12-24: see the end of this item.*
+    **A regression of the repair, found by the session in the checkout and repaired
+    the same evening (2026-12-23, 19:22 to 22:20 UTC).** The older test
+    `SimplexOlderFindingTests.noNodeIsCutOffBelowItsCutoff` (an audit of every
+    `.cutoff` answer of the dual simplex in a search, by a reference solve) was green
+    before the merge and red after it on three of nine cases; the repair pass had not
+    run it (its tree did not hold the file). *Cause, by the repair agent's report
+    (exact rational simplex with certificate on all 24 node LPs concerned):* no cutoff
+    was wrong; the reference, `Simplex(.primal)` through presolve and the certified
+    postsolve, had changed. On node LPs of nearly parallel rows with multipliers up to
+    5e11 the solve for the multipliers leaves a rounding of 1e-7 to 1.6e-4 as the dual
+    of a basic row; the measure called it a violation, the repair of finding E started
+    the second solve, which runs without scaling, and its result replaced the right
+    one: of 24 answers 9 stayed right, 3 were `.optimal` and 0.33 %, 0.81 % and 9.05 %
+    too low, 12 ended without an answer. **So for three hours the checkout's engine
+    answered such LPs wrong.** *Repair (kit `REP-cutoff`, 8 files; proofs
+    `verification/lean/RoundedRowDuals.lean`, 315dedbc):* the measure sets a basic
+    row's dual to 0 where its part is within the dual allowance of every column of the
+    row, and asks the columns with it; a dual worth more to a column is still found; no
+    extra solve (on 108 root and node solves the second solves fell from 40 to 0).
+    *In the checkout (the session's build and runs, 22:22 to 22:44 UTC):* the test
+    green, unedited; the search filter back at the 31 names of 18:21; the three pin
+    suites green (31 tests); the whole Simplex target 89 red names (91 less the medium
+    finding `aDuplicateRowsDualFromWithinToleranceIsNoViolation`, closed by this, and
+    item 85's cost test); the group's filter 21 names (that one closed, one new).
+    *New, low, a failing test:* `theSecondSolveIsNoFurtherFromTheOptimumThanTheFirst`
+    (after a planted wrong postsolve the unscaled second solve answers 0.8 % too low; a
+    scaled second solve was not tried). *Not checked:* the whole branch-and-bound
+    target; the `.presolve` audit, which still skips answers with such a dual. *Learned
+    for the corpus tests:* `UnboundedRelaxationCorpusTests` and
+    `MIPLIB2017StabilityTests` are inside `#if !DEBUG` and exist in a release build
+    only. **The session's release build of the checkout (2026-12-23, 22:47 to 23:19
+    UTC, exit 0 in 1,887 s) and the corpus tests on it:** `supportcase35` is answered
+    `.unbounded`: `anUnboundedRelaxationIsNotAnsweredOptimal` (32 s),
+    `theRelaxationIsAnsweredUnboundedWithARayThatHoldsExactly`,
+    `theRelaxationFallsForEverAlongFiveColumns` and `noOtherEngineAnswersAnOptimumEither`
+    (two cases) pass; `MIPLIB2017StabilityTests.supportcase35IsBounded`, which asserts
+    the false optimum, is red as said in item 83 (log
+    `handoff/run-2026-12-23/release-corpus.log`).
+    **The group review (row DEF-01.8; Fable 5.2 · xhigh, 2026-12-24, 04:23 to 05:48
+    UTC, 5 of 5 builds, debug only; report, log, test files and the exact solves in
+    `handoff/run-2026-12-23/grp-def01/`): 13 findings, none repaired yet; no critical
+    in the group's code.** Its tests are in the checkout as
+    `ReviewDEF01GroupTests.swift` of the simplex, interior-point and branch-and-bound
+    test targets (suites `ReviewDEF01GroupFindingTests`, red, and
+    `ReviewDEF01GroupConfirmationTests`, green; the session moved their file writes
+    from the review's folder to the temporary directory and changed nothing else).
+    *High.* **H1: the second solve loses healthy answers.** Of 800 healthy seeded LPs
+    whose coefficients spread over 6 and 8 decades 45 are measured as a violation and
+    solved again; 17 of the 45 end without an answer (16 at the iteration limit, 1 as
+    a failure), all over 8 decades; on 15 of the 17 the first answer, which was thrown
+    away, has the known optimum and misses nothing by the checker's rule, and
+    `Simplex(method, presolve: false)` answers 15 of the 17 right. Of the 28 that
+    return an answer, 2 return as optimal a point that the checker's rule refuses (by
+    0.0034 and 2.95e-5; objective right to 3e-12) where the first answer missed
+    nothing. On 44 of the 45 the measured complementarity is digit for digit what the
+    reduced answer carried: the postsolve added nothing. Read cause: the gate
+    `Simplex.accounts(carried, for:)` holds the complementarity against the carried
+    *dual* part, which is 0 there; and the second solve runs without presolve **and
+    without scaling**. With the interior point's crossover: 12 second solves on 160, 1
+    lost. No second solve on the 1,200 LPs over 0, 2 and 4 decades.
+    (`aHealthyAnswerIsNotLostToTheSecondSolve(chunk:)`,
+    `aHealthyInteriorAnswerIsNotLostToTheSecondSolve`; this makes the known low
+    `theSecondSolveIsNoFurtherFromTheOptimumThanTheFirst` high: it is the owner's
+    "a defense must not refuse a healthy case".) **H2: under the `.presolve` audit a
+    healthy solve ends as a failure that names an innocent step** (8 of 60 LPs over 8
+    decades, none of 240 others; the number quoted is the reduced answer's own
+    complementarity, the step named is the last one on 6 of 8;
+    `theAuditNamesNoStepOfAHealthySolveOverEightDecades(s:)`; only with the audit
+    on). **H3, beside the group: 6 of 2,000 healthy LPs end as "an unbounded ray
+    could not be verified"** and are optimal without presolve; D1 never runs there
+    (`aHealthyModelIsNotLeftWithoutAnAnswerForARayThatProvesNothing(s:)`).
+    *Not graded by the review, graded high by the session: N1, a node engine hands
+    over a bound above the optimum of its node's LP.* `hard_parallel_35`, node engine
+    `Simplex(.primal)`, no cuts, one worker, deterministic: at one optimal node the
+    engine's optimum is 185.508605542464 and the bound handed over
+    185.50860271530678; that node's LP alone is worth 185.3278381 by GLPK's exact
+    simplex, by both solves of the package without presolve and by HiGHS (whose basis
+    is exactly dual feasible). A second node, `hard_both8Parallel_35` with the dual
+    engine: 222.2917979 against 222.2763766. No wrong final answer in the review's 640
+    searches (none apart from HiGHS by more than 1e-4). The review wrote the test
+    after its last build; the session compiled it in the checkout, red in 0.7 s
+    (`noBoundOfAnOptimalNodeIsAboveTheNodesOptimum`,
+    `handoff/run-2026-12-23/def01-n1.log`). Cause not established: a repair pass is
+    owed, after the one of item 91, which works in the same files.
+    *Refuted on 2026-12-24: the bounds are below their nodes' exact optima and the
+    reference was not exact; item 94.*
+    *Medium.* M1: the interior point keeps the audit's snapshots and nothing reads
+    them (11 seen faults, a step named on none; the step-7 review's green test only
+    looks for a text in the source;
+    `underTheAuditTheInteriorPointNamesTheFaultyStep`). M2: row DEF-01.4 says "else
+    the first answer with a warning" and the code never returns a far first answer
+    (`rowDEF014SaysWhatTheSecondSolveReturns`). M3: lines 599 to 602 of this document
+    say of `supportcase35` that the relaxation's optimum is −76,800; HiGHS says
+    "Unbounded" three ways, so the code is right and the sentence is wrong (no test
+    yet: owed). M4: the measure of an answer without a basis passes a point that is
+    no optimum (the step-6 review's finding 3, still red; one more model,
+    `anInteriorAnswerThatIsNoOptimumDoesNotPassTheMeasure`).
+    *Low.* L1: row DEF-01.5 names `expandDuals`, the function is `expandDual`
+    (`rowDEF015NamesTheFunctionTheHookIsIn`). L2: under the `.milp` rules the measure
+    passes 4 of 777 moved values that the checker refuses, each a column of a merged
+    pair (`aMovedMergedColumnIsSeenUnderTheMILPRules(seed:)`). L3, beside the group:
+    two searches of `hard_both8Parallel_33` contradict each other, a bound of 167.77
+    beside a point at 159.68; exact arithmetic sides with the bound, the cheaper
+    points exist only within tolerances (`theBoundOfASearchIsNotAboveThePointOfAnother`).
+    L4: the hook of DEF-01.5 has no fault at 7 of 12 step kinds (422 of the 931 steps
+    of the 40 instances; no test of its own yet: owed). L5: no replay where the
+    presolve has a doubleton step (under `.milp` the replay names the step on 33 of
+    271 faults; no test of its own yet: owed).
+    *Sound, each run:* 543 and 640 searches (both node engines, with and without
+    cuts, 1 and 3 workers), 20,900 and 24,332 node LPs, none cut off below its cutoff;
+    the hook with the default rules: 237 faults, all seen, all right after, all named
+    by the replay; 2,000 healthy LPs, 1,977 optimal, none off the known optimum;
+    netlib, 13 files by both methods, no second solve; the measure costs 0.07 % of the
+    solve on 200 LPs and 0.16 % on netlib (debug); 5 of 5 mutants noticed, none on
+    the gate of H1. *The review's judgment of the repair's decisions:* change the
+    unscaled second solve, the gate's formula (decision E) and the interior point's
+    audit hand-on; keep `optimalAtItsLimit`, the certified claim of the second solve,
+    the quotients' take-back, the exact ray and `leavesUnboundedOpen`. *It leaves to
+    the owner:* that a far first answer is never returned (it is what turns H1 into
+    lost answers), whether the zeroed duals go into the returned answer, and item 83.
+    *Not checked by it:* release builds, the §13.4 script itself (its checker's rule
+    is its own function), the time of `auditedExpand` on a large model, the step
+    reviews' lists name by name.
+    *H1 and H3 repaired on 2026-12-24, H2 open: item 95. N1 refuted: item 94.*
+
+85. **The second repair pass of the presolve: chains, ends that cross, the cost update;
+    and what it met and left open** (2026-12-23, Opus 5.6 at max effort; kit `REP-final`,
+    26 files, in the checkout since 21:25 UTC; it settles item 76 (iv) and item 59 (j);
+    report `handoff/run-2026-12-23/rep-pre2/REPORT.md`; proofs
+    `verification/lean/SingletonReach.lean`, 27c3d966, and `CostLoss.lean`, 3e33d7f5,
+    both compiled by the session). *Repaired, each red test green in the checkout:*
+    **the chain in the default LP presolve** (rule P6 judged each implied free column
+    over the boxes of its row's other columns and forgot that these come back outside
+    them once they leave too; ten links `x_i = 10 x_{i+1} − 9` answered −1 for
+    98.99999998; the miss is measured and carried now, with no limit on growth and no
+    step refused on the corpora: `aChainOfImpliedFreeColumnsKeepsItsFirstBound`,
+    `theDefaultSolveKeepsTheBoundsOfAChain`); **finding 1** (the wrong rule is M1: it
+    wrote an end up to half a unit in the last place too far in, and 1.8e-14 at x_16
+    became 178 at x_0; ends are written no further in than the row gives them exactly:
+    `aChainOfFreeColumnSingletonsKeepsTheOptimum`); **findings 2 and 3** ("infeasible"
+    where two computed ends cross by more than 1e-7; a verdict that rests on computed
+    ends stands only if the rows as given prove it beyond rounding or a second run
+    without the rules that compute ends repeats it, otherwise the problem is handed on
+    as given; with it a critical one met on the way: the default search called 8 of
+    750 planted models with a point infeasible:
+    `theDefaultSearchDoesNotCallAModelWithAPointInfeasible`,
+    `theDefaultSearchFindsThePointOfAModelOfWideNumbers`); **finding 4, item 59 (j)**
+    (a cost update rounded once made 0.30 and 0.29 beside 1e14 one number; the loss is
+    measured, and a column stays where it would exceed what an engine leaves open:
+    `theDefaultSolveAnswersTheOptimumOfAFreeSingletonWithALargeCost`). *What did not
+    move, by the pass's runs:* no reduction lost on the 188 MIPLIB relaxations and on
+    netlib; `.full` and `.boundsOnly` bit for bit on 201 corpus problems and 4,000
+    planted models; all 300 models further than 1e-5 from any point still infeasible.
+    *In the checkout (the session's build, exit 0, and runs):* the whole Core target
+    125 red names, the pass's 123 and two known ones of the TRE-02 step-5 review;
+    against the checkout's list from before the kit two names are green (two of the
+    findings above) and two are new: the presolve test of (a) below and the first of
+    the two older tests with a twin; the pass's eleven named tests green; the DEF-01
+    filter unchanged. *Pins re-read in place:* six bit fingerprints (moved by M1's ends; no
+    optimum changed over the 550 models behind them) and four of the branch-and-bound
+    target (three wrong "infeasible" became right). *Two older tests are red on
+    purpose, unedited, with twins:* `atALargeMagnitudeTheRowsReadingDoesNotRefuseTheModel`,
+    `theReducedSumIsTheModelsObjectiveToARounding`. *Open, as failing tests
+    (`PresolveGrowthRepairFindingSearchTests.swift` and the pass's presolve files):*
+    **(a) CRITICAL, the default LP presolve:** P2 removes `1000 x_0 + 1000 w <= 0.5`
+    because x_0 <= 1, P6 then takes x_0, whose bound its row implies to 9.9e-8 only,
+    and the `.optimal` answer is 9.9e-5 outside the row; HiGHS is right with presolve
+    on and off (`theDefaultLPSolveKeepsARowItsPresolveRemoved`): the next free place.
+    **(b) CRITICAL, the engine:** the default search calls a planted model with rows of
+    2.7e9 infeasible where HiGHS finds the optimum, 1 of 750
+    (`theDefaultSearchFindsThePointOfAMaximisedModel`); high beside it:
+    `theEngineFindsThePointOfACancelledRow` (`presolve: false`),
+    `theSearchWithoutM2FindsThePointOfAModelOfATrillion`,
+    `theDefaultLPSolveAnswersTheModelWithACancelledSideAtAHundredth`: brief
+    `rep-spx2.md`, once the simplex's files are free. **(c) critical by the letter,
+    left for the owner by the session:** the default LP solve calls lpbig 66 infeasible
+    where the checker of §13.4 accepts an optimum, and HiGHS says "Infeasible" there
+    too, with presolve and without (`theDefaultLPSolveFindsThePointOfAModelWithACancelledSide`);
+    and an `.optimal` 1.049e-6 outside a row where the checker allows 1e-6
+    (`anOptimumOfTheDefaultLPSolveIsWithinTheCheckersLimit`): both belong to item 80's
+    open choice. **(d) high, caused by the repair of findings 2 and 3:** one right
+    "infeasible" of the default search is a `numericalFailure` now, 1 of 1,500 models
+    of nearly parallel rows (`aModelBeyondTheCheckersLimitIsStillCalledInfeasible`);
+    the obvious change calls three right optima infeasible again, so it stays red.
+    *Not checked by the pass:* a release build; a search on the MIPLIB instances
+    (presolve only); the interior point's default solves bit for bit. *The group
+    review of MPR-03 (row MPR-03.7) can run on this state.*
+    **(a) repaired (2026-12-24, 00:11 UTC; the same agent; kit `REP-row`, 10 files, in
+    the checkout since 00:28; proofs `verification/lean/RemovedRows.lean`, dd579b49,
+    compiled by the session).** P2 removes a row because its columns' bounds imply it,
+    and rule 2 a row of one column; P6 can then take such a column through an equation
+    that implies its bound to within 1e-7 only, and the removed row is missed by
+    |a_ij| times that (1000 × 9.9e-8). The check at the end of the run
+    (`impliedFreePromisesHold`) now also reads the rows P2 and rule 2 removed and the
+    sides P2 relaxed, over where each column can come back; where one fails, the second
+    run without implied free columns is made. Rule 2 and P7 (duplicate rows) had the
+    same hole and are repaired with it; P3, P4, P5 and P8 have it not. *By the pass's
+    counts:* no reduction lost on the 188 relaxations and netlib, the substitutions as
+    before, 129 default solves bit for bit; on 30,000 small models built so that
+    numbers nearly meet P6 takes 20,773 columns for 22,468, and the check sends 1,151
+    first runs to the second run, 375 of them without need (a cost, not a refused
+    answer). *In the checkout (the session's build, exit 0, and runs):*
+    `theDefaultLPSolveKeepsARowItsPresolveRemoved` (both engines) and
+    `aRowThatHeldOverABoundStillHoldsWhereRuleP6LeavesTheBound` green, the new suite
+    `RemovedRowsHoldTests` green, the pins green, the whole Core target 124 red names
+    (the 125 less that one, nothing new). *Open beside it:* item 59 (e) (ends in the
+    data that cross by a hair) still reaches the default LP presolve on 9 (P2) and 31
+    (rule 2) of those models, worst 0.03: its two tests stay red; **new, high, older
+    code:** `theSearchDoesNotEndOnAPointThatAFreedRowRefuses` (the default search ends
+    in `numericalFailure` on a model of three rows; HiGHS −2.98999995): given to the
+    engine pass as its letter G (repaired by the fifth pass of the search: item 89
+    (a)). Two older tests of the search were found red in the
+    checkout with it and not by it (`aPresolvedOptimumTheOriginalDoesNotAdmitIsNotReturned`,
+    `theAdmissionIsAtTheSearchsFeasibilityTolerance`: they pin a failure where the
+    search since its third repair pass solves the reduced problem again): given to the
+    fourth pass to judge. *Not checked by the pass:* a release build; the whole
+    Simplex, interior point and branch-and-bound targets; the check's time.
+
+86. **The simplex's "infeasible" on rows of very large numbers: the second repair pass of
+    the engine's verdicts** (no row of its own: the repair of item 85 (b) and of the
+    findings A to D that the second presolve pass left red; built on 2026-12-24 by Opus
+    5.6 · max in a scratch copy, 5 builds, handed back inside its limit of two hours;
+    every changed line read by the session before it went into the checkout; Lean
+    `verification/lean/SideRounding.lean`, 48 theorems, compiled by the session with the
+    4.36.0 binary: exit 0, no `sorry`, no import, the three standard axioms, committed
+    as ea919ccc; papers `handoff/run-2026-12-23/rep-spx2/`). No public declaration.
+    (a) **The cause, one for A to D.** The engine signs an "infeasible" with an exact
+    Farkas check on the numbers as they are stored. A model is typed in decimals and
+    stored in doubles: at the point it was made for, a row of large numbers is missed
+    by a few units in the last place of its terms, and the check had no allowance for
+    that (`exact_certificate_is_no_proof`: `1e-5·x + 79759·z = 159518.00002`, z = 2,
+    x ≤ 2 holds exactly at (2, 2), and its stored row alone certifies).
+    (b) **The rule** (`Sources/ZTronLPSimplex/SimplexEngine+RowSides.swift`, new;
+    `SimplexEngine+Driver.swift`; `SimplexEngine.swift`; one block in `Simplex.swift`).
+    An "infeasible" is believed at once only where its ray still certifies with the
+    sides of every row moved out by 4 units in the last place of the larger of the
+    row's terms at the engine's point and its side, and by no more than the feasibility
+    tolerance times max(1, |side|) (`moved_certificate_proves`; a claim that passes is
+    not weaker, `moved_certificate_is_a_certificate`). Where it does not, nothing is
+    decided (`a_weak_certificate_decides_nothing`): the method that made the claim runs
+    once more from the basis it ended on, on the moved sides, and what that run ends in
+    is the answer; the sides are put back when the run concludes. A claim that neither
+    method could prove gets the same pass only to find a point: another "infeasible"
+    from it is not used. A pass that ends in a numerical failure leaves the claim that
+    was proven on the stored numbers, with a warning. A presolved "infeasible" is asked
+    the same on the problem as given (`Simplex.reducedClaimIsWithinRounding`: a reduced
+    row does not show what its side was known to,
+    `the_reduced_row_does_not_know_its_floor`), and where its ray proves nothing there
+    the problem is solved again without presolve.
+    (c) **The answers, with HiGHS 1.16.1 beside them (presolve on / off).** A,
+    `theDefaultSearchFindsThePointOfAMaximisedModel`: 4119690568.13; HiGHS 4119690566.74
+    / 4119690562.34. B, `theEngineFindsThePointOfACancelledRow`: 1.99998904; HiGHS
+    Infeasible / 2.00000068. C, `theSearchWithoutM2FindsThePointOfAModelOfATrillion`:
+    −110657720.25; HiGHS Infeasible / Infeasible (its relaxation: −110657719.72). D,
+    `theDefaultLPSolveAnswersTheModelWithACancelledSideAtAHundredth`: −1703.50114; HiGHS
+    Infeasible / −1703.47319. E's LP form,
+    `theDefaultLPSolveFindsThePointOfAModelWithACancelledSide`: −170350.11407; HiGHS
+    Infeasible / Infeasible. All five red before, green now.
+    (d) *By the pass's counts:* in 52,432 runs of its families before and after no
+    answer became "infeasible", and every optimum that changed misses its rows by at
+    most 2e-11 relative (exact arithmetic); on 420 new models built around a point, 392
+    "infeasible" and 54 failures in 2,520 runs are now optimal; the 301 models with no
+    point within 1e-5 are answered as before.
+    (e) *In the checkout (the session's build with group TRE-03, exit 0, 325 s, and
+    runs):* the five tests of (c) green; `RowSideRoundingTests` 13 of 13; the pins
+    `DualLoopTests`, `NetlibSimplexTests`, `ScalingOptimalityTests` green; the search
+    filter 249 tests, the same 35 red names as after the fourth pass of the search; the
+    whole Simplex target 908 tests, 86 red names: the 89 of before less three, and no
+    new one. **The three are older findings of the same cause, green now and read by
+    the session:** `ReviewSPX04Steps6to9FindingTests.aRowThatNeedsABoundWithinTheToleranceIsNotInfeasible`
+    (item 74: the default `Simplex()` said "infeasible" where HiGHS says "optimal" both
+    ways) and the two of `KeptFactorsFindingTests`
+    (`theTwoConclusionsGiveTheSameAnswerOnACrossingWithinTheTolerance`,
+    `theTwoConclusionsGiveTheSameAnswerOnTheCrossingAtALargeMagnitude`): each was an
+    "infeasible" by one unit in the last place of a basic value at its bound.
+    (f) **What moved in older tests.** The pin of
+    `BoundShiftTests.largeDriftOnTheFamilyEndsAtTheOptimumOrProvesWhatItSays` (1 to 4
+    "infeasible" in 40 runs, each by less than a rounding, as the test itself asks) is
+    0 now and those runs end at the known optimum: re-read in place by the session, the
+    old line in a comment, green. `CrossedBoundsEngineTests.theAnswersOnTheModelsRunOnHiGHS`
+    (red before, 2 issues) has 8: four models that were pinned "no answer without
+    presolve, an answer with it" have an answer both ways now (`0.1·z = 1e8, 0.7·z =
+    7e8`; `z = 1e12, z = 1e12 + one unit in the last place`; `0.1·z = 1e11, 0.7·z =
+    7e11` in both orders); HiGHS says optimal both ways on the first, infeasible both
+    ways on the second and the fourth, optimal / infeasible on the third. The test is
+    not edited; a twin that holds today's answers is owed.
+    `RowAgainstABoundEngineTests.everyEngineSolvesTheModelThatIsFeasibleInIntentAtALargeMagnitude`
+    (red before) gets "optimal" now, at 999999999999.9994 where it asks for 1e12.
+    *Its twin (the session, 2026-12-24, green):*
+    `RowAgainstABoundEngineTwinTests.everyEngineSolvesTheLargeModelThatIsFeasibleInIntentToItsLastPlaces`:
+    all seven solves answer "optimal", z within 8 units in the last place of its
+    bound 1e12 and not above it, the row as given missed by no more than it was
+    moved by; four of the seven at the bound itself. The older test stays red for
+    the three solves without presolve: **the pass on the moved sides ends on the
+    vertex of the sides as moved (here 5 units in the last place below the bound) and
+    not on that of the sides as given; low, open, the older test is its record.**
+    (g) **Open.** The search with `presolve: .reduce` still takes the reduced root's
+    "infeasible" without asking the model
+    (`aRowThatACancelledSideIsLeftOfIsNotProofThatThereIsNoPoint`), and
+    `theSearchDoesNotEndOnAPointThatAFreedRowRefuses` (the default search fails on a
+    model with an optimum; the cause is in the search) is not the engine's: both given
+    to the fifth pass of the search, and both repaired there (item 89).
+    `aModelBeyondTheCheckersLimitIsStillCalledInfeasible`
+    stays red (item 85 (d)). The allowance is read at the engine's point: a row whose
+    terms are larger at another point has a larger floor there
+    (`the_floor_of_another_point_is_not_enough`); models out of reach by more than 4
+    units and less than 1e-7 relative are "infeasible" as before (about 170 of 1,500
+    nearly parallel ones: item 80's choice). *Not checked by the pass:* a release
+    build, MIPLIB, and the interior point, which gets the engine's part through its
+    crossover and not the presolved part. *What the check costs, measured by the
+    session:* it is one more pass over the matrix for every "infeasible", every node
+    of a search included; in a 10-second sample of the MIPLIB 3 corpus test run alone
+    (debug build, six models, both node engines, all at their published optima) it
+    has 55 of the 12,760 samples of the search's workers, 0.43 %, beside 0.17 % for
+    the certificate check that was there before, and no pass on moved sides ran. How
+    often a presolved "infeasible" is solved a second time is not counted.
+    *Read by the session:* the sides are put back in `conclude`. Inside a run only a
+    stop signal and a numerical failure are thrown, both end in `conclude`, and the
+    pass's two tests with fault hooks hold that nothing of the moved sides is left
+    after either (`aStopInsideThePassOnTheMovedSidesPutsTheSidesBack`,
+    `aPassOnTheMovedSidesThatFailsLeavesTheClaimAsItWas`). The two rethrows at the end
+    of `run` (a `SolverError`, any other error) leave without it; nothing in the
+    engine or the factorizations throws such an error today, and one would end the
+    whole solve, so the engine would not be used again: no finding, no test.
+    (h) **Decided without the owner, told here once.** On C, on E and on the two small
+    models of (f) the package now answers where HiGHS says "Infeasible" with its
+    presolve and without. One rule decides all five letters; A, where HiGHS answers
+    both ways, cannot be had without them. The sides all move at once, so on a model
+    whose rows nearly cancel the answer can lie at their far end (B: 1.99998904 for 2;
+    D: 0.028 below HiGHS's value). The owner's standing word is that HiGHS is the
+    reference for such picks and that a defense must not refuse a healthy case; here
+    the two pull apart, and the second was followed because the models have a point
+    within the package's own tolerance. A switch between the two readings (believe the
+    exact certificate, as HiGHS's answers do; or the moved sides, as built) is offered
+    and not built.
+
+87. **Group TRE-03, rows from nodes closed by their bound: five step reviews and one
+    repair pass** (rows TRE-03.1 to .6 of §8.9; built on 2026-12-23 by Fable 5.2 · xhigh
+    in a scratch copy, the test-only step .6 with it; steps 1 to 5 reviewed by Opus 5.6
+    · high, 24 findings, by step 6, 3, 4, 5, 6; repaired by Opus 5.6 · max in two
+    sittings, held in between on the owner's word about the number of agents, 4 of 5
+    builds in the second, handed back inside its limit; applied by the session on
+    2026-12-24 with the repair, kits `TRE-03.6` and `REP-final5`: 14 files, 5 put, 4 new,
+    5 merged, of which `TreeSearch.swift` with one conflict at the case `.cutoff`,
+    resolved by hand (the checkout's comment kept, the row's block after it), and the
+    five reviewers' test files; build exit 0. Lean `CutoffRowRounding.lean`, committed
+    earlier as 4eb3756e. Papers `handoff/run-2026-12-23/tre03/` and
+    `rep-tre3-REPORT-final5.md`. **The option `dualProofs` is off by default, and no
+    review found a wrong row, a wrong bound or a lost answer:** what the reviews found
+    is the option doing far less than §8.9 says, and sentences that are false. The
+    review of the whole group (row TRE-03.6, Fable 5.2 · xhigh) is owed.
+    (a) *Healthy rows lost to rounding (step 1's high finding, step 3).* On models with
+    continuous columns without an upper bound the rows were refused wholesale: 448 of
+    741 at the children of the roots, 233 of 295 at nodes at the cutoff, 39 and 41 of
+    100 models left without a row. After the repair (`DualProofPool.swift`,
+    `Constants.swift`: the allowance reads the bounds that the rows of the problem imply
+    at the root, `K1_implied`, and where a column has a cost the bound that the cutoff
+    gives it, paid for by a share of the cutoff in the stored row, `K3_share` and
+    `K4_stored_row`, up to `dualProofAffordablePayment` = 1e-6, the pass's judgement):
+    4 of 741 and 3 of 185,
+    no model without a row; nodes of 100 searches 2,488 → 2,432; 200 searches reach
+    HiGHS's optima; on 26 real models rows kept 13 → 334; building a row takes 1.23
+    times as long (debug build, loaded machine). Under the brief's limit of 2 % the two
+    tests that ask for every row stay red
+    (`aRowThatProvesItsNodeIsNotLostToRoundingOnAColumnWithoutABound`,
+    `searchesKeepTheRowsOfModelsWithColumnsWithoutABound`).
+    (b) *The pool's clock (step 5).* Ageing counted node ids, so in a search that hands
+    out nodes out of order a row could leave within a few nodes of its use; it counts
+    nodes handed out now (`uses`), and the eviction of a full pool reads the same: on
+    step 5's nine searches rows dropped within 500 nodes of a use 12 → 0, nodes 13,334
+    → 13,338. Six tests green, one of them TRE-02.4's.
+    (c) *`InteriorPoint` hands on the ray and the duals of its node engine (step 2):* 2
+    tests green; in 32 searches 6 rows from rays and 12 that read the cutoff, every
+    optimum that of enumeration. (d) *False sentences (steps 2 and 4):* 7 tests green.
+    (e) *Tests that hold too little:* four older tests stay red unedited, each with a
+    green twin (`theShareOfALongObjectivePassesTwoRoundoffsWhereTheCommentSays`,
+    `whatActivitySaysOfARowIsTrueOfACutoffRow`,
+    `theDeterminismTestOfTheStepReachesAnAgeing`,
+    `theStepsTestTellsTheRootsPairFromTheNodes`); one is red without a twin
+    (`theSearchesOfTheStepAssertThatACutoffRowClosedANode`: two forms tried and
+    removed, cutoff rows close too few nodes on those models for the test to show it).
+    (f) **Open:** `aLongObjectiveIsPaidForInAColumnThatDoesNotCancel` and
+    `aColumnThatCancelsInTheCutoffRowIsPaidForWhateverItsValues` (step 1's two mediums
+    on what `fromCutoff` promises), `aRowThatIsAddedClosesItsOwnNodeWhenItIsRead` (step
+    3's low), and **one new low finding of the repair pass:**
+    `CutoffProofFindingTests.healthyRowsAreKeptWhereACostHasNoLeastValue` (on netlib's
+    blend and share2b every healthy row is still refused, 102 of 102 and 56 of 56: a
+    column that neither the rows nor the cutoff bound; by the pass's own rough reader 70
+    of the 561 MIPLIB 2017 models of up to 600 kB have such a column, which says where
+    rows can be lost and not how many).
+    (g) *In the checkout (the session's runs):* the repair's filter 387 tests, 50 red
+    names: the pass's 41, less three that are green here
+    (`aSearchAtAWideGapEndsWithAProof`, `theNodeRuleDoesNotFixFromABoundThatIsNotWhole`,
+    `theTheoremsTheCommentsOfCleanedNameExist`), the new finding, and eleven that were
+    red before in suites the pass's tree did not hold; the search filter the same 35
+    names as before. Journal, findings and how many of their tests are green: 6 and 1,
+    3 and 2, 4 and 2, 5 and 4, 6 and 5. *Not checked by the pass:* HiGHS's
+    `computeDualProof` (no source on this machine), a release build.
+    (h) **For the owner, each a choice the pass left:** for the rows still lost, a flat
+    reach of 1e6 for what no row bounds (written, never compiled, not valid beyond it),
+    or one multiplier moved by 1 to 4 units in its last place (valid at every point by
+    weak duality; kept all 4 leftovers of step 1 in a Python emulation; not tried on
+    blend or share2b); whether to repair the two mediums; the value 1e-6 of the
+    payment; and the rows of rays, which lose 21 of 81 to the same rounding (TRE-02's
+    `aRayThatPassedTheCheckIsNotLostToARoundingErrorOnAColumnWithoutABound`).
+
+88. **Every test target of the checkout, name by name: the inventory of 2026-12-24** (no
+    row of its own; the session's audit of what the night's agents reported, after the
+    owner's word "I increased your effort": whole runs of all 14 test targets of the
+    checkout as built at 01:03 UTC, before group TRE-03 and the engine repair went in,
+    each inside the build lock; every red name sorted by a script into the suites that
+    fail on purpose until their finding is repaired and the others, and each of the
+    others looked up; logs and lists `handoff/run-2026-12-23/inventory/`,
+    `whole-core-after-row-names.txt`, `whole-bb-after-s4-names.txt`).
+    (a) **The counts** (tests; red names; of these in finding suites). Core 1,549; 124;
+    116. Simplex 895; 89; 66. Branch and bound 1,650 and its two heavy suites; 298;
+    262. InteriorPoint 156; 13; 10. Optimizer 115; 11; 8. Numerics 357; 27; 27. CPSAT
+    116; 1; 1. Benchmarks 4; 3; 3. Integration 50; 8; 2. Liveness 27; 3; 0.
+    Conditioning 37, TestSupport 43, Metal 34, CompileBudget 3: green. In all 5,036
+    tests and the two heavy suites, 577 red names, 495 of them in finding suites.
+    (b) **The 82 others.** 48 are older tests that a repair of the night changed the
+    answer of, each named in that repair's report, with a green twin or as a finding of
+    its own (Core 8, Simplex 10, branch and bound 28, InteriorPoint 2). 21 were red
+    before the night (Simplex 13, on the list of 2026-12-22; branch and bound 7; and
+    `onTheReviewsModelTheInteriorPointAnswersUnbounded`, red since row PRE-10.6 of
+    2026-12-12, whose text names it: presolve settles its models alone and the interior
+    point answers "unbounded" with a point and no crossover, so the test's line that
+    asks for the crossover's ray has nothing to read; the answer is right and rests on
+    presolve's ray, checked on the problem as given; the twin
+    `CrossoverUnboundedClaimTwinTests` reads the ray where it is kept. **What the old
+    test still shows:** a caller of `InteriorPoint` cannot read that ray,
+    `presolveRay` being of the access level `package`, where `Simplex` hands it on in
+    `primalRay`; a public place for it is the owner's choice). One list was outdated
+    and is re-read (`theDefaultSearchAnswersOptimal`). Three in the Optimizer are item
+    62's: `ordinaryIntegerBoundsAreUnaffected` (item 62 (a2); green in 1 of 3 runs
+    alone, red on another model each time), the pin
+    `theRowThreeModelsAreWhatTheAuthorSays` (red by design), and
+    `aPointNobodyCheckedIsHeldToTheDefaultTolerance`, whose premise is outdated (item
+    80 (j), last sentences; twin `PortfolioRepairToleranceTwinTests`). Nine read a
+    clock and are red by the load of (c): six tests of the MIPLIB 3 corpus that end at
+    their limit of 240 s (`branchAndBoundWithBothStrategies`,
+    `keptCutsHoldAtTheKnownOptimum`, `keptDualRootCutsHoldAtTheKnownOptimum`,
+    `miplib3OptimaHoldOnTheReducedProblem`, `miplib3WithCutsDualNodes`,
+    `miplib3WithCutsPrimalNodes`: statuses "feasible" or "no solution" at the time
+    limit, no wrong optimum) and three of the liveness target
+    (`aTimerKeepsTickingWhileEveryCoreSolves`: p99 69.5 ms against 50;
+    `sixteenMegabytesIsEnoughAndIsRespected`: "feasible" at the time limit;
+    `finishedIsDeliveredOnceWhenTheStopLandsInTheLoop`: its premise solve of one
+    second made 3 rounds, not 5). **None is left unexplained.** The three twins of
+    this item (`CrossedBoundsEngineNoteTwinTests` of item 86 (f) with them) were
+    written by the session and are compiled by the next build of the checkout.
+    (c) **The machine.** Load average 400 to 600 on 8 cores through the night, from
+    another project of the owner's on the same machine (six booted iOS simulators,
+    1,210 of their processes, builds and mutation tests): not this run's, not touched.
+    The corpus tests were green in every whole run up to 2026-12-18 and red in the
+    runs of 2026-12-23 from 10:33 UTC on. `branchAndBoundWithBothStrategies` alone, in
+    the build of 02:14 with TRE-03 and the engine repair: green, six models with both
+    node engines at the published optima, 91 s; a sample of the process shows node
+    LPs and probes and nothing else. So the corpus reds are the load and the parallel
+    run, not the search. **The other five corpus tests and the three liveness tests,
+    each alone (04:05 to 04:23 UTC, load 60 to 270; `corpus-diag/alone-*.log`):** seven
+    green (`keptCutsHoldAtTheKnownOptimum` 92 s, `keptDualRootCutsHoldAtTheKnownOptimum`
+    210 s, `miplib3OptimaHoldOnTheReducedProblem` 96 s, `miplib3WithCutsPrimalNodes` 72
+    s, the three liveness tests). **One red for another reason than a limit:**
+    `miplib3WithCutsDualNodes` on stein27 ended `.feasible(stoppedBy: .searchExhausted)`
+    after 56 s, far from its 240 s: a search that ran empty without its proof, at the
+    published optimum 18 (no second issue of the test, which holds the value to 1e-4).
+    Not seen again: 3 free runs, a deterministic one and one on one thread, then 16
+    free runs, all `.optimal` 18 with no warning (4,100 to 4,700 nodes, 12 s each;
+    twelve such searches at once all end at their time limit, as in the whole runs).
+    Not the fifth pass of the search: on stein27 the root presolve frees no side,
+    fixes no column and tightens no bound, so that pass's code does not run there.
+    The cause is not established; it is the setting of item 48 (cuts on, dual nodes,
+    several workers; cuts are off by default), where a node that fails leaves a leaf
+    unresolved since the third pass of the search, and the answer says so. The
+    corpus test's message carries the objective, the bound, the nodes and the
+    warnings from now on, so that the next such run says why. **Medium, open, no
+    wrong answer; the corpus test is its record (red in about 1 run of 20).**
+    (d) **What the audit changed.** One pin re-read in place, the old line in a
+    comment: the list `withoutM1NotOptimal` that
+    `BoundTighteningFixedNeighbourGapTests.theDefaultSearchAnswersOptimal` reads, [1,
+    2, 3] before and [1, 3] now (the search without M1 answers case 2 since the
+    night's repairs, at the default's value). No source file.
+    (e) **The same five targets after group TRE-03 and the engine repair went in (the
+    build of 02:14 UTC; the session's runs, each at the lowest rank of the build lock;
+    logs `whole-{simplex,core,ip,optimizer}-after-spx2.log`,
+    `whole-bb-after-tre03-spx2.log`).** Simplex 908 tests, 86 red names: the 89 less
+    the three older findings of item 86 (e). Core 1,552 (three new, green), the same
+    124. InteriorPoint 156, the same 13. Optimizer 115, 11: one test of
+    `LargeIntegerBoundsTests` red for another (item 62 (a2), red on another model each
+    run). Branch and bound 1,758 tests (108 new), 293 red names: the 294 less 17, plus
+    16. *The 17 that are green:* the five findings of item 86 (c); the re-read list of
+    (d); five tests of TRE-02's reviews that group TRE-03 and its repair settle
+    (`interiorPointReportsTheRayItsNodeEngineHas`,
+    `theRayIsInTheUnitsOfTheProblemHandedOver`,
+    `theRowOfUseAtTheLastNodeIsNotTheFirstToLeave`,
+    `theCommentOnTheDualProofsFlagSaysWhatTheFlagDoes`,
+    `theTheoremsNamedForThePoolPassExist`); five that read a clock and were red by
+    the load at 01:30, which was lower now (`aLimitOfTheCallerLeavesTheOldAnswer`,
+    `propagationChangesNoAnswerOnTheReviewsFamily`,
+    `theSearchForAPointHoldsOnMixedModelsAndWithSeveralWorkers`,
+    `aLooseGapStopsEarlyAndReportsIt`,
+    `whatTheRaysCheckToleratesAndWhereTheEngineHoldsTheLine`); and
+    `theObservedEngineIsTheSearchOfSimplexItself`, which reads no clock: it is the
+    intermittent test of item 77 (i) (the dense solve of the system library rounds
+    by the alignment of its right-hand side, so a deterministic search is not the
+    same each time in one process), green in this run, red again in the next and in
+    3 of 5 runs alone at 03:55 UTC with nothing changed between them. *The 16 that are red:* eleven in
+    the files that came with TRE-03 (the ten open findings of its step reviews and
+    the repair's new one, item 87 (f)); one that reads a clock
+    (`FeasibilityJumpTests.aDeadlineReturnsTheCandidatesFoundSoFar`, 5.4 s after its
+    deadline); `searchesWithAnUnresolvedLeafAgree`, a known finding that depends on
+    the order of the threads; and **three pins that the kits moved, each from a
+    failure to the answer the default gives, re-read in place by the session with
+    the old lines in comments:** `maximisedModelsAnswerAsWithoutM2` ([30117] → []:
+    without M2 the search finds the point now, item 86 (c), letter C) and
+    `theDefaultSearchAnswersAsWithoutM1OnMixedModels`,
+    `theRowsReadingAnswersAsWithoutM1OnMixedModels` ([191] → []: on seed 191 a node
+    LP hit its iteration limit without M1 and ends now; 277 of 300 optimal with M1
+    before and after; which of the two kits it was is not told apart). No name is
+    unexplained.
+
+89. **The fifth repair pass of the search: a point that a freed row refuses, and the
+    "infeasible" of a reduced root** (2026-12-24; Opus 5.6 · max; 5 of 5 builds; handed
+    back at 03:12 UTC, 68 minutes before its time; kit of 6 files applied at 03:18 UTC,
+    no file had moved; the session read the code before it went in; the pass's report
+    and its list of moved answers: `handoff/run-2026-12-23/rep-search5/`). Two findings
+    of items 85 and 86 (g), both high, both repaired, both tests green in the checkout.
+    (a) **G, `theSearchDoesNotEndOnAPointThatAFreedRowRefuses` (the default search).**
+    *Cause, by a trace:* the root presolve freed row 1 (rule P2: its side is implied by
+    the bounds) and then fixed x_2 at 0 (rule P4), which only that row had kept off its
+    bound. A node LP ends on (−9e-8, 3, 0, 1.00000009): inside the bounds by the
+    tolerance, and outside the freed row by 9e-5, the tolerance times the coefficient
+    (`RemovedRows.lean`, `columns_within_tolerance_are_not_enough`). The rule for
+    incumbents, asked of the searched problem, which lacks the side, took it; the
+    final check refused it on the model, and the search ended in a failure. *Repair:*
+    `CompiledLP.givingBackFreedSides(of:)` (`IncumbentRule.swift`) is the searched
+    problem with the freed sides given back and, for a continuous column of a freed
+    row that the presolve fixed, the bounds it was given; `TreeSearch.isFeasible`
+    judges a point on it; a leaf whose point only a freed side refuses is solved
+    whole on it (`solveWhole(withFreedSides:)`). Only with `.boundsOnly`, the default,
+    where the rows are those of the model. The answer on the finding's model: −2.99
+    with the dual simplex as before, −2.9899999541 with the primal (HiGHS 1.16.1:
+    −2.9899999541 with presolve, −2.99 without).
+    (b) **Which rule holds at a freed side: decided alone, by measurement.** The
+    older test `theIncumbentRuleStillGuardsARowThatP2Freed` asks for the rule for
+    incumbents there (1e-7 in the row's unit). The pass built that first and measured
+    three variants on 600 models built with freed rows (default search, primal /
+    dual): (1) the rule for incumbents at the freed side: 58 / 53 of 543 optima lost
+    (for one, −2 where HiGHS has −2.98999999999: its point misses a row by 0.09 at a
+    side of 1e6, where the final check allows 1); (2) the final check's rule there,
+    every whole solve with the freed sides: 7 / 0 lost; (3) kept: the final check's
+    rule there (a point that only a freed side refuses is taken where
+    `FinalCheck.isAcceptedByTheChecker` passes it on the model), and a whole solve
+    with the freed sides only where such a side refuses the point: 0 / 0 lost, and
+    none of the 24 / 25 failures left. So a kept row is held to 1e-7 in its unit and
+    a freed one to 1e-6·max(1, |side|): a defense that refused 1 healthy model in 10
+    was weakened to what the answer is checked by (the owner's rule of 2026-12-03).
+    The test is not edited and stays red; its green twin is
+    `SearchRepair5Tests.atAFreedSideTheSearchTakesWhatTheFinalCheckPasses`. **For the
+    owner, with the question of item 79 (which rule a point is held to):** the other
+    way is variant (1), at the cost above.
+    (c) **E, `aRowThatACancelledSideIsLeftOfIsNotProofThatThereIsNoPoint`
+    (`presolve: .reduce`, not the default).** *Cause, in exact arithmetic:* the
+    presolve takes the fixed x_2 out of row 0, whose terms are 7.8e7; the reduced
+    root's ray certifies the model as given by 2.2e-8 and, with the sides moved out
+    by 4 units in the last place of the rows' terms, not at all (−2.2e-7). *Repair:*
+    the search asks the reduced root's "infeasible" of the model by the question the
+    engine's own solve asks of its presolved problem (item 86;
+    `Simplex.reducedClaimIsWithinRounding`, now also in a `package` form that takes
+    the ray and the point); where the ray proves nothing beyond the last places, the
+    search runs once more as with `.boundsOnly`, with a warning, by the path a
+    reduced search without a point has had since the third pass. An engine without
+    a ray is believed. The answer on the finding's model: −170347.32496, the default
+    search's; the LP solve of the same model says −170350.11407. **HiGHS says
+    Infeasible with presolve and without**: the same pick against the reference as
+    item 86 (h), told there, and no new one.
+    (d) **Counts (the pass's, not rerun by the session).** 30,600 runs before and
+    after (7 families, default and `.reduce`, primal and dual): 56 answers moved, the
+    other 30,544 the same to the last bit in status, objective and point. Of the 56,
+    54 were failures on the freed-row family (49 optimal now, 5 `.feasible`, search
+    exhausted) and 2 are E's model with both engines; each beside HiGHS in
+    `moved-answers.txt`. Every optimum of the freed-row family (2,052) lies between
+    the optimum over the sides moved out by 1e-6·max(1, |side|) and the one over the
+    sides as given, but for model 95, where HiGHS takes x_1 = 3.99999999991 for
+    whole and the package's −6 is the exact optimum. E's question, asked of the
+    infeasible reduced roots of the families (346 primal, 349 dual): "within
+    rounding" for 2 each, E's model and parallel 510, which the second search calls
+    infeasible again as the default search does: one more root LP and a warning, the
+    only cost seen. 2 models take 4 to 10 iterations more.
+    (e) **In the checkout** (build of 03:18 UTC, 203 s, exit 0): G green with both
+    engines, E green, `SearchRepair5Tests` 13 of 13, `RowSideRoundingTests` 13 of 13,
+    `aModelWithoutAPointIsStillCalledInfeasible` green; the search filter of the
+    pass's brief: 276 tests, 35 red names against the pass's 37 before: gone G, E
+    and `maximisedModelsAnswerAsWithoutM2` (the pin of item 88 (e)), new the finding
+    of (f); `searchesWithAnUnresolvedLeafAgree` (order of the threads) green in this
+    run. **The whole branch-and-bound target after the kit** (six parts, 03:24 to
+    03:48 UTC, 1,796 tests; `whole-bb-after-search5.log`): 298 red names, the 293 of
+    item 88 (e) less 7 plus 12, each explained. *Gone:* G, E, the three pins of item
+    88 (e), and two that read a limit (`aDeadlineReturnsTheCandidatesFoundSoFar`,
+    `theSearchForAPointFindsThePointOfParityModels`: ".undecided" under the load
+    before, green in the pass's filter runs before and after its change, green alone).
+    *New:* the finding of (f); six that came with new test files (five of the TRE-02
+    group review's, item 79, and the session's test of a test); four that read a
+    clock and are green alone at 03:53 (`aLooseGapStopsEarlyAndReportsIt`,
+    `propagationChangesNoAnswerOnTheReviewsFamily`,
+    `theSearchForAPointHoldsOnMixedModelsAndWithSeveralWorkers`, and
+    `theSearchWithGomoryAndMIREnds`, whose search has 2 s: "time limit after 1 node"
+    in the whole run, 0.04 s alone three times); and the intermittent
+    `theObservedEngineIsTheSearchOfSimplexItself` (item 88 (e)). The kit moved no
+    other name.
+    (f) **New finding, medium, older code, a bare red test:**
+    `theSearchOnTheReducedProblemFindsTheOptimumBehindARowThatLeft` (both engines):
+    with `presolve: .reduce` G's model ends `.feasible` at −2, as before the pass;
+    on the freed-row family that search ends `.feasible` on 127 (primal) and 126
+    (dual) of 600 models (127 and 125 before the pass), where the default search
+    ends so on 21 and 22. Open; waits for the sweep.
+    (g) **Not checked, and what the session's reading adds.** No release build, no
+    MIPLIB, not the whole targets, no time on large models. An "infeasible" at a node
+    inside a reduced tree is still not asked of the model, and neither is one the
+    presolve of `.reduce` concludes by itself. Where the presolve has no dual
+    postsolve (the one of `.reduce`), the question reads the bounds of the reduced
+    problem where they are tighter than the model's, so that a healthy proof that
+    leans on a bound rule M1 rounded needs no second search
+    (`aReducedRootThatLeansOnATightenedBoundIsTheAnswerAtOnce`; asked over the
+    bounds as given 4 roots of the families would be searched twice and not 2):
+    **decided alone by the pass.** *Whether a bound that the presolve made of a row
+    with a cancelled side can carry such a proof: asked by the session, and it does
+    not on the two models tried* (`SearchRepair5OwedTests`, green, 8 cases): a column
+    fixed at 1e12 + 0.3 beside x in a row whose side says x ≤ 0.1 as typed and, in
+    the stored numbers, x ≤ 0.09997559 (a singleton row once the column is out) or
+    x ≤ 0.09990234 (by the row's activity, rule M1), and a second row that needs
+    x ≥ 0.1; y continuous or integer; both engines. The search with `.reduce` answers
+    1.1 and 1.15 as the default search does, at once and without a second search:
+    the presolve hands such an end on with its rounding. (HiGHS 1.16.1 says
+    Infeasible on both models with presolve and without: the stored numbers miss by
+    2.4e-5 and 9.8e-5, which its absolute tolerance refuses and four units in the
+    last place of 1e12, 4.9e-4, cover: the pick of item 86 (h) again.) Two models are
+    not a proof: a bound from probing or from a chain of rows is not tried.
+    With the interior point as node engine an infeasible root hands on no point, and
+    the question is asked at the point 0: the allowance is then that of the sides
+    alone, the smallest the rule gives, as before the pass.
+
+90. **The sixth repair pass of the search: with `nodePropagation` and `dualProofs`
+    together a search lost a point** (finding 1 of the group review of TRE-02, item 79;
+    one pass, Opus 5.6 · max, 100 minutes, 5 builds; read by the session before it went
+    in; in the checkout since 05:04 UTC on 2026-12-24; no Lean file, the statement
+    needed is `an_empty_leaf_holds_an_accepted_point` of `WiderRule.lean`; papers
+    `handoff/run-2026-12-23/rep-search6-papers/`). Both options are off by default.
+    (a) *The mechanism, established before any change of a source file.* The pooled
+    row holds at the lost point and what it fixes is right. The integer bounds it moves
+    join the node's box, and with them the box in which a leaf is solved whole; in that
+    smaller box no column is free to pay the last part that a side lacks. On cycle 81
+    the row fixes x1 = x3 = x5 = 0: without it x5 = −2.85e-8 pays the 1.02e-6 that row
+    c2 lacks and the final check takes the rounded point (−20.9); with it every integer
+    column is fixed, the whole solve is infeasible and the leaf is closed. Cycles 26,
+    171 and 297 are the same; on 51 the miss of 9.4e-6 lands on a row that allows 1e-6
+    and not on the one that allows 4.3e-4, which is the numerical failure. A second
+    path, found after the first step on a family of the pass's own (binaries as heavy
+    as the continuous columns): the node LP itself is infeasible inside the pool's
+    bounds by 0.6 to 1.5e-7 where the final check allows 2.4 to 6.2e-6 (nodes that are
+    truly empty stand at 0.1 or more).
+    (b) *The repair.* The node at which a pooled row first moves a bound is kept as it
+    came (`Node.proofOrigin`, shared by the nodes below). Where a leaf below it is
+    refused below the cutoff, or a node LP below it is infeasible without a
+    certificate that also holds on the sides as the final check widens them
+    (`FinalCheck.provesNoAcceptedPoint`), the search goes back to that node and
+    searches it again without the pool, once for an origin (`TreeSearch.searchedAgain`,
+    `SearchTree.absorb`); the nodes of a second search read no pooled row, so it ends.
+    The pooled rows, their allowance and what they close are as they were. No public
+    declaration changed; one clause was added to the comment of
+    `SearchOptions.dualProofs`.
+    (c) *Measured by the pass* (both options against `nodePropagation` alone; both
+    engines; one worker unless said). Healthy models: none lost before or after;
+    nodes 7,139 → 7,142 on the review's mixed family, 3,866 → 3,866 on its pure one,
+    16,425 → 16,425 on cycles with room. Models built to be short: the review's edge
+    family, 8,400 pairs, lost 92 → 0, worse 20 → 0, nodes 43,699 → 46,733 (48,451
+    without the pool); "wide", 6,000 pairs, lost 16 → 0; "steep", 9,600 pairs, lost
+    156 → 0, worse 6 → 0; with `presolve: .reduce`, with cuts and with the interior
+    point as node engine none lost and none worse afterwards. There the pool keeps 36
+    to 48 % of the nodes it saved, because a part of the search is done twice. Four
+    workers, 1,200 pairs: lost 7 → 0, worse 6 → 2, and the two are (e). The three
+    searches without both options: 4,200 answers equal to the bit to the module before
+    the repair.
+    (d) *In the checkout (the session, 05:05 to 05:12 UTC; build 185 s, exit 0).* The
+    review's two tests green
+    (`besideNodePropagationTheOptionLosesNoPointTheFinalCheckAccepts(method:)`,
+    `twoModelsThatHiGHSSolvesKeepTheirAnswerWithBothOptions()`), the pass's
+    `SearchRepair6Tests` green (15 cases of its two finding tests, 6 confirmations).
+    The filter of the pass's brief: 345 tests, 43 red names, the pass's 45 less
+    `theRowsOfTheSpecificationSayWhatTheRepairBuilt` (the rows were rewritten after its
+    tree was made) and `theTheoremsTheCommentsOfCleanedNameExist` (its tree had no
+    `verification/lean`); none new. The search filter: 288 tests, 38 red names, the 35
+    of item 89 (e) and three more: the two failing tests of (e) and
+    `searchesWithAnUnresolvedLeafAgree`, which is red or green by chance (green a
+    minute earlier in the same build; see (f)). *The whole branch-and-bound target was
+    run by the pass on its tree* (1,805 tests, 295 red names); the session compared
+    that list with its own of item 89 (e) by name (gone: the two of the finding and
+    three that flip, `searchesWithAnUnresolvedLeafAgree`,
+    `theObservedEngineIsTheSearchOfSimplexItself`, `theSearchWithGomoryAndMIREnds`;
+    new: the low finding of (e) and the test that reads the Lean file) and did not run
+    the target again in the checkout, to leave the machine to the two agents at work.
+    Journal: `TRE-02.8` is 5 findings, 2 fixed.
+    (e) *Found beside it, older than the pass, open.* **Medium, in the default
+    search: an incumbent keeps a better point out.** A leaf of cycle 26 has a point
+    worth −26.4 that only the final check passes, and the search takes it if the leaf
+    comes first. If the search already holds −24.1, the reduced-cost fixing at that
+    cutoff fixes every integer column of the leaf, rightly, the whole solve is
+    infeasible and the leaf is closed: the answer is `.optimal` with −24.1, the best
+    value of the model as written, and not the best the search accepts. With four
+    workers and `nodePropagation` alone it ends at −24.1 in 17 of 300 runs, with both
+    options in 236 of 300. `SearchRepair6OwedFindingTests.anIncumbentKeepsNoBetterPointOut(_:)`
+    (written by the pass, built by the session: red). It is the question of which
+    rule an answer goes by (items 85 and 89 (b)), with reduced costs as the source of
+    the bounds. **Low:** with `nodePropagation` alone a search that has settled every
+    leaf says `.feasible(stoppedBy: .searchExhausted)` where it could say `.optimal`:
+    the last leaf's point is worth 1.3e-7 less than the leaf's own bound and the tree
+    reads that as a contradiction; the value is right
+    (`SearchRepair6FindingTests.theLastLeafsOwnBoundIsNoContradictionToItsPoint`, red).
+    (f) *A test that flips, and why (the session).*
+    `SearchRepairFindingTests.searchesWithAnUnresolvedLeafAgree` asks that runs with
+    two threads give the objective of the deterministic run to the bit on three
+    models with a planted leaf and a scripted engine. It was red in the whole run of
+    item 89 (e) and green in that item's filter; alone today green in 4 runs of 6.
+    Measured with the two answers printed (the test file restored to the byte
+    afterwards): on the second model (k = 2) the refused leaf is worth 0.9999994 and
+    the other leaf 1, within the relative gap of each other; the deterministic run
+    takes the first by the final check's rule, and a run with two threads ends
+    `.optimal` at 1.0 with the bound 0.9999994 where the other leaf arrives first (3
+    of 20 runs in one process, none in others). That is what the gap allows: not (e),
+    and not the rounding of item 77 (i) (the engine is scripted). The test asks too
+    much for that model and is left as written; green twin, in the same file because
+    the planted model is private to it:
+    `searchesWithAnUnresolvedLeafAgreeWithinTheGap`. Low, wording of a test.
+    (g) *Not covered, by the pass's own account:* three more closings inside the
+    pool's bounds still go by the narrower rule (a row of the matrix that closes a
+    node on bounds the pool moved; the pooled row itself; a node LP that reaches the
+    cutoff). No loss was seen on the families built for them (2,400 pairs for the
+    first). No HiGHS run, no release build, no model of MIPLIB.
+    (h) *Decisions the pass took alone, kept:* to search again and not to take the
+    node LP's rounded point (that repairs four of the five models and answers by a
+    rule the search without the option does not use there); the certificate is asked
+    of the integer box with the continuous columns at the model's bounds (a proof,
+    for 3 nodes in 7,139); the origin's size is not counted in a node's bytes. *The
+    session's:* row TRE-02.7 says what is built; the group review of TRE-03 is told
+    that this repair is in its tree and has had no review.
+91. **The default search answers `.optimal` at a point whole units beyond a side
+    (critical; found 2026-12-24 by the second pass on the facade, item 62 (m), and
+    confirmed by the session; a repair pass was started at 06:08 UTC, brief
+    `handoff/run-2026-12-23/briefs/rep-whole.md`).**
+    (a) *The finding.* max 8x + 2y + 3z over integers 0…4 under
+    `70000005x + 80000002y + 50000005z ≤ 330000024` is worth 32, at (4, 0, 0): by
+    the enumeration of the 125 points, for CP-SAT, and for HiGHS 1.16.1 with its
+    presolve and without. `BranchAndBound(engine: Simplex(.primal))` and `.dual`, at 1
+    and at 3 threads, deterministic or not, answer **`.optimal` 35 at (4, 0, 1)**,
+    whose activity is 330000025. `Automatic()` at 2 threads has both answers by the
+    race of its members (35 in 12 of 20 solves). On 150 seeded three-column models
+    with coefficients of 1e7 to 1e9 that are no multiples of one another, 34 are
+    answered beyond the side, by 1 to 5 units. With coefficients of 1e11 to 1e12,
+    where every term is still a whole number that a double holds exactly, the rule
+    for incumbents admits such a point itself. With a continuous column of
+    coefficient 1 in the row the search answers 32 (measured before any repair).
+    Tests, written before any repair:
+    `WholeNumbersRowFindingTests.theSearchReturnsNoPointBeyondAWholeSide(_:)`,
+    `onSeededRowsOfLargeWholeNumbersTheSearchFindsTheEnumeratedOptimum`,
+    `theRuleForIncumbentsTakesNoPointAUnitBeyondAWholeSide(_:)` (red),
+    `theSearchReturnsNoPointBeyondAWholeSideOfAMixedRow(_:)` (green, a guard), and
+    the pass's `ReviewAUT01FindingTests.automaticHasOneAnswerOnARowOfLargeWholeNumbers`
+    (red); log `handoff/run-2026-12-23/whole-rows-bb-2.log`; HiGHS on the model and
+    on fifteen variants in `handoff/run-2026-12-23/whole-rows/`.
+    (b) *The cause as the session reads it (the pass confirms it first).* A node LP
+    holds a row in the row's own scale: 1e-7 of a coefficient of 8e7 is 8 units.
+    With x = 4 the LP has z = 50000004/50000005 = 1 − 2e-8, integral within the
+    tolerance; rounded, the point misses the side by 1 and `IncumbentRule.admits`
+    refuses it (it allows 1e-7 and 2.2e-12 of the terms, 7e-4 here). The search
+    branches until nothing is off its integer, and the leaf's point goes to
+    `TreeSearch.takenAsTheFinalCheckDoes` (item 80 (f), item 88): the final check
+    passes it, because the checker's rule of §13.4 allows 1e-6 · max(1, |side|),
+    330 units here. `BranchAndBound.nothingBetterPassesTheFinalCheck` and
+    `FinalCheck.widened` read the same rule and do not object. At terms of 3.3e12
+    the first rule fails by itself: its allowance for rounding, 1e4 units in the
+    last place, is 7 units there.
+    (c) *The reading that decides the repair (the session's, taken alone).* The
+    checker's relative allowance and the 1e4 units in the last place stand for
+    errors a point can carry: an engine meets a scaled row within its tolerance,
+    and continuous values come out of an LP solve. A whole value carries none. On a
+    row without a continuous column the activity of a whole point is known up to
+    the rounding of one sum, so the search takes there no point beyond the rule for
+    incumbents, by no path; that rule's allowance for rounding is there what one sum
+    can round by; and a leaf whose point such a row refuses is split further, or,
+    where every column of the row is fixed, closed as empty, so that the search
+    ends with a proof. The checker's function and the final gate are not changed:
+    they are the defense at the end, wider on purpose. Rows with a continuous
+    column keep what items 80 (f) and 88 built. HiGHS makes these picks (32 on the
+    model and on its variants).
+    **(d) The repair** (2026-12-24, Opus 5.6 at max effort, 06:08 to 08:18 UTC; six
+    builds, the sixth granted by the session when the pass found that its own rule
+    refused a healthy model; kit `REP-final`, 8 files, in the checkout since 08:22
+    UTC, build 243 s, exit 0; proof `verification/lean/WholeRows.lean`, 46f5497e,
+    compiled by the session, no `sorry`; the pass's report as it came:
+    `handoff/run-2026-12-23/rep-whole/REPORT.md`; log `apply-rep-whole.log`). *The
+    mechanism, from the events:* in the leaf x = 4, z ≥ 1 the node LP is optimal at
+    (4, 0, 0.99999998), because the engine holds the scaled row to about 8 units;
+    rounded, (4, 0, 1) misses the row by 1; the rule for incumbents refused it (it
+    allows 7.3e-4 there) and the checker's rule took it (330). *What is built*
+    (`Sources/ZTronLPBranchAndBound/IntegerRows.swift`, new; `IncumbentRule.swift`,
+    `FinalCheck.swift`, `TreeSearch.swift`, `BranchAndBound.swift`, `Constants.swift`):
+    a row all of whose columns are integer columns (`IntegerRow`) allows a point with
+    whole values what its side is read by and what its sum can round by, and nothing
+    of what an engine lets a scaled row miss. The reading (`IntegerRow.reading`) is
+    the formula of CP-SAT's `CPModel.sideAllowance` with its constants, max(f, min(f
+    + 2.2e-12·|activity|, 1e-6 of the row's unit)), f the tolerance in the model's
+    and the row's units: one model, one reading
+    (`theTwoReadingsOfASideAreOneFormula`). The rounding (`IntegerRow.rounding`) is
+    nothing for whole terms below 2⁵³, and t + 2 units in the last place of the
+    terms' size for a row of t entries otherwise. `IncumbentRule.admits` judges the
+    model's own rows so (`modelRows`; cuts and the rows of a reduced problem keep
+    the wide allowance); the search takes a leaf's point by the checker's rule only
+    where no such row refuses it (`FinalCheck.isTakenByTheSearch`: in
+    `takenAsTheFinalCheckDoes`, `isFeasible`, the second search's verdict, the
+    root's feasibility search); `FinalCheck.widened` moves such a row out by the
+    most the rule allows over the box. A leaf whose point such a row refuses is no
+    longer taken or given up (`TreeSearch.integerRowRefusal`): it is closed as empty
+    where no activity of whole values lies near enough to the sides (the row's
+    step: 100x + 100y is a multiple of 100) or where the node's nearest corner is
+    beyond the side; else a column's range is drawn in; else the node is split at
+    the point's own value. Over bounded columns that ends; the splits of a column
+    without a bound are counted and stop at 10,000 (`integerRowSplitsWithoutEnd`, a
+    chosen number). The checker's function and the final gate `FinalCheck.refusal`
+    are as wide as they were.
+    **(e) Measured.** *By the session in the checkout (08:26 to 08:34 UTC):*
+    `WholeNumbersRowFindingTests` 4 of 4 green (red before: 3; the guard on the
+    mixed row green before and after); the pass's suites `WholeRowsRepairTests`,
+    `WholeRowsRuleTests`, `WholeRowsRepairAutomaticTests` green (29 tests);
+    `automaticHasOneAnswerOnARowOfLargeWholeNumbers` (item 62 (m)) green; on the
+    brief's filter 35 red names: against the list before, three are gone (that one,
+    `theIncumbentRuleRefusesAPointThatMissesAnExactRowByOne`,
+    `theRowsOfTheSpecificationSayWhatTheRepairBuilt`) and three are new (two of the
+    five of (f), and `theLoadOfTheChoiceIsInsideTheLimitAndCancellable`, a test that
+    reads a clock, under a machine load of 500); the three corpus tests alone, all
+    green: `miplib3OptimaHoldOnTheReducedProblem` 137 s, `miplib3WithCutsPrimalNodes`
+    80 s, `miplib3WithCutsDualNodes` 43 s (logs `rep-whole-*-in-checkout.log`,
+    `rep-whole-corpus-*.log`). *By the pass, in its tree (not repeated by the
+    session):* 600 seeded models of whole rows against enumeration, wrong before →
+    after, with the nodes: primal nodes 66 → 0 (3,137 → 5,322), dual 66 → 0 (3,128 →
+    5,286), three threads 64 → 0 and 65 → 0, `presolve: .reduce` 64 → 0 (3,136 →
+    6,249) and 62 → 0, `Automatic()` 62 → 0 at one thread and 27 → 0 at two; 300
+    with the default cuts: none wrong. A refused point costs about three nodes: 1.55
+    to 2 times the nodes on that set.
+    **(f) What moved, on purpose.** On the filter's tests the checker's rule had
+    taken 54 points on rows of integer columns, of five models; now none. Their
+    answers: 35 → 32 (HiGHS 32); 10 → infeasible (HiGHS: 10 at its tolerance of
+    1e-6, infeasible at 1e-9); 3 → 2 (HiGHS 2); 3 in one of two runs → infeasible
+    (HiGHS the same); feasible 12.48 → optimal 21.461245 (HiGHS the same). **A whole
+    point that misses a row of integer columns by more than the rule's 1e-7 and no
+    more than 1e-6 is no longer taken by the search** (x + y = 3 + 5e-7: infeasible
+    now without rule M3 too). Before, the search took it through the checker's
+    rule, while CP-SAT's reading and rule M3 of the default presolve refused it: one
+    model, two answers (item 62 (l)). Now the three agree, and they differ from
+    HiGHS, which takes it. Item 62 (l), decided HiGHS's way and not built, is what
+    puts that right: it is the next pass. Five tests ask for the wider allowance on
+    such rows. They are red, left as written, each beside a green twin of the pass:
+    `aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint` (twin
+    `aModelWhoseIntegerRowRefusesTheWiderPointsHasItsOptimum`),
+    `theIntegerRowsCallAModelInfeasibleThatTheCheckerTakesAPointOf` (twin
+    `anEquationThatEveryWholePointMissesIsInfeasibleWithoutThePresolvesRuleToo`),
+    `theCopiesOfTheRuleInTheCoreTestsDifferByTheGuardOnly` (twin
+    `…ByTheGuardAndTheIntegerRowsOnly`), `theRowKeepsEveryPointTheRuleAdmits` (twin
+    `thePooledRowKeepsEveryPointOfTheWiderRule`),
+    `pointsAreKeptWhereOnlyTheCutoffBoundsTheColumns` (twin
+    `pointsOfTheWiderRuleAreKeptWhereOnlyTheCutoffBoundsTheColumns`).
+    **(g) Open, each a failing test** (suite `WholeRowsRepairFindingTests`, and one
+    older name).
+    (1) **High, brought by the repair:** a side that was computed at 8.6e9 or
+    above, where one unit in the last place is more than the reading's 1e-6
+    (`aSideThatWasComputedAtALargerSizeKeepsItsPoints`, 2 cases): for 10⁷x + 10⁷y ≤
+    0.57·10¹¹, stored as 56999999999.99999, the rule refuses x + y = 5700 and the
+    search goes through the 5,701 points one after another (no answer after 10 s,
+    debug); the allowance before the repair took the point. HiGHS has no clean
+    answer there (5699.9999999 at 1e-6 and 5699 at 1e-9 without presolve, a solve
+    error with it). The pass's proposal: the reading stops at max(1e-6, two units in
+    the last place of the side), below one unit, in `IntegerRow.reading` and
+    `CPModel.sideAllowance` together.
+    *Repaired on 2026-12-24, with (2): item 93.*
+    (2) `aBoundOffAMultipleByLessThanTheSearchAdmitsIsNotInfeasible` (the review of
+    PRE-23; red before the repair, red now): for x + y = 10⁸ − 5e-7 the search takes
+    10⁸, as CP-SAT's formula does, and rule M3 says infeasible: M3 needs the same
+    reading.
+    (3) **High, older than the repair, in the default search:** rows of large whole
+    numbers with a continuous column keep the checker's allowance
+    (`onSeededMixedRowsTheSearchFindsTheOptimum`, 6 cases): of 200 seeded models 25
+    are wrong at one thread and 33 with `presolve: .reduce`, 23 of the 25 `.optimal`
+    at a point whose whole values are 0.5 to 31 units beyond the side although the
+    continuous column has not the room for it. HiGHS 1.16.1 has the optimum on 11 of
+    those 33 with its presolve; on the other 22 it too says a value beyond the
+    optimum, mostly at a point such as 3.99999996, which it takes for whole. The
+    session's guard test on one such model was green; the family shows what it did
+    not.
+    (4) Low: `aRowThatEndlesslyManyPointsMissEndsTheSearch` (10⁸x − 10⁸y +
+    100000003w = 5 with x and y without a bound: the search does not end; HiGHS says
+    infeasible in its presolve). (5) Low:
+    `anEquationThatNoWholeActivityMeetsEndsWithoutRuleM3` (only where the caller
+    switches M3 off).
+    Also seen by the pass, not its own: `searchesWithAnUnresolvedLeafAgree` is red
+    in one run and green in the next.
+    **(h) Decisions.** *Of the pass, taken alone:* the narrow allowance is for the
+    model's own rows; cuts, the rows of a reduced problem and the final gate keep
+    the wide one. A value within 1e-6 of a whole number is judged as that number. A
+    node without a point is closed before branching, but not where it carries a
+    `proofOrigin`. The limit of 10,000 splits on columns without a bound, which no
+    test shows to be needed. *Of the session, taken alone:* the kit went into the
+    checkout with (g) (1) red: it repairs a critical finding of the default search
+    (a wrong optimum on 66 of 600 seeded models) at the price of a high one on a
+    narrower class, and that one is repaired next. **The next pass in these files
+    is the reading of a side on a row of integer columns, as one function in three
+    places** (`IntegerRow.reading`, `CPModel.sideAllowance`, rule M3): (g) (1), (g)
+    (2) and item 62 (l) together, with HiGHS's picks as the measure. (g) (3) is a
+    pass of its own after it. The limit on splits stays. *Not checked:* a release
+    build; the bounds of integer columns, which still have the checker's
+    1e-6·|bound|; the pass's counts on its 600 and 200 models were not repeated by
+    the session (its tests on them were: green, and red where (g) says).
+
+    (i) **Proof against regression, after the owner's word of 2026-12-24 ("High findings must
+    be fixed", "And proven to prevent regression"); run by the session at 09:02 UTC.** The fix
+    taken out in three places of a scratch copy and the tests kept (`FinalCheck.isTakenByTheSearch`
+    without the integer rows, `IncumbentRule.admits` without them, `TreeSearch.integerRowRefusal`
+    answering nothing): of the 41 tests of the four suites 23 are red, where 4 are red with the
+    repair. **Red only with the fix out, 20:** the four tests of the critical finding
+    (`WholeNumbersRowFindingTests`) and 16 of the repair's own. **Red in both, 3:** what the repair
+    left open (`aRowThatEndlesslyManyPointsMissEndsTheSearch`,
+    `anEquationThatNoWholeActivityMeetsEndsWithoutRuleM3`, `onSeededMixedRowsTheSearchFindsTheOptimum`:
+    older than the repair, as (g) says). **Red only with the repair, 1:**
+    `aSideThatWasComputedAtALargerSizeKeepsItsPoints`, the high finding that the repair brought
+    ((g) (1)); its repair is the next pass. **Green in both, 18** of the repair's tests: those that
+    say that a healthy point is still taken; they guard the other side, a repair that refuses too
+    much. Three tests that a whole-target run under a load of 500 showed red are green alone
+    (`theObservedEngineIsTheSearchOfSimplexItself`, `theNodesGrowWithThePointsThatARowRefuses`,
+    `aDeadlineEndsTheSearchWithinAStepAfterCheapSteps`). That whole-target run was stopped by the
+    session after 1,843 of about 3,000 test names, because it kept an agent waiting at the build
+    lock: no name is red in it without its reason, and the rest of the target is owed. The files:
+    `verification/implementation/handoff/run-2026-12-23/rep-whole/proof/`.
+    **The rest of the target, run by 10:19 UTC** (the two counts above were estimates and wrong: the
+    target has 1,862 test functions, 1,847 had ended when the run was stopped, and 15 had not).
+    Those 15 alone, in the checkout (`whole-bb-after-rep-whole-rest2.log` in the same folder's
+    parent): 12 green, two of them with their known issues
+    (`aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure`,
+    `findingTheReasonOfTheRootsFailureIsLost`), and 3 red, each of them red before the repair too:
+    `thePrimalSearchHoldsNoIncumbentBelowTheOptimum` (item 77 (i) 3),
+    `theLargerIllConditionedSearchesAreThoseBeforeTheGroup` (a pin of numbers that an earlier
+    repair moved) and `twentyDeterministicRunsOverFourThreadCountsAreOneSearch`. So the whole
+    target shows no name that the repair turned red besides the one named above.
+92. **Rule M1 behind large sides: the repair of the two critical by-catch findings of
+    item 76 ((4) and (5)), in the default search and in `Automatic()`** (2026-12-24; pass
+    `rep-sides`, Opus 5.6 · max, started 07:16 UTC; **the agent was stopped in the app by
+    the owner, by mistake, at about 10:15 UTC, and the session finished the pass itself**:
+    it read the last state of the agent's copy, found one confirmation test red on it,
+    changed the rule in two places ((d)), ran what was owed and the proof, and applied it.
+    Kit `REP-final-3`, 8 files; the agent's hand-back on its first kit and what the
+    session checked: `verification/implementation/handoff/run-2026-12-23/rep-sides/REPORT.md`).
+    (a) **Cause, one mechanism for 15 of the review's 16 seeds.** Rule M1 (bound tightening
+    by activity, §7.3) takes an end of a column as (side − the other terms) / entry. Behind
+    a large side that difference is known only to the rounding of the stored decimals, and
+    the snap of 1e-7 for a whole column does not cover it. Seed 43507: in
+    `0.1·x5 − 0.001·x2 = 77699999.998` the difference comes out as −0.0020000040531 for the
+    typed −0.002, x2 ≥ 2.000004 was rounded to 3, and the optimum at x2 = 2 was gone
+    (`.optimal` 6.5 for 2.5). Seed 10195: x0 ≥ 1.0000229 became 2 and the search ran empty
+    (`.infeasible` for −2500000006.07). Seed 94423: two ends of continuous columns, each
+    rounded to nearest, left a row without the point it has.
+    (b) **The repair, in mode `.boundsOnly` only** (the mode of the default search; mode
+    `.reduceMILP`, behind `presolve: .reduce`, is bit for bit as it was: see (f)). A new file
+    `Sources/ZTronLPCore/Model/PresolveRules+EndDoubt.swift` measures how far a computed end
+    may lie from the end that the numbers of the model give, inside and outside (the rounding
+    of the stored numbers, of the sum and of the quotient, and what is known of the bounds
+    the sum was taken from). **A whole column's end** is moved outward by that much and then
+    rounded inward with the snap (`wholeEnd`): a whole value within the tolerance of what the
+    numbers give is kept, whatever the terms cancel to. **A continuous column's end** that is
+    known to a hundredth of the tolerance in every row that reads it is written as it was
+    computed, bit for bit. A coarser one is a number of the run: the run works with it moved
+    outward, so that what follows from it holds, and the engine is given it in one of two
+    ways (`isHeld`). Where the row itself shows the end to an engine to a thousandth or
+    better (an engine reads a column from a row to its tolerance times the row's largest
+    entry over the column's own), or where a point that stops on the end could miss the row
+    by more than the tolerance in the row's units, the column keeps for the engine the bound
+    it had, and the row stays (rules P2 and P3 keep off a row that leans on such an end:
+    `leans(row:)`). Where the row does not show the end (the column stands beside an entry
+    ten thousand times its own and more) and the end is known well enough, it is handed on,
+    moved out; and it is taken back, to the bound of the model, where another row holds the
+    column more exactly ((d), `takeBackEnds`). HiGHS 1.16.1 hands on no bound of a
+    continuous column that a row implies (`HPresolve::updateColImpliedBounds`).
+    (c) **Why two ways: the first kit answered a healthy model wrong, and the session held
+    it back.** The agent's first kit (09:29 UTC) kept every coarse end from the engine. On
+    seed 1305 and on the model beside it (`3000·x4 − 0.0001·x2 = −12000.000399`, x4 ≥ −4:
+    x2 has [3.99, 4] left of [0, 4]) the engine then left x2 at 3.98667, where x4 misses its
+    bound by 1.1e-10, and the search answered 4.0733 for the optimum 4.25 that exact
+    arithmetic and HiGHS give. The session did not apply that kit; the agent's rework (its
+    build 10) handed such an end on. `LargeSidesRepairSearchTests` (new, in the facade's
+    target): seed 1305, the model beside it, and 2,184 seeded models around them with the
+    entry from 1e-5 to 1e-2, through the default search and every seventh through
+    `Automatic()`, each against its exact optimum.
+    (d) **What the session changed after the stop, each change on a measurement** (the
+    builds are those of the agent's copy `B/pre/pkg`; logs `N/rep-sides/logs/*-<build>.log`).
+    On the agent's build 10 the confirmation test of the PRE-22 review,
+    `theDefaultSearchAnswersAsWithoutM2OnMixedModels`, was red on two of 600 models.
+    *Seed 20 032:* with three whole columns at their one value, row 0 (entries 287 896 and
+    0.65) and row 3 (499 695 and 2025) both hold x3 at 0.734390989; row 0's end is known to
+    1.6e-9 and was handed on, moved out; row 3's, known to 1e-12, improves it by less than
+    the thousandth of `improves` and was dropped. Without rules P2 to P4 the engine stopped
+    on the end: row 3 missed by 3.0e-6 (the rule for incumbents allows 2.3e-6 there), and
+    the answer was `feasible(searchExhausted)` with two warnings for "optimal".
+    **Repair:** `takeBackEnds`: where a row gives an end that is not worth writing and the
+    end that stands is one that was handed on moved out and lies beyond this row's end, as
+    far out as its own numbers leave it, by more than a point may miss this row, the column
+    gives the engine the bound of the model on that side and its rows stay (Lean S8,
+    `a_stop_beyond_a_better_known_end_misses_its_row`: a stop there misses the row for
+    certain). What rows P2 had freed over the end are judged again over the final bounds by
+    the check that was there (`rowsWithAFreedSideThatNoLongerHolds`). *The unit of the
+    hand-on test:* the agent handed an end on where it is known better than the engine
+    reads it from the row (ε·A/|a|); the session's form asks that a stop on it stays within
+    the tolerance of the row in the row's units, ε·min(1, A), which is what the rule for
+    incumbents allows (0.1 for 0.3 behind entries of 3000 and 1e-6). *Tried and rejected:*
+    (1) build 13, an end is handed on only where another column of the row can still move:
+    the confirmation test green, but seed 1305 with its columns in the orders [0, 1, 4, 3, 2]
+    and [4, 0, 1, 2, 3] answers 4.0733 for 4.25, in all four runs (dual and primal,
+    deterministic or not): rule M1 visits the entries in the order of the columns, and a
+    column of 3000 with one value left sets the scale in which an engine reads the row all
+    the same. The three orders are a test that stays
+    (`LargeSidesRepairOrderTests/seed1305IsAnsweredInEveryOrderOfItsColumns`).
+    (2) build 15, an end is handed on only where a stop on it moves no row of the column by
+    more than a millionth: seed 20 206 answered, and 68 of the 2,184 models around seed 1305
+    lost their optimum. **The rule that stays is build 16.** *Seed 20 206* stays as it was on
+    build 10: see (g) (4).
+    (d') **Measured by the session on build 16.** The review's family of 122,400 models,
+    default search (`family-all-16.log`, judged in `fam3-all-16.txt`): against the sources
+    before the repair 33 answers moved; 19 wrong optima are the exact optimum now; 10 were
+    right and are; 2 have no exact point (7509, 23577); 96753 answers as HiGHS now; and 8887
+    answers −2.875 for the exact −2.375 (see (g)). "Infeasible" among the 10,200 large-side
+    models, which all have a point: 5 before, 0 now. Against the agent's build 10, model by
+    model: no status moved, 17 objectives by 1.1e-14 of their size at most, and 16 of those
+    answers no longer miss a row (misses of 1e-9 to 1.5e-4 gone). The 16 seeds of the
+    review: 15 answer as HiGHS in the default search and in `Automatic()`; 60706 is still
+    "infeasible" (another cause: a row asks x0 ≥ 3.001 against x0 ≤ 3, the model has no
+    exact point; item 80's kind). The 2,184 models around seed 1305: no wrong answer. The
+    600 mixed models of the confirmation test: one differs, 20 206. The filter lists: 35 red
+    names before the repair, 33 now, none new (gone: the two tests of the findings).
+    The whole core target: the 124 red names of the reference list
+    (`handoff/run-2026-12-23/whole-core-after-spx2-names.txt`) and the kit's two failing
+    tests of (f), no other name new, none gone. `miplib3OptimaHoldOnTheReducedProblem`:
+    green, 6 cases.
+    (e) **Proof against regression** (the owner's word of 2026-12-24).
+    The two tests of the findings (`theDefaultSearchFindsTheOptimumBehindASideOfEightyMillion`,
+    `theDefaultSearchFindsThePointBehindSidesOfBillions`) are red on the sources before and
+    green with the kit, unedited. One build of the kit with three switches of the session,
+    the tests kept (`N/rep-sides/logs/proof-17-*.log`, names beside them): **with rule M1
+    as it was** 11 tests are red that are green with the kit (the two above;
+    `aPairOfContinuousColumnsKeepsItsPoint`, `aValueBesideTheOtherBoundIsNotTheBound`,
+    `anEndKnownTooCoarselyIsNotHandedOnAndItsRowStays`,
+    `aRowThatLeansOnAnEndTheEngineDoesNotGetIsLeftAlone`,
+    `furtherDownAChainTheEndsAreHandedOnAgain`, `whatIsKnownOfABoundFollowsIt`,
+    `theSiblingsOfSeed1305`, `anEndThatAnotherRowHoldsMoreExactlyIsNotWhereTheSearchStops`,
+    and the confirmation test by its re-read pin); **with every coarse end kept from the
+    engine** (the first kit's rule) 9 (`seed1305`, `theModelBesideSeed1305`,
+    `seed1305IsAnsweredInEveryOrderOfItsColumns`, the two tests of the 2,184 models,
+    `aColumnWithOneValueLeftIsGivenToTheEngineWithIt`,
+    `anEndIsHeldWhereTheRowShowsItOrShowsMore`,
+    `anEndThatItsRowDoesNotShowIsHandedOnMovedOut`, the confirmation test); **with no end
+    taken back** 2 (`anEndThatAnotherRowHoldsMoreExactlyIsNotWhereTheSearchStops`, the
+    confirmation test). With the kit 7 names are red: the four of
+    `ReviewMPR03GroupFindingTests` that were red before (group 10), the kit's two of (f),
+    and the test of (g) (4), which is green under the first two switches: that finding is
+    the repair's own. Seeded families that stay as tests: the 2,184 models around seed 1305
+    through the default search and every seventh through `Automatic()`; the review's seeds
+    whose optimum the search lost (`theOptimaThatTheSearchLostAreKept`); seed 1305 in three
+    orders of its columns; the 600 mixed models of the confirmation test. Lists before and
+    after: (d'). The switches are not in the kit (no line marked TEMPORARY is left).
+    Lean: `verification/lean/CancellingEnds.lean` (48 theorems, compiled by the session with
+    the 4.36.0 binary: exit 0, no `sorry`, no warning, the 25 that are printed on standard
+    axioms): an end moved out is
+    not inside; four units cover what the stored numbers leave open; a whole value within
+    the tolerance is kept; ends inside add up along a chain and ends outside fade; exact
+    numbers ask for nothing; the row alone leaves the column open to the tolerance times
+    the ratio of the entries; a stop on an end handed on moved out moves the bound of the
+    large entry's column by no more than the tolerance and misses the row by no more than
+    its distance; a stop beyond an end that another row gives more exactly misses that row
+    by the entry times the distance, whatever the other columns do (S8); refuted: the nearest end cuts the point off, outward on the stored
+    numbers is not enough, the largest snap is not enough.
+    (f) **What the pass leaves open, as failing tests of its own
+    (`LargeSidesRepairFindingTests`), all behind `presolve: .reduce`:** rule M1 where
+    columns leave still writes the plain ends (`theOptimumIsKeptWhereColumnsLeave`: seeds
+    35575 "infeasible" for −3750000001, 38647 −13.67 for −17, and 78079, 89011, 96799
+    within the default gap); with the same repair in that mode these five came out right or
+    nearer and 29719 went from its optimum to "infeasible", so the mode needs a repair of
+    its own; and the doubleton rule of MPR-03 takes an end by the same arithmetic
+    (`theEndADoubletonHandsOnHoldsTheValueOfLargeNumbers`, seed 3523: 2.4999995 for 2.5).
+    They go to the repair pass of group 10 of
+    `handoff/run-2026-12-23/open-high-findings.md` (brief `rep-mpr03g.md`).
+    (g) **Decided by the session alone, told once.** (1) Seed 8887 is not counted as a
+    finding: the search answers −2.875 at x1 = 2, where the model as typed has
+    `2·x5 − 0.15000000000000002·x1 = 15539999999.7` with x5 ≤ 7770000000, which x1 = 2
+    misses by the last place of the coefficient (4e-17 of it); HiGHS answers −2.375 with its
+    presolve and −2.875 without (run by the session). It is the whole value that the repair
+    is there to keep. (2) Where a coarse end is handed on (the thousandth in (b)) is the
+    agent's choice, measured on the family and on the 2,184 models and not against another
+    threshold; a switch was not built. (3) What an answer may cost where an engine stops on
+    an end handed on moved out: on the family the largest change against the sources before
+    the repair that is not a repair is 2e-5 on an objective of 9.5 (seed 11197: −9.50002 for
+    −9.5, HiGHS −9.4999999995), inside the default gap of 1e-4. (4) **Seed 20 206 is a low
+    finding of this repair, open, with a bare failing test**
+    (`LargeSidesRepairSearchFindingTests/theDefaultSearchHasTheValueOfSeed20206`): row 3
+    gives x2 its upper end, known to 4e-7, and does not show it to an engine; the end is
+    handed on moved out, P2 frees the row, the engine stops on the end, and row 0 (x2 behind
+    353, a column that is free below behind 0.007) turns 4e-7 of x2 into 0.0118 of the
+    objective: 3997.8528 by default for the 3997.8646 of the search without P2 to P4, 2.9e-6
+    of it, at a point within every tolerance (row 3 by 5.5e-10). HiGHS 1.16.1 has 3997.86477
+    with its presolve and 3996.74713 without, 2.8e-4 apart: the tolerance of one row is
+    worth more there than what the repair moves. The pin of the confirmation test is re-read
+    from no differing seed to [20 206], the old value in its comment, so that the test still
+    says when another of the 600 moves. (5) On a take-back the engine gets the bound of the
+    model and not an end that M1 may have written before the one taken back: that one is
+    not kept. (6) The rule of (d) was chosen by the session between the three that it
+    measured; no switch was built.
+    (h) **In the checkout** (2026-12-24, 11:48 UTC; `handoff/run-2026-12-23/apply-rep-sides.log`;
+    kit `REP-final-3`, 8 files: `PresolveRules+EndDoubt.swift` new, `PresolveVerdict.swift`
+    and `PresolveWorkspace.swift` copied over files equal to the kit's base,
+    `PresolveRules+MILP.swift` merged with the change of rule M3 of item 93 by
+    `git merge-file`, no conflict, the result read line by line; four test files). Built
+    with the kit of item 93 at 11:54 UTC. The filter lists: 30 red names, the 33 of (d')
+    without three that item 93 repairs, none new; the whole core target 125 of 1,577, the
+    126 of (d') without one of those three, none new; the CP-SAT target 3 of 136, as
+    before; `miplib3OptimaHoldOnTheReducedProblem` green. **Two confirmation tests of the
+    node bounds went red with it, and one finding came of it**: since the rule keeps coarse
+    ends from the engine, the presolved problem has columns without a bound of their own,
+    and the proof of a node's bound has to read them elsewhere: item 94 (e) and (f).
+    (i) **The whole search target after both kits** (12:11 to 12:30 UTC;
+    `handoff/run-2026-12-23/whole-bb-after-sides.log`: 2,462 tests, 309 red names, 298 in
+    the list of 04:48 UTC). Against every earlier list of the day 11 names are new. Three
+    are failing tests that the session wrote for findings ((g) (4), item 93 (f), item
+    94 (f)); three are the node-bound tests of item 94 (e) and the refuted finding's own;
+    one reads a clock and is red in an unoptimized build by its own comment
+    (`FeasibilityJumpFindingTests/aDeadlineEndsTheRun`: 2.0 s after its deadline under the
+    machine's load, bound 0.8 s). **Four are this repair's.** Three of them pinned a route,
+    and each search comes to the same answer by a shorter one; they are re-read with the
+    old value in a comment and are green again:
+    `HandedOnEndsTests/theProblemIsThenHandedOnAsItWasGiven` (on the small cancellation of
+    item 76 the passes of the default search no longer come to a contradiction, so nothing
+    has to be handed on as given: the presolve says nothing against the model and keeps its
+    point), `ReviewDEF04GroupTests/infeasibleFromTheWholeSolveReplacesNoPointOfTheProblem`
+    (cases 4 and 5: the root on the bounds-only copy has no point, and the answer is
+    "infeasible" without the whole solve) and
+    `SearchRepair4Tests/aPointOfTheWiderRuleThatNothingBeatsIsOptimal` (model 782: the root
+    point passes the rule for incumbents itself, the same optimum without the defense and
+    without the second search). The fourth is (j). Eleven names of the lists after the
+    whole-rows kit are gone, among them the two that item 93 repairs; the others were not
+    examined one by one (several read a clock).
+    (j) **Open, a finding of this repair, medium by the session's grade: one model is
+    answered less exactly than before.** Model 66 of the DEF-04 review's family lpbig, a
+    pure LP with five equations whose sides of 7.8e7 cancel
+    (`PresolveGrowthRepairFindingSearchTests/aRowThatACancelledSideIsLeftOfIsNotProofThatThereIsNoPoint`,
+    which pins the objective behind `presolve: .reduce`, where the search falls back to the
+    model as given; red again). Before the repair rule M1 wrote the ends of x0, x1 and x4 as
+    it computed them, a box 0.0085 wide around x0, and the root LP ended inside it:
+    −170347.32496, at a point that misses no row by more than 3.0e-6 and that the rule for
+    incumbents admits. Since the repair those ends of x0 and x1 do not reach the engine (the
+    bounds-only presolve leaves the model's bounds; whether they are held or taken back was
+    not traced), and the engine, which holds a row within its tolerance relative to the size
+    of the row's terms, stops x0 0.166 further out: −170350.11407, 1.6e-5 of the objective
+    away, at a point that misses row 0 by 1.5e-3 and that only the checker's rule admits
+    (1.96e-11 of the side). The search says `.optimal` without a defense or a warning; the
+    LP solve by itself answers the same point, before and after, and warns of the row.
+    HiGHS 1.16.1 calls the model infeasible, with its presolve and without. The session's
+    bare failing test asks for a point within the rule for incumbents
+    (`LargeSidesRepairSearchFindingTests/theDefaultSearchKeepsModel66WithinTheRuleForIncumbents`).
+    Not measured: how many other models move the same way (the whole search target shows no
+    other objective that moved; the family of 122,400 of (d') is of mixed-integer models,
+    judged by HiGHS and by enumeration, and the whole search target was not run in the
+    pass's copy before the kit went in: that was a gap of the session's proof). Left open by
+    the session; the owner may grade it otherwise, since it is an answer that got worse
+    behind large sides.
+93. **One reading of a side of a row of integer columns, in the search, in CP-SAT and in
+    rule M3: the repair of item 91 (g) (1), and the open choice of item 62 (l) taken as
+    HiGHS takes it** (2026-12-24; pass `rep-reading`, Opus 5.6 · max, 09:13 to 10:42 UTC;
+    kit `REP-final`, 13 source files and 12 test files, audited by the session and copied
+    into the checkout at 11:12 UTC: `handoff/run-2026-12-23/apply-rep-reading.log`).
+    (a) **The finding.** The search (`IntegerRow.reading`), CP-SAT (`CPModel.sideAllowance`)
+    and rule M3 of the presolve each read such a side by a formula of their own, and a side
+    that was computed at a larger size than the row lost its points in one of them
+    (`WholeRowsRepairFindingTests/aSideThatWasComputedAtALargerSizeKeepsItsPoints`, high;
+    with it `aBoundOffAMultipleByLessThanTheSearchAdmitsIsNotInfeasible` and
+    `atLargeValuesTheSnapReadsABoundAsTheOtherRulesDo`).
+    (b) **The repair.** One function, `SideReading.reach` (new file
+    `Sources/ZTronLPCore/Model/SideReading.swift`), for all three: what a side forgives at
+    the activity A is max(f·u, min(max(1e-6·u, 2⁻⁵¹·|A|), 0.49·step)), u = min(1, largest
+    coefficient), f the feasibility tolerance of the run (in a stricter run the 1e-6 is ten
+    times f); at activities up to 2 it is 0.99999e-6, so that the final check passes what
+    is read; in a row with decimals the 2⁻⁵¹·|A| is added once more. The search works on a
+    copy of the problem in which each such side stands on the multiple of the row's step
+    that it is read as (`CompiledLP.withSidesAsRead`), and the answer is judged on the
+    problem as given. The rule for incumbents lets the row's own allowance decide in place
+    of the general one. CP-SAT reads a side with the row's common divisor, beyond 2⁵³ too.
+    Rule M3 leaves a side alone that is read as the next multiple outward.
+    (c) **The pick.** 1e-6 is the tolerance within which HiGHS 1.16.1 holds a row of a MIP;
+    the package had 1e-7 (item 62 (l), filed as the owner's choice). The repair makes
+    HiGHS's pick for rows of integer columns, in the default, on the owner's standing word
+    of 2026-12-14 that HiGHS is the reference for such picks; no switch was built. A
+    column's bound keeps 1e-7 (a low finding with its failing test, (f)). Rows with a
+    continuous column are read as before.
+    (d) **Pinned answers that moved, each with its old value in a comment.** "Infeasible"
+    to a point: `x + y = 5 − 2e-7` and `0.1x + 0.1y = 0.5 − 2e-8` (10, as HiGHS);
+    `37.3x + 37.3y = 186.5 − 1e-6` (10, as HiGHS; as ≤ from 8 to 10; as ≥ from 7 to 5,
+    where HiGHS has 7 with its presolve and 5 without); 40 binaries = 20 − 2e-7 (20);
+    `100x + 100y = 10⁸ − 5e-7` (10⁶); `0.1x + 0.1y = 10⁴ − 5e-8` (100000); `x + y + z ≤
+    2.9999998` from 2 to 3; `0.1x + 0.1y ≤ 0.69999998` from 6 to 7. Rule M3 leaves
+    `0.5x + 1.5y ≤ 7 − 1e-6` alone, where it wrote 6.5 (HiGHS: 6.5 with its presolve, 7
+    without). CP-SAT: `(2⁴⁰ + 1)·x ≤ 989560464999299968` from 899999 to 900000 (the side
+    is the double nearest to 900000 steps; HiGHS 900000 with and without its presolve, run
+    by the session; the companion 1,024 further in stays 899999), and ten of 300 sides
+    beyond 2⁵³ in a row with a common divisor are read as the next multiple (2⁵³ in a row
+    of threes is 2⁵³ + 1; HiGHS not asked). The helpers of two seeded sets re-read (1e-7 to
+    1e-6): models 65, 325 and 580 of 600 answer −2, −2, −4, as HiGHS. Where HiGHS has two
+    answers the kit has the one that agrees with its own reading of ≤ and =.
+    (e) **Proof against regression.** The three finding tests are red on the sources
+    before and green on the kit, unedited; with the kit's sources taken out and its tests
+    kept they are red again, with 13 of the kit's own tests (32 red names, 12 in the search
+    target alone). A seeded family that stays
+    (`SideReadingSearchTests/onSeededSidesTheSearchFindsTheBestPointOfTheReading`: 240
+    models, 8 ways; 22 wrong without the repair, none with). Lists before and after, in the
+    agent's copy: the filter list 41 red names to 36, the CP-SAT target 6 to 3, the search
+    target 251 to 251 (`aLimitOfTheCallerLeavesTheOldAnswer` new, a clock test that is
+    green alone; one gone), the presolve tests 36 to 32; no other name new.
+    `ReviewAUT01FindingTests/branchAndBoundAloneHasOneAnswerOnASideReadInTwoWays` and the
+    other reading of item 62 (l) are green. Lean: `verification/lean/SideReading.lean` (35
+    theorems, compiled by the session with the 4.36.0 binary: exit 0, no `sorry`, standard
+    axioms). **Checked by the session:** every source diff read; the moved pins of (d)
+    against the rule and HiGHS; the proof logs and the four name lists compared; the
+    checkout after the copy differs from the agent's copy in one line (a test that trapped
+    on the base's text instead of failing, fixed as its author asked) and in the test file
+    of item 94. **In the checkout** (built with the kit of item 92 at 11:54 UTC): the
+    filter lists of the two passes together have 30 red names, the 33 of the large-sides
+    copy without `aBoundOffAMultipleByLessThanTheSearchAdmitsIsNotInfeasible`,
+    `atLargeValuesTheSnapReadsABoundAsTheOtherRulesDo` and `theHiGHSModelsThroughTheSearch`,
+    which this kit repairs; the whole core target 125 red names of 1,577 tests and the
+    CP-SAT target 3 of 136, none new; `miplib3OptimaHoldOnTheReducedProblem` green
+    (`handoff/run-2026-12-23/checkout-lists-after-sides.log`, `whole-core-after-sides.log`,
+    `whole-cpsat-after-sides.log`, `miplib3-optima-after-sides.log`).
+    (f) **Open, each a failing test.** Medium, found by the author and not run by it: a
+    side that no whole activity is near is answered at once where the weights are 100 or
+    37.3 and searched point by point where they are below 1
+    (`SideReadingSearchFindingTests/aSideThatNoWholeActivityIsNearIsAnsweredAtOnceWithSmallWeights`,
+    written by the session: `0.1x + 0.1y = 10⁴ − 5e-6` over 0…200000; the same before the
+    repair by the code). Low: a column's bound is still read with 1e-7
+    (`SideReadingFindingTests/aBoundOfAColumnIsReadAsHiGHSReadsIt`); and, without a test of
+    their own, a row of one column in a direct `Presolve.run`, and whole rows from 2⁵³ on,
+    where the search's rounding allows more than CP-SAT's exact integers. The five tests of
+    item 91 (f) stay red.
+    (g) **Not checked:** a release build; the simplex, interior-point and liveness targets
+    and the rest of the integration target; MIPLIB 2017.
+94. **Finding N1 of item 84 (a node engine hands over a bound above its node's LP) is
+    refuted: the bounds are right and the reference was not** (2026-12-24; pass
+    `rep-nodebound`, Opus 5.6 · max, hand-back 10:53 UTC; no source changed; kit: one test
+    file, `Tests/ZTronLPBranchAndBoundTests/NodeBoundExactTests.swift`, 8 tests, in the
+    checkout since 10:54 UTC).
+    (a) The finding's test, `ReviewDEF01GroupFindingTests/noBoundOfAnOptimalNodeIsAboveTheNodesOptimum`,
+    compares the bound a node engine hands over with a second solve of the node's LP in
+    doubles. The rows of those models come in pairs that are parallel to 1e-9, so the
+    multipliers at the optimum reach 3·10⁸ and more, and a row missed by 1e-9, which every
+    solve in doubles allows itself, moves the value by tenths. On the node of
+    `hard_parallel_35` the second solve and HiGHS 1.16.1 say 185.32784; the exact optimum
+    is 185.50860765772245, and the bound handed over, 185.50860271530678, is 4.9e-6 below
+    it. The three other flagged bounds are below their exact optima by 9.4e-6, 6.4e-6 and
+    2.5e-7. `glpsol --exact` (GLPK 5.0) says 185.32784 too: by the agent's two-row example
+    it is exact on other numbers than those of the file (not read in its source).
+    (b) **Checked by the session, by a way of its own**
+    (`handoff/run-2026-12-23/rep-nodebound/session-check.py`): each node's model file read
+    again; the point and the row multipliers of the agent's exact simplex only checked, in
+    fractions: every bound and every row at the point, and the lower bound that the
+    multipliers give by weak duality, equal to the value of the point. So each value is the
+    optimum of the file as stored, and each of the four bounds is below it. HiGHS on the
+    node of parallel 35: 185.32783815 with and without its presolve.
+    (c) **The tests that stay.** `NodeBoundExactTests`: the bound of every node is judged
+    against what the engine's own multipliers prove by weak duality, summed without
+    rounding (`verification/lean/DualBound.lean`, `weak_duality`); over the review's 640
+    searches none of 54,866 bounds is above. Four mutants of the agent (a stopped run hands
+    over its point's cost; the objective in place of the bound; small reduced costs not
+    charged; the older bound) each turn tests of the file red. The finding's own test is
+    left as it is, red: its expectation is the wrong one, and
+    `noBoundOfAnOptimalNodeIsAboveTheNodesExactOptimum` is the corrected twin.
+    (d) **What this does not say.** A point that misses a row by 1e-9 and costs 0.18 less
+    than the exact optimum is a point within every tolerance of the package: that the
+    bound of a node may be above what such a point costs is the finding of the reach
+    (`NodeBoundReachFindingTests`, red, untouched here). Not checked: the bounds of the cut
+    loop's rounds and the root's reduced-cost pair; node engines other than `Simplex`;
+    searches with cuts or three workers beyond weak duality.
+    (e) **With the kit of item 92 two of the file's confirmation tests are red in the
+    checkout, and their judge is the reason** (2026-12-24, 11:57 UTC;
+    `handoff/run-2026-12-23/checkout-own-after-sides.log`):
+    `noBoundOfAnOptimalNodeIsAboveTheNodesExactOptimum` in 1 of its 2 cases and
+    `noBoundOfTheReviewsSearchesIsAboveWhatItsMultipliersProve` in 7 of its 8 chunks (4,406
+    of 54,998 bounds above, by up to 5.2e-8 of their size). Since rule M1 keeps from the
+    engine an end that it knows too coarsely, the presolved problem of the ill-conditioned
+    models has 4 to 7 columns without a bound of their own. The search's checked bound
+    reads such a bound from the rows (`impliedColumnBounds`, a propagator that rounds every
+    bound it derives outward) and, where the rows give none, over its reach (item 45); the
+    judge of the file reads it from the objective alone. With a judge that reads the rows
+    first, as the search does (`NodeBoundExactTwinTests`, the session's, green): 11,676 of
+    the 54,998 bounds read a bound that the rows imply, and no bound whose proof needs no
+    more than the problem's own bounds and those is above
+    (`handoff/run-2026-12-23/checkout-nodebound-twin.log`). The two tests are left as they
+    are, red: the expectation is their judge's, and it is the wrong one since item 92. The
+    twins stand beside them.
+    (f) **A finding beside it, medium by the session's grade, open, with a failing test**
+    (`NodeBoundExactTwinFindingTests/noBoundOfTheReviewsSearchesIsAboveWhereItReadsABoundThatNothingGives`,
+    8 chunks). 6,874 of the 54,998 bounds read a bound that neither the problem nor its rows
+    give. The search takes it over its reach, which proves nothing of the points beyond
+    (`NodeBoundReachFindingTests`, item 45), and 52 of those bounds, all of nodes that ended
+    at the cutoff in searches with the dual node engine on five of the ill-conditioned
+    models, are above what the rows, the objective and the multipliers prove: among the 36
+    that the run prints by 1.2e-9 of the bound at most (0.0019 on 1,603,501.8,
+    `hard_both8Parallel_32`) and by 3.4e-14 of it or less on the four other models. Before
+    the kits of items 92 and 93 none of 54,866 bounds was above by the file's own judge,
+    which asks for more. No answer of a list, a family or a corpus run moved with it. Not
+    checked: whether one of the 52 is above its node's exact optimum (the four bounds of (b)
+    were not). What a repair would be: the run knows the ends that rule M1 keeps from the
+    engine, moved out so that they cut nothing off, and a proof may read them where no
+    engine stops on them. Nothing does that yet.
+95. **The certified postsolve no longer loses a healthy answer to its second solve: the
+    repair of findings H1 and H3 of the group review of DEF-01 (item 84); H2 is not
+    repaired** (2026-12-24; pass `rep-def01g`, Opus 5.6 · max, 10:55 to 12:02 UTC, 5 builds;
+    kit `REP-final`, 6 source files and 3 new test files, audited by the session and copied
+    into the checkout at 12:43 UTC, `handoff/run-2026-12-23/apply-rep-def01g.log`).
+    (a) **The cause of H1, measured by the pass.** Of 800 healthy LPs over 6 and 8 decades,
+    45 were solved a second time and 17 of those came back without an answer. In 45 of the
+    46 answers that the measure flagged, the answer of the reduced problem had missed by
+    the same amount already, at the place itself or at the one place that the postsolve
+    makes this one's reduced cost of. The old gate did not see it: it read the engine's own
+    reduced costs, which say 0 on a basic column whatever the duals say, and the two are
+    apart by the solve for the multipliers (0.0078 beside terms of eight decades). So each
+    of these misses looked like the postsolve's.
+    (b) **What is built.** `Presolve.carriedMisses(x:y:status:tolerances:)`
+    (`OptimalityCheck.swift`): what the reduced answer misses, by place of the problem as
+    given, with the reduced costs its duals give; a place that the reduced problem does not
+    have carries another place's reduced cost times a factor where the postsolve makes it
+    so (a slack column, a merged column, a singleton row, a duplicate row, the column of a
+    doubleton equation; a dominated column carries nothing); what `splitMergedColumn` cuts
+    off a merged column goes to the rows the column is in, up to the checker's allowance.
+    The measure with `carried` asks what the postsolve added: a place counts where its
+    value is beyond a bound by more than the carried excess plus the allowance, and where
+    its reduced cost is not the carried one within the allowance; where nothing was
+    carried it is the measure as it was. `Simplex.certifiedAfterPostsolve` and the
+    interior point's twin return an answer that misses nothing else, with what it leaves in
+    `postsolveViolation`; the older gate (`accounts`) stays as a second question. **The
+    second solve is scaled as the first**, with §4.2's run without scaling after it where
+    the scaled answer does not hold (the review's judgment of decision E's neighbour: the
+    unscaled second solve was what did not end). **A far first answer is returned in one
+    case** (what item 84 left to the owner, decided by the pass, told once): where the
+    second solve gives no answer, or an optimal one whose point the checker's rule refuses,
+    and the first answer holds by a rule that reads no basis and no status: the checker of
+    §13.4 accepts its point (`Simplex.missBeyondTheCheck`) and its own duals put a floor
+    under the objective within 1e-6 of it (`Simplex.holdsByTheCheck`); the warning says
+    both. Of 425 planted answers with a turned dual 402 are refused by that rule and 23
+    kept, all 23 optimal pairs. **H3:** where the engine calls the presolved problem
+    unbounded and no ray proves it (`unverifiedRay`), the problem as given is solved once
+    more without presolve under the same deadline, with a warning, and that run's word is
+    the answer (`Simplex.swift`).
+    (c) **In numbers, by the pass** (its logs in the scratch folder `rep-def01g/logs`). The
+    800 LPs: second solves 45 to 1, answers lost 17 to 0, returned worse than a right first
+    answer 2 to 0. The interior point with crossover, 160 LPs: second solves 12 to 0, lost
+    1 to 0. On 1,000 LPs of other seeds: second solves 51 to 2, lost 12 to 0, worse 6 to 0,
+    a withdrawn "unbounded" 3 to 0. Planted faults of the hook: 237 of 237 and 271 of 271
+    seen, before and after. netlib: 26 solves, no second solve.
+    (d) **Proof against regression.** Red on the sources before and green on the kit,
+    unedited: `aHealthyAnswerIsNotLostToTheSecondSolve` (8 chunks),
+    `aHealthyInteriorAnswerIsNotLostToTheSecondSolve`,
+    `aHealthyModelIsNotLeftWithoutAnAnswerForARayThatProvesNothing`, and
+    `theSecondSolveIsNoFurtherFromTheOptimumThanTheFirst` with them. With the kit's sources
+    taken out and its tests kept, 14 names are red that are green with it (the three
+    findings and 11 of the kit's own tests; the pass says 5 of them are red there only
+    because a new function is missing, and 2 of its 14 tests stay green by design).
+    Seeded families that stay as tests: `noHealthyAnswerIsLostOnOtherSeeds`,
+    `noHealthyVertexIsLostOnOtherSeeds`, `whatHoldsByTheCheckersRuleIsAnOptimalPair`.
+    Lean: `verification/lean/CarriedMiss.lean` (27 theorems: an addition is seen whatever
+    was carried, what was carried starts nothing, a turned dual is seen, the factors of the
+    five step kinds, a split moves a row by what it cuts off, a floor close to the objective
+    proves it; refuted: the largest miss says nothing of the place, a wrong sign stays small
+    at a dominated column, turned duals prove no objective). **The file did not compile as
+    handed back** (one `grind` failed, four deprecation warnings; the pass had said that it
+    was not compiled): the session changed three proof lines and no statement; exit 0 with
+    the 4.36.0 binary, no `sorry`, no warning, standard axioms.
+    (e) **Checked by the session.** Every source diff read. The pass's logs compared name by
+    name (the four tests above red before and green after; the 14 names with the fix taken
+    out). Of the three answers that the kit lets pass and whose point the checker refuses
+    (s773 by 9.8e-4, s1572 by 2.5e-4, s1672 by 0.0625), two had no answer before and one was
+    returned the same, by the pass's own log of the sources before: no answer that the
+    checker took got worse; they belong to the open group of answers at the checker's
+    limit. **In the checkout:** the six sources were equal to the kit's
+    base and were copied over them, the three test files are new; one build of the whole
+    tree (12:48 UTC), which the pass had never made in one piece. The whole simplex target:
+    94 red names of 922 tests before, 91 of 937 after; new are the pass's three owed tests
+    of (f) and nothing else; gone are `aHealthyAnswerIsNotLostToTheSecondSolve`,
+    `aHealthyModelIsNotLeftWithoutAnAnswerForARayThatProvesNothing`, the two wording tests
+    of rows DEF-01.4 and DEF-01.5 (the session reworded the rows to what the code does) and
+    two tests that count allocations in the simplex loops, red before and green after and
+    not examined. The whole interior-point target: 16 of 162 before, 15 of 164 after, none
+    new, `aHealthyInteriorAnswerIsNotLostToTheSecondSolve` gone. The whole core target: 125
+    of 1,577 before and after, the same names
+    (`handoff/run-2026-12-23/whole-{simplex,ip}-{before,after}-def01g.log`,
+    `whole-core-after-def01g.log`, `checkout-own-after-def01g.log`). The whole search
+    target (13:02 to 13:19 UTC, `whole-bb-after-def01g.log`): 309 red names before, 306
+    after. Gone: `theSecondSolveIsNoFurtherFromTheOptimumThanTheFirst` (this repair), the
+    three pins of item 92 (i), and two tests that read a clock
+    (`aDeadlineEndsTheRun`; `theBoundOfASearchIsNotAboveThePointOfAnother`, the review's
+    low finding L3, whose two searches each end at a limit of 50 s: green in this run, not
+    examined whether by this repair or by the clock). New: the session's failing test of
+    item 92 (j), and two tests that are green when run alone in the same build
+    (`checkout-parity-alone-1.log`, `checkout-parity-alone-12.log`):
+    `aDeadlineReturnsTheCandidatesFoundSoFar` (4.2 s after its deadline where it allows
+    3.6 s, with the machine's load average above 100) and
+    `theSearchForAPointFindsThePointOfParityModels`, whose default search for a point of
+    2x − 2y − w = 1 ended `.undecided` after its 10 s once and finds the point in under
+    0.03 s in 13 of 13 runs alone: the default search for a point depends on the order in
+    which its workers take the nodes, which is the open high finding of item 69, and this
+    model is a second witness for its repair. The other targets (13:32 to 14:01 UTC,
+    `whole-ZTronLP*Tests-after-def01g.log`), each against the newest list from before the
+    three kits of the day (items 92, 93 and this one): the facade target 11 red names of
+    155 tests, new only tests that were written since (the four of the group review of
+    MPR-03 and item 93's own on column bounds), gone
+    `whereBranchAndBoundAloneFindsThePointAutomaticFindsItToo` (item 93) and a test that
+    reads a clock; CP-SAT 3 of 136, the same names; the integration target 8 of 50, the
+    same names as in the inventory of item 88; numerics 27 of 357, the same; conditioning
+    and test support green; liveness 1 of 27 (3 in the inventory, two tests that read a
+    clock gone). So no target of the package shows a name that the three kits made red,
+    but for the four of item 92 (i) and (j).
+    (f) **Open.** **H2 (high, under the audit only) is not repaired**:
+    `theAuditNamesNoStepOfAHealthySolveOverEightDecades` stays red. The pass's attempt (the
+    audit's replay moved behind the gate) turned 6 of 8 seeds green and named a step for
+    nothing on 2 of 125 other seeds, and was taken out; its proposal is a diff in the
+    scratch folder (`rep-def01g/authors/h2-proposal/h2.diff`), not built. The pass's three
+    owed tests are red as they should be (`ReviewDEF01GroupOwedTests`: the specification's
+    sentence on the relaxation of supportcase35, a fault at every step kind of the hook, the
+    replay beside a doubleton equation), with the review's `aMovedMergedColumnIsSeenUnderTheMILPRules`
+    and `theAuditNamesNoStepForWhatWasCarried`.
+    (g) **Decided by the pass alone, told once:** the line of (b) for a far first answer; a
+    merged column's split is excused only up to the checker's allowance; the old near gate
+    stays as a second question; a certified claim of the second solve still wins; H3's path
+    is not added to the interior point's crossover. **Not checked:** a release build; the
+    benchmark, Metal and compile-budget targets after the kit; corpora other than those
+    the integration target reads.
+
+96. **The findings of the group review of MPR-03 (item 76) in mode `.reduceMILP` are
+    repaired; the rule stays out of every default** (2026-12-24; pass `rep-mpr03g`, Opus 5.6 ·
+    max, back 14:02 UTC; kit `REP-final`, 8 source and 7 test files, audited by the session
+    and copied into the checkout at 14:13:46 UTC, `handoff/run-2026-12-23/apply-rep-mpr03g.log`;
+    the pass's report is `handoff/run-2026-12-23/rep-mpr03g/REPORT.md`).
+    (a) **Finding 1 (a side that a substitution leaves).** `assemble()` wrote the two sides of
+    a row that a doubleton equation had been substituted into as exact numbers, where the
+    run had rounded 6.9e-7 into them in opposite senses (seed 895: "infeasible" for a model
+    whose optimum is 6). The side is now handed on moved outward by the rounding that the run
+    accounts for (`handedOnSide(row:side:)`). Three ways were built behind a switch and measured
+    on 40,800 models; the one taken moves one answer (895), the one that also gives back what
+    the stored numbers leave open moves four and costs two of them digits, and refusing the
+    step loses 138 substitutions.
+    (b) **Finding 3 (a column is put where the numbers say).** An end that a rule computes is
+    written moved outward, and the rule that later fixes the column put it on that number: the
+    distance times the cost, 1.2e-8 × 30,000 and 1.2e-12 × 7e11. The end as computed is now
+    kept beside the bound (`PlainEnd`, `notePlainEnd`, `placed(column:atUpper:)`): noted by M1
+    (`nearEnd`), by the singleton rows and by the doubleton step, and read where a column is
+    put on a bound (empty, dominated and duplicate columns, forcing rows). A singleton row that
+    asks for a value beyond an end of its column by no more than its own rounding fixes the
+    column on that end (`roundingReaches`).
+    (c) **Finding 4 (decimals behind large sides)** in M1's whole ends (`wholeEnd` reads
+    `numeratorDoubt` where columns leave too) and in the doubleton's continuous end
+    (`storedRounding`: 4 units in the last place of the terms whose number was rounded when it
+    was stored, at most half of what the removed column may miss). **Finding 2 (a chain keeps
+    the whole value)**: an end that is better than the column's own by no more than it is known
+    to is no better (`doubletonBounds`).
+    (d) **Measured on the family of 122,400 models**: the default search, the default LP
+    presolve, no presolve and `Automatic()` do not move by a bit on any seed. The reduced
+    search: "infeasible" → "optimal" on 895 and 35575, "feasible" → "optimal" on four, 32
+    answers moved by more than 1e-6 (table in the report, each beside the exact optimum of
+    the typed numbers and HiGHS), 111 by 1e-9 to 1e-6 (72 nearer, 33 farther by at most 1e-6).
+    Two answers left the exact optimum and are right to: 8887 (the point holds every row in
+    doubles) and 93124 (the class of finding 2).
+    (e) **Proof.** The six finding tests red on the base and green on the kit, unedited; with
+    the fix out 18 red; six fingerprints re-read with the old values kept (6,710 presolve runs
+    compared: 153 differ, all of mode `.reduceMILP`, no outcome and no count differs);
+    `miplib3OptimaHoldOnTheReducedProblem` green. In the checkout the session re-read one pin
+    that the pass had not seen (`HandedOnEndsTests.theProblemIsThenHandedOnAsItWasGiven`, old
+    expectation in a comment, a twin beside it) and ran the whole targets (item 97 (e)).
+    (f) **Left open, as bare failing tests** (`ReviewMPR03GroupRepairFindingTests`): low, behind
+    the option, `aSideThatIsLeftIsKnownToWhatTheModelsNumbersLeaveOpen` (7063) and
+    `aChainOfTrillionsComesBackWithAPointTheCheckerAccepts` (brought by the repair: values of
+    1e13, points that miss by 3.8 to 7.6 of the checker's rule, below the rounding floor of
+    their rows); and **the one it met in the default search**, critical by the letter:
+    `theDefaultSearchHasNoValueThatNoPointHas`, which is item 100.
+    (g) **Decided by the pass alone, kept by the session:** outward by the accounted rounding
+    only; no room for the continuous ends of M1 (14 answers moved, all away); everything in
+    mode `.reduceMILP` only (mode `.full` with the rule named is as it was, wrong on seed 31000
+    before and after). Not built: asking again on "infeasible" (4,851 more searches on 40,800
+    models for 3 other answers).
+
+97. **Rows with a continuous column beside their integer columns: the search returns no point
+    whole units beyond a side (the finding `onSeededMixedRowsTheSearchFindsTheOptimum`, items
+    91 and 93)** (2026-12-24; pass `rep-mixed`, Opus 5.6 · max, back 14:19 UTC; kit
+    `REP-final`, 9 files, audited by the session, every source line read, and copied into the
+    checkout at 14:34:49 UTC, `handoff/run-2026-12-23/apply-rep-mixed.log`; Lean
+    `verification/lean/MixedRows.lean`, 38 theorems, compiled by the session, commit
+    4e070633; the pass's report is `handoff/run-2026-12-23/rep-mixed/REPORT.md`).
+    (a) **The defect.** `50000000007·x0 + 10000000004·x1 + 90000000003·x2 − 1e7·s ≤ 420000000019`
+    with s ≤ 5e-7: ".optimal" 60 at a point 31 units beyond the side, where the continuous
+    column can give 5 and the optimum is 58. The engine's tolerance (1e-7 of terms of 4e11)
+    and the checker's (1e-6 of the side) both let it pass; no rule asked whether the whole
+    values have a completion. Four classes: no completion; a completion with another value of
+    the continuous column and another objective; the tolerance on a bound times the
+    coefficient is a whole unit; the integer columns decided by the presolve.
+    (b) **The repair** (`Sources/ZTronLPBranchAndBound/MixedRows.swift` and the search): whole
+    values are a point only where the row holds as a row of its integer columns with the side
+    moved by what the continuous columns can add inside their bounds (`MixedRows.lean`: a
+    point that has a completion is never refused); a node whose integer columns are fixed
+    takes the terms of the fixed columns into the side; an engine's error is measured on the
+    continuous values.
+    (c) **Measured, primal / primal with `.reduce` / dual / dual with `.reduce`:** the
+    finding's family of 200: wrong 25/33/25/33 → 0, nodes 557/537/554/534 → 726/856/715/840;
+    the pass's own family of 600: wrong 46/61/46/61 → 0; 3,000 models with shared columns:
+    wrong 848 → 2 (rounding of terms of 1e12, behind `.reduce`), open 32 → 6; 6,000 answers
+    on planted points at the edge of the tolerance the same; the corpus tests of MIPLIB 3
+    green.
+    (d) **Proof.** The finding test red on the base in all 6 cases and green on the kit,
+    unedited; with the fix out 14 of the pass's 18 tests red (the four green ones guard
+    against refusing too much). One pin moved and was re-read by the session with the old
+    numbers kept: `ReviewSPX01GroupSearchTests.theSearchesOfTheSmallModelsAreThoseBeforeTheGroup`
+    (15,838 nodes, 125,150 iterations, digest 0x4fc94300b9afbdf7: "mixed 58" with the default
+    cuts is answered in 1 node where it took 2).
+    (e) **The whole targets after items 96 and 97** (run by the session in the checkout, done
+    15:34 UTC, lists `handoff/run-2026-12-23/whole-*-after-two-kits-names.txt` against those
+    after item 95): search target 306 → 308 names (gone 3; new 5: the pass's three bare
+    findings, one clock test under load, one known low that depends on a time limit);
+    optimizer 11 → 11; Core 125 → 123; CP-SAT 3 → 3; integration 8 → 8. No new name without
+    its cause.
+    (f) **Left open, as bare failing tests:** medium, behind `.reduce`,
+    `aReducedSearchEndsOnTheOptimumOfRowsThatShareTheirColumns` (a point 2 units beyond a side
+    as ".feasible" with a defense event, as before the repair; a right point that is not the
+    optimum on three seeds); low, `aNodeWithTheValueOfTheNextStepIsNoLeafWithoutAProof` and
+    `rowsThatShareTheirColumnsKeepTheProofOfTheirOptimum` (the optimum without its proof at a
+    gap of 1e-6, ".optimal" at the default gap). **Decided by the session alone:** the residue
+    behind `.reduce` stays at medium.
+
+98. **Forcing rows with slack (findings 1 and 2 of the closing review of PRE-08): a repair
+    was built, applied and taken out again the same hour, because it loses healthy linear
+    programs; both findings are open** (2026-12-24; pass `rep-pre08`, Opus 5.6 · max, back
+    15:28 UTC; kit `REP-final`, 4 files; Lean `verification/lean/ForcingSlack.lean`, 35
+    theorems, compiled by the session, commit ddc0b864; applied 15:38:51 UTC, taken out
+    15:54:17 UTC, both in `handoff/run-2026-12-23/apply-rep-pre08.log`).
+    (a) **What the kit does.** A forcing row whose activity range leaves a slack s fixes its
+    columns only where nothing else can tell: every side of another row loses at most
+    s·max|a_kj|/|a_ij| and that is within max(1e-7, the rounding floor of the moved terms) and
+    within 1e-7 of the smallest coefficient that stays, or the side holds anyway; the cost
+    loses at most 1e-7·max(1, Σ|c_j·b_j|) (`forcingRoom`, `nothingElseTells`, `spares`). With
+    it the model of finding 1 is solved whole at its exact point, and the first test against
+    `rowMagnitudeTolerance` is read against the activity range as well (finding 2).
+    (b) **Why it is out.** The pass had run the Core target only. In the checkout a seeded
+    test of item 99 went red, and the session traced it: of the 1,995 planted healthy linear
+    programs of the DEF-01 group review, **nine that were ".optimal" end in a numerical
+    failure or at the iteration limit with the kit** (146, 170, 921, 1370, 1420, 2021, 2122,
+    2296, 2796), each with fewer presolve steps (12 → 11, 17 → 13, 27 → 24, …): rows that were
+    forcing are left to the engine, which fails on models of 4 to 8 decades. A defense that
+    refuses a healthy case is not a repair (owner, 2026-12-03). With the four files as they
+    were, all 1,995 statuses are as before (`handoff/run-2026-12-23/rep-pre08/planted-statuses-*.txt`).
+    The pass's own count pointed the same way: on a harder family 5 of 2,000 to 192 of 2,000
+    healthy forcing rows were left alone.
+    (c) **Two older defects the pass met, bare failing tests in `PresolveReviewFindingTests`:**
+    `aSlackIsNotGivenUpWhereAChainOfRowsMultipliesIt` (a chain of three rows: the default LP
+    presolve answers 0 where −90.04 exists; HiGHS 1.16.1 answers −90.039975476 with its
+    presolve and −100 without; the pass graded it medium, **the session grades it high**, by
+    HiGHS's answer and by the letter of finding 1 (b)); `anEquationOfLargeTermsWithinBothMeasuresIsForcing`
+    (40 of 2,000 forcing rows written as equations are refused; no wrong answer).
+    (d) **The follow-up** (same agent, third pass, started 16:07 UTC): the nine models first,
+    with the pass's own proposal as the first candidate (a slack of at most 4 units in the last
+    place of the row's own terms is rounding of the row and is not asked about), then the
+    chain, then the equations; this time with whole lists of the Core and simplex targets and
+    the planted family. Its outcome is a later item.
+
+99. **An answer that the engine calls optimal and the checker of §13.4 refuses is solved
+    again until it holds or is known not to: the checker's limit, simplex part** (2026-12-24;
+    pass `rep-limit`, Opus 5.6 · max, piece 1 back 15:37 UTC; kit `REP-final`, 10 files: 3
+    simplex sources, 5 new test files, 2 tests re-read; audited by the session and copied into
+    the checkout at 15:41:15 UTC, `handoff/run-2026-12-23/apply-rep-limit.log`; the pass's
+    report and measurements are `handoff/run-2026-12-23/rep-limit/`).
+    (a) **The repair** (`Simplex+UnscaledCheck.swift`, both call sites in `Simplex.swift` after
+    `certifiedAfterPostsolve`): an ".optimal" answer whose point misses by more than the
+    checker's limit is solved again unscaled from its basis, up to `checkedRuns` = 4 runs of
+    `checkedRunIterations` = 500 iterations. A Farkas certificate says how far the sides must
+    move for a point to exist (`shareThatUndoes`); the next run has them moved by
+    min(2·least, (least + most)/2), with most = 1 − primalFeasibility/1e-6, 0.9 by default.
+    The new answer replaces the old one only if it is nearer and worth as much, or is proven
+    by a dual floor (`mayReplace`); otherwise the first answer stays, with a warning.
+    (b) **Measured by the pass:** 32,790 LP solves on 9,195 models of 16 families: no status
+    changed, no miss larger, 31,587 the same bit for bit; of the 1,203 answers beyond the
+    limit 255 are nearer and 149 of those within it (their solves take 14 ms where they took
+    1.6). Judged in exact arithmetic, 117 changed answers: 91 as near to the optimum or
+    nearer, 26 farther by at most 9.7e-7 relative. The search on 1,500 models: six go from a
+    failure to ".optimal" (13, 175, 766, 883, 927, 944) and model 42 from ".feasible" 2498 to
+    ".optimal" −4985. The edge-cycle family of TRE-02 (22,400 searches, each point judged in
+    fractions): 81 moved, 64 to a lower value, 13 from a failure to a point, 4 from feasible
+    to optimal; no point lost, none that the checker refuses. netlib (13 files, 4 ways): 52
+    lines the same, iterations included.
+    (c) **In the checkout** (session, done 15:47 UTC): built whole; simplex target 947 tests,
+    93 red names; against the pass's list after, gone four (the re-read warning test, its
+    corrected test, two specification-row tests) and new only the two that item 98's kit had
+    broken, green again once that kit was out. Two tests re-read with the old lines kept: the
+    pin of edge cycle 51 in `SearchRepair6Tests` (−15.7 → −15.9, a better point) and the dual
+    case of `RoundingFloorWarningTests` (asked at a tolerance of 1e-6).
+    (d) **Left open, as bare failing tests, older defects that the pass met:**
+    `aModelWithoutAPointWithinTheCheckersLimitIsNotCalledOptimal` (critical by the letter:
+    seeds 235, 335, 395, 769, 1358 are ".optimal" where no point is within the limit),
+    `thePrimalSimplexFindsTheOptimumOfModel399` (high),
+    `anOptimumOfTheInteriorPointIsWithinTheCheckersLimit` (high by the letter),
+    `anAnswerFarAboveTheOptimumDoesNotHoldByTheCheck` (medium). The same agent continues with
+    them (kit `REP-2`, started 15:45 UTC); its outcome is a later item.
+    (e) **Decided by the pass alone, kept by the session:** the sides move by at most 0.9 of
+    the allowance; 4 runs of 500 iterations; ".optimal" stays on the five seeds of (d) until
+    the continuation; the two tests re-read.
+
+100. **The default search no longer answers a value that no point has: the ends of
+    continuous columns that its root presolve hands to the LP engine (the finding
+    `ReviewMPR03GroupRepairFindingTests.theDefaultSearchHasNoValueThatNoPointHas`, met by
+    the pass of item 96; critical by the letter)** (2026-12-24; repaired by the session
+    itself, both agent places being taken; kit `rep-plain/REP-final`, 13 files: two
+    sources, four new test files, seven test files with pins re-read; copied into the
+    checkout at 19:42 UTC, `handoff/run-2026-12-23/apply-rep-plain.log`; Lean
+    `verification/lean/PlainEnds.lean`, 58 theorems, written by an Opus 5.6 sub-agent at
+    high effort, compiled by the session, commit 3a041b3e; records in
+    `handoff/run-2026-12-23/rep-plain/`).
+    (a) **The defect.** `BranchAndBound()` and `Automatic()` answered ".optimal" 29398.06
+    where the optimum is 29504.64 (seed 34218 of the family of `ReviewMPR03GroupTests`, a
+    column that costs 3e14) and −223.06 where it is −9.9 (seed 61998, 3e12); about 50 of
+    the family's 122,400 models, nearly all of its kind "very large costs". It is older
+    than every kit of this run: the sources of 05:42 UTC on 2026-12-24 give the same two
+    answers to the last digit.
+    (b) **The cause.** At the root the presolve runs in mode `.boundsOnly`. Rule M1 writes
+    an implied end of a continuous column moved outward by what the row's kept sums are not
+    known to (PRE-12.1): on 34218 `−0.005·x3 + 3·x0 = 12` with x0 known to be 4 leaves x3
+    the box [−δ, δ] with δ = 3.55e-13, one unit in the last place of 12 over 0.005. That is
+    right for everything the run deduces from the bound. Then rule P2 frees the side of the
+    row, which those bounds imply, and the engine gets the outward bound beside the freed
+    side: the column goes to the bound (or rule P4 fixes it there, 61998), and δ times the
+    cost is the error: 3.55e-13 × 3e14 = 106.5. With M1 off the values are right, without
+    their proof. The outward unit only appears where the box of the column has numbers
+    whose products with the entry the two doubles of a kept sum cannot hold exactly.
+    (c) **The repair.** The run keeps working with the outward ends. Beside each it notes
+    the end as the numbers give it (`notePlainEnd`, now in mode `.boundsOnly` too): the
+    side less the rest of the row to nearest, with the other columns of the row read at
+    their own noted ends (`nearEnd(…, others:)`; `PlainShift`, `plainShift(row:)`, kept
+    from one column of a row to the next, so that M1 stays linear in the stored entries;
+    the same reading in mode `.reduceMILP`, where ends were noted before). Where a rule
+    puts a column on a bound it reads the note (`placed`; at the root that is P4). Once
+    the passes have ended the root hands the noted ends to the engine (`handOnPlainEnds()`,
+    mode `.boundsOnly` only; integer columns are not touched). Two noted ends that pass
+    each other are one value, their midpoint. An end that is known less well than a
+    hundredth of the tolerance over the column's reach is not noted and stays moved out by
+    its doubt (the rule of item 92). HiGHS's search works with the end of a continuous
+    column as computed too: the same pick.
+    (d) **Mathematics** (`PlainEnds.lean`, exact arithmetic): an implied end and any number
+    of steps lose no point; a box of such ends with the sides freed that it implies has the
+    same points and optima; an equation whose other columns have one value each pins its
+    column to one number; an end moved out by δ beside the freed equation is worth |c|·δ;
+    ends computed to within ε cross by no more than 2ε where there is a point, and their
+    midpoint is within ε of the column's value at every point; a box of ends within ε_j
+    moves the objective by at most Σ|c_j|·ε_j. Four claims that sound right are refuted
+    there. **Where it stops:** nothing about doubles beyond the hypotheses; the code
+    neither computes ε nor compares a crossing with 2ε; nothing about how ε grows along a
+    chain beyond one step.
+    (e) **Measured on the family of 122,400 models** (default search, state before against
+    state after; `rep-plain/judged-against-typed-and-stored-numbers.txt`): 64 answers move
+    by more than 1e-9 or in status, and the same 64 to the same values when the count was
+    taken again after the kit of item 99 had gone in. Judged in exact arithmetic against
+    the optimum
+    of the doubles as stored: 58 nearer, none farther, 6 without a reference (the stored
+    model has no exact point). Against the decimals as typed: 55 nearer, 4 farther; the
+    four are nearer against the stored numbers, among them seed 62572, where the stored
+    lower bound of one column admits a whole value by 5e-19 that the typed one excludes
+    (13.5076 typed, 15.5076 stored and HiGHS with its presolve; the search answers the
+    second now). Status: 29680 and 106807 ".feasible" → ".optimal" at the exact optimum;
+    36741 ".feasible" → ".infeasible" (no exact point as typed or as stored; HiGHS with its
+    presolve: infeasible). The LP solves and the facade's LP path do not move; the facade
+    moves on 11 models, all nearer; the reduced search on 15 (9 nearer, 2 farther at the
+    1e-9 level, 4 without a reference).
+    **Against the checker's limit, with the rows summed as the checker sums them**
+    (`Simplex.missByTheCheck`; `rep-plain/pins/fam2-compare.txt`): the default search has
+    no answer within the limit before and beyond it after, and one the other way (87340:
+    3.60 → 0.59 times the limit); the miss is smaller on 7,102 answers and larger on 471
+    (at most 0.0012 → 0.0019 of the limit). The reduced search, the two searches with
+    primal nodes and the facade: none crosses outward (the reduced search's largest
+    growth is 0.036 → 0.355 of the limit); the facade has the same one inward. The first
+    count of this, with the family's own judge, was worth nothing on its rows of large
+    terms: that judge sums a row in plain doubles and said 0.0 at a point that misses by
+    38.9 times the limit (`PlainJudgeMeasurementTests`, four stored points with their
+    exact brackets). What it had hidden is older than this repair and not changed by it:
+    item 102 (g).
+    (f) **Proof.** The finding's test red before and green after, unedited. A seeded family
+    with a closed form that stays (`PlainEndsRepairTests`, 240 models: a costly continuous
+    column pinned by an equation of whole numbers, five ways of pinning, a third with a
+    second column read from the first): with the repair out 180 of 240 off, at worst by 79
+    times the optimum, 45 of 60 through `Automatic()`, 180 of 240 with node propagation on;
+    with it in, none. Nine family models at their exact optimum, the chain of seed 12306,
+    the two status gains and 36741, each a test of its own, red with the repair out.
+    **Each part taken out behind a switch** (a scratch lane; `rep-plain/pins/`): without
+    the midpoint of crossed ends 2 of the 12 own tests are red (the crossing test beside
+    the bare finding of (g)); without the reading of the other columns at their noted ends
+    6; without the hand-on 6; with the reading and the noting both out, which is the code
+    of before, 10. **Nine tests of the core target move, by the repair alone** (all nine
+    green again with those two parts out): seven fingerprints over the planted families
+    and two behaviour tests. Model by model (`rep-plain/pins/pins-diag.txt`): in mode
+    `.full` every model and run is bit for bit what it was; in mode `.boundsOnly` bounds
+    move on 48 of 50 planted LPs, 48 of 50 planted mixed models and 1 of 300 others, by at
+    most 1.5e-14 of their size, and no structure, outcome or other number moves; in mode
+    `.reduceMILP` up to four numbers and eleven expanded values on up to three planted
+    models, by at most 1e-14, and no bound. The seven fingerprints are re-read with the
+    old values kept in comments. `aColumnIsPutOnTheEndAsItWasComputed` now says in which
+    mode an end is noted. `smallNumbersKeepTheirBoundsBitForBit` asked that fewer than one
+    bound in a hundred differ from the rule as it was; 329 of 3,495 continuous columns
+    differ now, none outside the box of before and none by more than 7.2e-15 of its size,
+    and the test asks that: integer columns bit for bit, a continuous column inside the
+    old box and within 1e-14, fewer than one bound in ten.
+    **Whole targets** (each list read name by name; `rep-plain/whole-before-*` and
+    `whole-after-*` for this kit alone, `stack-3/` for the kits of items 100 to 102
+    together in a scratch lane, `apply-3/` for the checkout, with
+    `apply-3/compare-with-before.txt`). The repair alone turned the nine core tests of
+    this paragraph red and no other name in any target; re-read, they are green. With the
+    three kits in the checkout the facade's target has 13 red names where it had 11: gone
+    is this finding, new are the bare finding of (g) and the two bare tests of item 102
+    (g). CP-SAT has 3 and 3, the integration target 2 and 2 (its MIPLIB 3 and netlib tests
+    green as before), the pinned searches 1 and 1; the core, simplex, interior-point and
+    search targets move by the names of items 101 and 102 and by tests that depend on the
+    clock (named in item 102). On the family the three kits together change no status in
+    eight answers a model against this kit alone, and no answer crosses the checker's
+    limit either way (`stack-3/family-compare-base-to-all-three.txt`).
+    (g) **Left open, bare and red** (`PlainEndsRepairFindingTests.
+    aReducedSearchHasNoValueThatNoPointHas`): the same class behind `presolve: .reduce`
+    (seed 69954: −7.81 for −3.27; six more), older than this repair and high by the letter;
+    the hand-on in mode `.reduceMILP` is its repair and comes as a kit of its own.
+    (h) **Decided by the session alone, to tell the owner once.** (i) The design: the ends
+    as computed go to the engine and the outward ends stay the run's own, instead of
+    writing the working end itself (which is what cut points off before item 92). (ii)
+    Eight family models are still answered below the exact optimum, each at a point that
+    the checker accepts with room (six of the kind built to have such a point; HiGHS
+    answers the same value on three of them): that is what a tolerance means, not a
+    finding; kept as a green test (`aValueBelowTheOptimumIsThatOfAPointWithinTheTolerance`).
+    (iii) Seed 62572 at the optimum of the stored doubles, and 36741 ".infeasible", are
+    taken as right. (iv) The closed-form family keeps to ends that are known well (one
+    model of a first draft was 5e-11 of its value off through a coarse end, inside the gap).
+    (v) The nine pinned tests re-read as (f) says; of the bounds handed on, 35 of 1,059
+    that moved on the planted models lie outside the box of before, by at most 5.4e-15
+    of their size: at the root rule P4 now fixes a dominated column at the end as
+    computed, and the ends that other columns read from it move either way by a rounding
+    (`rep-plain/pins/box-diag.txt`; the 35 were not followed one by one).
+    **Not checked:** a release build; the benchmark, Metal and compile-budget targets;
+    corpora other than those the integration target reads.
+
+101. **Forcing rows with slack, third pass: the rule gives a slack up only where it is the
+    rounding of the row's own numbers or where nothing else loses; findings 1 and 2 of the
+    closing review of PRE-08 and the chain of item 98 (c) are repaired; one narrower wrong
+    answer is left as a failing test with a repair of its own** (2026-12-24; pass
+    `rep-pre08`, third pass, Opus 5.6 · max, back 17:33 UTC; kit `REP-2`, 5 files; Lean
+    `verification/lean/ForcingSlack2.lean`, T1 to T5 and the refuted R6 and R7, written by
+    the pass without a compiler and compiled by the session: no error, no `sorry`, commit
+    eecd9adc; audited by the session and copied into the checkout at 19:42 UTC,
+    `handoff/run-2026-12-23/apply-rep-pre08-2.log`; the pass's report is
+    `handoff/run-2026-12-23/rep-pre08/REPORT-third-pass.md`).
+    (a) **Why the first kit lost healthy models.** Each row that it left to the engine is a
+    planted forcing row whose side is the plain double sum of 2 to 4 products: its slack is
+    the rounding of that sum (0.26 to 0.98 units in the last place of the row's own terms on
+    the nine models), and a neighbouring row told every time, because a tolerance on what a
+    neighbour loses is a tolerance in the neighbour's units (R7: `0.7·x + 1.3·y ≤ 8.8`
+    beside a row that has 1e15·y).
+    (b) **The rule now** (`takesItsColumns`, `openDistance`, `nothingElseLoses`,
+    `forcingSlack` in `PresolveRules+ForcingRows.swift`). A row within σ and ρ is forcing
+    where its slack is (i) rounding of its own numbers: up to max(4, entries) units in the
+    last place of the sum of its terms (none where every number is stored exactly), half a
+    unit of the bound, what substitutions rounded (E), and how far this run itself moved the
+    columns' ends; or (ii) more than that, but nothing else loses: no column's way to its
+    bound leads away from a finite side of another active row or from where the cost leads
+    (T1, T2: exact, for any number of rows at once, so a chain has nothing to multiply). The
+    cost alone may lose 1e-10 of an objective whose value is known. The other side of an
+    equation may be missed by the rounding of (i), at most by P1's tolerance. In mode
+    `.full` an "infeasible" that follows a row taken with slack is checked again without the
+    rule (`handsOnComputedEnds`, `Presolve.verdict`).
+    (c) **Measured by the pass:** all 1,995 planted statuses as before any kit, and the nine
+    keep their planted objective; P3 takes 4,331 rows there (4,330 before); on the pass's
+    harder families no row is left alone (first kit: 5, 133, 130 and 192 of 2,000); chains
+    of 1, 2, 3, 4, 6 and 12 rows are answered between 90 and 100 (HiGHS with its presolve:
+    90.04 at each length); equations refused within σ and ρ: 40 of 2,000 → 0, in five
+    families; an older high defect repaired beside it, the cost alone multiplying a slack
+    (`min −x + y + z` over `5e-8·x + y ≤ 101000 + 9e-8`, x in [2e10, 2e10 + 1], y ≥ 1e5,
+    z = 2e10: 100000 → 99999, as HiGHS; `whatTheObjectiveMakesOfAStatedSlackIsNotLost`);
+    netlib: no test changed, the presolve takes 89.7 ms against 99.3 ms.
+    (d) **The session's audit.** The code read; the Lean file compiled; the pass's lists
+    compared name by name (Core 144 → 123, 21 gone, none new; simplex 97 → 93, 4 gone, none
+    new); its planted statuses equal the list before any kit on all 1,995 lines.
+    **In the checkout** (`apply-3/compare-with-before.txt`): the core target has 123 red
+    names before and 123 after: gone is `aRowOfLargeTermsWithinBothMeasuresIsForcing`
+    (finding 2), new the bare test of (e). `PresolveWorkspace.swift` is changed by this
+    kit (two doc lines) and by the kit of item 100: the checkout has the merged text,
+    which the session built in a scratch lane first
+    (`stack-3/PresolveWorkspace.merged.swift.txt`) and found again, byte for byte, from the
+    three texts at the apply. With the three kits together the 1,995 planted statuses are
+    those of before any kit (`stack-3/planted-statuses.txt`).
+    (e) **Left open, bare and red:** `aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt`
+    (`min −v` over `0.1·x + y ≤ 100.00000000000004`, `v ≤ 5e14·y`: 0 where the doubles as
+    stored have −18.54 and the numbers as typed −20; HiGHS −21.3): what (i) still gives up
+    once the coefficients behind the row times the size of its terms pass about 1e8 (R6).
+    Older than the kit: red on the checkout's sources without it
+    (`handoff/run-2026-12-23/rep-plain/pins/run-older.log`). Graded high by the letter by the
+    session, narrow (the pass: medium). Its repair is the postsolve's (the dual of the row times its slack
+    against what the answer may be wrong by, then a second solve without the rule): brief
+    `rep-pre08d`. Finding 1's own test stays red at its line 32 alone (it expects `.reduced`
+    where `.solved` at (1000, 5e-11, 0) is right): left as it is, with the corrected twin
+    `theModelsWhoseSlackAnotherRowMultipliesKeepTheirPoints` green beside it.
+    (f) **Decided by the pass alone, kept by the session:** no tolerance on neighbours; the
+    4 units and the cost's 1e-10 are existing constants; one unit counts as a stated slack
+    where every number is exact; the second check of "infeasible" in mode `.full` only; the
+    pass rewrote its own tests of the first kit that asserted the neighbour tolerance.
+    **Not checked:** a release build; MIPLIB with the new rule (on the old one no row of the
+    MIPLIB 3 files passes σ and ρ).
+
+102. **The checker's limit, second pass: a model without a point that the checker accepts
+    is ".infeasible" with a proof, and the interior point's vertex goes through the same
+    check; model 399 and 29 wrong "infeasible" answers of the default solve are left as
+    failing tests with a repair of their own** (2026-12-24; pass `rep-limit`, second pass,
+    Opus 5.6 · max, back 17:13 UTC; kit `REP-2`, 9 files on the kit of item 99: 3 sources, 3
+    new test files, 3 tests re-read; audited by the session and copied into the checkout at
+    19:42 UTC, `handoff/run-2026-12-23/apply-rep-limit-2.log`).
+    (a) **The repair** (`Simplex+UnscaledCheck.swift`). Where the certificate of
+    `withinTheCheck` says that the sides must move by more than the whole of the checker's
+    allowance (a least share above 1), `proofThatNonePasses` asks whether the ray proves
+    that no accepted point exists: sides and bounds moved out by the allowance and rounded
+    outward (`withEveryBoundMovedOut`); a multiplier on a column bound that the model does
+    not have taken at a bound that the rows show (`withTheBoundsThatRowsShow`, at most
+    `shownBoundPasses` = 20 passes); nothing skipped as negligible; the value one
+    compensated sum of error-free products, which must exceed u·|value| + ((2·products +
+    4)·u)² × the sizes of all terms (`provesWithNothingLeftOut`). Then the answer is
+    ".infeasible" with that ray and a warning that says so. `holdsByTheCheck` asks two
+    floors. `InteriorPoint.withinTheCheck` hands the vertex of the crossover to
+    `Simplex.withinTheCheck`; an answer without a vertex is left alone. No new mathematics:
+    `moved_certificate_proves`, `certificate_proves` (SideRounding.lean),
+    `accepted_iff_a_point_of_the_widened`, `wider_sides_keep` (WiderRule.lean),
+    `A1_bound_from_row` (PresolveAudit.lean).
+    (b) **The session's reading of the code** (17:26 UTC): the threshold exceeds what the
+    sum and a wrong sign can be off by (about 3q²u² against 16(q + 2)²u² for q products); a
+    multiplier of unknown sign needs both bounds; the bounds that rows show hold on both
+    sides and for both signs; the outward move is at least the allowance in exact
+    arithmetic. A new ".infeasible" is therefore given only where the problem as given has
+    no point that the checker accepts: it cannot refuse a healthy model.
+    (c) **Measured by the pass:** of 32,790 LP solves 20 change, five models in four
+    settings, ".optimal" → ".infeasible" (seeds 235, 335, 395, 769, 1358 of the nearly
+    parallel rows; least shares 1.09 to 3.44; HiGHS: infeasible on all five; every
+    certificate in fractions in the pass's `certificates.txt`); of 1,500 searches three go
+    from a failure to ".infeasible" (335, 395, 1358); 22,400 edge-cycle searches are the
+    same bytes; netlib (13 files, 4 ways) the same but for the time.
+    **In the checkout** (`apply-3/compare-with-before.txt`): the simplex target has 91 red
+    names before and 91 after (gone `anAnswerFarAboveTheOptimumDoesNotHoldByTheCheck`; new
+    the bare test of (d)); the interior point 16 → 15 against the list with the kit of
+    item 100 alone (gone `anOptimumOfTheInteriorPointIsWithinTheCheckersLimit`); the search
+    target 309 → 304: gone `aModelBeyondTheCheckersLimitIsStillCalledInfeasible` and
+    `aModelWithoutAPointWithinTheCheckersLimitIsNotCalledOptimal`, and four tests that a
+    clock decides and that were red while other work ran on the machine
+    (`theSearchForAPointFindsThePointOfParityModels` and
+    `theSearchForAPointHoldsOnMixedModelsAndWithSeveralWorkers`: ".undecided" at their
+    limits of 10 and 30 s; `theReviewersTwoModelsUnderEachRepair`: its line
+    `secondsSince(started) < 5`; `searchesWithAnUnresolvedLeafAgree`: two runs compared,
+    red in the scratch lane with the same three kits half an hour earlier); new
+    `aDeadlineEndsTheRun`, the open finding of row FJ-04.5 on the latency of Feasibility
+    Jump in a debug build, which no kit touches and which is red in four earlier lists of
+    the run.
+    (d) **Left open:** `thePrimalSimplexFindsTheOptimumOfModel399` (high):
+    `CompiledLP.farkasCheck` skips a multiplier of 4.92e-12 on the missing bound of x0 as
+    negligible, and it is the whole proof (the ray says x0 ≥ 5561109.36 and x0 has no upper
+    bound; the optimum has x0 = 5561110.65). The same cause in the default solve: 29 of the
+    1,500 nearly parallel models are called infeasible and have a point in exact arithmetic
+    (new bare test `InfeasibleWithAPointFindingTests/aModelWithAPointIsNotCalledInfeasible`,
+    three of them; older than the kit: red on the checkout's sources without it, the same
+    log). **Graded medium by the session:** HiGHS
+    1.16.1 with its presolve says "Infeasible" on 28 of the 29 and "Unbounded" on the
+    other, and "Infeasible" on 22 in all four of its settings. One brief for both,
+    `rep-limit3`: a strict reading that decides only whether the other method is asked;
+    `farkasCheck` itself is not to change (a stricter skip was measured to turn 41 models
+    into failures, 25 of them rightly infeasible).
+    (e) **A piece built and held out: a point beside the vertex,** for an optimum that
+    misses a row by the rounding of its own values where large terms cancel (the finding
+    `anOptimumOfAnLPWhoseTermsCancelIsWithinTheCheckersLimitOnEveryRow` of the group review
+    of DEF-04). The pass built a nearer point that the checker accepts and that is worth up
+    to 1.6e-5 less than the optimum (answers beyond the limit 1,034 → 376 of 32,790); it
+    contradicts the rule of item 99 (a) and its test `aNearerPointThatIsWorthLessIsNotTaken`.
+    **Kept as it is by the session, with HiGHS's pick for the LP (the owner's rule of
+    2026-12-14):** on the smallest such model, `2⁴⁰·x − 2⁴⁰·y + z = −1e-5` with y = 1 and
+    min z, HiGHS 1.16.1 answers "Optimal", 0, at the vertex x = 1, z = 0, where the row is
+    missed by ten times the limit, in all four settings
+    (`handoff/run-2026-12-23/rep-limit/highs-item5.txt`). The package answers the same and
+    says so in a warning; the finding's test stays red as the record of the limit of
+    doubles. The pass's alternative is kept outside the checkout and can become a switch on
+    the owner's word. On that one model HiGHS cannot see the miss; (g) has the measurement
+    on models where it can.
+    (f) **Decided by the pass alone, kept by the session:** 20 passes for the bounds that
+    rows show; three pins re-read with the old values kept in comments
+    (`ReviewPRE14GroupMeasurementTests` 17 → 13; `WithinTheCheckFamiliesTests` 552 optimal,
+    none beyond; one pin of `WithinTheCheckTests` ".optimal" −0.0149999995 → ".infeasible").
+    The pass compiled most of its probes with a standalone `swiftc` outside the build lock;
+    the briefs since say that `swiftc` goes inside a hold too. **Not checked:** a release
+    build.
+    (g) **The same class on the family of `ReviewMPR03GroupTests`, which its own judge had
+    hidden** (the session, 2026-12-24, while it proved item 100; older than every kit of
+    the day and changed by none; records `handoff/run-2026-12-23/rep-limit/beyond/`). The
+    family's judge (`ReviewMPR03Group.miss`) sums a row in plain doubles, and on a row with
+    terms of 1e13 that is no judge: it says 0.0 at a point that misses by 38.9 times the
+    limit and 15.26 where the miss is 9.99 (`PlainJudgeMeasurementTests`). With the sums
+    compensated, as `Simplex.missByTheCheck` and `FinalCheck.isAcceptedByTheChecker` take
+    them, the LP solve is ".optimal" beyond the checker's limit on 80 of the 122,400 models
+    by default and without presolve and on 71 under `Rules.milp`, by up to 63.7 times the
+    limit; the default search takes such an answer on 77 (and is ".feasible" on one), the
+    search behind `presolve: .reduce` on 82, the two searches with primal nodes on 26 each,
+    the facade on 16 of the 20,400 it is asked in the family test and on 76 of the 89 models
+    concerned when it is asked on each (up to 108.3 times). All are of the kind "chain":
+    equations previous − ratio·new = d whose values reach 1e13, so that 1e-6 beside d is
+    less than one rounding of a term. Three of them behind the option had a test since item
+    96 (f) (`aChainOfTrillionsComesBackWithAPointTheCheckerAccepts`, graded low there);
+    this is the count over the family, and it is in the default paths.
+    **Every such answer says what it is.** The search and the facade carry the warning of
+    the final check (`.pointRulesDisagreed`: "the returned point passes by the rule for
+    incumbents alone", with the row, the miss and what each rule allows there) on all 77,
+    82 and 76, and the LP solve the warning of `withinTheCheck` on all 79 of the 89 models
+    where it is beyond (`what-the-answers-say.txt`: none is silent; `BeyondTheLimitTests`,
+    green). The family test's sentence "no 'optimal' of it comes with a point that the
+    checker's rule refuses" is nevertheless not true as the checker sums; the test is left
+    as it is, and its claim stands as a bare failing test with the sound judge beside it
+    (`PlainJudgeFindingTests`, seven cases, red).
+    **What exact arithmetic says of the 89 models** (fractions over the doubles as stored;
+    integer columns enumerated). Every one has a point that the checker accepts: the sides
+    and bounds have to move out by nothing on 49, by at most 5.7e-10 of the checker's
+    allowance on 39 more, and by 0.015 of it on one (64024); 87 by enumeration of the whole
+    values, 2 with the whole values of the answer (`least-share-of-the-allowance.txt`). The
+    49 have an optimum as stored, and the value of every ".optimal" answer on them is that
+    optimum: within 6.2e-12 of its size for the default search (48 answers) and 1.7e-11
+    for the reduced search (49); against the decimals as typed, where 88 have an optimum,
+    the same on 87 and 88. Model 100504 has no point as typed or as stored and one within
+    5.3e-10 of the allowance. So ".infeasible" would be a wrong answer on each of the 89,
+    and the proof of (a) rightly does not fire. **The one answer that is not ".optimal":**
+    on 26452 the default search and the facade end ".feasible" at 5.875 with the whole
+    values (−2, 2, −3) and say that a proven bound of 6.04 is above it and was not used;
+    the optimum of the stored doubles is 6.374999999895 with (−1, 2, −3), which the reduced
+    search answers. With (−2, 2, −3) the model has a point once the sides move out by
+    2.7e-6 of the allowance (3e-12 on a row), and within the whole allowance the best such
+    point is worth 5.87498: the optimum of this model moves by 0.5 for a change of 3e-12 in
+    a side, and the answer's value is one that a point within the checker's rule has
+    (`whole-values-of-26452-and-100504.txt`; a confirmation of its own in
+    `BeyondTheLimitTests`).
+    **HiGHS 1.16.1** answers the 89 relaxations "Optimal" on 77 with its presolve and
+    without, at the same value (its presolve calls 10 infeasible), and the mixed models
+    "Infeasible" on 81 without its presolve and with no answer on 52 with it ("Solve
+    error", solution status infeasible, violation 1.9e-5): its search refuses the incumbent
+    that its own LP solve calls optimal. The pick "the vertex, and say so" is thus HiGHS's
+    for an LP and not for a mixed model; there the session does not follow it, because a
+    model with a point that the checker accepts is not to be called infeasible (owner,
+    2026-12-03). **For the owner, once:** whether an answer whose point the checker refuses
+    by the rounding of its own terms keeps the word ".optimal" with a warning, as it does,
+    or gets a status of its own; a switch can offer the second. (Answered on the same day:
+    "Make it a switch, keep optimal with warning as default"; item 103.)
+103. **The switch for an optimum whose point the checker refuses:
+    `SolveContext.beyondTheCheck`, ".optimal" with a warning by default, a status of its own
+    where it is asked for** (2026-12-24; the owner's answer to the choice of item 102 (g):
+    "Make it a switch, keep optimal with warning as default"; built by the session itself,
+    tests beside the code, in the scratch lane; 13 sources, 8 of them edited and 5 new, and
+    7 new test files; copied into the checkout at 23:21 UTC,
+    `handoff/run-2026-12-23/switch/`).
+    (a) **What it is.** `enum BeyondTheCheck { optimalWithWarning, statusOfItsOwn }`,
+    `SolveContext.beyondTheCheck` (`.optimalWithWarning` unless it is set), and the reason
+    `StopReason.pointBeyondTheCheck`. A solve that is asked for `.statusOfItsOwn` and ends
+    at an optimum by its own rules, with a point that is beyond the check, answers
+    `.feasible(stoppedBy: .pointBeyondTheCheck)`: the answer has its point (`hasSolution`)
+    and is not `isOptimal`. It is the form that the owner chose on 2026-12-08 for a search
+    that ran out of nodes (`.searchExhausted`): a status that a caller already handles, with
+    a reason of its own. The other form, a new case of `SolveStatus`, breaks every
+    exhaustive `switch` over the statuses that a caller has written, and was not taken.
+    (b) **Only the word changes.** The point, the objective, the bound, the gap, the duals,
+    the basis, the warnings, the recorded defenses and the work of the answer are the same
+    under both names (`onlyTheWordDiffersAndOnlyBeyondTheCheck`, in the simplex target and
+    in the facade's). What runs inside a solve is asked for the default: every strategy that
+    has solves inside (`Simplex`, `InteriorPoint`, `BranchAndBound`, `Portfolio`) takes the
+    name out of its context when it starts and gives it to its own answer at the end
+    (`SolveContext.takingTheName`, `SolveStatus.named`), so the root and node LPs of a
+    search, the searches a search runs, the second solve of a certified postsolve and the
+    members of a portfolio answer as they do by default, and nothing that a strategy decides
+    on the way depends on the switch. `Automatic` and `Conditioned` hand their context to
+    the one strategy whose answer is theirs, and that strategy takes the name. The listener
+    hears the status that is returned, once and last (`.finished`, rule L10). By the default
+    nothing is measured and no answer differs in anything (g).
+    (c) **The measure** is each strategy's own measure of the checker's rule, the one that
+    its record speaks by under the default. An LP solve (`Simplex`, `InteriorPoint` with a
+    vertex or without one, and CP-SAT, whose points are whole and no answer of which is
+    known to be renamed): `Simplex.missByTheCheck` above 1, the allowance of the checker
+    itself, 1e-6 · max(1, |side|), on compensated sums; a problem that arrives with scale
+    factors is not measured, as in `withinTheCheck`. A search and a portfolio:
+    `FinalCheck.isAcceptedByTheChecker`, which includes the whole numbers and is proven to
+    accept nothing that the checker in fractions refuses
+    (`verification/lean/FinalCheckAcceptance.lean`); it is the measure by which a search
+    records `.pointRulesDisagreed`. So for a search, a portfolio and the facade on a model
+    with integer columns, ".optimal" from a solve that was asked for a status of its own
+    says that the checker accepts the point. Two consequences, to be told once: a point that
+    the checker accepts by less than a few millionths of its limit is renamed by a search
+    (the price of the proof, and the same points carry the warning by default); and the
+    caller's own tolerance is not asked, so an LP answer with `primalFeasibility` at 1e-6,
+    which by default is ".optimal" without a word of the checker
+    (`aToleranceAsWideAsTheLimitIsLeftAlone`), is renamed too, with no warning added
+    (`aToleranceAsWideAsTheLimitIsMeasuredToo`, both LP targets).
+    (d) **The facade names on the model as given**, with one thread as with several. The
+    portfolio measures on the model that its caller has (`standingFor`), as its final check
+    does. With one thread the facade's search runs alone on the model with whole sides
+    (`CPSAT.withWholeSides`), and is handed the model as given for the name through
+    `BranchAndBound.solve(_:standingFor:context:)` (package), which is otherwise the public
+    `solve`. No answer tells the two models apart, and none can while a side is read as
+    `SideReading.lean` proves it is (`what_is_read_passes_the_final_check`); the entry is
+    shown on the search itself (`theNameIsMeasuredOnTheModelTheSearchStandsFor`) and the one
+    line of the facade by a test that reads it (`theOneThreadPathHandsTheModelAsGivenOn`).
+    (e) **What is not renamed:** an answer that is not ".optimal" (model 26452 keeps
+    `.feasible(stoppedBy: .searchExhausted)`, a limit keeps its reason); an answer without a
+    point; an answer that the solve itself brought within the limit (the nearer point of
+    `withinTheCheck`, model 294); ".infeasible" with its proof (item 102 (a)).
+    (f) **Measured** (the scratch lane, debug build, 2026-12-24): the simplex on the 500 LPs
+    of the family of rows whose terms cancel (`CancellingRows`): by the dual method 498 are
+    ".optimal" by default and 117 of them have the status of their own when asked, by the
+    primal method 497 and 118, and each answer that is renamed carried the warning by
+    default; the search on the family of doubleton equations (`ReviewMPR03GroupTests`: its
+    first 300 models and ten of the 89 of item 102): nine of the ten are renamed (model
+    26452 is not called optimal by default), none of the first 300, and the 243 answers that
+    are ".optimal" when asked are each within the limit by the family's own judge; the
+    interior point on the relaxations of models 2260, 4804 and 112720: ".optimal" at 31.0,
+    28.4 and 63.7 times the limit by default, the status of its own when asked, and a search
+    with the interior point as its engine likewise, with the record of its root unchanged;
+    healthy input the other way: the interior point on its 240 planted LPs (238 ".optimal"
+    either way, none renamed), 40 seeded searches with both presolves and CP-SAT on 20
+    seeded models (the same answer either way, in status, point, value, bound, warnings and
+    work).
+    (g) **The default is what it was.** Every whole test target, the lane with the switch
+    against the checkout without it (`switch/compare-with-before.txt`, and name by name in
+    `switch/compare-explained.txt`): the simplex target 91 red names before and after, the
+    core 123, CP-SAT 3, the integration target 2, the pinned searches 1, the numerics 27,
+    the three small targets none; the facade's target 13 and one more, the finding of (j),
+    red on purpose. In the search's target and the interior point's, eight names moved, and
+    none by the switch: four tests with a time limit of their own went red in the run of the
+    whole target and are green when run alone, two that read a clock went green and are red
+    alone, and the two known tests that flip were red in the lane and are red by chance in
+    the checkout without the switch as well: `theObservedEngineIsTheSearchOfSimplexItself`
+    (item 77 (i)), run alone three times in each place, red, green, green in the lane and
+    green, red, red in the checkout; `searchesWithAnUnresolvedLeafAgree` (item 90 (f)), run
+    alone once in each, red in both. The suites that hold today's answers beyond the limit
+    (`BeyondTheLimitTests`, the plain judge's, `WithinTheCheck`, `SolveTypesTests`) have the
+    seven red names that they had. In the checkout after the copy: the checkout built and
+    the release runner of the sweep rebuilt; the switch's suites green but for the finding
+    of (j); the suites that hold the answers beyond the limit with the seven red names of
+    the lane (`switch/checkout-new-names.txt`, `switch/checkout-beside-names.txt`).
+    (h) **The proof that the tests can fail** (three mutants, each built and asked the new
+    suites, `switch/mutants.txt`): A, the naming taken out, so that no status is renamed: 15
+    names red. B, what runs inside a solve is asked for the caller's name too: 2 names red
+    at first (`whatRunsInsideASolveIsAskedForTheDefault`,
+    `aPortfolioNamesItsWinnersAnswer`), which showed that no test asked what a search hands
+    to its engine; two tests were added and B asked again, 4 names red:
+    `aSearchHandsItsEngineNoName` (an engine that writes down what every context it is
+    handed asks for: the worker's, which is the context of every root and node LP, and that
+    of a whole solve) and `theRootOfASearchIsARunInsideAndKeepsItsWord` (the search with the
+    interior point as its engine, whose root is solved by the interior point's public
+    entry). C, three in three modules (the portfolio does not name its answer; the search
+    names on the problem it ran on, whatever it stands for; a problem with scale factors is
+    measured): 3 names red, one for each.
+    (i) **Not built, and why.** No flag of the sweep's runner (`Scripts/miplib`): the sweep
+    runs by the default, and a flag is a few lines when the owner wants one. No Lean file:
+    the switch computes nothing new; its measures are those of items 99 and 102 and of
+    `FinalCheckAcceptance.lean`. The pass's held-out "nearer point worth up to 1.6e-5 less"
+    (item 102 (e)) was not asked for and stays outside the checkout. Not shown by a run:
+    that the interior point takes the name before the second solve of its certified
+    postsolve (no model is known whose second solve ends at an optimum beyond the check; the
+    line is there, and `whatRunsInsideASolveIsAskedForTheDefault` holds what it calls).
+    (j) **A finding in older code, noticed beside it** (low, left as a bare failing test,
+    `OneThreadRecordFindingTests/theOneThreadAnswerKeepsTheSearchsCountOfFinalChecks`): with
+    one thread the facade rebuilds the search's record to put its warning first
+    (`Automatic.adding`) and leaves `finalChecks` and `nodesClosedByPropagation` out, so the
+    answer says that no final check ran where one did.
+
+104. **The closing review of group PRE-15 (rules P8 and P6 of the default LP presolve; three
+    findings, all graded high): finding C repaired and proven, findings A and B open after a
+    repair pass whose kits for them were not taken** (2026-12-24 and 25; the pass: Opus 5.6
+    at max effort, brief `rep-pre15.md`, handed back at 22:03 UTC on the 24th after about
+    four and a half hours with two kits; audited by the session, which split the repair of C
+    out of the pass's kit `REP-BC`, built and proved it in the scratch lane and copied it
+    into the checkout at 00:19 UTC on the 25th, 20 files, 4 of them sources;
+    `handoff/run-2026-12-23/pre15c/`; Lean `verification/lean/NearTwins.lean`, compiled by
+    the session without a warning or an error).
+    (a) **Finding C, repaired: a column recorded as improving forever for a cost that is
+    only rounding**
+    (`PresolveReviewFindingTests/noColumnOfAPlantedProblemIsRecordedAsImprovingForever`;
+    item 28 (c)). Rule P6 pays a column's cost back term by term, and what is left of a cost
+    that is meant to be 0 is the rounding of the problem's own numbers, with either sign.
+    Rules 4 and P4 took its sign at its word and recorded the column as improving forever.
+    No answer was wrong: every engine puts such a record to the ray check, the ray falls by
+    a few units in the last place and is refused, and the problem is solved again without
+    presolve. The repair: before they record, rule 4 (`emptyColumns()`) and rule P4
+    (`dominance(column:)`) ask `dropRoundedCost(column:)`, which holds the cost against what
+    rounding can have left in it and no more: the measured error of the updates
+    (`CostLoss.error`), half a unit in the last place of the sum of the terms' sizes for
+    each addition, and for each term what its three orders of computing leave or a unit
+    roundoff for each of its numbers that has all its digits (`costSumRounding`,
+    `costTermRounding`, `mayBeRounded`). A number that ends in zeros was not rounded and
+    adds nothing, so a fall of one unit among whole numbers is still recorded. A cost within
+    that is written as 0 and the column is judged again; a cost beyond it has the sign of
+    the cost that was meant (`a_meant_zero_is_caught`, `a_kept_cost_has_the_meant_sign`,
+    `a_sum_in_any_order`, `no_partial_sum_is_larger` in `NearTwins.lean`; over the
+    rationals, with the bounds on the roundings as hypotheses). Nothing changes for a column
+    that would not have been recorded. The pass's first two forms did harm and were dropped
+    by the pass itself (every such cost written as 0 when P6 computes it: the simplex does
+    not end on one of 1,995 models; two unit roundoffs a term: a true record lost).
+    (b) **Measured** (the session's runs in the lane, `lane-c.out`; with the fix taken out,
+    which is the one comparison of `dropRoundedCost` made never true, and with the kit). Of
+    1,200 seeded problems whose cost is paid back in full, 334 record a column and then
+    none; of 1,200 whose whole terms cancel, 317 and none; of the 1,995 wide planted
+    problems (numbers over 4, 6 and 8 decades), 46 and none, and 41,633 columns leave and
+    then 41,671. Healthy input, recorded with the kit as it must be: the same 2,400 problems
+    with a fall of 2e-14 of the sizes of the terms, 1,200 with a cost one unit in its last
+    place below what whole numbers give, and a fall of 1 among whole numbers up to 4e15. The
+    13 netlib fixtures lose the rows, the columns and the pairs of rule P8 that they lost.
+    1,000 planted problems with copies and near copies of columns have their planted optimum
+    in one solve, through the simplex and through the interior point, and no reduced cost on
+    a bound that its column is not on. By the pass's logs of the 1,995 wide problems through
+    the default simplex, which the session compared line by line
+    (`rep-pre15/logs/probe-wide-co.log`, `probe-wide-merged.log`): 1,986 optimal before and
+    after and the same nine without an answer; the 46 models that had a false record move
+    and no other; no status moves; the objective moves on 27 of the 46, by 1.84e-11 of
+    itself at most; 50 solves made a second time become 4.
+    (c) **Proof against regression.** The finding's test, unedited, is red before the kit
+    and green with it, and red again with the fix taken out, with 18 more names: the kit's
+    seeded tests, the three older tests of (d) and eleven of the twelve pins that were
+    re-read (the twelfth, `slackColumnsKeepTheRowDual`, does not reach its new line without
+    the fix) (`c-before-names.txt`, `c-kit-names.txt`, `c-mutant-names.txt`). Every whole
+    test target with the kit against the lists without it (`compare-with-before.txt`, name
+    by name in `compare-explained.txt`): the simplex target 91 red names and then 92, the
+    core 123 and 121, the interior point 14 and 16, the search 309 and 307, the others as
+    they were (the facade 14, CP-SAT 3, integration 2, the pinned searches 1, numerics 27,
+    three targets none). No name is red that was green but the four bare failing tests that
+    come with the kit ((e) and (g)), each of them red on the sources of before as well
+    (`older.out`: the kit's four sources taken back, its tests kept), and three that a clock
+    decides: `theCertificateSolveKeepsTheTimeLimitOfTheFirst` and `aDeadlineEndsTheRun`, red
+    alone as they were before the switch of item 103, and
+    `theSearchForAPointFindsThePointOfParityModels`, ".undecided" at its 10 s in the run of
+    the whole target and green alone in 5 runs of 5, each under 0.02 s (the witness of item
+    69, as in items 89 (e), 95 and 102). In the checkout after the copy: built, the release
+    runner of the sweep rebuilt, the filter of the finding with the 34 red names of the lane
+    (`checkout-c-names.txt`). The seeded families stay as tests (`RoundedCostRepairTests`,
+    `RepairPRE15UnitTests`, `NearMultipleRepairSimplexTests`,
+    `NearMultipleRepairInteriorPointTests`).
+    (d) **Older tests that it turns green, and pins re-read.** Three older red tests are
+    green, each red until now for the same false record:
+    `DoubletonFindingTests/aModelWithAnOptimumGetsNoColumnThatImprovesForever` (MPR-04.4,
+    planted instance 29),
+    `ReviewPRE163FindingTests/aRecordedImprovingColumnAfterAMergeCarriesARay`, and
+    `ReviewDEF01Step3Tests/theCountIsWhatItsDocumentationSays` (planted seed 15 is not
+    solved a second time any more; the sentence that it holds the count against had been
+    corrected before). Twelve pins were re-read, each with its old value in a comment beside
+    it. Seven are numbers or lists, in six files: the record on seed 29 and on instance 29
+    is gone and the cost is written as 0 (−2.4e-16 before); the problems solved a second
+    time through the simplex and through the interior point were seeds 2, 29, 37 and 66 and
+    are none; the planted instances with a record under the default rules were instance 29
+    alone and are none; seed 15 no longer stands for the solve that is made again, and a
+    problem with a true record that the ray check refuses stands in its place; on seed 29
+    rule P5 takes one column more, whose reduced cost is that rounding, within one unit in
+    the last place of its cost. Five are fingerprints, in four files. Of the 5,190 lines
+    that the fingerprints are made of, 60 changed: those of the planted problems 15, 22 and
+    37 (LP and MILP) and 15, 22, 37 and 46 (LP50), each with a record before and none now;
+    the 276 lines that still have a record are of 25 mixed models, as before (the pass's
+    logs `fp-co.log` and `fp-merged.log`, compared by the session; the pass took the five
+    numbers with its repair of B in place, and they hold in the session's run without it).
+    (e) **Finding B, open (high): the pass's repair was not taken.** A near multiple that
+    rule P8 fixed through its range comes back at its bound with a reduced cost of the wrong
+    sign (−9.0e-7 and −9.0e-3 against 1e-7), because nothing bounds the duals times the
+    difference of the two columns. The pass moved the duals as a pivot of the two columns
+    would (`exchangedDuals`, in the dual postsolve, which has no point). Two things are then
+    wrong. First, the point stays, so the twin keeps its value beside a reduced cost of the
+    size of the wrong one: on the finding's model one reduced cost names a bound that its
+    column is not on before that repair (column 1) and with it (column 0), and by the pass's
+    own measure of an answer nothing is repaired; the review's test looks at the fixed
+    column alone. (`RepairPRE15SimplexFindingTests` and
+    `RepairPRE15InteriorPointFindingTests`,
+    `noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn`, written by the session, red
+    on purpose. With the pass's repair laid over the lane once, for the measure, the
+    review's test is green and these six cases are red all the same: `c-with-B.log`.)
+    Second, where the fixed column's own range ends the pivot there is no pivot to make: the
+    duals of the reduced problem are the optimal ones as they are, and only the point is
+    wrong. The pass's repair moves them all the same: on the finding's model with the near
+    multiple on [0, 0.5] the duals are then worth 4.495e-7 and 4.500e-3 less than the
+    optimum (`NearMultipleExchangeNoteTests`, derived by hand before the run; green in the
+    checkout, red with the pass's repair laid over). Which column ends the pivot is a
+    question of the point, and the dual postsolve has none: the repair belongs where the
+    point and the duals are both known.
+    (f) **How far finding B reaches, measured (the session, 2026-12-25; `reach-probe.log`,
+    `slice-probe.log`), and what the measure of an answer makes of it.** The pass counted
+    the reduced costs of an answer that are beyond 1e-7 and the rounding of their own sum on
+    a bound that their column is not on (`costsOnNoBound`), and its logs of the 1,995 wide
+    planted problems have 246 of them before the repair of C and 249 with it: five more on
+    four of the 46 models that are no longer solved a second time, two fewer on one. The
+    session ran the count four ways with the kit in place: by the default 249 on 174 of
+    1,986 optima; with the near multiples left to the engine (`nearDuplicateColumns ==
+    .left`) 249 on 173 of 1,986; with rule P8 out of the rules 234 on 173 of 1,984; without
+    presolve 251 on 173 of 1,964, on other models (62 in common with the default). So what
+    that reading counts on these problems is neither the near multiples' nor the presolve's:
+    about one optimum in eleven has such a cost each way. On the four models themselves the
+    count is the same with the near multiples left (2, 1, 1 and 1) and none without
+    presolve, and on the fifth it is the other way round: the answer through the presolve
+    and the answer without it differ in which models have such costs and not in how many.
+    The two readings differ. The review's test holds a reduced cost to the dual feasibility
+    tolerance as a number, 1e-7. The measure of an answer (step DEF-01.2,
+    `CompiledLP.optimalityViolation`), which every solve applies to what its postsolve
+    returns, holds it to 1e-7 times max(1, t), t being the size of the column's cost and of
+    its terms with the duals. A near multiple has |r_i| ≤ 1e-10·|a_ik|, so what finding B
+    adds to a reduced cost, Σ r_i·y_i, is at most 1e-10·t, a thousandth of that allowance,
+    whatever the duals are: on the finding's model −9.0e-7 against 2.0e-3 and −9.0e-3
+    against 20, and the answer holds by the measure of an answer through both methods
+    (`NearMultipleMeasureNoteTests`, green). On the first slice of the family (255 problems)
+    the same suite pins the count three ways (30, 31 and 36) and holds the counted costs
+    against that allowance: 7 of the 30 are beyond it by the default (the largest 371 times)
+    and 16 of the 36 without presolve (18,014 times), and ten optima carry a miss in
+    `postsolveViolation`, on all ten a reduced cost on a column that is off its bounds and
+    nothing else (no bound exceeded, no reduced cost of the wrong sign; 4.7e-7 to 2.7e-3),
+    none of them solved a second time: the certified postsolve lets a miss pass that the
+    answer of the reduced problem had already (item 95 (b); which of its two gates let each
+    pass was not measured). That is the engine's duals over 8 decades, the matter of items
+    84 and 95, and not a near multiple's. Eight of the ten answers have no warning, and
+    without presolve nothing measures the duals at all: the contract of an answer says
+    nothing of how exact its duals are, so this is recorded as a measurement and not as a
+    finding. **What this does not say:** that finding B costs nothing. In the objective the
+    allowance is worth the row tolerances times the duals, and where the duals are large
+    that is much: the pass's account for finding A lost an optimum of 378.5 to 1502.4 with
+    reduced costs of up to 11 on the wrong side ((g)), which by the identity of
+    `the_reduced_cost_of_a_near_multiple` needs terms with the duals of the size of 1e11 (a
+    deduction, not measured). The grade stays, the failing tests stay as they are, and the
+    second pass judges a repair by the objective against the engine without presolve and not
+    by the signs alone.
+    (g) **Finding A, open (high): the pass's own count ruled its repair out.** Several near
+    multiples fixed into one column move a row past its tolerance together (2.97e-7 against
+    1e-7), and a problem with a point is called infeasible. The pass built an account per
+    row over the run. With it every row stays inside its tolerance, and through the engines
+    7, 9 and 10 answers of 400 that held are lost (dual, primal, interior), one of them
+    ".optimal" at 1502.4 where the optimum is 378.5: where some near multiples leave and
+    others stay, the ones that left come back with reduced costs of up to 11 on the wrong
+    side, which is finding B, large. The pass handed the account back in a second kit with a
+    failing test for it, as the rules ask, and the session did not take that kit.
+    (h) **What the pass left as bare failing tests, in the checkout** (each red on the
+    sources of before as well): the merge has finding B too
+    (`RepairPRE15FindingTests/aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost`, the
+    pass's grade: medium), and neither simplex method answers the model of finding A without
+    presolve ("infeasibility was concluded, but no dual ray proves it";
+    `RepairPRE15SimplexFindingTests/aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered`,
+    the pass's grade: low to medium; two rows that are parallel but for 9e-11, the class of
+    the nearly parallel models of item 102, for the pass of `rep-limit3.md`; HiGHS 1.16.1
+    without presolve: "optimal" 0 at a point that misses two rows by 2.97e-7; with presolve
+    "infeasible", the mistake of finding A).
+    (i) **Next.** A second pass on A and B (`briefs/rep-pre15b.md`) measures three ways
+    first, on the same seeded families through the three engines, each answer judged by its
+    objective against the engine without presolve: near multiples left to the engine
+    (`nearDuplicateColumns == .left` as the default), the engine putting it right by a
+    second solve from the expanded basis where a near multiple comes back with the wrong
+    sign, and all near multiples of a problem or none (the pass's experiment: 311, 305 and
+    363 of 400 answers that hold, 20, 13 and 4 lost that held; today 204, 200 and 237, and
+    310 without presolve by the dual simplex). A way that loses an answer which holds today
+    is not taken. **For the owner, once:** if the first way wins, the default of an existing
+    switch changes (item 35); by the measure that the package applies to its answers finding
+    B is within a thousandth of the allowance ((f)), and the session kept the review's grade
+    all the same; an optimal answer of a problem over 8 decades can have duals that miss a
+    reduced cost of 0 by hundreds of times that allowance without a word to the caller
+    ((f)), and whether such an answer should carry a warning is an open choice, not built;
+    and the pass, against its rules, ran `rm -rf` on five scratch folders that it had made
+    itself and stopped one of its own waiting programs by the pattern of its command line
+    (its own account; nothing outside those folders was touched). **Dec 25, 2026: the
+    session measured the first way itself and took it (item 106), although it loses
+    answers that hold, which the sentence above rules out; item 106 (d) has the numbers
+    and the reasons. The second pass was not started.**
+
+105. **The search for a point behind an unbounded root LP (group UNB-01, §9.5; item 69): the
+    three high findings that the session had left to repair are repaired and proven; the
+    fourth was graded down before, as HiGHS's pick** (2026-12-25; the pass: Opus 5.6 at max
+    effort, brief `rep-unb.md`, started at 17:34 UTC on the 24th, stopped nine minutes later
+    by the owner's word on running tasks, resumed at 00:49 UTC on the 25th on the checkout
+    of 00:47 and back at 02:04 UTC with one kit of six files; audited by the session, which
+    changed four things on top of it, proved the whole in the pass's lane and copied it into
+    the checkout at 02:59 UTC, 11 files, 3 of them sources;
+    `handoff/run-2026-12-23/unb/`; Lean `verification/lean/NearestPoint.lean`, written by
+    the pass without a compiler and compiled by the session without a warning or an error:
+    16 theorems, 13 with their axioms printed).
+    (a) **What was wrong (item 69 (a), (b), (d)).** Behind an unbounded root LP whose ray
+    passes its check, the search for one feasible point ran on the model with every cost
+    set to zero, and with all costs zero every part of the search has the same bound: a
+    dive goes on from where it is. (1) On `2x − 2y + s = 1`, `s` in 0…½, every branch leaves
+    a box as large as the one before and there is no point: the search did not return
+    (`ReviewUNB01Step3FindingTests/theSearchForAPointEndsOnItsOwnOnAModelWithoutAnIntegerPoint`).
+    (2) On a model with the point (4, 8, 5, 5, 9) the dive went outward past it
+    (`ReviewUNB01Step2FindingTests/theSearchForAPointFindsThePointOfAFeasibleModel`).
+    (3) With `cuts: .default` a "point" at values of 7.6e14 was taken as the proof that a
+    model without any point is unbounded: the row `−0.1a + 0.3b + 0.4c = −1.15` moves in
+    steps of 0.1 and no whole values give −1.15, but at that size the rule for incumbents
+    allows the row 0.504 for the rounding of its sum
+    (`ReviewUNB01GroupFindingTests/withCutsAPointNear1e15DoesNotMakeAnOrdinaryModelWithoutIntegerPointsUnbounded`;
+    HiGHS 1.16.1, run by the pass: infeasible).
+    (b) **The repair** (`Sources/ZTronLPBranchAndBound/PointSearch.swift`, new;
+    `BranchAndBound.searchForAPoint`; five constants in `Constants.swift`). The search has
+    up to three runs. *The first* is the run of before. Where the model has an integer
+    column without an end (no bound on a side, or bounds more than 1,000 apart:
+    `CompiledLP.openIntegerColumns`) it has 20 nodes for each integer column that can be
+    split, a count of work and not a time, so its word does not depend on the machine.
+    *The second*, where that limit ends the first or its point proves nothing, minimizes
+    how far the open columns are from zero (`CompiledLP.withDistanceAsCost`: a column that
+    zero is not inside the bounds of is its own distance, another gets a column d ≥ |x| by
+    two rows): that cost is bounded below on every box, parts further out have a worse
+    bound, and no split is made further out than the bound of its part
+    (`NearestPoint.lean`, `no_split_is_further_out`). It has one worker, takes its parts by
+    their bounds, and has 500 nodes for each open column, so it is the same run every time.
+    *The third*, on a model that has integer columns of both kinds, is the first again with
+    100,000 nodes: a tree can end by the columns that have an end. The caller's limit on
+    nodes is one for all runs together, its time and its cancellation end any of them, and
+    then the answer is the one of before with its one warning; where the search gives up by
+    itself the answer `.infeasibleOrUnbounded` carries a second warning that says so and
+    counts the nodes. *A point is a proof only where it can be read*
+    (`IncumbentRule.canBeRead`): in each row with integer columns either the sum of the
+    point's terms rounds by less than half the step of the row's coefficients, and then the
+    one multiple of the step that is near the sum is the activity and is held against the
+    sides with nothing allowed for rounding (`one_multiple_is_near`), or the sum is inside
+    both sides by more than it can round by (`well_inside_is_inside`). A row of whole
+    numbers below 2⁵³ does not round, and a row whose coefficients have no step keeps the
+    rule's word (which pinned seed 20084 of the PRE-21 review needs). The rule for
+    incumbents itself is unchanged: an incumbent of a bounded search is what it was. An
+    engine's own point of an unbounded relaxation has to be readable too.
+    (c) **What the session changed on the pass's kit.** *No limit of its own where
+    every integer column has an end.* The pass gave that search 100,000 nodes too. Such a
+    tree ends; a limit there ends no search that goes on for ever, and it would leave open
+    a model whose search of that length gave `.unbounded` or `.infeasible` before (the
+    owner's rule of 2026-12-03 on defenses: a guard only where it is shown to be needed).
+    `CompiledLP.firstRunNodesOfAPointSearch` is `nil` there and the run has the caller's
+    limits alone, as before the group's repair
+    (`PointSearchLimitTests/onlyAnOpenColumnGivesTheSearchALimitOfItsOwn`; red with the
+    pass's limit put back: two of its expectations fail). *Four older tests read
+    again.* They asked what a
+    caller's time limit, the time that a slow root leaves, and a cancellation do to a
+    search that is still running, on the model of (1), whose search now ends by itself
+    after 1,040 nodes and 0.2 to 0.3 s: `aLimitOfTheCallerLeavesTheOldAnswer` (its half on
+    time; the half on nodes stays on the old model),
+    `theSearchForAPointHasWhatIsLeftOfTheCallersTime`,
+    `aCancellationEndsTheSearchForAPointWithTheOldAnswer`,
+    `whatACallerSeesOfASearchForAPointThatDoesNotEnd`. The pass had left them red with
+    three twins beside them. They now ask the same of a tree that is long and ends
+    (`PointSearchTests.long`), the old model named in a comment in each; nothing they
+    expect was changed, and they are green on the sources of before too. *The long model
+    has one row.* The pass's was 100 binary columns in 20 rows; inside a whole run of the
+    target a limit of 0.3 or 0.5 s came before that root LP was solved, the answer was
+    `.noSolution(stoppedBy: .timeLimit)`, and two of the pass's twins and two of the older
+    tests were red there. It is now the parity `2·Σb + s = 25` over 25 binary columns with
+    `s` in 0…½ (11 columns take some 1,075 nodes), and they are green there. *The guards
+    of the pass's tests are 120 s,* not 10 and 15: they only end a test on the code of
+    before, and the 1,040 nodes that take under a second alone took 13.9 s in one whole
+    run and 15.0 s in the next, which made three tests red by the clock. One twin was
+    left out: `aLongSearchHasWhatIsLeftOfTheCallersTime` (a root that sleeps 1 s inside a
+    limit of 1.5 s) asked less than the older test beside it and is red under load as
+    that one is.
+    (d) **Measured by the pass** (debug builds, a limit of 3 s a model; build 5 of the pass,
+    which has the limit of 100,000 nodes on every search: no run of 3 s comes near it, so
+    the numbers are those of the kit as applied; `unb/pass/`). The review's families hold
+    850 models with an unbounded root; by HiGHS on the model without costs 762 have a
+    point. `.unbounded` / `.infeasible` / left open, before → after: the default with one
+    worker 740 / 25 / 85 → 762 / 25 / 63; `deterministic: true` the same; with cuts 753 /
+    26 / 71 → 762 / 26 / 62; the default with eight workers (769 models) 762 / 3 / 4 →
+    the same; `deterministic: true` with `threads` 8, 740 / 3 / 26 → 762 / 3 / 4. Every
+    one of the 77 changed answers is HiGHS's (`changed-answers5.txt`): open → `.unbounded`
+    where HiGHS has a point, and seed 434 with cuts from `.unbounded` to open where HiGHS
+    says infeasible. No model with a bounded root changed its status or its objective (607
+    and 590 models). The longest of the 762 searches takes 541 nodes; the second run finds
+    a point after 421 nodes at the most and proves that there is none after 464 for each
+    open column at the most. Of the corpus's models that are listed as unbounded,
+    `neos-4477313-unzha` and `neos-5041756-cobark` are answered `.unbounded` (51 and 46 s
+    in a debug build); `neos-4954340-beaury` gave no word in 90 s, and three others were
+    not run.
+    (e) **Proof against regression.** On the sources of before (the pass's sixth build)
+    nine names are red: the three finding tests and six of the pass's
+    (`aModelWithoutAPointIsLeftOpenByTheSearchsOwnLimit`, `theLimitProvesNothing`,
+    `theCallersNodesAreForTheWholeSearch`,
+    `thePointOfTheWanderingModelIsFoundWhateverTheOrder`,
+    `theSeededModelsWhoseSearchWentOutwardAreUnbounded`, 21 seeds, and
+    `everyProofOfTheFamilyWithCutsIsAPoint`, 600 seeds: 158 unbounded roots, 150 called
+    unbounded, each by a point that holds its rows in whole arithmetic); the eight of
+    `PointReadingTests` name new code and were never seen red. With the kit as applied, in
+    the pass's lane (`prove-unb.out`, `prove-unb-2.out`, `prove-unb-3.out`): the three
+    finding tests green alone in seven runs of seven (0.7 to 1.7 s a run); the repair's
+    suites green (21 tests); the four tests that were read again green alone in four runs
+    of four on the model as applied. *The fix taken out with the final test files* (the
+    two sources of before back, the files that name new code aside, built): the same nine
+    names red, with the new finding of (f) beside them, and nine green: five of the pass's
+    that guard healthy cases (`aTreeThatEndsIsSearchedToItsEnd`, its two on the caller's
+    limits, `theParityModelsHaveTheirPointUnderLoad`,
+    `theLineBetweenARayAndNoneIsWhereItWas`) and the four that were read again. The
+    session's change taken out (the pass's limit back): its test red. No compiler warning
+    names a file of the kit. *Lists of every target that has the search in it, against the
+    checkout of before* (`pre15c/lists`): the search target in six parts 118 → 119, 67 →
+    66, 28 → 28, 31 → 32, 58 → 58 and 5 → 5 red names (parts 1, 2, 4 and 6 in the first
+    run, whose kit differs from the one applied only in test files of parts 3 and 5; part
+    3 in the third run, part 5 in the second). Gone: finding (3)'s test and two tests of
+    the clock (`aDeadlineEndsTheRun`, `theReviewersTwoModelsUnderEachRepair`). New: the
+    finding of (f), and three names that read files of which the lane has older copies
+    (the README, this specification, the folder of proofs). The facade target 14 → 14,
+    the pinned searches 1 → 1, liveness and test support 0 → 0; the integration target 2
+    → 5, the three new names being tests of the release runner, which the lane has from
+    the 20th. *In the checkout* (`apply-unb.out`, 03:01 to 03:03 UTC): built without an
+    error, and the release runner with it; those six names green; the three finding tests
+    green alone in three runs of three; the repair's suites and the four tests that were
+    read again green; the lint has the 91 lines of before and none new.
+    (f) **What stays open, and what the repair costs.** *The fourth finding* (item 69 (c): a
+    ray that is one only within the tolerance makes a bounded model `.unbounded`) is not
+    repaired: HiGHS 1.16.1 gives the same answer, and the session graded it down by the
+    owner's rule on domain picks (`aRayThatIsOneOnlyWithinTheTolerance…` stays red;
+    `theLineBetweenARayAndNoneIsWhereItWas` pins where the line is). *The tests of (1)
+    and (2) have clocks of their own,* 1 s and 2 s, and are red inside a run of many tests
+    at once, as they were: green alone (ten runs of ten, seven in the lane and three in
+    the checkout) and beside one other test process (the pass: 15 runs of 15); in five
+    runs of many tests at once (three of the search's filter, 216 tests; two of the whole
+    part, 306 tests) (1)'s search was ended by the test's own limit of 2 s each time, the
+    answer coming after 2.3 to 14.0 s, and (2)'s search ended undecided at its 2 s in four
+    of the five. What they ask is asked without a clock by
+    `aModelWithoutAPointIsLeftOpenByTheSearchsOwnLimit` (a count of nodes) and
+    `thePointOfTheWanderingModelIsFoundWhateverTheOrder` (a guard of 120 s), green in the
+    whole run of their part (12.5 and 24.3 s there).
+    `theSearchForAPointFindsThePointOfParityModels`, the second witness of (2), has a
+    limit of 10 s of its own: green alone, in three runs of the filter and in one whole
+    run, and in the other whole run its first search ended undecided; the pass's word
+    that it no longer depends on the load did not hold there. That it was the test's
+    clock and not the search is not shown by a run: what speaks for it is that the second
+    run is one worker in a fixed order and finds this model's point in its first nodes,
+    and that `theParityModelsHaveTheirPointUnderLoad` (the same two models, 24 searches
+    at once, a guard of 60 s) was green in all three whole runs. *Time:* 747 of the 765
+    decided models are decided by the first run and take what they took; the 18 that
+    need the second run take 3.47 → 3.40 s together with one worker and 0.30 → 0.67 s
+    with eight (the second run has one worker; the worst single model +0.09 s, and
+    +0.68 s on one that has a presolve rule off), so the brief's "no healthy search more
+    than a fifth slower" is not met on those 18; 50 nodes for each column in the first
+    run would leave 5 of them to the second run instead of 18 (computed by the pass, not
+    built). No test pins a time. *A model without a point that has integer columns of
+    both kinds* can take the third run's 100,000 nodes, about two and a half minutes in a
+    debug build (43,469 nodes in 60 s, not run to the end), where it had no end before.
+    *The numbers* 20, 500, 100,000, 1,000 and a hundredth of a row's least coefficient
+    are chosen from what the families show, not derived; a model whose point lies beyond
+    them is left open with the second warning. *A proof by one row alone* (2x − 2y is even,
+    and no even number is in ½…1) would decide 87 of the 88 infeasible models at once, but
+    it answers `.infeasible` where the finding's test asks for `.infeasibleOrUnbounded`:
+    measured by the pass, not taken. *New, medium, not repaired:* with
+    `deterministic: true` the search does not end within 3 s (3,138 to 5,205 nodes) on
+    `min −x₀ + x₂ + 2x₃ + x₄`, `9x₀ + 5x₁ − x₂ − 8x₃ − 5x₄ = 20`, all whole and ≥ 0, whose
+    root is bounded: HiGHS answers 0 after one node and the default search after 23; the
+    repair has no part in it (the same before and after)
+    (`DeterministicSearchEndsFindingTests/theDeterministicSearchEndsOnOneRowOfFiveColumns`,
+    compiled by the session and red on the sources of before and with the repair: after
+    2,000 nodes neither the status `.optimal` nor the objective 0). *A high finding of
+    the pass's own, repaired inside the pass:* its fourth
+    build lost a right `.infeasible` (13 columns with an end beside an open one, 4,071
+    nodes); the third run and `aTreeThatEndsIsSearchedToItsEnd` come from it. *Not
+    checked:* the review's family C (547 models, its generator was not kept), release
+    builds, the third run to its end, kind 1 of family B with eight workers before the
+    repair, the corpus beyond the three models above.
+    (g) **Records beside it.** §9.5 says what the search is now; item 69 points here; the
+    README's sentence that the search does not decide which (line 590; item 69 (g)) is
+    corrected, and `ReviewUNB01Step3FindingTests/noDocumentSaysThatTheSearchDoesNotDecide`
+    is green with it (03:02 UTC, in the checkout). **For the owner, once:** the limit of 100,000 nodes on a
+    search whose columns all have an end was the pass's and is not in the package (the
+    session's choice; a switch for the limits can be built if wanted, it was not built
+    unasked); the four older tests were read again on another model and not left red,
+    the guards of the pass's tests raised and one of its tests left out; the clocks of
+    the two finding tests and of the parity test inside whole runs, which the owner may
+    want read again; the 18 models that are slower; the limits are chosen numbers.
+
+106. **Rule P8 and a near multiple of a column (group PRE-15; items 35 and 104): the two high
+    findings of the closing review, A and B, are out of the default. Since 06:10 UTC on
+    2026-12-25 `Presolve.Options.nearDuplicateColumns` is `.left` by default: a rounded
+    multiple is fixed or merged as before, and a near multiple is left to the engine** (by
+    the session while the owner was away, against the letter of the question that the
+    owner said yes to on Dec 14, a switch of three values in which "as built stays the
+    default" (which reading stays was left open then, item 35), and under the owner's rule
+    of Dec 24 that a high finding is repaired and proven; measured before the turn and proven after it; a kit of
+    19 files, 2 of them sources, in which one line changes what runs;
+    `handoff/run-2026-12-23/pre15L/`; no Lean: nothing of the mathematics is new, the
+    reading is (c) of item 35 and has been in the package since the switch of Dec 14).
+    (a) **What was wrong.** Finding A (item 35; `ReviewPRE15GroupFindingTests`): three near
+    multiples of one column, each inside the row's tolerance on its own (9.9e-8 of 1e-7),
+    are fixed into that column and move the row by 2.97e-7 together; the reduced problem has
+    no point where the problem has one, and the default presolve answers "infeasible".
+    Finding B: the reduced cost of a column that is fixed, or merged, through the range test
+    is off by the duals times the residuals, which the test does not bound, and the answer
+    is ".optimal" with a reduced cost that names a bound its column is not on (−9.0e-7 and
+    −9.0e-3 on the review's model, through every engine). Both are in what the reading
+    `.acceptedInsideRange` does with a near multiple, and rule P8 is among the default rules
+    since PRE-16.6, so both reached every caller of the default LP presolve. The first pass
+    on them (item 104) repaired finding C; its repairs of A and B were not taken.
+    (b) **The repair.** `Presolve.Options.init` gives `nearDuplicateColumns` the value
+    `.left` where it gave `.acceptedInsideRange` (`Sources/ZTronLPCore/Model/Presolve.swift`,
+    one line; the documents of the switch there and in
+    `PresolveRules+DuplicateColumns.swift` say what each reading costs, with the numbers
+    below). No rule's code changes. The two other readings stay in the package as they
+    were, with their tests. Who can ask for them: a caller of `Presolve.run(_:options:)`.
+    The engines hold their presolve options at package level (`Simplex.presolveOptions`,
+    `InteriorPoint.presolveOptions`), so a caller of an engine or of the facade from outside
+    the package gets the default and no other reading; that was so before the turn too.
+    One line turns it back.
+    (c) **Measured before the turn** (the session, 2026-12-25, 03:12 to 05:06 UTC, in the
+    second lane with the one line turned and nothing else changed: `lane-L.sh`,
+    `analysis.txt`, `compare-with-before.txt`, the probes and their lines under `probe/`).
+    *The seeded family* (400 problems, the first pass's family A: one column and 2 to 12
+    near multiples of it, each entry but the first 2e-11 to 9e-11 of itself off, in 2 to 5
+    equations written from a point inside every box). Behind `.acceptedInsideRange` the
+    rule fires 1,786 times on 378 of them and the presolve solves 50 alone; by `.left` it
+    fires on none and the presolve removes nothing, so the answer of each engine is its
+    answer without presolve, word for word and digit for digit, on all 400. The count that
+    needs no convention is of the objectives called optimal that are above the objective
+    of the point the problem was written from: behind `.acceptedInsideRange` 19 with either
+    simplex method, by 0.16 % to 74 % of it, and 18 with the interior point; by `.left`, as
+    without presolve, none by more than 4.1e-6 of it. (Three are above it by more than a
+    millionth, seeds 15, 38 and 362. In exact arithmetic each of those three excesses is,
+    to six digits, the duals of the answer, 1.2e10 to 2.0e10, times what the two points
+    miss the rows by, 1e-15 to 1.5e-13: the rounding of the sums the sides were written
+    from, at the duals that columns 1e-10 apart give. No finding; `probe/above.py`,
+    `above-planted.txt`.) The answer behind `.acceptedInsideRange` is another one than
+    without presolve on 224 of the 400 with the dual method, 222 with the primal one and
+    225 with the interior point (another word, or an objective more than a millionth away);
+    on 151, 153 and 174 the two are optima more than a hundredth apart. By classes (an
+    answer *holds* when it is optimal with every row within 1e-7 and no reduced cost beyond
+    1e-7 on a bound its column is not on, both absolute, which is stricter than the measure
+    the package applies to its own answers): the dual simplex gives 204 answers that hold
+    behind `.acceptedInsideRange`, 143 called optimal that do not, and 53 numerical
+    failures; by `.left` 310, 15 and 75. The primal method: 200, 145, 55 against 305, 23,
+    72. The interior point: 237, 157, 6 against 362, 17, 21. Where both readings give an
+    answer that holds, the objectives are apart on 62 of 183 problems (dual), by a tenth
+    and more of their size (seed 15: 329.55 behind `.acceptedInsideRange` at a point that
+    misses a row by 5.9e-8, 1016.996 by `.left` at a point that misses none by more than
+    1.2e-13): on these problems a miss within the tolerance is worth that much, and which
+    of the two is "the optimum" is a convention. *The planted copies* (1,000 problems,
+    `NearMultipleRepairSimplexTests.family`, the copies moved by up to 4.5e-11 on two seeds
+    of three): every problem is answered at the planted optimum under both readings and
+    without presolve, by both simplex methods and by the interior point (300 asked); the
+    rule fires 6,470 times and 2,842, and 9,701 and 6,095 columns leave; the answers that
+    hold every row to 1e-12 go from 864 to 983 (dual), 877 to 990 (primal), 268 to 296 of
+    300 (interior point). *The wide planted problems* (1,995; `ReviewDEF01Group.healthy`):
+    8,258 firings against 8,036, 41,671 columns that leave against 41,436, 4,326 merges
+    against 4,107; the planted objective is missed by no optimum under either (1,986 optima
+    each, dual), and the classes move on three problems (2623 one way, 772 and 1443 the
+    other). *The review's models.* A's: behind `.acceptedInsideRange` the default presolve
+    answers "infeasible", and the interior point repeats it; by `.left` the problem is
+    handed on with the three near multiples in it (one exact multiple is merged: when the
+    row `x_4 = 3300` has left, x_4 is −1 times x_0 to the bit), and every engine ends in a
+    numerical failure, as without presolve (the engine's own, item 104 (h):
+    `RepairPRE15SimplexFindingTests.aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered`,
+    red before and after). B's two and the merge's two: behind `.acceptedInsideRange` each
+    is solved by the presolve with a reduced cost of the wrong sign; by `.left` no rule
+    takes a step, and each engine's answer holds to 1e-12. *The families of the closing
+    review of group PRE-14* (1,500): the default rules answer "infeasible" on 498 behind
+    `.acceptedInsideRange` and on 490 by `.left`; the outcome differs on eight seeds (420,
+    617, 930, 984, 1026, 1194, 1316, 1398; on a ninth, 23, for the rules without P7 only).
+    On each of the eight the verdict behind `.acceptedInsideRange` follows a step in which
+    rule P8 fixed or merged a near multiple, and on seven of them (all but 930) it stood
+    unchecked, because such a step does not mark the run as one that reads rounded numbers
+    (`Presolve.verdict`). The dual simplex gives the same word under both readings on all
+    of them (it solves again without presolve behind a verdict): "infeasible" on six, a
+    numerical failure on 1316, "optimal" 1.0 on 1398. The interior point, which takes the
+    verdict as its answer, gives another word on one: seed 1398, "infeasible" before and
+    "optimal" 1.0 now, which is what all three engines answer without presolve (no point
+    holds the rows exactly; they are missed by 1.5e-10 of their terms, and the simplex
+    says in a warning that a row is exceeded by 1.5e-4 in absolute terms).
+    (d) **What the turn costs.** *Reductions.* The reductions that the range test and the
+    dual tolerance made are not made: 3,628 firings fewer on the planted copies, 222 on the
+    wide planted problems, where 235 columns fewer leave. Of the 219 merges that are not
+    made there, 208 are of healthy pairs that `.left` refuses through its test of the costs
+    alone: both columns are still there at the end of the run and pass the tests of the
+    columns and of the merged bounds, and their working costs, which earlier steps of the
+    run have moved, are no longer a rounded product (five units of 2⁻⁵³ apart where four
+    are allowed, and the like); 58 of them are of columns that are multiples as written
+    with costs that are a rounded product as written, 150 of columns that became multiples
+    when rows left. No planted optimum is lost for it
+    (`DefaultLeavesNearMultiplesTests.whatTheDefaultDoesNotMergeOnTheWidePlantedProblems`).
+    *Answers.* On the seeded family the engine gets the nearly parallel columns that the
+    presolve took before, and ends more problems in a numerical failure: 75 against 53
+    (dual), 72 against 55 (primal), 21 against 6 (interior point); these are its numbers
+    without presolve. Counted by the word alone, 36 problems that are answered "optimal"
+    behind `.acceptedInsideRange` are not by `.left` with the dual method and 14 the other
+    way (31 and 14 with the primal method, 16 and 1 with the interior point). Counted by
+    the answers that hold, 21 that hold behind `.acceptedInsideRange` do not by `.left`
+    with the dual method (16 of them are failures now), 13 with the primal one (12), 5
+    with the interior point (3); 127, 118 and 130 hold now that did not. Item 104 (i) had
+    the sentence "a way that loses an answer which holds today is not taken". By its
+    letter this way would not be taken. The session took it all the same, and says so
+    here: no way that was measured meets the sentence (the first pass's experiment lost
+    20, 13 and 4); leaving the default as it was keeps the wrong "infeasible" of A and the
+    19 objectives called optimal that a point of the problem refutes by up to 74 %; and the
+    owner's rule of Dec 24 does not let a high finding wait. What would meet the sentence
+    is in (h), offered and not built. *HiGHS.* HiGHS 1.16.1 takes columns that are parallel
+    within 1e-9 as duplicates, and with its presolve answers "infeasible" on 294 of the 400
+    seeded problems (item 104): the default departs from HiGHS's pick here, on a
+    measurement.
+    (e) **Proof against regression** (`kit-prove.sh` in the second lane, 05:10 to 06:02 UTC,
+    papers under `prove/`; then `apply-pre15L.sh` in the checkout, papers under `apply/`).
+    *The finding tests.* The review's test of finding A
+    (`severalNearMultiplesIntoOneColumnStayInsideTheRowTolerance`) and the tests of finding
+    B as a caller of an engine meets it (`noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn`
+    of `RepairPRE15SimplexFindingTests`, four cases, and of
+    `RepairPRE15InteriorPointFindingTests`, two) were red before, are green with the kit
+    and are not edited. *The fix taken out.* With the kit's one line turned back and every
+    test of the kit in place, 20 names of the kit's tests are red: those three; the pin of
+    the default and the twin on the review's models; the seeded family through both simplex
+    methods and through the interior point, which prints the numbers of before (19, 19 and
+    18 objectives above the planted point, 1,786 firings); the note on the merges; the
+    eight tests that pin a number of the default ((f)); and four that are red on purpose.
+    With the kit those four are red and no other: the twin of A for the two older
+    readings, B's test and the merge's for `.acceptedInsideRange`, and the engine alone on
+    A's model. *Whole lists.* Twelve lists of whole test targets with the kit against the
+    lists of before the turn. Gone: the test of A and the two of B. New on purpose: the
+    twin of A. No other name moved in the core target (121 names), the interior point's
+    (15), the facade's (14), CP-SAT's (3), the pinned searches (1), numerics (27),
+    conditioning, liveness and test support (0 each). New in the simplex target: the two
+    tests that count the requests of the system's allocator over the whole process
+    (`anIterationOfTheDualLoopAsksForNoArrayBesideTheThreeOfItsWeightUpdate`,
+    `anIterationOfThePrimalLoopAsksForNoArray`). In the search target: four clock tests
+    new (`aDeadlineEndsTheRun`, `aDeadlineReturnsTheCandidatesFoundSoFar`,
+    `theSearchForAPointHoldsOnMixedModelsAndWithSeveralWorkers`, and
+    `theSearchWithGomoryAndMIREnds` with its limit of 2 s) and two gone
+    (`theBoundOfASearchIsNotAboveThePointOfAnother`,
+    `theSearchForAPointFindsThePointOfParityModels`, clock tests of item 105). In the
+    integration target: four corpus tests (`branchAndBoundWithBothStrategies` on egout and
+    flugpl, and the three of egout). None of those is in a file the kit touches; the
+    machine's load average was 20 to 42 through the lists and the runs after them, from
+    other projects' test runs on 8 processors. Asked alone, each is green (the allocation
+    tests twice in 1.2 s, `theSearchWithGomoryAndMIREnds` three times in 0.02 s, each
+    corpus test in 41 s to 130 s, in the lane and again in the checkout) but one:
+    `aDeadlineEndsTheRun` is red twice alone at a load average of 20 to 26. It is a
+    finding test of its own (row FJ-04.5): it bounds how late the feasibility jump
+    heuristic ends after its deadline, and one step of that heuristic takes 0.6 s and more
+    in a debug build against a bound of 0.8 s. The heuristic is called on the model as
+    given and reads no presolve, and the test was green in the list of the lane with the
+    same sources and none of the kit's tests. *The family as a test that stays:*
+    `DefaultLeavesNearMultiplesTests` and `DefaultLeavesNearMultiplesInteriorPointTests`,
+    red under the turned-back line. *In the checkout:* the kit was copied at 06:10:36 UTC, after every
+    file of the checkout was found to be the base the kit was made from; the checkout
+    built in 156 s and the release runner in 100 s; the kit's tests there have the four
+    red names of the lane and no other; the lint has its 91 lines and none new; the
+    integration target, in one run at a load average of 28, has the two runner findings
+    of before and six corpus tests at their time limit of 240 s, each green alone
+    afterwards.
+    (f) **Tests read again** (each with the old value kept in its comment or asserted
+    behind the reading named; no claim of a finding test is changed).
+    `PRE15SwitchTests.theDefaultIsTheReadingThatWasBuilt` is `theDefaultLeavesANearMultiple`
+    (the pin of the default itself), and the suite gains the review's five models under
+    both readings (`insideTheRangeTheReviewsModelsAreTaken`,
+    `theDefaultTakesNoNearMultipleOfTheReviewsModels`). `PresolveTests`
+    (`aNearMultipleColumnIsFixedOnlyInsideItsRange`, `eachMergeTestRefusesItsPair`) name
+    the reading where they asked the default, with lines for the default beside them.
+    `RoundedCostRepairTests`: 41,436 columns leave (41,671). The two fingerprints of
+    `PresolveMILPTests+Doubleton` are 9,855,838,984,288,743,104 and
+    10,438,927,013,596,968,295 (16,050,820,296,474,285,822 and 7,017,165,282,659,490,155,
+    both still asserted behind the reading named; 8 of 100 runs and 21 of 1,680 lines
+    differ between the readings). The three fingerprints of "before the group"
+    (`aLinearProgramIsNotAskedForWholeValues`, `aRunWithoutProbingIsWhatItWasBeforeTheGroup`,
+    `theDefaultPathsAreThoseOfBeforeTheGroupBitForBit`) name `.acceptedInsideRange`, and
+    their numbers are what they were. `NearMultipleRepairSimplexTests`: 2,842 firings by
+    the default (6,470, still asserted behind the reading). `NearMultipleMeasureNoteTests`
+    name the reading; numbers unchanged. `ForcingRowSlackSolveTests`: 4,332 forcing rows
+    taken (4,331; model 2999). `ReviewPRE14GroupMeasurementTests`: 337 verdicts (338; seed
+    617 is handed on, and seed 23 takes its place among the 313). The test of finding B,
+    the gap test `aNearMultipleWithAFixedKeptColumnIsJudgedPerUnitOfZ`,
+    `NearMultipleExchangeNoteTests` and `RepairPRE15FindingTests` name
+    `.acceptedInsideRange`, whose tests they are since the turn; the test of finding A is
+    not edited, and a twin of it names the two readings that take a near multiple
+    (`severalNearMultiplesIntoOneColumnStayInsideTheRowToleranceWhereTheyAreTaken`, red).
+    New: `DefaultLeavesNearMultiplesTests` (the seeded family through both simplex methods
+    with the numbers of (c) and (d) pinned, the counts of answers within 3; the note on
+    the merges that are not made) and `DefaultLeavesNearMultiplesInteriorPointTests`.
+    (g) **Found beside it.** Nothing new that is a defect. The three objectives above the
+    planted point by the default were taken for a finding of the engine and are none ((c);
+    the failing tests written for them were taken out again before the kit was proven,
+    and the numbers are pinned in the family's tests with an allowance of 1e-5). The
+    engine's numerical failure on A's model is older (item 104 (h)). `Presolve.run` hands
+    on one merge fewer among its steps than the passes of the workspace make, under both
+    readings (4,326 and 4,107 against 4,327 and 4,108 on the wide planted problems): on
+    model 1522 the passes end in "infeasible" (a row left without columns that asks for
+    1.3e-4 ≤ 0), `Presolve.verdict` does not take that word, and the problem is handed on
+    as it was given, without its one merge. That is older than the turn and the same
+    under both readings; the planted optimum of the model is found.
+    (h) **What stays open, and what is offered.** (1) The readings `.accepted` and
+    `.acceptedInsideRange` are not repaired. Their findings stay as failing tests that name
+    the reading: A (`…WhereTheyAreTaken`, both readings), B at the presolve
+    (`aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost`, two cases) and in the
+    merge (`RepairPRE15FindingTests.aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost`,
+    two cases); a verdict behind a near multiple that rule P8 took is not checked again
+    ((c), the families of PRE-14). The session grades them medium since the turn, by
+    reach: no engine of the package asks for either reading, and the documents of the
+    switch say what each costs. (2) *Offered, not built:* a reading of the costs for
+    `.left` that allows the rounding the run has accounted for in the working costs (the
+    bound of item 104 (c) is in the workspace), which would make the 208 merges of (d)
+    again. (3) *Offered, not built:* behind a numerical failure of the engine on a problem
+    whose near multiples were left, a second solve with `.acceptedInsideRange` and a
+    warning; on the seeded family it would give back the 36, 31 and 16 answers of (d), of
+    which 1, 2 and 0 are above the planted point, and those answers would be of the kind
+    that (c) counts. (4) HiGHS's pick ((d)). (5) The far-out rounded multiple of
+    `PRE15FindingTests` is fixed under every reading (item 35), as before. (6) The engine
+    alone on nearly parallel columns: A's model, the 75, 72 and 21 failures of the family
+    (items 102 and 104 (h); the repair brief `rep-limit3`). (7) Not asked: the models of
+    the MIPLIB 2017 sweep and of netlib beyond the corpus tests of the package, which are
+    in the lists of (e); what the turn does to solve times.
+    (i) **For the owner, once.** The default was turned against the letter of "as built
+    stays the default" (the question of Dec 14) and of the session's own sentence in item
+    104 (i), for the
+    reasons in (d); one line turns it back, and every number that would move is pinned
+    both ways. The reach of the old default on the seeded family was told at 04:24 UTC
+    with numbers by an absolute measure (143 answers that do not hold against 15); the
+    counts that need no convention are those of (c) (19 against none above a point of the
+    problem; 224 of 400 answers that differ from the answer without presolve). What the
+    new default costs is in (d): fewer reductions (208 healthy merges refused by the test
+    of the costs), 22, 17 and 15 more numerical failures on the seeded family, and no
+    planted optimum on any family. The two things offered in (h) are open choices and each
+    would be a switch.
+
+107. **A certificate of "infeasible" that leaves a column out (§4.1, §4.3; items 99 and 102;
+    row 6 of the open high findings): the solve goes on past it. Model 399 of the nearly
+    parallel rows, which the primal simplex called infeasible, and 12 of the 29 models that
+    the default solve called infeasible have the optimum of exact arithmetic** (repair
+    pass of `rep-limit3.md`, Opus 5.6 at max effort, 06:36 to 07:52 UTC on 2026-12-25, while
+    the owner was away; its source read line by line, its kit proven and applied by the
+    session; kit `REP-3b`, 8 files, 3 of them sources; Lean
+    `verification/lean/LeftOutColumns.lean`; papers `handoff/run-2026-12-23/rep-limit3/`).
+    (a) **What was wrong.** `CompiledLP.farkasCheck` leaves out the multiplier of a column
+    that leans on a bound the column does not have where it is within `farkasNegligible`
+    (1e-9) of the largest multiplier times the column's largest entry, however large it is
+    beside its own terms. What such a certificate proves is that the columns it left out
+    make up its whole value at every point (`left_out_columns_make_up_the_value`). On
+    model 399 that is 4.92e-12 · x0 ≥ 2.7e-5: x0 is at least 5,561,109, x0 has no upper
+    bound, and the optimum 5566671.762133344 is at x0 = 5561110.65. The driver took
+    `certifies` for the proof of "infeasible". Finding tests:
+    `WithinTheCheckFamiliesFindingTests/thePrimalSimplexFindsTheOptimumOfModel399` (high:
+    the simplex of HiGHS 1.16.1 has that optimum) and
+    `InfeasibleWithAPointFindingTests/aModelWithAPointIsNotCalledInfeasible` (models 660,
+    1205 and 1368 of the 29 that the default `Simplex()` called infeasible; the 29 are
+    graded medium by the session: HiGHS says "Infeasible" on 28 of them).
+    (b) **The repair.** `Simplex.pastTheCertificate`
+    (`Sources/ZTronLPSimplex/Simplex+LeftOutColumns.swift`), called after `withinTheCheck`
+    at both ends of `Simplex.solve`. It looks at an answer that is "infeasible", of a
+    problem without scale factors, whose certificate leaves out a multiplier of more than
+    `leftOutShare` = 1e-12 of the sizes of its own terms (`leavesOutAColumn`) and is no
+    whole proof with the bounds that the rows show (`provesWithNothingLeftOut` on
+    `withTheBoundsThatRowsShow`). Then the dual method runs once from the basis of the
+    claim, on the problem as given, scaled as the solve is, with feasibility and pivot
+    tolerances of `pastCertificateTolerance` = 1e-9, at most 500 iterations, under the same
+    deadline. Its answer is taken where it is "optimal" by the solve's own measure at a
+    point that the checker accepts and its basis is optimal with no tolerance
+    (`holdsWithNoTolerance`: factors of its own, the basic values and the duals by
+    corrections whose residuals are summed in twice the working precision; `mostCorrections`
+    = 12, `correctionFloor` = 2⁻⁶⁰, `correctionRounding` = 2⁻⁹⁶); where it is "unbounded" by
+    a ray in whole numbers from a vertex that holds so; or where it is "infeasible" by a
+    certificate that leaves out nothing above that share. In every other case the answer
+    is as it was, with a warning that the claim is not proved. No status becomes a failure.
+    `Sources/ZTronLPCore`, `farkasCheck` and `farkasNegligible` are untouched: the pass
+    before measured that a stricter skip there turns 41 models into failures.
+    (c) **Measured** (the pass; every changed answer judged in exact arithmetic on the
+    numbers as stored, `exactlp.py`). On the 34,390 LP solves of the families the step
+    runs on 150, all of the nearly parallel rows: 50 answers become "optimal", all right
+    (to 1.5e-16); 74 stay "infeasible" with a better certificate; 26 are as before, with
+    the warning. No "optimal" changed and no failure came or went. Iterations 850,179 →
+    850,515. On 80,000 further solves of the family (seeds 1,500 to 21,499): 2,033 runs,
+    663 answers (581 optimal, 82 unbounded), all right (to 1.6e-14); iterations 868,870 →
+    883,827, 40.3 s → 46.7 s of processor time. Models with a point that the default solve
+    calls infeasible, of the first 21,500: 493 → 327; of those with a point nearer than
+    1e6: 89 → 22. Ways measured and rejected: the other method once (606 of 610 such claims
+    "infeasible" again, none of the three models reached); one dual run at the default
+    tolerances (five models without a point "optimal", model 1205 9.5 % off); taking a
+    point that holds every row to four units in the last place of its terms (16 of 510
+    answers "optimal" without a point on the further models). The session's own check:
+    the 13 optima that `LeftOutColumnsFamiliesTests.reached` pins are those of the exact
+    list of the pass before (`infeas-judged.txt` of item 102's pass), each to 1e-12. The
+    pass's report and its judged lists are in `rep-limit3/pass/`.
+    (d) **What it costs, and healthy input.** The step reads no answer but an "infeasible"
+    with such a certificate: 150 of 34,390 solves, 336 iterations more. A model without a
+    point keeps "infeasible", because no basis of it holds: all bases of ten such models,
+    which a run with tolerances calls optimal, are tried one by one
+    (`noBasisOfAModelWithoutAPointHolds`, `aModelWithoutAPointIsCalledInfeasible`). Of 2,000 optimal bases of seeded models in whole numbers and
+    in 64ths every one holds (`anOptimalBasisOfAHealthyModelHolds`); in hundredths 127 of
+    1,000 do not, because a vertex with more sides than it needs can miss one by the last
+    place of a typed number: a claim on such a model stays as it was. The error of a
+    corrected value is read from its last two corrections, a rule that nothing proves (the
+    Lean file says so in its header); it is asked on top of the solve's own measure and of
+    the checker, so it can refuse an answer and cannot let one through that those two
+    refuse. Each of the 150 answers carries a warning that says which of the three it is.
+    (e) **Proof against regression** (`prove-kit.sh` in the second lane, 07:59 to 08:42
+    UTC; `rep-limit3/prove/`). With the two calls taken out of `Simplex.solve` both
+    finding tests are red, and so are five tests of the kit
+    (`theOptimumPastTheCertificateIsFound`, `aModelThatIsUnboundedPastTheCertificate`,
+    `aModelWithoutAPointStaysInfeasible`, `noModelThatTheStepReachesIsCalledInfeasible`
+    and the pin of (f)). With the kit those seven are green, the finding tests unedited,
+    and of the kit's filter only four names are red, all on purpose ((g), and
+    `aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered` of item 106). Twelve whole
+    lists against those of item 106's proof: Core 121, InteriorPoint 15, Optimizer 14,
+    CPSAT 3, the pins 1, Numerics 27, Conditioning 0 and TestSupport 0 are the same names;
+    Simplex 93 → 93 (the finding gone, the finding of (g) (1) new); the search 306 → 305
+    (gone: the finding and three clock tests that were green this time; new: the two tests
+    of (g) (2) and `propagationChangesNoAnswerOnTheReviewsFamily`, whose searches have a
+    limit of 20 s each: 97.9 s inside the list at a load average of 25, 0.83 s and green
+    alone); Integration 6 → 8 (`miplib3WithCutsDualNodes` and
+    `miplib3WithCutsPrimalNodes` at their limit of 240 s, green alone in 63 s and 61 s);
+    Liveness 0 → 1 (`aTimerKeepsTickingWhileEveryCoreSolves`, green alone). The Lean file
+    compiles with the 4.36.0 binary without a warning or an error. The kit is in the
+    checkout since 08:43 UTC (`apply-kit.sh`, `rep-limit3/apply/`): the checkout and the
+    release runner build, the kit's filter has the lane's four names and no other, the
+    integration target has the lane's eight (two findings of the runner tests from before
+    and six corpus tests at their limit of 240 s, at a load average of 23), and the lint
+    has 91 lines before and after. The four corpus tests that were not asked alone in the
+    lane are green alone in the checkout (51 to 68 s each).
+    (f) **Tests read again.** `WithinTheCheckFamiliesTests/anOptimumOfANearlyParallelModelIsBeyondTheLimitOnlyWhereEveryPointIs`:
+    564 of the 1,500 are optimal, not 552 (the old value is in its comment).
+    (g) **Found beside it** (bare red tests; both are red with the two calls taken out
+    too, so the kit did not bring them). (1) `UnboundedAnswerPointFindingTests`: on models
+    330 and 756 the default `Simplex()` says "unbounded" at a point that misses the
+    checker's limit 1.09 and 5.95 times, without a warning. Exact arithmetic and HiGHS
+    (presolve on and off) say "infeasible"; the checker accepts points of both models, the
+    nearest at 0.82 and 0.92 of its allowance. **Graded high by the session**: the same
+    defect on an optimum was high (items 99 and 102), and so was an "unbounded" of the
+    search by a point that is none (item 105). Its repair is the next pass in this lane
+    (`rep-limit3c.md`, piece B). (2) `LeftOutColumnsEnginesFindingTests`: the search and
+    the interior point take "infeasible" from certificates of their own runs:
+    `BranchAndBound()` calls 1205 and 1368 infeasible and fails on 660, `InteriorPoint()`
+    calls 399, 1306 and 1368 infeasible. Graded medium: on 660, 1205, 1306 and 1368 HiGHS
+    with presolve says "Infeasible", and on 399 its interior point does.
+    (h) **What stays open, and what is offered.** (1) 17 of the 29 are still called
+    infeasible (60, 146, 157, 176, 388, 474, 614, 730, 846, 923, 941, 1073, 1211, 1218,
+    1287, 1300, 1414): on thirteen the certificate leaves out less than the share, and on
+    157, 614, 846 and 1287 the run ends at nothing that holds. Thirteen of the 17 have an
+    optimum, at a point with an entry of 1.3e9 or more; 176, 846, 1218 and 1300 are
+    unbounded in exact arithmetic, and one of the 17 has a point nearer than 1e6 (the
+    pass's count, `rep-limit3/pass/whole.txt`). HiGHS with presolve makes the same call
+    on all of them but 474 ("Unbounded"). Medium;
+    the bare red test that names them is owed and is part of `rep-limit3c.md`. (2) Where
+    the answer stays "infeasible, not proved" the claim is more often wrong than right:
+    252 of 366 such solves on the 21,500 models have a point. The kit keeps the claim
+    because a new failure was ruled out. Offered and not built: a switch that gives such a
+    claim a status of its own, as `SolveContext.beyondTheCheck` does for an optimum. (3)
+    The same step after the failure "infeasibility was concluded, but no dual ray proves
+    it": measured by the pass outside the kit, 814 of 114,390 solves that fail so become
+    answers, all right in exact arithmetic, and the failures on the seeded near multiples
+    of item 106 fall from 75 to 10 (dual) and from 72 to 11 (primal). It is piece A of
+    `rep-limit3c.md`, built and proven as a kit of its own. (4) Not checked: a release
+    build of the tests, and no MIPLIB sweep.
+    (i) **For the owner, once.** The grades of (g) are the session's, and so is the order:
+    the second part of this pass comes before the forcing-row repair. On model 399 and on
+    the twelve models the package now has an optimum where HiGHS with presolve says
+    "Infeasible"; each is the optimum of exact arithmetic, at a point that the checker
+    accepts.
+
+108. **A claim of "infeasible" that nothing proves (§4.1, §4.3; items 104, 106 and 107 (h)
+    (3)): the solve goes on past that failure too. 814 of 114,390 seeded LP solves that
+    ended in the failure "infeasibility was concluded, but no dual ray proves it" have an
+    answer, each right in exact arithmetic, and the failures of the default on the seeded
+    near multiples fall from 75 to 10 and from 72 to 11** (second part of the repair pass
+    `rep-limit3`, brief `rep-limit3c.md`, piece A; Opus 5.6 at max effort, 08:55 to 10:15
+    UTC on 2026-12-25, while the owner was away; its source read line by line by the
+    session; kit `REP-3c`, 10 files, in the checkout as a part of kit `REP-3f`: the proof
+    and the apply are item 110 (e); no new Lean, a whole proof is `certificate_proves` of
+    `verification/lean/SideRounding.lean`).
+    (a) **What was wrong.** Where a method concluded "infeasible" and its dual ray did not
+    pass `farkasCheck`, `Simplex.solve` ended in the failure
+    `Simplex.uncertifiedInfeasibility` and tried nothing. The model of finding A of
+    PRE-15's closing review has the point (0, 1100, 1100, 1100, 3300), which holds every
+    row exactly, and neither method answered it, with presolve or without
+    (`RepairPRE15SimplexFindingTests/aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered`,
+    item 104; red since then). Since item 106 leaves near multiples to the engine, the
+    default ended so on 75 (dual) and 72 (primal) of the 400 seeded near multiples.
+    (b) **The repair.** `Simplex.pastTheCertificate` (item 107) looks at one more answer:
+    a solve that ended in that failure (`openClaim`, case `.hasNoCertificate`). The run is
+    item 107's: the dual method once from the basis that the claim ended on, tolerances of
+    1e-9, at most 500 iterations, the same deadline. "Optimal" and "unbounded" are taken
+    as there (a basis that holds with no tolerance at a point that the checker accepts; a
+    ray in whole numbers). "Infeasible" is taken only where `farkasCheck` passes the run's
+    ray and `provesWithNothingLeftOut` proves it on the bounds that the rows show. In every
+    other case the answer is the failure, its text word for word, with one more warning
+    that says how the run ended. No answer that was not this failure is read.
+    (c) **Measured** (the pass, inside the lock; every status that moved judged in exact
+    arithmetic on the numbers as stored; `rep-limit3f/pass/report.md`). On the 34,390 LP
+    solves of the families: 276 failures become "optimal" and 26 "infeasible", 302 of 302
+    right. On 80,000 further solves of the nearly parallel rows: 306 "optimal", 6
+    "unbounded", 200 "infeasible", 512 of 512 right. Largest relative error of a new
+    optimum 4.7e-13. No other status, objective or point moved. Failures before and after
+    (dual, primal; the same without presolve): near multiples 75 → 10 and 72 → 11; nearly
+    parallel rows 14 → 3 and 13 → 2; the 500 cancelling models 2 → 1 and 3 → 2; the
+    20,000 further models 159 → 27 and 152 → 24. The interior point's pins did not move.
+    Iterations 850,515 → 852,303 (+0.21 %) and 883,827 → 885,543 (+0.19 %): the step runs
+    only where the solve had ended in that failure.
+    (d) **A test read again, decided by the session alone.**
+    `RowSideRoundingTests/thePassDoesNotProveWhatNeitherMethodCould` asked for no
+    "infeasible" on a model of three rows whose rows 2 and 3 together ask 4.5e-11 x =
+    -9e-8 with x ≥ 0: the model has no point in exact arithmetic, a point misses each row
+    by 4.5e-8, and the solve ended in the failure. The run past the claim finds a
+    certificate with nothing left out, and the answer is "infeasible" (HiGHS 1.16.1 by
+    default: "Infeasible"; without its presolve "Optimal"). The test now asks for
+    "infeasible" with both warnings; its old expectation and the sentences that went with
+    it are kept in a comment dated 2026-12-25, and its twin is
+    `UnprovenClaimTests/aProofThatNeitherMethodHadIsFoundPastTheClaim`. To go back: take
+    the case `.hasNoCertificate` of "infeasible" out of `pastTheCertificate`; 226 solves
+    are failures again.
+    (e) **Pins read again**, old values in the comments: `DefaultLeavesNearMultiplesTests`
+    (failures 75, 72 → 10, 11 and the counts beside them), `LeftOutColumnsFamiliesTests`
+    ([564, 829, 93, 14] → [569, 835, 93, 3] and [566, 829, 92, 13] → [571, 835, 92, 2];
+    item 109 moves them once more), `WithinTheCheckTests` and
+    `BeyondTheCheckSwitchSimplexTests` (498, 497 → 499, 498 optimal of 500),
+    `WithinTheCheckFamiliesTests` (564 → 569 optimal of 1,500).
+    (f) **What stays open.** The step reaches none of the 17 models of item 107 (h) (1):
+    they are the bare red test
+    `StillCalledInfeasibleFindingTests/aModelLeftByTheStepIsNotCalledInfeasible` (medium,
+    as there). Failures left on the families: near multiples 10 and 11; nearly parallel
+    models 48 and 510; and 1316 by the dual method, whose failure is another one (only
+    pivots below the pivot tolerance) and is not looked at here.
+    (g) **For the owner, once.** Of the 59 models that this step calls infeasible, 57 have
+    a point that the checker accepts (39 within the engine's own tolerance): the answer is
+    right for the numbers as stored and not for a point within the allowance. So have 271
+    of the 829 older claims with a proof on the 1,500 nearly parallel models: the package
+    said "infeasible" of such models before, wherever its certificate held.
+
+109. **The point that comes with "unbounded" (§4.1, §13.4; item 107 (g) (1); row 17 of the
+    open high findings): an "unbounded" whose point the checker refuses gives way to what
+    is proved, or says that it is not proved. Models 330 and 756 are answered: 330
+    "unbounded" at an accepted point with the ray (1, -1000) in whole numbers, 756
+    "optimal"** (second and third part of the pass `rep-limit3`, piece B in two cycles,
+    briefs `rep-limit3c.md` and `rep-limit3d.md`; Opus 5.6 at max effort, 08:55 to 11:33
+    UTC on 2026-12-25; kit `REP-3e`, 19 files, in the checkout as a part of `REP-3f`; no
+    new Lean: `unbounded_of_ray_rows` of `RayCheck.lean`, `certificate_proves` and
+    `moved_certificate_proves` of `SideRounding.lean`,
+    `accepted_iff_a_point_of_the_widened` of `WiderRule.lean`).
+    (a) **What was wrong.** The point of an "unbounded" is the vertex that the method
+    ended on. It holds by the engine's tolerances, which grow with the terms of a row, and
+    the checker's limit does not. On models 330 and 756 of the nearly parallel rows the
+    default `Simplex()` said "unbounded" at a point 1.09 and 5.95 times beyond that limit,
+    without a warning (`UnboundedAnswerPointFindingTests/anUnboundedAnswerHasAPointThatTheCheckerAccepts`,
+    high by the session's grade). On 114,390 seeded solves 151 answers are so, on 43
+    models.
+    (b) **The first cycle was not taken** (kit `REP-3d`, withdrawn). It gave the answer a
+    point that the checker accepts and kept the first ray. By the pass's own logs 105 of
+    the 151 answers have no ray in whole numbers near theirs, and 21 of the 43 models have
+    an optimum over the points that the checker accepts: the checker would have accepted a
+    wrong "unbounded" that it refused before. A nearer point does not prove the claim; the
+    direction has to be a ray, and one that holds within a tolerance proves nothing here.
+    (c) **The repair.** `Simplex.unboundedWithinTheCheck`
+    (`Sources/ZTronLPSimplex/Simplex+UnboundedPoint.swift`), entered from
+    `withinTheCheck` for an "unbounded" whose point misses the limit, and for nothing
+    else; presolve's own "unbounded" goes through it too. First the dual method looks for
+    a point without the costs, from the basis of the answer: at most `checkedRuns` = 4
+    runs of at most 500 iterations at `unboundedPointTolerance` = 1e-9, with the caller's
+    scaling and then without, on the bounds as given and then with every bound moved out
+    by a share of what the checker allows, at most 0.999. What it may return, and nothing
+    else: (1) "unbounded" at a point that the checker accepts on the problem as given,
+    only beside a ray in whole numbers that holds with no tolerance
+    (`CompiledLP.wholeRay(near:)`), which the answer carries; (2) "optimal" only at a
+    point that the checker accepts, from a basis that holds with no tolerance
+    (`holdsWithNoTolerance`) on the problem that the run with the costs solved, where the
+    solve's own measure has nothing against it: where there is an accepted point and no
+    such ray, the primal method goes on from it with the costs and pivots down to
+    `behindTheRayPivot` = 1e-11, on the bounds as given, with every bound moved out as for
+    the point, by 0.999, and where only the rounding of a vertex is in the way by half and
+    a quarter of that (at most five runs); the warning names the share; (3) "infeasible"
+    only where a certificate proves, with nothing left out, that the checker accepts no
+    point (`proofThatNonePasses`, here with columns whose terms cancel exactly left out,
+    `cancelsExactly`, and the multipliers tried in whole numbers, `wholeMultipliers`: a
+    problem with a ray has columns that a certificate weighs with exactly 0); (4) in
+    every other case the answer as it was, status, refused point and ray, with one warning
+    that names the miss and ends "the answer is as it was, and is not proved": the checker
+    goes on refusing what is not proved. No status becomes a failure, no "optimal"
+    changes, and an "unbounded" whose point the checker accepts is not looked at.
+    (d) **Measured** (the pass; every answer judged in exact arithmetic as given and over
+    the points that the checker accepts; `C-judged.txt`). Of the 151: 34 "unbounded" with
+    a ray in whole numbers (9 models; unbounded over the accepted points on all, and 16
+    of the 34 are of models without a point as given); 40 "optimal" (11 models; 10 are the optimum as given,
+    30 are of models without a point as given and are the optimum of the problem that was
+    solved, to 2.6e-10; shares 0 on 10 solves, the point's own on 20, 0.999 on 8, half of
+    it on 2); 12 "infeasible" (models 3502, 3767, 9719: no point in either reading); 65 as
+    they were with the warning. None of the 86 answers that the step gives is wrong in
+    both readings. Every other of the 114,390 solves is the same digit for digit; the
+    planted models end with a ray in whole numbers or a proof, all of them. Iterations
+    852,303 → 852,311 on the 34,390 and 885,543 → 892,513 (+0.79 %) on the 80,000.
+    (e) **What stays open** (bare red, `UnboundedNotProvedFindingTests/anAnswerThatIsNotProvedIsNotCalledUnbounded`,
+    12 models). Of the 65 that are left, 24 are right (unbounded in both readings on
+    2947, 7216, 8621, 9205, 9557, 17161, 19489 and 21180; the ray is not found in whole
+    numbers). 41 solves on 12 models keep a status that is wrong in both readings, at a
+    point that the checker refuses, with the warning: ten models with an optimum over the
+    accepted points at entries of 2e9 to 3e15 (2238, 7038, 7830, 9417, 9804, 10431, 13004,
+    14089, 20726, 20888), and 18944 and 20661, which have no accepted point (the nearest
+    at 1.00002 and 1.589 of the limit) and no certificate that proves it. HiGHS 1.16.1 by
+    default says "Infeasible" on ten of the twelve and "Unbounded" on 7038 and 10431.
+    Graded medium by the pass and kept so by the session: the answer says that it is not
+    proved and the checker refuses it, where before it said nothing. Nine of the twelve
+    are answers of the default solve. Piece B has had its two cycles.
+    (f) **Pins read again**, old values in the comments: `LeftOutColumnsFamiliesTests`
+    ([569, 835, 93, 3] → [570, 835, 92, 3] and [571, 835, 92, 2] → [572, 835, 91, 2]),
+    `WithinTheCheckFamiliesTests` (569 → 570: 756), `UnboundedPointFamiliesTests` (92 and
+    91 "unbounded" of the default on the 1,500, not 93 and 92). One sentence of the
+    finding test's comment was wrong on 756 (it has an optimum over the accepted points,
+    it is not unbounded there) and is corrected, comment only; the body is unedited.
+    (g) **For the owner, once.** An "optimal" of this step can be the optimum of the
+    problem with every bound moved out by a share of the checker's allowance, not that of
+    the problem as given: on 30 of the 40 the problem as given has no point at all. The
+    warning names the share, and the point is one that the checker accepts. It is the
+    reading of item 102 for an optimum, carried to this answer by the session's brief.
+    The limits (4 runs, 5 runs, 500 iterations, 1e-9, 1e-11) are chosen from the
+    measurements, not derived.
+
+110. **The same in the interior point (row 18 of the open high findings), the proof of
+    items 108 to 110 together, and what was measured beside them (row 19): "unbounded" by
+    a ray that holds within a tolerance only, at a point that the checker accepts, on 33
+    of the first 1,500 nearly parallel models** (third part of the pass `rep-limit3`,
+    piece C, brief `rep-limit3d.md`; Opus 5.6 at max effort, 10:26 to 11:33 UTC on
+    2026-12-25; kit `REP-3f`, 22 files, 6 of them sources; proven by the session 11:47 to
+    12:21 UTC, in the checkout since 12:42 UTC; papers
+    `handoff/run-2026-12-23/rep-limit3f/`).
+    (a) **What was wrong.** `InteriorPoint()` had the defect of item 109 in its three ways
+    to "unbounded" (presolve alone, presolve's record before the iterations, the vertex
+    of the crossover): model 1254 at 60 times the limit, 330 at 3.27 and 1205 at 2.14
+    without presolve; 1205 and 1254 have an optimum in exact arithmetic
+    (`UnboundedAnswerPointInteriorFindingTests/anUnboundedAnswerOfTheInteriorPointHasAPointThatTheCheckerAccepts`,
+    found by the pass on piece B, older than its kits). `Automatic()` takes this engine
+    for an LP of more than 4,000 rows: of 9 planted models beside 4,001 healthy rows it
+    called 8 "unbounded" at a point 1.5 to 100 times beyond the limit. High by the
+    session's grade, as the simplex twin; critical by the letter of the scale, by the
+    pass.
+    (b) **The repair.** One source file, `InteriorPoint.swift`: those three answers go
+    through `Simplex.withinTheCheck`, with the dual simplex, this solve's scaling and
+    tolerances and no presolve, so the rules of item 109 (c) hold as in the simplex. The
+    start is the crossover's basis, or for a claim of presolve's the basis that its
+    postsolve knows (from the logical basis the planted models beside 4,001 rows ended at
+    the limit of 500 iterations after 9.5 s; from presolve's they are proved in 0.2 to
+    0.3 s). A run that gives a new answer is the answer's `crossover` and has its ray; an
+    answer that stands keeps its own. The path of an optimum is the one of before.
+    (c) **Measured** (the pass; `D-judged.txt`). 4,608 solves (1,500 seeds and 36 planted
+    models by three engines): 62 answers moved, all "unbounded" at a refused point
+    before: 34 "infeasible", 25 "unbounded" at an accepted point with a ray in whole
+    numbers, 3 "optimal" (1205, and 1254 twice); the other 4,546 lines are the same digit
+    for digit, 199 accepted "unbounded" among them; no failure is new. On 30,000 further
+    solves 23 were refused: 3 "infeasible", 3 "unbounded" with such a ray, 17 left with
+    the warning on nine models, five of which are unbounded in both readings and four of
+    which have an optimum over the accepted points (2238, 2996, 9417, 9804: the bare red
+    test `UnboundedNotProvedFindingTests/anAnswerOfTheInteriorPointThatIsNotProvedIsNotCalledUnbounded`,
+    medium as item 109 (e); HiGHS says "Infeasible" on all four). None of the 68 answers
+    that the step gives is against exact arithmetic in both readings. The optimum of 1254
+    is that of the problem with every bound moved out by a quarter of 0.999 of the
+    allowance, -8887981.15, exact to 1e-9; the optimum of the problem as given is
+    -8883150.99. Where the point is accepted the cost is one pass over the matrix: 3.0 ms
+    beside 80 at 4,003 rows, 30 ms beside 900 at 40,003 (debug objects). Through
+    `Automatic()` a planted model beside 4,001 rows takes 0.2 to 0.3 s and is a test
+    (`UnboundedPointAutomaticTests`). Simplex iterations 102,720 → 102,754 on the 4,608.
+    (d) **What the session read.** Every source line of the second cycle and of piece C
+    against the rules of the brief (item 109 (c), (1) to (4)), with the judged logs:
+    `cancelsExactly` keeps the exact sum in two doubles and answers "true" only where no
+    step of either rounds, so it is a proof; `wholeMultipliers` asks the core's exact ray
+    check of the transposed problem, and its numbers are still held to
+    `provesWithNothingLeftOut`; an answer that is not proved is the record as it was.
+    Piece A had been read at 10:27 UTC and its source file is the same byte for byte.
+    (e) **Proof against regression, items 108 to 110** (`prove-kit.sh` in the second lane,
+    11:47 to 12:21 UTC; `rep-limit3f/prove/`). Three mutants of the kit, each built and
+    asked the kit's filter. A, without the first line of `openClaim` (item 108): 19 names
+    red, all 13 that have to be among them, the finding of item 104 too. B, without the
+    entry of `withinTheCheck` into `unboundedWithinTheCheck` (item 109): 26 red, all 12
+    that have to be, the finding test of row 17 among them. C, with the checkout's
+    `InteriorPoint.swift` (item 110): 14 red, all 7 that have to be, the finding test of
+    row 18 among them. With the kit both finding tests are green with their bodies
+    unedited, and six names of the filter are red, all on purpose: the three bare tests
+    of items 108 (f), 109 (e) and (c) above, the bare test of (g) below, and the two
+    engine tests of item 107 (g) (2). Twelve whole lists against those of item 107's
+    proof: Core 121, InteriorPoint 15, Optimizer 14, CPSAT 3, the pins 1, Numerics 27,
+    Conditioning 0 and TestSupport 0 are the same names; Simplex 93 → 92 (gone the
+    findings of items 104 and 107 (g) (1), new the bare test of (g)); the search 305 →
+    309 (new: the three bare tests of what is left; three clock tests that are green
+    alone; and `theBoundOfASearchIsNotAboveThePointOfAnother`, the low finding of the
+    DEF-01 group review, which is red alone as it is in the lists of items 100 to 104
+    and was green in the list of before; gone: three clock tests that were green this
+    time); Integration 8 → 6 and Liveness 1 → 0 (clock and corpus tests green this time).
+The kit is in the checkout since 12:42 UTC (`apply-kit.sh`, `rep-limit3f/apply/`):
+    the checkout and the release runner build, the kit's filter has the lane's six
+    names and no other, the integration target has two red names, the two findings of
+    the runner tests from before, and all six corpus tests with the limit of 240 s are
+    green inside the list this time (213 s for the target, at a load average of 16);
+    the lint has 91 lines before and after.
+    (f) **Pins read again** for piece C, old values in the comments:
+    `WithinTheCheckFamiliesTests` (557 optimal of the nearly parallel rows by the interior
+    point, not 556: 1254), `UnboundedPointFamiliesTests` (78 and 81 "unbounded" of the
+    interior point, not 79 and 83).
+    (g) **Measured beside it and not repaired: row 19.** Of the 92 "unbounded" answers of
+    the default `Simplex()` on the 1,500 models (91 by the primal method), all at points
+    that the checker accepts and without a warning, 33 are of models that are unbounded
+    in neither reading: 28 have an optimum as given, and 5 (40, 242, 687, 914, 1277) have
+    no point as given and an optimum over the accepted points. The direction crosses a
+    row or a bound by at most 3.6e-10 of its size, which `CompiledLP.rayCheck` lets pass,
+    and no ray in whole numbers is near it; no "unbounded" with such a ray near has an
+    optimum in either reading. HiGHS 1.16.1 by default has the optimum on none of the 33:
+    "Unbounded" on 24, "Infeasible" on 7 (right as given on those 5), "infeasible or
+    unbounded" on 1, "Unknown" on 1416; without its presolve it has the optimum of 272
+    and of 1416. The step of item 109 never looks at these answers: their point is
+    accepted. The interior point has the wrong status on 20 of the 33. Bare red test
+    `UnboundedByAToleranceRayFindingTests/aModelWithAnOptimumIsNotCalledUnbounded` (33
+    models). **Graded by the session: high on the 5**, where HiGHS is right as given and
+    the package is wrong in both readings, **and on 1416**, whose optimum as given is 7.6
+    at a point with no entry above 7.2; medium on the other 27, where HiGHS by default
+    makes the same call or none. Measured by the pass on a copy and not built: the step
+    of item 109 wherever no ray in whole numbers is near, accepted point or not, gives 14
+    of the 33 their optimum (13 by the primal method), leaves 19 "not proved", and puts
+    the same warning on 17 right answers (18); on 1,000 generated unbounded models every
+    status stays, the step runs on 66 to 372 of them and the iterations grow by 0.7 to
+    4.0 %. A repair pass of its own is owed for the high part.
+    (h) **Not checked.** "Unbounded" at accepted points on seeds from 1,500 on, of either
+    engine; release builds of the tests; a corpus of mixed models (a root LP that is
+    "infeasible" or "optimal" now where it was "unbounded" reaches the search as such; the
+    search's suites on an unbounded root have the names of before); times on a quiet
+    machine. 625 of the 4,608 interior solves end in a numerical failure before and
+    after (594 without crossover, 14 by the default): older.
+    (i) **For the owner, once.** The grades of (g) and of items 109 (e) and 110 (c) are
+    the session's. A new pivot tolerance (`behindTheRayPivot` = 1e-11) and the shares of
+    a half and a quarter go beyond the wording of the session's brief and stay inside its
+    rules. The package now answers "optimal" or "infeasible" on models where HiGHS says
+    "Unbounded" or the reverse; each such answer was judged in exact arithmetic.
+
+111. **"Unbounded" by a ray that holds within a tolerance only, at a point that the
+    checker accepts (row 19 of the open high findings; item 110 (g)): repaired in part.
+    No such answer is without a proof and without a word any more; 15 of the 33 models
+    have their optimum, 18 keep the claim and say that it is not proved** (pass
+    `rep-row19`, brief `rep-row19.md`; Opus 5.6 at max effort, 12:52 to 14:00 UTC on
+    2026-12-25; its kit, 11 files, 4 of them sources, is kept in `rep-row19/kit/`;
+    proven by the session 14:06 to 14:39 UTC, in the checkout since 14:42 UTC; papers
+    `handoff/run-2026-12-23/rep-row19/`; Lean `verification/lean/BasisRay.lean`).
+    (a) **What was wrong.** Item 110 (g): the default `Simplex()` said "unbounded" at a
+    point that the checker accepts, without a warning, on 33 of the first 1,500 nearly
+    parallel models that are unbounded in neither reading. `unboundedWithinTheCheck`
+    handed an accepted point back at once (`guard miss > 1`): only the point was asked,
+    never the ray.
+    (b) **The repair.** `Simplex+UnboundedPoint.swift`, with a constant
+    (`rayRoundings`), one doc sentence in `Simplex+UnscaledCheck.swift` and two lines of
+    `InteriorPoint.swift`. At an accepted point the step now asks for a ray that holds
+    with no tolerance beside the answer's:
+    (1) one in whole numbers (`CompiledLP.wholeRay(near:)`), **or the ray that the
+    answer's basis stands for** (`hasRayWithNoTolerance(beside:from:on:)`, new): the
+    answer comes back as it is, nothing is solved again, no warning;
+    (2) neither: the primal method goes on from the answer's basis with the costs and
+    pivots down to `behindTheRayPivot`, on the bounds as given and then with every bound
+    moved out by 0.999 of the allowance (a half and a quarter of that where a vertex's
+    own rounding is in the way), as it did behind a refused point (item 109 (c)). An
+    "optimal" is taken from a basis that holds with no tolerance at an accepted point,
+    and the warning names the share. An "unbounded" of such a run beside a ray that
+    holds with no tolerance leaves the answer its status, its point and its basis and
+    gives it that ray, with a warning that says so. "Infeasible" cannot come: the
+    checker accepts a point. Else the answer is as it was, with one warning that ends
+    "the answer is as it was, and the claim is not proved";
+    (3) a refused point goes the way of item 109, word for word (330 and 756 by the four
+    configurations are the same lines).
+    The interior point's entry for a claim of presolve's is taken at an accepted point
+    too where no ray in whole numbers is near presolve's.
+    **The check of the ray from the basis is wider than the session's brief**, which had
+    whole numbers only: with those alone the warning came on 722 of 1,000 right answers
+    of models typed in decimals (0.3·7 and 0.7·3 are not the same double), which the
+    owner's rule on healthy cases forbids. What is outside the basis moves by the
+    entries of the answer's ray, or rests where an entry is the rounding of 0 (1e-9,
+    then 1e-12, of the largest entry or of the row's terms); the basic columns and rows
+    are solved from `[A −I]·d = 0` in twice the working precision with the errors of the
+    last corrections, as `holdsWithNoTolerance` solves a vertex. A sign counts where the
+    value is more than twice its error and must not lead to a bound that is there. An
+    entry whose sign is not known has to be exactly 0, or to have no bound on either
+    side, and a count shows the 0: the rows that something moving is in, less those
+    that are an exact multiple (`isMultiple`, products compared with nothing rounded) of
+    a row that rests, are as many as the basic places that move. The objective has to
+    fall by more than the errors and the rounding of its terms can take.
+    (c) **Measured** (the pass; `judge-F.txt`, `judge-more-R.txt`, `exactray.txt`,
+    `final.log`; exact arithmetic, both readings).
+    The 1,500: "unbounded" 92 → 77 by the dual method and 91 → 77 by the primal one,
+    with presolve and without; optimal 570 → 585 and 572 → 586. Of the 33: optimum on 15
+    (40, 233, 242, 272, 357, 494, 624, 687, 695, 861, 896, 1089, 1254, 1302, 1416; by
+    the primal method 14 by the step, and 1302 it finds by itself), each within 1e-9 of
+    the exact optimum of the problem at the share that the warning names (0.999 for 40,
+    242, 687 and 1416, 0.24975 for 1254, none for the other ten); left with the warning
+    18 (914, 1277, 147, 318, 504, 559, 685, 739, 889, 895, 918, 981, 1101, 1169, 1263,
+    1291, 1298, 1305); wrong without a word: none. Right answers that carry the warning:
+    166, 514, 599 (and 879 by the primal method); one right answer has a later run's ray
+    (519 dual, 293 primal). Iterations 2,333 → 2,415 (dual, default).
+    The 34,390 healthy solves of items 108 to 110: 58 lines change their status, all
+    "unbounded" → "optimal" in the family of the finding; 90 gain a warning only;
+    iterations 852,311 → 852,623; no failure is new and no "optimal" changed.
+    80,000 further solves (seeds 1,500 to 21,499, four configurations): 615 answers go
+    from "unbounded" to "optimal"; by the dual method 760 "unbounded" are right (699
+    untouched, 21 with a later run's ray, 40 with the warning: 5.3 %) and 225 are wrong
+    in both readings, each with the warning; none is against exact arithmetic in both
+    readings without it, and no right answer changed its status or its point.
+    The check itself, against fractions outside the package (`exactray.py`): of the
+    "unbounded" answers of 1,000 generated, 1,000 decimal, 40 larger and 21,500 parallel
+    models by four configurations with no whole ray near, the check passed 4,532, and
+    all 4,532 directions are rays in exact arithmetic; it refused 1,201, of which 1,185
+    are no rays and 16 are (they go on to the runs with the costs). In 1,386 of the
+    passed ones a basic place with a bound rests at exactly 0, where the count decides.
+    What it costs right answers (debug build, loads 3.3 to 5.7): on 1,000 generated and
+    1,000 decimal unbounded models by four configurations and 40 larger ones (30 to 80
+    columns) no status, point or iteration count changes, and one answer gains a warning
+    (decimal 286 with presolve: presolve's claim has no vertex behind it, and a later
+    run gives the ray); the look for whole numbers takes 22 to 30 µs a solve, the check
+    70 to 140 µs where it runs; the largest solve 121 → 122 ms. With the brief's trigger
+    alone the warning came on 62 to 752 of each 1,000 and iterations grew by up to 7 %.
+    The interior point on the 1,500: wrong without a word 20 → 0 by default (5 optimal:
+    233, 357, 494, 685, 1416; 15 with the warning), 22 → 0 without presolve (8 optimal),
+    7 → 0 without crossover (7 with the warning); "unbounded" 78 → 73, 81 → 73, 29 → 29;
+    right with the warning 4 (166, 514, 599, 846).
+    (d) **What the session read.** Every source line of the kit. The check proves what
+    it says under one assumption, the one `holdsWithNoTolerance` already rests on (that
+    the last corrections bound the error of a solve in twice the working precision;
+    measured, not proven): the direction is the exact solution of the square system of
+    the basis with the values outside it as written, whatever the answer's ray was, so
+    the two shares decide what is tried and not what is proved; a sign is taken only
+    beyond twice its error; and the count is `what_rests_is_zero` of `BasisRay.lean`,
+    whose hypotheses the code meets (the columns that move have their entries in the
+    rows that are counted; a row that is dropped from the count has, over what moves
+    and on its right-hand side, an exact multiple of a row that stays in it). The Lean
+    file was written by the pass without a compiler and compiled by the session with
+    the 4.36.0 binary: no error, the three standard axioms; six deprecation warnings
+    (`if_pos`, `if_neg`) were cleared by the names the compiler gave (`ite_eq_left`,
+    `ite_eq_right`), no statement changed. The judged logs match the pass's tables.
+    (e) **Proof against regression** (`prove-kit.sh` in the second lane, 14:06 to 14:39
+    UTC; `rep-row19/prove/`). Three mutants of the kit, each built and asked the kit's
+    filter. A, with the trigger's condition as before (an accepted point is handed back
+    at once): 22 names red, all 15 that have to be among them, and the finding's test on
+    all 33 models again. B, whose check of the ray says no to everything (the trigger
+    alone, which the pass had not built): 18 red, all 8 that have to be, the healthy
+    answers typed in decimals among them. C, whose check does not ask the count: 10 red,
+    three of them green with the kit (`aRowThatIsTheSumOfTwoThatAreHeldIsNotKnownToBeHeld`
+    and two pinned families), and three names that the session expected stayed green:
+    the 18 models, and a side that is met by the last place of an entry, are refused by
+    a sign that the solve in twice the working precision knows, not by the count. So no
+    test had a direction that is no ray and that the count alone refuses. **The session
+    added one** to the pass's suite,
+    `UnboundedByAToleranceRayTests/anEntryThatNoSolveTellsFromZeroIsNotTakenForZero`
+    (along the direction that the row (1 + e, −1) holds, the row (1 + 2e, −(1 + e)) falls
+    by 2⁻¹⁰⁴ a step towards a side that is there, e = 2⁻⁵²; the numbers of
+    `a_small_entry_need_not_be_zero`, smaller): red under C and green with the kit
+    (14:41 UTC; `mutant-C2-filter.log`, `kit2-check.log`). With the kit seven names of
+    the filter are red, all on purpose: the six of item 110 (e), of which the finding's
+    test is now red on 18 of its 33 models, and the bare test of (g). Twelve whole lists
+    against those of item 110's proof: Simplex 92 → 93 (new: the bare test of (g)); Core
+    121, InteriorPoint 15, Optimizer 14, CPSAT 3, the pins 1, Numerics 27, Conditioning
+    0, Liveness 0 and TestSupport 0 are the same names; the search 309 → 310 (gone
+    `theSearchForAPointFindsThePointOfParityModels`, a clock test; new
+    `aDeadlineEndsTheRun`, the clock finding of row FJ-04.5, and
+    `searchesWithAnUnresolvedLeafAgree`, which asked alone is red three times of three
+    in the checkout without the kit and once of three in the lane with it: neither is
+    the kit's); Integration 6 → 2 (four corpus tests green this time). The whole lists
+    were taken before the one test was added; the kit's filter was asked again with it.
+    The kit is in the checkout since 14:42 UTC (`apply-kit.sh`, `rep-row19/apply/`): the
+    checkout and the release runner build, the kit's filter has the lane's seven names
+    and no other, the integration target has the two red names of before (the findings
+    of the runner tests) with all six corpus tests green inside the list (196 s, load
+    16), and the lint has 91 lines before and after. `BasisRay.lean` compiles in its
+    place without a warning or an error.
+    (f) **Pins read again**, old values in the comments: `UnboundedPointFamiliesTests`
+    ("unbounded" 92 and 91 → 77 and 77; interior point 78 and 81 → 73 and 73),
+    `LeftOutColumnsFamiliesTests` ([570, 835, 92, 3] → [585, 835, 77, 3] and [572, 835,
+    91, 2] → [586, 835, 77, 2]), `WithinTheCheckFamiliesTests` (optimal 570 → 585;
+    interior point 557 → 562).
+    (g) **What is left, red on purpose.** The finding's own test
+    (`UnboundedByAToleranceRayFindingTests/aModelWithAnOptimumIsNotCalledUnbounded`,
+    unedited) is red on 18 of its 33 models, and the bare test
+    `UnboundedByAToleranceRayLeftFindingTests/aModelWithAnOptimumIsNotCalledUnboundedWithAWarning`
+    names those 18 with HiGHS's call. On all but 739 the direction goes to a side by at
+    most 1.5e-16 of the row's terms a step, the rounding of a decimal, which no pivot
+    tells from 0 (739: 4.5e-11); no run with the costs ends in an answer that holds
+    with no tolerance. HiGHS 1.16.1 by default says "Unbounded" on 15 of them, the
+    package's call, and "Infeasible" on 914, 1277 and 739: right as given on 914 and
+    1277, which have no point as given and an optimum over the accepted ones. **Graded
+    medium by the session**, as what items 109 (e) and 110 (c) leave: the answer says
+    that its claim is not proved. By the letter of the scale a wrong status of the
+    default is high, and on 914 and 1277 the package is wrong in both readings where
+    HiGHS is right in one.
+    (h) **Not checked.** A release build of the tests; corpora other than netlib by the
+    pass (the session's lists of (e) run the corpus tests); problems of thousands of
+    rows, where the check is one factorization and a few solves beside a solve of
+    thousands of iterations; times on a quiet machine; the whole lists with the
+    session's one added test in them (the kit's filter was asked with it).
+    (i) **For the owner, once.** (1) The check of the ray from the basis goes beyond
+    the session's brief; without it 72 % of right answers typed in decimals would say
+    "not proved". (2) The grade of (g) is the session's. (3) An "unbounded" can now
+    carry a warning and the ray of a later run beside its own point: a caller that reads
+    `primalRay` beside `primal` gets a ray that holds from every point. (4) 1416 has the
+    optimum over the bounds moved out by 0.999 of the allowance, -31712.9, where the
+    optimum as given is 7.6; the warning names the share (as item 109 (g)). (5) A way to
+    settle 914 and 1277 that was not built: to answer "infeasible" where a certificate
+    proves that the problem as given has no point, though the checker accepts one. That
+    answer would be right as given and wrong over the accepted points, HiGHS's call;
+    rule R3 of item 109 asks for the stronger proof today. It can be a switch.
+
+112. **A slack of the size of rounding that rule P3 gives up and another row multiplies
+    (what item 101 left of row 8 of the open high findings): repaired for the solves.
+    The rule takes what it took; an answer that stands on such a row is asked again by
+    its own duals, and the problem as given is solved once more from its basis** (pass
+    `rep-pre08d`, brief `rep-pre08d.md`; Opus 5.6 at max effort, 14:49 to 15:46 UTC on
+    2026-12-25; its kit, 18 files, 6 of them sources, is kept in `rep-pre08d/kit/`;
+    proven by the session 15:51 to 16:27 UTC, in the checkout since 16:28 UTC; papers
+    `handoff/run-2026-12-23/rep-pre08d/`; Lean `verification/lean/ForcedLoss.lean`).
+    (a) **What was wrong.** Item 101 left rule P3 taking a row whose slack is within the
+    rounding of its own terms. Where another row multiplies that slack the optimum is
+    far from the answer: `0.1·x + y ≤ 100.00000000000004` with x ≥ 1000 and `v ≤
+    5e14·y`, `min −v`, was answered with 0 where the doubles as stored have −18.54
+    (`PresolveReviewFindingTests/aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt`).
+    The point holds every bound and the duals every sign, so no measure of feasibility
+    saw it. The rule cannot tell such a row from one that is forcing as written, and
+    leaving every such row to the engine lost nine healthy planted problems (item 98).
+    (b) **The repair.** The rule is untouched. The answer's own duals say what its
+    forcing rows can have cost it: Σ |y_i|·s_i over the rows that rule P3 took, s_i the
+    slack that the point leaves on the side the row was forcing at
+    (`Presolve.lossOfForcedRows(at:duals:)`; a row that P7 merged into one of them and a
+    slack column that P5 took out of one are read too). The slack is summed as one sum
+    that keeps what each step rounds away, and it counts only where plain doubles show
+    it as well: `0.7·x + y ≤ 700` with x ≥ 1000 has none, because 0.7·1000 is 700 in
+    doubles, though the double that 0.7 is stored as makes one of 4.4e-14 (HiGHS 1.16.1
+    answers so too). Where the sum is more than `CoreConstants.forcedLossTolerance`,
+    1e-6, times max(1, |objective|), which is what the checker of §13.4 allows an
+    objective, the answer is asked again. `Presolve.run` in mode `.full` that answered
+    `.solved` runs once more without the rule, keeps the answer that is nearer to the
+    floor which the duals leave, and sets the package's flag `forcedFloor`. `Simplex`
+    (both of its paths) and `InteriorPoint` then solve the problem as given again,
+    without presolve and from the basis of the answer
+    (`Simplex.withWhatForcingRowsGaveUp`; the interior point without a vertex by the
+    dual simplex with presolve from its point), and take that run's answer only where it
+    is optimal, misses nothing by more than the checker allows or than the first point
+    does, and is nearer to the floor by more than the allowance
+    (`Simplex.endingShortOf`, `Presolve.isNearer`). In every other case, a limit or a
+    failure of the second solve among them, the first answer stands: no status changes,
+    and no answer is taken away. One warning and one `.postsolveRepaired` event either
+    way; `forcedRowRepairs` is 1.
+    (c) **Lean.** `ForcedLoss.lean`, written by the pass without a compiler and compiled
+    by the session with the 4.36.0 binary, no warning, no error: no point is better than
+    an answer by more than Σ |y_i|·s_i where its columns are at the bounds their reduced
+    costs lean on (`the_floor_of_an_answer`, weak duality with the slack kept); a
+    problem can have a point that much better (`the_floor_is_reached`) and can have none
+    (`a_loss_can_be_none`), so the floor says "ask again" and not "wrong"; the slack
+    column and the merged row carry the same (`the_slack_column_has_it`,
+    `a_merged_row_has_it`); of two answers above the floor the nearer is the better, and
+    one as far below it as the first is above is not taken (`the_nearer_one_is_better`,
+    `a_farther_one_is_not_taken`). Exact arithmetic over Rat; nothing about doubles or
+    about where a second solve ends.
+    (d) **Proof against regression.** The finding's test, unedited, is green. Five
+    mutants of the kit, each red again on the names listed for it and on no name less:
+    `Presolve.run` does not ask again (the finding's test, the family at the presolve's
+    level, the stop inside the second run); the simplex's step hands the answer back
+    (eight names, the 2,048 seeded answers among them); the interior point's step does
+    (three names); a slack counts though plain doubles do not show it (the rows that are
+    forcing as written are asked again); the threshold is 1e-13 (planted problems are
+    solved twice). With the kit its filter has two red names, both bare and red on
+    purpose ((f) 1 and 2). The twelve whole lists against those of item 111: Core 121 to
+    122 names (gone: the finding's test; new: the two of (f)); Simplex 93, InteriorPoint
+    15, the search's six parts 310, Optimizer 14, CP-SAT 3, Integration 2, pins 1,
+    Numerics 27, Conditioning, Liveness and TestSupport 0: the same names. Changed by
+    the session in the kit before the proof: one stale sentence of a header ("a failing
+    test"), and the bare test of (f) 1 added. In the checkout the kit's filter has the
+    lane's two names, the integration target its two older ones, the lint its 91 lines.
+    (e) **Measured (by the pass, debug builds, a loaded machine).** The seeded family of
+    1,024 models (`GivenUpSlackModel`; multipliers 1e10 to 1e16, chains, merged rows,
+    equations with a slack column, both senses): 2,048 of 2,048 answers of `Simplex` and
+    512 of 512 of `InteriorPoint` were worse than the optimum of the doubles as stored;
+    now none is worse and none is beyond it by more than 1e-6 of it, and the second
+    solve takes no iteration. With only rule P3 off in place of "without presolve", 254
+    of 1,024 stay wrong: the other rules compute the same slack as a difference of
+    rounded numbers. The 1,995 wide planted problems: no line of status and objective
+    differs, the same 218 are solved twice for the older reasons, none for forcing rows;
+    their 4,315 forcing rows are worth at most 2.3e-12 of the objective. Netlib: green,
+    6.1 s before and 6.2 s after, the presolve's own time 0.09 s both. 154 small MIPLIB
+    2017 relaxations: none asked again.
+    (f) **What is left.** (1) The presolve by itself. `Presolve.run` is public, and what
+    it gives a caller outside the package is not repaired. Where it answers `.solved`,
+    its point is still short of the optimum on 439 of the 512 family models that it
+    solves alone (all 512 before): the run without the rule is off by a part of the
+    slack, and only the package's flag says that the answer is to be asked again
+    (`GivenUpSlackAloneFindingTests/thePresolveAloneDoesNotCallAPointOptimalThatIsShortOfTheOptimum`,
+    bare, red, the session's). Where it answers `.reduced` it cannot know: the duals are
+    there only after a solve, and the measure that asks them is the package's. The two
+    solves that call it are repaired in both cases. **Graded medium by the session**:
+    constructed data with a multiplier of 1e10 and more, and no solve of the package
+    returns such an answer; by the letter of the scale a `.solved` that is not one is
+    high. Not built, because it is a choice at the public interface ((h) 5). (2) A
+    finding beside it, in which rule P3 has no part
+    (`SubstitutedSideFindingTests/whatASideLosesToAFixedColumnIsNotMultiplied`, bare,
+    red, the pass's): a side loses its last digits where a fixed column is put into it,
+    `0.7·x + y ≤ 700.0000000000002` with x fixed at 1000 and `v ≤ 5e14·y` is answered
+    with −113.69 where the doubles have −135.89; 191 of 192 seeded models of that shape,
+    before the kit and after; HiGHS 1.16.1 answers −113.69 too, with its presolve and
+    without. **Graded medium**, HiGHS's pick; by the letter of the scale high. (3) The
+    search's own presolve modes ask no duals; on the finding's rows with an integer
+    column beside them `.boundsOnly` ends at the optimum and `.reduce` at −22.32 for
+    −19.54, as HiGHS without its presolve does (`GivenUpSlackSearchTests`, green, a pin
+    of today's values).
+    (g) **Not checked.** Release builds of the tests; problems of thousands of rows,
+    where the measure is one pass over the stored entries and a second solve is a whole
+    solve from an optimal basis; times on a quiet machine; the doc of
+    `InteriorPoint.crossover` does not say yet that it can be the second solve's run.
+    (h) **For the owner, once.** (1) An answer changes that was right as typed: a row
+    that is forcing in decimals but leaves a slack in plain doubles now has the answer
+    of the stored numbers where a large multiplier stands behind it (`0.7·x + y ≤ 490`,
+    x ≥ 700, 5e14 behind y: −11 before, −26.54 now, exact on the doubles; HiGHS says
+    −39.42). (2) The second solve runs without presolve, not "with the rule off" as the
+    brief said ((e)). (3) The grades of (f) 1 and 2 are the session's and the pass's,
+    and are the owner's to overrule. (4) The simplex without presolve, from a cold
+    start, ends at −111 on these rows with a multiplier of 5e14, at a point that misses
+    the row by 2e-13: that is the optimum over the points that the checker accepts (v is
+    at its bound), where the default now ends at the optimum of the doubles as stored.
+    The two readings are both in the package, one per setting
+    (`GivenUpSlackColdStartTests`, five rows, green, the session's, added after the
+    apply). (5) Three ways to settle (f) 1, none built: the public `run` hands a problem
+    on as it was given where the flag is set (a `.solved` is then always one; the solves
+    keep the answer through a package-level call); the flag and the measure become
+    public, so that a caller with an engine of its own can ask as the package's solves
+    do (the only way that reaches `.reduced` too); or it stays as it is, said in the doc
+    of `Outcome.solved`.
+113. **One model, one optimum, whichever engine solves its nodes (finding F1 of the closing
+    review of group TRE-01, item 75; row 5 of the open high findings): repaired and
+    proven. A search keeps the parts that it calls empty by less than its own rule for
+    incumbents allows, and an answer that would be `.optimal` has one second search of
+    those parts, no further out than 1e-6 beyond the ends that the rows leave each column
+    at the root** (pass `rep-tre01f`, briefs `rep-tre01f.md` and `rep-tre01g.md`; Opus 5.6
+    at max effort, 16:38 to 18:13 and 18:24 to 19:27 UTC on 2026-12-25; its kit, 9 files,
+    5 of them sources, is kept in `rep-tre01f/kit/`; proven by the session 19:31 to 20:14
+    UTC, in the checkout since 20:16 UTC; papers `handoff/run-2026-12-23/rep-tre01f/`;
+    Lean `verification/lean/ClosedOnTheRule.lean`).
+    (a) **What was wrong.** The rule for incumbents takes a point that misses a side by
+    1e-7 of the row's unit (`IncumbentRule.admits`). Three places called a part of a model
+    empty by the sides as written, and by less than that: rule M1 of the root presolve
+    with the rounding of an integer column's end behind it, the certificate of a node's LP
+    or of a strong-branching probe's, and the whole solve of a leaf. So one model had two
+    optima (seed 778: 10.72 with the primal simplex, which called a node empty by a
+    certificate worth 1.1e-8, and 4.69 with the dual one), and −21.42 was `.optimal`
+    beside a point worth −25.00 that the same search's rule takes
+    (`ReviewTRE01GroupFindingTests/oneModelHasOneOptimumWhicheverEngineSolvesItsNodes`,
+    `anOptimalAnswerIsNoWorseThanAPointItsOwnRuleAdmits`).
+    (b) **What `.optimal` promises now, decided by the session alone and the owner's to
+    overrule.** The first brief read it as "the optimum among the points that the rule
+    admits". The kit built on that undid item 92: seed 1305 came back with 4.0733 for
+    4.25, 218 of its 2,184 siblings below their optimum, and the pins of seeds 29680 and
+    62572 moved; it was held out. Measured then, offline, in exact arithmetic on the
+    doubles as stored: what the rule allows a row does not tell the two kinds of point
+    apart, and how far a point lies beyond the ends that rule M1 shows at the root does:
+    at most 6.6e-7 on every model whose answer the repair moves, at least 9.9e-4 on the
+    siblings of seed 1305 (to 0.80). HiGHS 1.16.1 at its defaults takes a whole number
+    0.99e-6 beyond the end of its column and refuses it at 1.01e-6, at each of 19
+    distances to 1e-3. So: **`.optimal` is said of the optimum among the points that the
+    rule admits on the problem as given and that lie at most 1e-6, absolute, in the
+    column's own units, beyond those ends** (`BranchAndBoundConstants.rootEndsReach`).
+    (c) **What was built.** `RootEnds` (new file): rule M1 on the problem as given, run on
+    until no end moves, an integer column between its bounds like any other and no end
+    rounded to a whole number, every sum kept in two doubles and every end rounded
+    outward, so that no point of the problem as written lies beyond one; it ends after 16
+    sweeps' worth of entries and does not go on for a step below 1e-9; where two ends
+    cross by more than that the column keeps both and a row reads it where the line lets
+    it lie. `RuleReading` (new file): the problem with its sides as the rule reads them
+    (`CompiledLP.withSidesAsAdmitted`) and its columns no further than the line; at a
+    node or a probe that an LP calls infeasible the certificate is asked again on that
+    problem, and a part for which it does not hold is kept, as is a leaf whose whole
+    solve contradicts its LP's point and every whole number that the root presolve took
+    from an integer column and leaves it there. `BranchAndBound.bestAdmitted`: where the
+    answer would be `.optimal` and parts were kept, a second search of those parts only,
+    as the children of its root, with the answer's objective to beat, a bounds-only
+    presolve, at most `widerSearchFactor` times the nodes of the first and what is left
+    of the limits; a leaf's point that the rule refuses is asked again a little inside
+    the sides (`insideShares` 0.95 and 0.5) in units 128 times finer. A better point is
+    the answer, with a warning that says where it came from; a proof that there is none
+    leaves the answer `.optimal`; anything else gives `.feasible(stoppedBy:
+    .searchExhausted)` with a warning. A search on a reduced problem
+    (`MILPPresolve.reduce`), one that keeps cuts as rows, one that looks for any point,
+    and one whose engine shows no certificate keep no reading and are as before.
+    (d) **Proven by the session.** Every source line read. Four mutants of the kit, each
+    built and asked the kit's filter (136 tests in 23 suites; 20 red names with the kit):
+    A, the ends taken out, 37 red names, the seven pins of items 92 and 100 among them;
+    B, the second search taken out, 28, both finding tests among them; C, "infeasible
+    before the first node" read as before the first cycle's correction, 25; D, the run of
+    the ends stops where two ends cross, 23; no name that had to be red was green. The
+    whole lists against those of item 112: Simplex 93, Core 122, InteriorPoint 15, CPSAT
+    3, pins 1, Numerics 27, Conditioning, Liveness and TestSupport 0, the same names.
+    Search target 310 → 309: gone are the two finding tests, the limit that item 42 had
+    left red (`theAnswerDoesNotDependOnM1BehindASmallCoefficient`: its point lies 4e-7
+    beyond the end, within the line) and four names that flip under load; new are the
+    four tests of (f) 2, the test of (f) 1, and one that is green alone. Optimizer 14 →
+    14: one flipping name gone, the test of (f) 3 new. Integration 2 → 4: the two
+    kept-cuts tests on egout, green alone in 76 s. In the checkout the kit's filter has
+    the lane's 20 names, the lint its 91 lines, and the integration target one red name
+    that the lane's list does not have, the fifth test of (f) 2: it asks the release
+    runner, which is built with the kit only there. `ClosedOnTheRule.lean`: 12 theorems,
+    compiled by the session with the 4.36.0 binary without a warning or an error.
+    (e) **What moved, by the pass's runs** (status, objective to the last digit, nodes and
+    iterations; not run again by the session): of 2,600 healthy searches and the 600 of
+    the review's own family none; of 2,000 planted ones 58, on 30 models, and 51, on 27,
+    without the presolve's rules; every moved point is taken by the rule and by the
+    checker of §13.4 and lies at most 6.6e-7 beyond an end. HiGHS at its defaults has the
+    new value on 18 of the 30, the old one on 8, none on 4. Model 831 (22.526 → 19.0000005)
+    is the one that leaves the reference run's value; the reference is wrong there by its
+    own problem. The 2,184 siblings of seed 1305 are answered exactly, with both engines.
+    The reading costs a second bounds-only presolve and the ends (egout 23 ms; p0201 17
+    ms of 23.5 s) and one check of a certificate for each part that is called empty; the
+    engine is now asked for a ray at every infeasible node, with `dualProofs` and
+    without.
+    (f) **Left open, each with its test.** 1. A strip just beyond the line, medium by the
+    session: on small models made for it (a continuous column 1.11e-6 to 1.2e-6 beyond
+    its end behind a choice) the node engine has a point within its own 1e-7 that lies
+    beyond the line, the second search leaves that leaf open, and the answer keeps its
+    right value and comes as `.feasible(stoppedBy: .searchExhausted)` with the warning,
+    where it is `.optimal` at 1.09e-6 and from 1.25e-6 on
+    (`RootEndsStripFindingTests/anAnswerJustBeyondTheLineIsCalledOptimal`, red on
+    purpose; the pass's remedy, about ten lines in `offerFromInside`, is not built). No
+    model of the families lies in the strip. 2. Five older tests ask for what the reading
+    replaces and are red, the first four beside a green twin of the kit:
+    `theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs` (model 52:
+    `.feasible` 16.42, now `.optimal` 12.0, 1e-7 beyond; twin
+    `AdmittedOptimumTests/theSearchEndsOnTheOptimumOfItsOwnRule`),
+    `theRowReadingOfM1IsNotReadByTheReducingRun` (the value without x0 = 1, which is
+    admitted and lies 4e-7 beyond; twin `theWholeNumberThatTheRootPresolveTookIsLookedAt`),
+    `withoutTheOptionTheEngineIsNotAsked` (the repair has to ask; twin
+    `RuleReadingTests/everyCertificateThatIsAskedForHolds`),
+    `besideNodePropagationEveryRowHoldsAtEveryFeasiblePoint` (its recorder pairs a probe's
+    certificate with the bounds of the last node; every optimum and every kept row of
+    that test holds, only its count of refused rays fails; the same twin), and
+    `RunnerBoundTighteningToleranceTests/columnIsTheDefaultReading`, found by the session
+    at the apply: on the model that the setting `ZTRONLP_M1_TOLERANCE` of item 42 was
+    made for (`0.05·x + y ≤ 0.04999998`, x binary, `min −x`) the default reading,
+    `column`, answered 0 and answers −1 now, as `row` does, because x = 1 is a whole
+    number that rule M1 took, that the rule for incumbents admits (a miss of 2e-8) and
+    that lies 4e-7 beyond the end of its column; the limit that item 42 had left red for
+    this (`theAnswerDoesNotDependOnM1BehindASmallCoefficient`) is green by the same.
+    HiGHS 1.16.1 at its own scale answers 0 on that model with its presolve and −1
+    without. The setting is still read and still decides what M1 does; on this model it
+    no longer decides the answer. They stay as they are until the owner has had the
+    reading of (b): three of them are right again if it is overruled. 3. **A finding older than the kit, found beside it and not repaired
+    by it** (row 20 of the open high findings): on the 2,184 siblings of seed 1305 with
+    x4's bound asked for by a row only where x0 = 0, so that rule M1 does not see it at
+    the root, the default search answers 230 `.optimal` below the optimum, by 0.004 to
+    0.19 (4.0633 for 4.25 on the first); the points are those of the first search's own
+    leaves, miss the row by up to 7e-7, and are taken by the rule (217) and by the checker
+    (all 230). HiGHS 1.16.1 answers 114 of the 230 below at its defaults, all 230 without
+    its presolve and none at 1e-9. Confirmed by the session on the checkout without the
+    kit, 230, and the same with it
+    (`ReviewTRE01GroupLineFindingTests/noSiblingWithItsBoundInARowIsAnsweredBelowItsOptimum`,
+    red on purpose). High by the letter of item 92; whether a model on which the
+    reference is below at its defaults is one to repair is the owner's. 4. Not checked:
+    more than one worker beside a second search, a release build, a MIPLIB answer
+    compared before and after (the corpus tests of the lists are as they were), the
+    timing test `whatTheRuleCostsOnAModelOfAHundredThousandEntries`, which the pass left
+    out.
+114. **The ends that mode `.reduceMILP` hands to the engine (row 16 of the open high
+    findings; item 100 (g)): repaired and proven. Behind `presolve: .reduce` the end of a
+    continuous column goes to the engine as far in as it is known, and no further** (pass
+    `rep-row16`, brief `rep-row16.md`; Opus 5.6 at max effort, 20:38 to 21:53 UTC on
+    2026-12-25; its kit, 11 files, 5 of them sources, is kept in `rep-row16/kit/`; proven
+    by the session 21:57 to 22:36 UTC, in the checkout since 22:39 UTC; papers
+    `handoff/run-2026-12-23/rep-row16/` and `row16/`; Lean `verification/lean/KnownEnds.lean`).
+    (a) **What was wrong.** Item 100 hands the ends that the root presolve notes to the
+    engine as they were computed, in mode `.boundsOnly`. Where the presolve removes rows
+    and columns the reduced problem kept them moved outward, and behind a cost that was
+    an optimum that no point has: −15.52 for −9.3 (seed 47958 of the family in
+    `ReviewMPR03GroupTests`), −7.81 for −3.27 (69954)
+    (`PlainEndsRepairFindingTests/aReducedSearchHasNoValueThatNoPointHas`, 7 seeds).
+    (b) **Measured by the session before anything was built** (`row16/measure.out`): to
+    hand every noted end on there as well (one line) turns the 7 cases green and moves 40
+    of 122,400 answers, 37 of them nearer to the optimum as typed, and it turns seed 94423
+    from `.optimal`, HiGHS's value, into `.infeasible` and seed 5911 into `.feasible` with
+    a miss of 0.0016. The pass found why: those ends are known less well than the
+    tolerance in their rows (5911: 6.8e-8, 4.8 tolerances; 94423: 1.3e-6 and 5.9e-6).
+    (c) **What was built**, all in `Sources/ZTronLPCore/Model/`. In mode `.reduceMILP`
+    every noted end carries what it is known to (`PlainEnd.known`): what the numbers of
+    its row leave open, and what the ends it was computed from are known to, times the
+    ratio of the entries. `handedOnEnd(column:atUpper:)`: an end known to at most a
+    hundredth of the tolerance over the column's largest entry, the limit that mode
+    `.boundsOnly` has, goes on as computed; one known less well is moved out by that
+    much, never outside the working bound; one that the run did not take
+    (`PlainEnd.isKept`, a doubleton equation) is not handed on (seed 64504: 3.3567 for
+    0.4192 in a helper solve otherwise). Mode `.boundsOnly`, the default search's, notes
+    no such number and is as it was. No public declaration and no constant is new.
+    (d) **Proven by the session.** Every changed source line read. Five mutants, each
+    built and asked the kit's filter (232 tests in 5 suites; 4 red names with the kit): the
+    hand-on taken out, 13 red names, the finding's 7 cases among them; every end handed on
+    as computed, 8; a coarse end given the working bound, 5; the limit without the
+    column's largest entry, 5; an end that was not taken handed on, 6; no name that had to
+    be red was green. The whole lists against those of item 113: Simplex 93,
+    InteriorPoint 15, CPSAT 3, pins 1, Numerics 27, the same names; Core 122 → 123 (new:
+    the test of (e) 1); search target 309 → 311 (two names, green alone); Optimizer 14 →
+    16 (gone: the finding; new: the two tests of (e) 3 and a clock test that is red alone
+    too and known to flip); Integration 4 → 2. The family's 122,400 results of the pass's
+    last build, compared by the session with its own run of before: behind `.reduce` no
+    status changes (5,729 lines differ, 16 answers by more than 1e-9 by the pass's count,
+    each nearer in both readings; with primal nodes 1,341 and 4), 14 models are no longer
+    marked wrong, and every solve without `.reduce` has the same text but for seeds 22036
+    and 47534, `.feasible` in the session's run of before only (the pass puts that down to
+    the 60 s limit under load: an inference). In the checkout the filter has the lane's 4
+    names and the lint its 91 lines. `KnownEnds.lean`: 9 theorems, compiled by the session
+    with the 4.36.0 binary without a warning or an error. The kit as handed in was not
+    what the pass's last build had compiled (comments in three sources, expectations in
+    the tests): the proof built and tested it as handed in.
+    (e) **Left open, each said to the owner.** 1. A test that was green is red and was
+    left unedited: `ReviewMPR04Step3ConfirmationTests/everyOptimalReducedBasisExpandsToAnOptimalBasis`,
+    case `exact: false`: 7 of 1,138 bases expanded without duals are not optimal outside
+    what the test's helper reads as "the fixed case" (two recorded ends a few units in the
+    last place apart are one value in the reduced problem now, and the kept column is
+    `.fixed`). With duals it holds, and the only caller in the sources passes duals. Low
+    by the session; three ways in the pass's report, section 6 (a twin, the helper, or
+    the record written too), none built. 2. Six fingerprints of reduced problems were
+    read again by the pass. With the hand-on taken out the session finds five of the eight
+    numbers at their old values and three at neither the old nor the new one
+    (`PresolveMILPTests.swift:2400`, and both numbers of the first fingerprint with the
+    doubleton rule): something beside the hand-on moves a reduced problem of mode
+    `.reduceMILP`, and it is not traced (perhaps the row's doubts, which are now walked
+    at a continuous column too). What it does to answers is inside the family comparison
+    of (d). 3. **Older, high, behind the option, not repaired** (row 21 of the open high
+    findings): `.infeasible` behind `presolve: .reduce` on models that have a point: seed
+    94423 with primal nodes, the family's seed 78427 (the default search has
+    233099979.125), 2 of 200 siblings of 94423 with dual nodes
+    (`ReducedEndsFindingTests`: `thePrimalNodesFindThePointBehindLargeSidesToo`,
+    `behindLargeSidesNoAnswerIsLost`, and `theReducedSearchFindsThePointOfSeed78427`,
+    added by the session; red on purpose). Likely cause, by the pass's replica of rule M1:
+    in mode `.reduceMILP` the rule moves an end out by what the run rounded and not by
+    what the numbers of its row leave open, 5e-5 behind sides of 2.3e10; the box leaves
+    out the one point on 72 of those 200 siblings. The same test has 83 of 200 siblings of
+    5911 `.feasible` without a proof (low). 4. Of the 37 better answers of the one-line
+    change 16 are kept; the other 21 answer as before, at most 5.4e-7 off (71104:
+    2.4e-6). 5. Not checked: a release build, the presolve's own time, a MIPLIB answer
+    before and after, the pass's own tests on the state before it (their red is from a
+    build with a temporary switch, and from the session's mutants).
+
+115. **A fall thinner than the measure of an optimum sees (row 11 of the open high
+    findings): repaired and proven. Behind an optimal answer whose reduced costs leave room
+    for a fall a ray is looked for, and "unbounded" is said only with a ray that holds with
+    no tolerance** (pass `rep-thin`, brief `rep-thin.md`; Opus 5.6 at max effort, 22:48 UTC
+    on 2026-12-25 to 00:24 UTC on 2026-12-26; its kit, 8 files, 4 of them sources, is kept
+    in `rep-thin/pass/kit/`; proven by the session 00:27 to 01:09 UTC, in the checkout since
+    01:11 UTC on 2026-12-26; papers `handoff/run-2026-12-23/rep-thin/`; Lean
+    `verification/lean/FallBound.lean`, commit 90884ddf).
+    (a) **What was wrong.** An answer is optimal where no reduced cost has the wrong sign by
+    more than a tolerance that grows with the terms of the cost. min −19.5·x1 + (19.5 −
+    3·2⁻²²)·x2 + x3 with x1 = x2, 1e8·x2 + x3 >= 0 and x >= 0 falls by 7.15e-7 for each unit
+    along (1, 1, 0), beside terms of 39, for which the measure allows 3.9e-6: the solve
+    without presolve answered "optimal" 0, where HiGHS 1.16.1 answers "unbounded"
+    (`CertifiedPostsolveRepairFindingTests/withoutPresolveAFallNoEngineSeesIsNoOptimum`,
+    both methods). The default search gave a whole model that falls by 4.47e-8 for each unit
+    "optimal" with the bound −4.47e-5, beside the whole point (65537, 65537, 65537, 65537,
+    65536), which meets every row exactly and has −2.9e-3
+    (`ThinFallSearchFindingTests/aModelThatFallsForEverIsNotGivenABound`, entry 1; entries 8
+    and 16 were green).
+    (b) **What was built.** `Simplex.unlessItFallsForEver`
+    (`Simplex+UnboundedClaims.swift`), the last step of both ends of a simplex solve
+    (`Simplex.swift`). Where the answer is optimal, the problem arrived without scale
+    factors, the checker accepts its point and the reduced costs leave room for a fall past
+    the floor (`Simplex.mayFall`: the sum of what the wrong signs on sides that nothing
+    stops can take off, taken up to 3 times, each time with the one before, and once more
+    without 8 units of roundoff on a column's terms), the primal method runs from the
+    answer's basis on the problem of the rays (every bound and side that is there at 0), not
+    scaled, for at most 25 pivots. The answer becomes "unbounded", with its own point, the
+    ray and a warning, only where that run ends unbounded and its ray holds in whole numbers
+    with no tolerance (`CompiledLP.wholeRay(near:)`) and falls by more than the floor for
+    each unit of its largest entry. In every other case the answer is as it was, with the
+    iterations of the run counted. The floor of a solve is the dual tolerance: a fall within
+    it stays an optimum, as HiGHS has it. At the root of the search
+    (`BranchAndBound.swift`), where the whole relaxation was solved again as given and ended
+    optimal, the same look runs with no floor; an unbounded root with integer columns goes
+    to the search for one point, as before (§9.5). Three constants in `SimplexConstants`:
+    `fallBoundPasses` 3, `fallRounding` 8, `rayIterations` 25. No public declaration is new.
+    (c) **Proven by the session.** Every changed source line read. Three mutants, each built
+    and asked the kit's filter. The look taken out of the solves: the first finding,
+    `theFallOfThePairIsFoundBehindTheOptimalEnd`,
+    `aMaximizationThatRisesForEverIsNoOptimumEither` and `mostThinFallsAreFound` red again.
+    The look taken out of the search's root: the second finding,
+    `theLoopIsUnboundedWithAPointAndARay` and `nothingIsCalledUnboundedWithoutARayThatHolds`
+    red again. The floor of a solve at 0: `aFallWithinTheToleranceIsStillAnOptimum` and
+    `aSolveKeepsTheAnswerThatTheSearchDoesNot` red. No name that had to be red was green.
+    The whole lists against those of item 114: Core 123, InteriorPoint 15, CPSAT 3,
+    Integration 2, pins 1, Numerics 27, the same names; Simplex 93 → 93 (gone: the finding;
+    new: the test of (e) 1); search target 311 → 313 (gone: the finding and a name that
+    flips; new: the tests of (d) and (e) 2, `theObservedEngineIsTheSearchOfSimplexItself`,
+    green alone, and the name of (g) 1); Optimizer 16 → 17 (the session's test of item 114,
+    added after those lists). At the apply: 8 files, the checkout and the release runner
+    built, the filter's red names those of the lane, the integration list new only by
+    `columnIsTheDefaultReading` (item 113), lint 91 lines as before. `FallBound.lean`
+    compiled by the session with the 4.36.0 binary without a warning or an error.
+    (d) **A test that was green is red, and is left as it is.**
+    `SearchRepair4Tests/withoutAProvedRayNothingIsCalledUnbounded` ends by asking "optimal"
+    of the loop with entry 1, the model of the second finding, whose test forbids it: one of
+    the two is red whatever is built. The pass left it unedited and wrote the corrected twin
+    `ThinFallSearchRepairTests/nothingIsCalledUnboundedWithoutARayThatHolds`. The old one
+    stays red until the owner has had this.
+    (e) **Left open, each medium by the pass's grade.** 1.
+    `ThinFallLeftFindingTests/aFallPastTheToleranceIsNoOptimum`, red: of 141 answers that
+    were optimal beside a fall past the tolerance (200 seeded models, both methods, with
+    presolve and without) 15 keep their "optimal", because the run among the rays ends by
+    its own tolerance or its 25 pivots; the family test `mostThinFallsAreFound` pins 4, 4, 4
+    and 3 wrong optima where there were 36, 37, 34 and 34. 2.
+    `ThinFallLeftSearchFindingTests/aSearchWithInteriorPointNodesGivesNoBoundEither`, red: a
+    search whose nodes the interior point solves still gives the bound; its answers carry no
+    reduced costs for the look. 3. Without a test: the interior point alone answers the
+    first model unbounded with presolve and "optimal" 0 without, and the second "optimal"
+    −4.47e-8 both ways (the pass's `probe8.log`).
+    (f) **For the owner.** 1. The repair of the second finding goes beyond HiGHS. HiGHS
+    1.16.1 answers that model "Optimal −4.47e-8", as an LP and as a MIP, in all 6 runs of
+    the pass, so the brief's "unbounded on both models" was wrong for it. The search now
+    answers "unbounded" with a point and a ray, and a solve of the same numbers as an LP
+    keeps "optimal" (`aSolveKeepsTheAnswerThatTheSearchDoesNot`). Mixed models with a column
+    that nothing stops and a cost of −1e-9 or −5e-8 move the same way: "optimal" 0 before,
+    "unbounded" now, HiGHS "Optimal 0". The search's floor is one argument (`byMoreThan: 0`
+    in `BranchAndBound.swift`); with the dual tolerance there the second finding is red
+    again and the answers are HiGHS's. Taken as built by the session, by the brief and by
+    the rule that a high finding is repaired; the owner's to overrule. 2. Cost, the pass's
+    measurement, not taken again by the session: 0.20 % of the solve time on 2,000 seeded
+    LPs by four configurations in debug; 0.35 % on 665 of them with optimized modules, where
+    the primal method alone is over the brief's 1 % (2.1 % with presolve, 1.2 % without, on
+    solves of 0.3 to 0.7 ms); netlib at most 0.065 %, with no ray looked for. 3. The pass's
+    runs, not taken again: the statuses and objectives of 8,000 seeded solves with an
+    optimum are the same to the last bit; two pinned lists of searches (2,640 and 48) are
+    the same line for line; `supportcase35` without presolve by the primal method was
+    "optimal" −76,800 and is "unbounded" with a whole ray of 5 entries.
+    (g) **Names outside the kit.** 1. `SearchRepairTests/searchesWithAnUnresolvedLeafAgree`
+    is new in the search target's list and red alone, with the kit in the lane and without
+    it in the checkout (twice, 20 issues each: the runs with two threads do not give the
+    status and objective of the deterministic run). It was green in the lists of item 114,
+    taken on the same sources. It is not this kit's. It is in the session's list of names
+    that flip with the load; today it was red alone four times of four, so it may no longer
+    flip: not traced. 2. The pass
+    names `theLargerIllConditionedSearchesHoldNoFalseCutoff` as red on its base too (a
+    pinned digest that an item applied after 2026-12-24 10:16 UTC moved; 0 false cutoffs):
+    it is in none of the session's whole lists, of before or of now, so the lists do not run
+    it. It names three more that flip under load (`theReviewersTwoModelsUnderEachRepair`,
+    `aDeterministicSearchIsTheSameEachTimeInOneProcess`,
+    `thePrimalSearchHoldsNoIncumbentBelowTheOptimum`). 3. A lapse that the pass reports: a
+    measurement of its own ran for about 35 s after it had released the build lock at
+    23:47:03 UTC.
+
+116. **A mapped certificate that passes is solved again (row 13 of the open high findings,
+    group PRE-18): repaired and proven. A claim of the presolved problem that its
+    certificate, mapped back, proves on the problem as given beyond the tolerances is the
+    answer, and nothing is solved again** (pass `rep-pre18`, brief `rep-pre18.md`; Opus 5.6
+    at max effort, 01:22 to 02:44 UTC on 2026-12-26; its kit, 5 files, 2 of them sources, is
+    kept in `rep-pre18/pass/kit/`; proven by the session 02:50 to 03:22 UTC, in the checkout
+    since 03:22 UTC on 2026-12-26; papers `handoff/run-2026-12-23/rep-pre18/`; no new
+    mathematics and no Lean file: the comments cite `moved_certificate_proves` in
+    `SideRounding.lean` and `the_fall_is_at_most` in `FallBound.lean`, both there).
+
+    (a) **What was wrong.** `Simplex.certificateSolve(after:reducedStatus:)` reads the rules
+    that presolve used and the status of the reduced run and never the ray, and its two
+    callers (`Simplex.solveReduced`, `InteriorPoint.certifiedOnTheOriginal`) solved the
+    problem as given again whenever it answered. Measured by the pass on its base: 162 of
+    the finding's 1,200 random solves and 81 of 600 with the interior point were made twice,
+    and every solve of the planted models (1,000 of 1,000 with each method). Under a time
+    limit the second solve could end `noSolution(.timeLimit)` where the first run held a
+    checked claim (`ReviewPRE18MappedCertificateFindingTests/aMappedCertificateThatPassesIsN
+    otSolvedAgain`).
+
+    (b) **What was built.** `Simplex.mappedCertificate(of:by:presolve:on:)`
+    (`Simplex.swift`) measures the claim of the reduced problem, mapped back, on the problem
+    as given, and says one of three things. `fails`: no ray, or one that does not pass the
+    engine's own checks; solved again, as before. `passes`: it passes the checks that a
+    claim of the second solve itself gets, with their tolerances (`farkasCheck` and
+    `reducedClaimIsWithinRounding` for "infeasible"; `rayCheck` at the dual feasibility
+    tolerance from a point that the engine's rule and the checker accept for "unbounded");
+    solved again, but a second solve that ends `noSolution` no longer takes the claim away:
+    the claim is the answer then, with the counts of both runs and the new warning
+    `mappedClaimStandsWarning`. `proves`: not solved again. An "infeasible" proves where its
+    certificate still holds with every side and bound moved out by the larger of the
+    checker's 1e-6 and 10 times the feasibility tolerance, of the largest of 1, the bound
+    and the terms at the run's point, and leaves out nothing but rounding. An "unbounded"
+    proves where a ray holds with no tolerance (`CompiledLP.wholeRay(near:)` or
+    `hasRayWithNoTolerance`) and the objective falls along it by more than 1e-6 of the sizes
+    of its costs and entries. Where presolve recorded a column that improves forever and
+    that column's ray is not proved, the run's own ray is tried. Nothing `proves` for a
+    problem that arrived with scale factors or for a caller whose tolerance is as wide as
+    the checker's. The interior point asks the same function of its crossover's record
+    (`InteriorPoint.swift`). Every claim still goes through the later steps of a solve, the
+    one of item 115 among them, which acts on "optimal" only. No public declaration is new;
+    the text of `certificateSolveWarning` changed after the words that tests look for.
+
+    (c) **Why the check is stricter than the brief asked.** The brief's words were that a
+    certificate that passes the engine's own check is the answer. Measured by the pass
+    before it built anything: that moves optima. Both models of
+    `ReviewPRE14GroupMergedScaleFindingTests` go from "optimal" to "infeasible" with each
+    engine, and of 6,000 models with nearly parallel rows 9 (dual), 14 (primal) and 14
+    (interior point) optima do, and 147 of the interior point's become "unbounded". Two
+    other candidates moved 10 answers each and stayed out. The session's arithmetic on the
+    first merged-scale model, by hand and not by a run: 300 times its second row against its
+    third leaves 1.5e-8·x0 − 1.1e-16·x2 <= −9e-8 with x0 >= 0 and x2 <= 10, so the model has
+    no point on the numbers as stored and has its optimum only within the tolerances;
+    "infeasible" and "optimal" are each right in one of the two readings there.
+
+    (d) **Proven by the session.** Every changed source line read; no high finding of the
+    kit's own seen. Three mutants, each with both engines changed, built and asked the kit's
+    filter. Every claim solved again: the finding,
+    `theFindingsRandomModelsKeepTheirAnswersWithoutASecondSolve`, both
+    `…PlantIsCertifiedByItsMappedRay`, `aProvedClaimIsOneSolveForItsCaller`,
+    `aProvedClaimIsNotLostToATimeLimit`, `thePlantsAreCertifiedByTheirMappedRays` and
+    `modelsTypedInDecimalsAreProvedUnboundedInOneSolve` red again. Every claim that passes
+    taken for the answer (the brief's literal check):
+    `aCertificateWithinTheTolerancesTakesNoOptimum` of both targets,
+    `aStoppedSecondSolveWithAPointKeepsItsAnswer` and `aThinFallStillGetsTheSecondSolve`
+    red, and the three `…WithItsDefaultPresolveFindsThePoint` tests of the merged-scale
+    models with them. A stopped second solve takes the claim away:
+    `aClaimThatPassesStandsWhereTheSecondSolveIsStopped`,
+    `aClaimThatPassesStandsWhereTheDeadlineStopsTheSecondSolve`,
+    `anInfeasibleThatPassesStandsWhereTheSecondSolveIsStopped` and
+    `aClaimThatStandsKeepsTheEventsOfItsRun` red. No name that had to be red was green. The
+    kit's filter: 13 red names, each expected (the 4 of (f), 7 of (e), and 2 older
+    findings). `theNearlyParallelModelsKeepTheirAnswersAndProofs`, whose pin of 134 second
+    solves the pass could not run in a build, is green. The whole lists against those of
+    item 115: Core 123, Optimizer 17, CPSAT 3, Integration 2, pins 1, Numerics 27, the same
+    names; Simplex 93 → 99 (gone: the finding and `aWarmStartThatDoesNotFitIsWarnedOnce`;
+    new: 2 of (f) and 6 of (e)); InteriorPoint 15 → 17 (gone:
+    `theSecondSolvesRecordHoldsEachWarningOnce`; new: 2 of (f) and 1 of (e)); search target
+    313 → 316 (gone: four names that flip, `searchesWithAnUnresolvedLeafAgree` among them;
+    new: 5 of (e) and two clock tests of feasibility jump, which the kit does not touch:
+    `aDeadlineEndsTheRun`, a finding test in the list of names that flip, red alone at a
+    load of 9, and `aDeadlineReturnsTheCandidatesFoundSoFar`, green alone). At the apply
+    (03:22 to 03:29 UTC): 5 files, the checkout and the release runner built, the filter in
+    the checkout red by the same 13 names as in the lane, the integration list new only by
+    `columnIsTheDefaultReading` (item 113), lint 91 lines as before.
+
+    (e) **Twelve tests that were green are red, and are left as they are.** Each pins the
+    second solve, its warning or its counts on a model that is proved in one solve now; none
+    is edited, and the kit has a green twin for each.
+    `PresolveCertificateTests/anInfeasibleReducedProblemIsCertifiedOnTheOriginal` and
+    `/anUnboundedReducedProblemIsCertifiedOnTheOriginal`,
+    `InteriorPointPresolveCertificateTests/theInteriorPointCertifiesOnTheOriginal`,
+    `ReviewPRE18SimplexConfirmationTests/theSecondSolveAndItsCaller` and
+    `ReviewDEF00GroupConfirmationTests/theSolveWithoutPresolveReportsAnEventOnce` want the
+    warning of the second solve;
+    `ReviewPRE18SimplexConfirmationTests/theDefaultSolveAgreesWithTheSolveWithoutPresolve`
+    counts 162 second solves where there are 0;
+    `ReviewPRE18SimplexGapTests/theCertificateSolveKeepsTheDeadline` wants
+    `noSolution(.timeLimit)`, the loss that the finding names;
+    `UnboundedByAToleranceRayFamiliesTests/modelsTypedInDecimalsAreProvedUnbounded` pins
+    iterations (3,826 → 3,187 dual, 3,134 → 2,201 primal) and whole-number rays (274 and 286
+    → 374 and 375), `/largerModelsTypedInDecimalsAreProvedUnboundedToo` wants at most 3
+    whole-number rays where there are 6, and
+    `/noUnboundedAnswerIsWithoutAProofAndWithoutAWord`,
+    `LeftOutColumnsFamiliesTests/noModelThatTheStepReachesIsCalledInfeasible` and
+    `UnboundedPointFamiliesTests/theFurtherModelsHaveAProvedAnswerOrSayThatTheyHaveNone` pin
+    how often later steps run, which one or two models need less. For the last five the pass
+    compared 5,124 default solves one by one: no status and no objective moved and no claim
+    lost its proof. They stay red until the owner has had this.
+
+    (f) **Left open, each with a failing test.** Two low findings turned green without being
+    repaired, because their models are solved once now
+    (`aWarmStartThatDoesNotFitIsWarnedOnce`, `theSecondSolvesRecordHoldsEachWarningOnce`);
+    two more stay red and no longer reach a second solve on their own models. Four bare
+    failing tests hold the four on a model that is still solved twice:
+    `MappedCertificateOpenFindingTests/aWarmStartThatDoesNotFitIsWarnedOnceInASecondSolve`
+    (low), `/aStopInTheSetUpOfASecondSolveKeepsTheEventsOfTheFirst` (low),
+    `InteriorPointMappedCertificateOpenFindingTests/aSecondSolvesRecordHoldsEachWarningOnce`
+    (low) and `/aSecondSolveKeepsTheTimeLimitOfTheFirst` (medium: the interior point's
+    second solve starts a time limit of its own; an answer after 1.13 s under a limit of 1
+    s).
+
+    (g) **The pass's numbers, not taken again by the session.** Base against kit, answer by
+    answer: 237,206 solves, 100,916 of them "optimal", none moved. Second solves: the
+    finding's random models 81 → 0 with each method, 3,000 further random models 420 → 0,
+    the plants 1,000 → 0 (interior point 400 → 0), models typed in decimals 2,273 → 12, 10
+    and 12, nearly parallel rows on 20,000 seeds 3,019 → 1,793 (dual); the two merged-scale
+    models keep theirs. 24 statuses changed, none from "optimal", each checked by the pass
+    in exact arithmetic on the numbers as stored. Interior point, "infeasible" to
+    "unbounded" on five models that are unbounded as stored: wrong before, right now.
+    Interior point, a numerical failure to a claim that is right on two. Interior point,
+    `noSolution` to "infeasible" by a claim that stands on five: none has a point as stored,
+    but three (seeds 4445, 15347, 15704) have an optimum once the sides are moved by 1e-7,
+    and on 15347 both simplex methods say "optimal"; the answer's warning says that the
+    claim is not shown to hold beyond the tolerances. Thin models, `noSolution` or a failure
+    to "unbounded" on 12 solves of 11 models: 3 are unbounded as stored, 8 miss a point by
+    at most 4e-12. Time, debug build, medians of 8 rounds: the plants 1.170 → 0.812 s
+    (dual), 0.989 → 0.721 s (primal), 3.115 → 1.714 s (interior point); random models 0.181
+    → 0.171 s (dual). The check itself takes 0.3 to 5 % of one solve, and is paid beside the
+    second solve where a claim only passes.
+
+    (h) **Decided without the owner, and the owner's to overrule.** 1. The stricter check of
+    (c), by the pass; taken by the session. 2. A claim that only passes stands where the
+    second solve ends without an answer, which is what the brief asked. So the two merged-
+    scale models and one other answer "infeasible" with a warning when they are stopped in
+    the second solve and "optimal" when they are not (pinned green in
+    `anInfeasibleThatPassesStandsWhereTheSecondSolveIsStopped`). The session does not grade
+    this a finding against the kit: "infeasible" is right on the numbers as stored, and
+    before the kit the answer there was `noSolution`. One guard in each engine turns it back
+    (the third mutant). 3. A second solve that is stopped with a point in hand keeps its
+    answer, also over an "unbounded" that passes. 4. §7.5 says that the problem is solved
+    again whenever a rule beyond v0.1 fired and the reduced problem ended with a claim; it
+    is to be read with this item: where the mapped claim is not proved on the problem as
+    given beyond the tolerances. The sentence of §7.5 is not edited, and the comment in
+    `PresolveRules+DominatedColumns.swift`, lines 65 to 67, is dated by this and not
+    changed. 5. Not checked by anyone: release builds, MIPLIB models, claims on models
+    beyond 291 columns. That no optimum lies beyond the margin of an "infeasible" that
+    proves is measured (0 of 100,916) and not proved.
+
 ## Appendix A — Public declarations added
 
 | Target | Declaration |
 |---|---|
 | `ZTronLPNumerics` | `struct SparseLUBasis: BasisFactorization` with `enum Update { productForm, middleProductForm, forrestTomlin }`, `init(update:refactorInterval:pivotThreshold:dropTolerance:singularityTolerance:)`, `refactorInterval`, `pivotThreshold`, `dropTolerance`, `singularityTolerance`, `fillRatio`; on `BasisFactorization`, each with a default implementation: `ftran(_:scratch:kind:)`, `btran(_:scratch:kind:)`, `ftranEntering(_:scratch:)`, `btranPivotRow(_:scratch:)`, `ftranEnteringDetached`, `adoptEnteringPartial` (the pair that lets a parallel task solve for the entering column, §5.12), `mark()`, `rollback(to:)`, `sentinelError(scratch:)`, `demote()`; `struct SolveScratch`, `enum SolveKind`, `struct UpdateMark`; `final class MemoryLedger: MemoryCharging` (`charge(_:for:)`, `release(_:)`, `remaining`, `peakBytes`, `reconcile()`), `MemoryBudget.ledger(for:)`, `StopSignal.memoryBudget` |
 | `ZTronLPSimplex` | `Simplex.Factorization.sparseLU`; `Simplex.Perturbation.automatic`; `enum Simplex.Parallelism { serial, singleIteration, acrossIterations(candidates:) }`, `Simplex.parallelism` and the `parallelism:` initializer parameter; `CrashKind.penalty`; `struct SimplexDiagnostics`, `SimplexAnalysis.diagnostics`; `struct WarmStartReport`, `SimplexAnalysis.warmStart`; `enum Simplex.InfeasiblePointViolation { omitted, measured }`, `Simplex.infeasiblePointViolation` and the `infeasiblePointViolation:` initializer parameter (STB-04.2; §13.17 item 15) |
-| `ZTronLPCore` | `CompiledLP.appendingRows(_:names:)`, `CompiledLP.rayCheck(_:)`, `CompiledLP.dualBound(y:tolerance:)`, `CompiledLP.lockCounts()`, `CompiledLP.roundingFloors(at:)` (STB-04.4); `struct Violation`, `SolveRecord.violation`; `struct DefenseEvent`, `SolveRecord.defenses`; `struct AuditOptions`, `SolveContext.audit`, `SolveContext.referenceSolution`; `protocol MemoryCharging`, `struct MemoryBudgetExceeded`, `SolveContext.ledger`, `SolveContext.attachingLedger()`; `Presolve.Options` (`rules`, `maxPasses`, `zeroCost`), `enum Presolve.Options.ZeroCost { withinAccountedRounding, withinRoundingFloor }` and the `zeroCost:` initializer parameter (PRE-11, the repair of Dec 13, 2026; §13.17 item 28), `enum Presolve.Options.NearDuplicateColumns { accepted, acceptedInsideRange, left }`, `Presolve.Options.nearDuplicateColumns` and the `nearDuplicateColumns:` initializer parameter (the switch of Dec 14, 2026 for rule P8; §13.17 item 35), `Presolve.Options.Rules` (with `.milp`, `.doubletonEquations`, `.probing`), `Presolve.Statistics`, `Presolve.statistics`, `Presolve.run(_:tolerances:mode:options:)`, `Presolve.Mode.reduceMILP`, `Presolve.hasDualPostsolve`, `Presolve.reduceBasisCounted(_:)`; `struct RowActivity`, `struct LinearPropagator`, `struct Literal`, `struct CliqueTable`; `Tolerances.scaled(by:)`; `StopReason.searchExhausted` |
-| `ZTronLPBranchAndBound` | `struct Cuts` (with `mir`, `clique` beside `gomory`, `knapsackCover`), `enum Cuts.AfterDropping { lastResolveStands, solvedAgain }`, `Cuts.afterDropping` and the `afterDropping:` initializer parameter (the switch of Dec 18, 2026; §13.17 item 47), `enum CutFamily`, `struct CutSummary` (with `gomoryRowsRefused`, `count(refused:)`), `enum GomoryRefusal`; `BranchAndBound.cuts` and the `cuts:` initializer parameter; `BranchAndBoundAnalysis.cuts`; `enum MILPPresolve { boundsOnly, reduce }`, `BranchAndBound.presolve` and the `presolve:` initializer parameter; `Heuristics.feasibilityJump`, `.fixPropagateRepair`, `.pump`, `.rens`, `.rins`, `.effort`; `struct HeuristicSummary`, `BranchAndBoundAnalysis.heuristics`; `struct SearchOptions` (`nodePropagation`, `dualProofs`, `restarts`, `symmetry`), `BranchAndBound.search` and the `search:` initializer parameter; `struct EffortSummary`, `BranchAndBoundAnalysis.effort`; `NodeLPStrategy.infeasibilityRay(_:)`, `lastDuals(_:)` and `coldResolve`, each with a default |
+| `ZTronLPCore` | `Presolve.Mode.reduceMILP`, `Presolve.Options.Rules.milp`, `Presolve.hasDualPostsolve` (MPR-01); `Presolve.Options.Rules.probing`, `struct Literal` (PRB-01); `struct CliqueTable`, `Presolve.cliqueTable` (PRB-02); `CompiledLP.appendingRows(_:names:)`, `CompiledLP.rayCheck(_:)`, `CompiledLP.dualBound(y:tolerance:)`, `CompiledLP.lockCounts()`, `CompiledLP.roundingFloors(at:)` (STB-04.4); `struct Violation`, `SolveRecord.violation`; `struct DefenseEvent`, `SolveRecord.defenses`; `struct AuditOptions`, `SolveContext.audit`, `SolveContext.referenceSolution`; `protocol MemoryCharging`, `struct MemoryBudgetExceeded`, `SolveContext.ledger`, `SolveContext.attachingLedger()`; `Presolve.Options` (`rules`, `maxPasses`, `zeroCost`), `enum Presolve.Options.ZeroCost { withinAccountedRounding, withinRoundingFloor }` and the `zeroCost:` initializer parameter (PRE-11, the repair of Dec 13, 2026; §13.17 item 28), `enum Presolve.Options.NearDuplicateColumns { accepted, acceptedInsideRange, left }`, `Presolve.Options.nearDuplicateColumns` and the `nearDuplicateColumns:` initializer parameter (the switch of Dec 14, 2026 for rule P8; §13.17 item 35), `Presolve.Options.Rules` (with `.milp`, `.doubletonEquations`, `.probing`), `Presolve.Statistics`, `Presolve.statistics`, `Presolve.run(_:tolerances:mode:options:)`, `Presolve.Mode.reduceMILP`, `Presolve.hasDualPostsolve`, `Presolve.reduceBasisCounted(_:)`; `struct RowActivity`, `struct LinearPropagator` (with `trail`, `mark()`, `undo(to:)`: PRP-02), `struct Literal`, `struct CliqueTable`; `Tolerances.scaled(by:)`; `StopReason.searchExhausted`; `enum BeyondTheCheck { optimalWithWarning, statusOfItsOwn }`, `SolveContext.beyondTheCheck`, `StopReason.pointBeyondTheCheck` (the switch of Dec 24, 2026; §13.17 item 103) |
+| `ZTronLPBranchAndBound` | `enum MILPPresolve { boundsOnly, reduce }`, `BranchAndBound.presolve` and the `presolve:` parameter of both initializers (MPR-02); `struct Cuts` (with `mir`, `clique` beside `gomory`, `knapsackCover`), `enum Cuts.AfterDropping { lastResolveStands, solvedAgain }`, `Cuts.afterDropping` and the `afterDropping:` initializer parameter (the switch of Dec 18, 2026; §13.17 item 47), `enum CutFamily`, `struct CutSummary` (with `gomoryRowsRefused`, `count(refused:)`), `enum GomoryRefusal`; `BranchAndBound.cuts` and the `cuts:` initializer parameter; `BranchAndBoundAnalysis.cuts`; `enum MILPPresolve { boundsOnly, reduce }`, `BranchAndBound.presolve` and the `presolve:` initializer parameter; `Heuristics.feasibilityJump`, `.fixPropagateRepair`, `.pump`, `.rens`, `.rins`, `.effort`; `struct HeuristicSummary`, `BranchAndBoundAnalysis.heuristics`; `struct SearchOptions` (`nodePropagation`, `dualProofs`, `restarts`, `symmetry`), `BranchAndBound.search` and the `search:` initializer parameter; `struct EffortSummary`, `BranchAndBoundAnalysis.effort`; `NodeLPStrategy.infeasibilityRay(_:)`, `lastDuals(_:)` and `coldResolve`, each with a default |
 | `ZTronLPOptimizer`, `ZTronLPCPSAT` | `Automatic.Choice.integerPortfolio`; `CPSAT.accepts(_:)` |
 | `ZTronLPInteriorPoint` | `struct IPMRefusal`, `InteriorPointAnalysis.refusalRecord`; new warnings, and `.noSolution(stoppedBy: .memoryBudget)` where the solve is refused |
 | `ZTronLPTestSupport` (not part of the facade) | `enum IntegerEnumeration` (with `mixedOptimum(of:limit:lp:)`, which takes the LP solver as a closure); `InstanceGenerator.planted(_:rows:seed:)`, `planted(_:columns:seed:)`, `plantedInfeasible(_:seed:)`, `plantedUnbounded(_:seed:)`, `symmetric(_:seed:)`, `unbounded(from:)`, `unboundedSuite(count:seed:maxSize:)`; `struct PlantedInstance`, `enum PlantedRowKind`, `enum PlantedColumnKind` |

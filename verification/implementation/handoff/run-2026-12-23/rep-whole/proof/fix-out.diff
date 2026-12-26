@@ -1,0 +1,12 @@
+142,143c142
+<         isAcceptedByTheChecker(point, on: problem)
+<             && IncumbentRule.refusingIntegerRows(of: problem, at: point, feasibility: feasibility).isEmpty
+---
+>         isAcceptedByTheChecker(point, on: problem)  // MUTANT: the integer rows are not asked
+74c74
+<             if i >= modelRows || (activity[i] >= lp.rl[i] - tolerance && activity[i] <= lp.ru[i] + tolerance) { continue }
+---
+>             if i >= 0 || i >= modelRows || (activity[i] >= lp.rl[i] - tolerance && activity[i] <= lp.ru[i] + tolerance) { continue }
+259a260,261
+>         let mutant = true  // MUTANT: no leaf is closed or split by an integer row
+>         if mutant { return nil }

@@ -1,0 +1,234 @@
+// Group IO-02 (specification §9.3, "Indicator constraints"): the MPS section INDICATORS, read
+// as big-M rows. The mathematics is proved in verification/lean/IndicatorRows.lean.
+
+import Foundation
+import Testing
+@testable import ZTronLPCore
+import ZTronLPTestSupport
+
+/// A model that uses what the reader has besides the section INDICATORS: a maximization, a
+/// second N row, markers, `$` comments, an objective constant, ranges on the three row types,
+/// a negative upper bound and an integer column without a bound.
+private let writtenModel = """
+    NAME t
+    OBJSENSE
+        MAX
+    ROWS
+     N obj
+     L c1
+     G c2
+     E c3
+     N free2
+    COLUMNS
+        x obj 1 c1 1
+        x c2 1 $ a comment
+        M1 'MARKER' 'INTORG'
+        y obj 2 c1 1
+        y c3 1 free2 4
+        w obj -1 c2 2
+        M2 'MARKER' 'INTEND'
+        v c3 1.5 c1 0.1
+    RHS
+        rhs c1 4 c2 1
+        rhs c3 2 obj -7
+    RANGES
+        rng c1 3 c2 2
+        rng c3 -1
+    BOUNDS
+     UP bnd x 10
+     UP bnd w 5
+     MI bnd v
+     UP bnd v -1
+    ENDATA
+
+    """
+
+/// A fixed-format model with a column name that holds a blank: free tokenization fails on it
+/// and the reader falls back to the column positions.
+private let fixedModel = [
+    "NAME          FIXED",
+    "ROWS",
+    " N  COST",
+    " L  LIM 1",
+    " G  LIM 2",
+    "COLUMNS",
+    "    X 1       COST                 1   LIM 1                1",
+    "    X 1       LIM 2                1",
+    "    Y         COST                 2   LIM 1                1",
+    "RHS",
+    "    RHS       LIM 1                4   LIM 2                1",
+    "BOUNDS",
+    " UP BND       X 1                  3",
+    " BV BND       Y",
+    "ENDATA",
+    "",
+].joined(separator: "\n")
+
+/// Everything a read problem holds, as one number (FNV-1a over a text of its fields, the
+/// doubles by their bits).
+private func fingerprint(_ lp: CompiledLP) -> UInt64 {
+    func bits(_ values: [Double]) -> String { values.map(\.bitPattern).description }
+    var text = "\(lp.m) \(lp.n) \(lp.sense) \(lp.c0.bitPattern)"
+    text += lp.a.colStart.description + lp.a.rowIndex.description + bits(lp.a.values)
+    text += bits(lp.c) + bits(lp.xl) + bits(lp.xu) + bits(lp.rl) + bits(lp.ru)
+    text += lp.integerColumns.description + lp.names.columns.description + lp.names.rows.description
+    var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+    for byte in text.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100_0000_01b3 }
+    return hash
+}
+
+private func golden(_ name: String) throws -> String {
+    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Golden/\(name)")
+    return try String(contentsOf: url, encoding: .utf8)
+}
+
+/// The head of the documents of this suite: three rows of the three types, a continuous
+/// column in [0, 10] and three integer columns without a bound (binary by the reader's
+/// default). The section INDICATORS follows on line 20, its first line is line 21.
+private let head = """
+    NAME t
+    ROWS
+     N obj
+     L c1
+     G c2
+     E c3
+    COLUMNS
+        x obj 1 c1 1
+        x c2 1 c3 1
+        M1 'MARKER' 'INTORG'
+        z1 obj 1
+        z2 obj 1
+        $z obj 1
+        M2 'MARKER' 'INTEND'
+    RHS
+        rhs c1 4 c2 1
+        rhs c3 2
+    BOUNDS
+     UP bnd x 10
+
+    """
+private let firstLine = 21
+
+/// `head`, the section INDICATORS with these lines, and ENDATA.
+private func document(_ lines: [String]) -> String {
+    head + (["INDICATORS"] + lines + ["ENDATA", ""]).joined(separator: "\n")
+}
+
+/// One line of fixed-format MPS: fields at columns 2–3, 5–12, 15–22, 25–36, 40–47.
+private func fixedLine(_ f1: String = "", _ f2: String = "", _ f3: String = "", _ f4: String = "", _ f5: String = "") -> String {
+    func pad(_ s: String, _ width: Int) -> String { s + String(repeating: " ", count: width - s.count) }
+    let line = " " + pad(f1, 2) + " " + pad(f2, 8) + "  " + pad(f3, 8) + "  " + pad(f4, 12) + "   " + pad(f5, 8)
+    var trimmed = Substring(line)
+    while trimmed.last == " " { trimmed = trimmed.dropLast() }
+    return String(trimmed)
+}
+
+/// The syntax error that reading the indicator lines of `document(lines)` gives.
+private func lineError(_ lines: [String]) -> (line: Int, message: String)? {
+    guard let diagnostic = invalidModelDiagnostic({ try MPSFormat.indicatorLines(in: document(lines)) }) else { return nil }
+    guard case .syntax(let line, let message) = diagnostic.kind else {
+        Issue.record("expected a syntax diagnostic, got \(diagnostic.kind)")
+        return nil
+    }
+    return (line, message)
+}
+
+private let refusal = "the MPS section INDICATORS is outside linear programming"
+
+@Suite struct MPSIndicatorTests {
+    // MARK: A file without the section
+
+    /// The fingerprints were taken with the reader as it stood before step IO-02.1
+    /// (logs/IO-02.0-baseline.log): a file without the section INDICATORS reads as before.
+    @Test func aFileWithoutTheSectionReadsAsBefore() throws {
+        var kept = MPSFormat.ReadOptions()
+        kept.keepFreeRows = true
+        var byPosition = MPSFormat.ReadOptions()
+        byPosition.fixedColumns = true
+        let read: [UInt64] = [
+            fingerprint(try MPSFormat.read(writtenModel)),
+            fingerprint(try MPSFormat.read(writtenModel, options: kept)),
+            fingerprint(try MPSFormat.read(fixedModel)),
+            fingerprint(try MPSFormat.read(fixedModel, options: byPosition)),
+            fingerprint(try MPSFormat.read(try golden("facility-location.mps"))),
+            fingerprint(try LPFormat.read(try golden("facility-location.lp"))),
+        ]
+        let before: [UInt64] = [
+            4_947_300_339_714_718_339, 12_988_358_220_512_481_032, 13_174_159_478_642_688_809,
+            13_174_159_478_642_688_809, 5_902_167_383_598_594_204, 9_612_163_891_378_855_035,
+        ]
+        #expect(read == before)
+    }
+
+    // MARK: IO-02.1, the section's lines
+
+    @Test func indicatorLinesAreParsed() throws {
+        let lines = try MPSFormat.indicatorLines(in: document([" IF c1 z1 1", " IF c2 z2 0", " IF c3 z1 0"]))
+        #expect(lines.count == 3)
+        #expect(lines.map(\.row) == ["c1", "c2", "c3"])
+        #expect(lines.map(\.column) == ["z1", "z2", "z1"])
+        #expect(lines.map(\.value) == [1, 0, 0])
+        #expect(lines.map(\.line) == [firstLine, firstLine + 1, firstLine + 2])
+
+        let two = lineError([" IF c1 z1 1", " IF c2 z2 2"])
+        #expect(two?.line == firstLine + 1)
+        #expect(two?.message.contains("'2'") == true)
+    }
+
+    /// Another keyword, too few and too many fields, a value that is not 0 or 1.
+    @Test(arguments: [" OF c1 z1 1", " IF c1 z1", " IF c1 z1 1 7", " IF c1 z1 one", " IF c1 z1 0.5", " IF c1 z1 -1", " IF"])
+    func aMalformedIndicatorLineIsASyntaxErrorNamingItsLine(_ malformed: String) {
+        #expect(lineError([" IF c1 z1 1", malformed, " IF c2 z2 0"])?.line == firstLine + 1)
+    }
+
+    /// The lines are split as in the other data sections: the keyword in any case, blank
+    /// lines and `*` lines skipped, a `$` field after a complete line or in field 3 a comment,
+    /// but a declared column whose name starts with `$` is that column (§9.3).
+    @Test func indicatorLinesAreSplitAsInTheOtherSections() throws {
+        let lines = try MPSFormat.indicatorLines(
+            in: document([" if c1 z1 1 $ on", "* a note", "", " IF c2 $z 0", " IF c3 z2 1   $"]))
+        #expect(lines.map(\.row) == ["c1", "c2", "c3"])
+        #expect(lines.map(\.column) == ["z1", "$z", "z2"])
+        #expect(lines.map(\.value) == [1, 0, 1])
+        #expect(lines.map(\.line) == [firstLine, firstLine + 3, firstLine + 4])
+        // An undeclared `$` name in field 3 is a comment: the line left is incomplete.
+        #expect(lineError([" IF c1 $w 1"])?.line == firstLine)
+    }
+
+    /// In fixed format the fields stand at their columns, so a name may hold a blank.
+    @Test func indicatorLinesAreReadByColumnPosition() throws {
+        let text = [
+            "NAME          FIXED", "ROWS", " N  COST", " L  LIM 1", "COLUMNS",
+            fixedLine("", "X 1", "COST", "1", "LIM 1") + "       1",
+            fixedLine("", "MARKER", "'MARKER'", "", "'INTORG'"),
+            fixedLine("", "Z 1", "COST", "1"),
+            fixedLine("", "MARKER", "'MARKER'", "", "'INTEND'"),
+            "INDICATORS",
+            fixedLine("IF", "LIM 1", "Z 1", "1"),
+            "ENDATA", "",
+        ].joined(separator: "\n")
+        let lines = try MPSFormat.indicatorLines(in: text, fixed: true)
+        #expect(lines.count == 1)
+        #expect(lines.first?.row == "LIM 1")
+        #expect(lines.first?.column == "Z 1")
+        #expect(lines.first?.value == 1)
+        #expect(lines.first?.line == 11)
+    }
+
+    /// Through step IO-02.5 the section is refused with the words of before, also when it
+    /// is empty.
+    @Test func theSectionIsStillRefusedWordForWord() {
+        #expect(unsupportedMessage { try MPSFormat.read(document([" IF c1 z1 1"])) } == refusal)
+        #expect(unsupportedMessage { try MPSFormat.read(document([])) } == refusal)
+    }
+
+    /// A malformed line is refused as what it is before the section is refused.
+    @Test func aMalformedLineIsRefusedBeforeTheSection() {
+        let diagnostic = invalidModelDiagnostic { try MPSFormat.read(document([" IF c1 z1 2"])) }
+        guard case .syntax(let line, _)? = diagnostic?.kind else {
+            Issue.record("expected a syntax diagnostic, got \(String(describing: diagnostic?.kind))")
+            return
+        }
+        #expect(line == firstLine)
+    }
+}

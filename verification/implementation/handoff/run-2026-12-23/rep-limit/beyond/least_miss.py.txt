@@ -1,0 +1,47 @@
+"""least_miss.py <models.log> <out>: for each model, in exact arithmetic over the doubles as stored, the least t for which
+the model has a point once every finite bound and side b is moved out by t * 1e-6 * max(1, |b|) (the rule of the
+checker of specification v0.2, section 13.4; t <= 1 is a point that the checker accepts). Integer columns stay whole."""
+import sys, signal, collections
+S='/private/tmp/claude-501/s/149215044765/scratchpad/rep-mpr03g/authors/scratch'
+sys.path.insert(0,S)
+import judge, exactlp
+INF=float('inf')
+def relaxed(m):
+    n=m['n']; t=n
+    a=list(m['a']); rl=list(m['rl']); ru=list(m['ru'])
+    def allow(b): return 1e-6*max(1.0,abs(b))
+    rows=m['m']
+    # the sides of the rows: a.x - allow*t <= ru and a.x + allow*t >= rl, as two rows where both are finite
+    new_a=[]; new_rl=[]; new_ru=[]
+    byrow=collections.defaultdict(list)
+    for r,c,v in a: byrow[r].append((c,v))
+    def add(cells,lower,upper):
+        i=len(new_rl)
+        for c,v in cells: new_a.append((i,c,v))
+        new_rl.append(lower); new_ru.append(upper)
+    for i in range(rows):
+        if ru[i]!=INF: add(byrow[i]+[(t,-allow(ru[i]))],-INF,ru[i])
+        if rl[i]!=-INF: add(byrow[i]+[(t,allow(rl[i]))],rl[i],INF)
+    for j in range(n):
+        if m['xu'][j]!=INF: add([(j,1.0),(t,-allow(m['xu'][j]))],-INF,m['xu'][j])
+        if m['xl'][j]!=-INF: add([(j,1.0),(t,allow(m['xl'][j]))],m['xl'][j],INF)
+    # the search of exactlp enumerates integer columns inside their bounds: they keep them (a whole value is inside its
+    # own bounds or the bound is not whole, and then the nearest whole value inside is what the checker's rule admits)
+    xl=[m['xl'][j] if j in m['int'] else -INF for j in range(n)]+[0.0]
+    xu=[m['xu'][j] if j in m['int'] else INF for j in range(n)]+[INF]
+    return {'seed':m['seed'],'n':n+1,'m':len(new_rl),'c':[0.0]*n+[1.0],'xl':xl,'xu':xu,'rl':new_rl,'ru':new_ru,'int':list(m['int']),'a':new_a}
+def bail(*a): raise TimeoutError()
+signal.signal(signal.SIGALRM,bail)
+out=open(sys.argv[2],'w'); hist=collections.Counter()
+for l in open(sys.argv[1],errors='replace'):
+    if not l.startswith('@@M '): continue
+    m=judge.parse_model(l); r=relaxed(m)
+    exactlp.STORED=True; signal.alarm(40)
+    try:
+        e=exactlp.solve(r); t=float(e[1]) if e[0]=='optimal' else None; st=e[0]
+    except TimeoutError: st,t='timeout',None
+    except Exception as ex: st,t='error:%s'%type(ex).__name__,None
+    signal.alarm(0)
+    out.write('seed %d integer columns %d: %s least miss %r\n'%(m['seed'],len(m['int']),st,t)); out.flush()
+    hist['no point within the limit (t > 1)' if (t is not None and t>1) else 'a point within the limit (t <= 1)' if t is not None else st]+=1
+out.close(); print(dict(hist))

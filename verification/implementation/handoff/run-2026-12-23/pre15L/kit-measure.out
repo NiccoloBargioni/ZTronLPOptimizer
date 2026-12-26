@@ -1,0 +1,62 @@
+start kit-measure 04:44:49 UTC
+the lane against the checkout before the kit: Files /Users/admin/Documents/ZTronLPOptimizer/Sources/ZTronLPCore/Model/Presolve.swift and /private/tmp/claude-501/s/642156962994/scratchpad/lu/pkg/Sources/ZTronLPCore/Model/Presolve.swift differ
+kit files copied: 19
+built in 197 s [04:48:06]; warnings in the kit's files: 0
+filter: � Test run with 1 test in 1 suite passed after 1.302 seconds. | red names 6 [127 s, 04:50:13]
+   red: aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) theDefaultTakesNoNearMultipleOfTheReviewsModels() theFingerprintOfProbingsFamiliesWithTheDoubletonRule() theFingerprintOfTheLinearProgramsWithTheDoubletonRule() 
+NEARMEASURE c_m -10000.0, dual: point [1.0, 0.0, 1.0], reduced cost -8.990900823846459e-07 of terms 20002.00000090109, allowance 0.002000200000090109, 1 check(s), found nil
+NEARMEASURE c_m -10000.0, primal: point [1.0, 0.0, 1.0], reduced cost -8.990900823846459e-07 of terms 20002.00000090109, allowance 0.002000200000090109, 1 check(s), found nil
+NEARMEASURE c_m -100000000.0, dual: point [1.0, 0.0, 1.0], reduced cost -0.009000003337860107 of terms 200000002.009, allowance 20.0000002009, 1 check(s), found nil
+NEARMEASURE c_m -100000000.0, primal: point [1.0, 0.0, 1.0], reduced cost -0.009000003337860107 of terms 200000002.009, allowance 20.0000002009, 1 check(s), found nil
+NEARDEFAULT dual: by the default, inside range, without presolve: not optimal [75, 53, 75], optimal above the planted point [3, 19, 3]; P8 fired 0 by the default and 1786 inside range on 378 problems; apart from the answer without presolve: by the default 0 [], inside range 224, of them optima more than a hundredth apart 151
+NEARDEFAULT primal: by the default, inside range, without presolve: not optimal [72, 55, 72], optimal above the planted point [3, 19, 3]; P8 fired 0 by the default and 1786 inside range on 378 problems; apart from the answer without presolve: by the default 0 [], inside range 222, of them optima more than a hundredth apart 153
+NEARMEASURE the first slice, near multiples taken inside their range, left, without presolve: [(optimal: 253, models: 23, costs: 30, beyond: 7), (optimal: 253, models: 24, costs: 31, beyond: 7), (optimal: 250, models: 23, costs: 36, beyond: 16)]; 10 optima carry a miss of the reduced answer, 0 solved a second time
+NEARDEFAULT interior point: by the default, inside range, without presolve: not optimal [21, 6, 21], optimal above the planted point [2, 18, 2]; apart from the answer without presolve: by the default 0 [], inside range 225, of them optima more than a hundredth apart 174
+ROUNDEDCOSTS terms that cancel: 641 of 1200 costs are not 0, 136 beyond the roundings without the sum's
+ROUNDEDCOSTS 369 costs above 0, the largest 0.892607983972203 of what the numbers and the updates account for
+MPR-01.4 aLinearProgramIsNotAskedForWholeValues: the fingerprint of the 50 planted LPs is 14298396319440483243
+ROUNDEDCOSTS of 1200 problems, terms that cancel false: 0 record a column that improves forever
+ROUNDEDCOSTS of 1200 problems, terms that cancel true: 0 record a column that improves forever
+ROUNDEDCOSTS of 1200 problems, terms that cancel false: 0 record a column that improves forever
+ROUNDEDCOSTS of 1200 problems, terms that cancel true: 0 record a column that improves forever
+MPR-03.6 the fingerprint of the 50 planted LPs with the rule is 9855838984288743104; the rule fires 16 times, on 12 of the 50
+MPR-03.6 the fingerprint of probing's families with the rule is 10438927013596968295; the rule fires on 35 of 420
+ROUNDEDCOSTS of the 1995 wide planted problems 0 record a column; 41436 columns leave (41671 behind the reading .acceptedInsideRange, 0 records)
+ReviewPRE14GroupMeasurementTests: verdicts 337, only with the rule 313, second solves of the dual simplex 313, interior point differs 13
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM → -10000.0 at ReviewPRE15GroupFindingTests.swift:152:9: Expectation failed: reducedCost >= -Tolerances.default.dualFeasibility
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM → -100000000.0 at ReviewPRE15GroupFindingTests.swift:152:9: Expectation failed: reducedCost >= -Tolerances.default.dualFeasibility
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM → -10000.0 at RepairPRE15FindingTests.swift:36:9: Expectation failed: x[1] > 0 || cost >= -Tolerances.default.dualFeasibility
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM → -100000000.0 at RepairPRE15FindingTests.swift:36:9: Expectation failed: x[1] > 0 || cost >= -Tolerances.default.dualFeasibility
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method → .dual at NearMultipleRepairSimplexTests.swift:139:9: Expectation failed: answer.status == .optimal
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method → .primal at NearMultipleRepairSimplexTests.swift:139:9: Expectation failed: answer.status == .optimal
+theDefaultTakesNoNearMultipleOfTheReviewsModels() recorded an issue at PRE15SwitchTests.swift:223:17: Expectation failed: fired == 0
+theFingerprintOfProbingsFamiliesWithTheDoubletonRule() recorded an issue at PresolveMILPTests+Doubleton.swift:2085:9: Expectation failed: linesThatDiffer == -1
+theFingerprintOfTheLinearProgramsWithTheDoubletonRule() recorded an issue at PresolveMILPTests+Doubleton.swift:1953:9: Expectation failed: runsThatDiffer == -1
+↳     numericalFailure → "infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established"
+↳   -Tolerances.default.dualFeasibility → -1e-07
+↳   answer.status → .numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established")
+↳   cost >= -Tolerances.default.dualFeasibility → false
+↳   fired → 1
+↳   linesThatDiffer → 21
+↳   reducedCost → -0.009000003337860107
+↳   reducedCost → -8.990900823846459e-07
+↳   runsThatDiffer → 8
+↳   x[1] > 0 → false
+↳ .numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established")
+↳ 21 of 1680 lines differ between the readings
+↳ 8 of 100 runs differ between the readings
+↳ Target Platform: arm64e-apple-macos14.0
+↳ Testing Library Version: 2084
+↳ answer.status == .optimal → false
+↳ c_m -10000.0: the column fixed at its lower bound has reduced cost -8.990900823846459e-07
+↳ c_m -100000000.0: the column fixed at its lower bound has reduced cost -0.009000003337860107
+↳ fired == 0 → false
+↳ linesThatDiffer == -1 → false
+↳ reducedCost >= -Tolerances.default.dualFeasibility → false
+↳ runsThatDiffer == -1 → false
+↳ three near multiples, rules 16383: 1 firings of the rule
+↳ three near multiples, rules 2079: 1 firings of the rule
+↳ x[1] > 0 || cost >= -Tolerances.default.dualFeasibility → false
+↳ x_1 = 0.0, reduced cost -0.009000003337860107
+↳ x_1 = 0.0, reduced cost -9.000905265565962e-07
+done kit-measure 04:50:13 UTC

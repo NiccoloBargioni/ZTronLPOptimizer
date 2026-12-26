@@ -1,0 +1,311 @@
+diff -ruN before/Tests/ZTronLPSimplexTests/HotStartTests.swift after/Tests/ZTronLPSimplexTests/HotStartTests.swift
+--- before/Tests/ZTronLPSimplexTests/HotStartTests.swift	2026-12-20 18:25:37
++++ after/Tests/ZTronLPSimplexTests/HotStartTests.swift	2026-12-20 18:25:37
+@@ -189,7 +189,7 @@
+     /// answer of the same child started from a loaded basis. Beyond the status and the
+     /// objective: the point, and the basis the hot child returns, which a fresh factorization
+     /// finds primal and dual feasible for the child at the same objective.
+-    @Test(arguments: [Simplex.Method.dual])
++    @Test(arguments: [Simplex.Method.dual, .primal])
+     func aChildSolvedHotEqualsTheChildSolvedCold(_ method: Simplex.Method) async throws {
+         var nodes = 0
+         var endings: [String: Int] = [:]
+@@ -421,5 +421,298 @@
+         #expect(engine.devex == freshPricing)
+         let staleAfterTheHotStart = engine.dualWeightsStale
+         #expect(!staleAfterTheHotStart)
++    }
++
++    // MARK: - The primal method on a kept basis
++
++    /// A child solved by the primal method on what its parent's run left, however that run
++    /// ended: after a refinement, without one, at an iteration limit, infeasible, cut off. Each
++    /// start is hot and gives the answer of the same child started cold.
++    @Test func aPrimalChildAfterEachEndingOfItsParentEqualsTheChildSolvedCold() async throws {
++        let lp = Self.model(seed: 11)
++        var checked: [String] = []
++        func same(_ name: String, _ hot: (outcome: SimplexOutcome, held: Bool), _ cold: (outcome: SimplexOutcome, cold: Bool)) {
++            #expect(hot.held, "\(name): the start was not hot")
++            #expect(cold.cold, "\(name): the reference was not a cold start")
++            #expect(
++                Self.sameAnswer(hot.outcome, cold.outcome),
++                "\(name): hot \(hot.outcome.status) \(hot.outcome.objective), cold \(cold.outcome.status) \(cold.outcome.objective)")
++            checked.append("\(name): \(hot.outcome.status)")
++        }
++
++        // The root as branch and bound solves it: no limit, so its run ends with the refinement.
++        var engine = Simplex(.primal).makeEngine(for: lp, context: SolveContext())
++        let root = try await Self.solveRoot(&engine, method: .primal)
++        #expect(root.status == .optimal)
++        guard let (down, up) = Self.branching(lp, at: root) else {
++            Issue.record("the root has no fractional column to branch on")
++            return
++        }
++        let refined = try await Self.node(&engine, method: .primal, parent: root.basis, changes: [down])
++        same("after a refinement", refined, try await Self.coldNode(lp, method: .primal, parent: root.basis, changes: [down]))
++
++        // The root under an iteration limit, as a node is solved: no refinement.
++        var limitedEngine = Simplex(.primal).makeEngine(for: lp, context: SolveContext())
++        var gate = WorkGate(deadline: .none)
++        let plain = try await limitedEngine.run(method: .primal, warmStart: .none, cutoff: nil, iterationLimit: 10_000, gate: &gate)
++        #expect(plain.status == .optimal)
++        let unrefined = try await Self.node(&limitedEngine, method: .primal, parent: plain.basis, changes: [down])
++        same("without a refinement", unrefined, try await Self.coldNode(lp, method: .primal, parent: plain.basis, changes: [down]))
++
++        // A parent stopped at its iteration limit, after one iteration.
++        let limited = try await Self.node(&engine, method: .primal, parent: root.basis, changes: [up], iterationLimit: 1)
++        #expect(limited.outcome.status == .iterationLimit)
++        let afterLimit = try await Self.node(&engine, method: .primal, parent: limited.outcome.basis, changes: [up])
++        same("after a limit", afterLimit, try await Self.coldNode(lp, method: .primal, parent: limited.outcome.basis, changes: [up]))
++
++        // An infeasible parent: every column fixed at its upper bound. Its basis carries the
++        // statuses of fixed columns, which the child's bounds no longer fix.
++        let allUp = (0..<lp.n).map { BoundChange(column: Int32($0), lower: lp.xu[$0], upper: lp.xu[$0]) }
++        let infeasible = try await Self.node(&engine, method: .primal, parent: root.basis, changes: allUp)
++        #expect(infeasible.outcome.status == .infeasible)
++        #expect(infeasible.outcome.basis.status.contains(.fixed))
++        let afterInfeasible = try await Self.node(&engine, method: .primal, parent: infeasible.outcome.basis, changes: [down])
++        same(
++            "after an infeasible parent", afterInfeasible,
++            try await Self.coldNode(lp, method: .primal, parent: infeasible.outcome.basis, changes: [down]))
++        #expect(afterInfeasible.outcome.status == .optimal)
++
++        // A parent that the dual method cut off, on the same engine.
++        let cutoff = root.objective + 1e-9 * (1 + Swift.abs(root.objective))
++        let cut = try await Self.node(&engine, method: .dual, parent: root.basis, changes: [down], cutoff: cutoff)
++        #expect(cut.outcome.status == .cutoff)
++        let afterCutoff = try await Self.node(&engine, method: .primal, parent: cut.outcome.basis, changes: [up])
++        same("after a cutoff", afterCutoff, try await Self.coldNode(lp, method: .primal, parent: cut.outcome.basis, changes: [up]))
++
++        #expect(checked.count == 5, "\(checked)")
++    }
++
++    /// The composite phase 1 of a primal child starts from the basis the engine kept: no
++    /// refactorization at the start, a first iteration that is one of phase 1 and exchanges
++    /// one column of the engine's own `head`, on a factorization that still solves with it.
++    /// The parent lists its basic columns in another order than the engine holds them.
++    @Test func theCompositePhaseOneStartsFromTheKeptBasis() async throws {
++        let lp = Self.model(seed: 11)
++        var engine = Simplex(.primal).makeEngine(for: lp, context: SolveContext())
++        let root = try await Self.solveRoot(&engine, method: .primal)
++        guard let (down, _) = Self.branching(lp, at: root) else {
++            Issue.record("the root has no fractional column to branch on")
++            return
++        }
++        var reordered = root.basis
++        reordered.basic.reverse()
++        let headBefore = engine.head
++
++        let started = try await Self.node(&engine, method: .primal, parent: reordered, changes: [down], iterationLimit: 1)
++        #expect(started.held)
++        #expect(engine.hotStarts == 1)
++        #expect(started.outcome.status == .iterationLimit)
++        #expect(started.outcome.iterations == 1)
++        #expect(started.outcome.phase1Iterations == 1)
++        #expect(started.outcome.refactorizations == 0)
++        let moved = zip(engine.head, headBefore).filter { $0 != $1 }.count
++        #expect(moved == 1)
++        let misfit = Self.factorizationMisfit(engine)
++        #expect(misfit <= 1e-8, "the factorization misses the basis by \(misfit)")
++
++        // The same child on an engine that holds nothing factors the basis first.
++        let cold = try await Self.coldNode(lp, method: .primal, parent: reordered, changes: [down], iterationLimit: 1)
++        #expect(cold.cold)
++        #expect(cold.outcome.refactorizations >= 1)
++    }
++
++    /// What a hot start prepares is what a cold start of the same node prepares, on an engine
++    /// that holds the parent's basic columns in another order and its nonbasic columns on other
++    /// bounds: the statuses, the values of the nonbasic columns, the bounds, the costs, the
++    /// primal pricing weights and the hash of the basis. The order of the basic columns and the
++    /// factorization are the engine's own.
++    @Test(arguments: bothMethods)
++    func aHotStartPreparesWhatAColdStartPrepares(_ method: Simplex.Method) async throws {
++        let lp = Self.model(seed: 11)
++        var engine = Simplex(method).makeEngine(for: lp, context: SolveContext())
++        let root = try await Self.solveRoot(&engine, method: method)
++        guard let (down, _) = Self.branching(lp, at: root) else {
++            Issue.record("the root has no fractional column to branch on")
++            return
++        }
++        // The parent: the root's basic set, listed in reverse, with every boxed nonbasic column
++        // said to sit on its other bound.
++        var parent = root.basis
++        parent.basic.reverse()
++        var relabelled = 0
++        for j in 0..<lp.n where parent.status[j] == .atLower || parent.status[j] == .atUpper {
++            parent.status[j] = parent.status[j] == .atLower ? .atUpper : .atLower
++            relabelled += 1
++        }
++        #expect(relabelled > 0)
++        let headBefore = engine.head
++
++        engine.prepare(.incremental(parent: parent, changes: [down]))
++        var cold = Simplex(method).makeEngine(for: lp, context: SolveContext())
++        cold.prepare(.incremental(parent: parent, changes: [down]))
++        #expect(engine.hotStarts == 1)
++        #expect(cold.coldStarts == 1)
++
++        #expect(engine.status == cold.status)
++        #expect(engine.status != root.basis.status)
++        let nonbasic = (0..<lp.n + lp.m).filter { parent.status[$0] != .basic }
++        #expect(nonbasic.map { engine.x[$0].bitPattern } == nonbasic.map { cold.x[$0].bitPattern })
++        #expect(engine.lower == cold.lower)
++        #expect(engine.upper == cold.upper)
++        #expect(engine.trueLower == cold.trueLower)
++        #expect(engine.trueUpper == cold.trueUpper)
++        #expect(engine.cost == cold.cost)
++        #expect(engine.devex == cold.devex)
++        #expect(engine.basisHash == cold.basisHash)
++        #expect(engine.dualStartPending == cold.dualStartPending)
++        // The engine's order, not the parent's; the cold start took the parent's.
++        #expect(engine.head == headBefore)
++        #expect(cold.head == parent.basic)
++        let hotHasFactors = engine.hasFactor
++        let coldHasFactors = cold.hasFactor
++        #expect(hotHasFactors && !coldHasFactors)
++
++        // And the child itself, from that parent, gives the answer of the child started cold.
++        let hot = try await Self.node(&engine, method: method, parent: parent, changes: [down])
++        let reference = try await Self.coldNode(lp, method: method, parent: parent, changes: [down])
++        #expect(hot.held && reference.cold)
++        #expect(
++            Self.sameAnswer(hot.outcome, reference.outcome),
++            "hot \(hot.outcome.status) \(hot.outcome.objective), cold \(reference.outcome.status) \(reference.outcome.objective)")
++    }
++
++    /// After a child solved by the primal method the dual weights are marked as left behind,
++    /// so a child solved by the dual method on the same engine begins them from 1, and gives
++    /// the answer of the same child started cold.
++    @Test func aDualChildAfterAPrimalChildBeginsItsWeightsFromOne() async throws {
++        let lp = Self.model(seed: 11)
++        // No perturbation, so that the root's dual run is followed by no primal clean-up.
++        let strategy = Simplex(.dual, perturbation: .off)
++        var engine = strategy.makeEngine(for: lp, context: SolveContext())
++        let unitWeights = strategy.makeEngine(for: lp, context: SolveContext()).dse
++        let root = try await Self.solveRoot(&engine, method: .dual)
++        guard let (down, up) = Self.branching(lp, at: root) else {
++            Issue.record("the root has no fractional column to branch on")
++            return
++        }
++        #expect(engine.dse != unitWeights)
++
++        let primal = try await Self.node(&engine, method: .primal, parent: root.basis, changes: [down])
++        #expect(primal.held)
++        #expect(primal.outcome.status == .optimal)
++        #expect(primal.outcome.iterations > 0)
++        let stale = engine.dualWeightsStale
++        #expect(stale)
++        #expect(engine.dse != unitWeights)
++
++        // The start of the dual child, alone: the weights are 1 again.
++        engine.prepare(.incremental(parent: primal.outcome.basis, changes: [up]))
++        #expect(engine.dse == unitWeights)
++        // And the child itself, from the same parent.
++        let dual = try await Self.node(&engine, method: .dual, parent: primal.outcome.basis, changes: [up])
++        #expect(dual.held)
++        let cold = try await Self.coldNode(lp, method: .dual, parent: primal.outcome.basis, changes: [up])
++        #expect(cold.cold)
++        #expect(Self.sameAnswer(dual.outcome, cold.outcome), "hot \(dual.outcome.status) \(dual.outcome.objective), cold \(cold.outcome.status) \(cold.outcome.objective)")
++    }
++
++    /// Children solved by the dual and the primal method in turn on one engine: each gives
++    /// the answer of the same child on an engine of its own, and two engines with the same
++    /// history agree to the last bit.
++    @Test func childrenOfBothMethodsInTurnEqualTheColdOnesAndRepeatToTheLastBit() async throws {
++        let lp = Self.model(seed: 11)
++        var traces: [[String]] = []
++        var hotStarts = 0
++        for _ in 0..<2 {
++            var engine = Simplex(.dual).makeEngine(for: lp, context: SolveContext())
++            let root = try await Self.solveRoot(&engine, method: .dual)
++            guard let (down, up) = Self.branching(lp, at: root) else {
++                Issue.record("the root has no fractional column to branch on")
++                return
++            }
++            var trace: [String] = []
++            var parents = [root.basis]
++            // The method, the index of the parent among the outcomes so far, the changes.
++            let plan: [(Simplex.Method, Int, [BoundChange])] = [
++                (.dual, 0, [down]), (.primal, 0, [up]), (.dual, 1, [down]), (.primal, 3, [down]),
++                (.dual, 4, [up]), (.primal, 0, []),
++            ]
++            for (method, parent, changes) in plan {
++                let hot = try await Self.node(&engine, method: method, parent: parents[parent], changes: changes)
++                let cold = try await Self.coldNode(lp, method: method, parent: parents[parent], changes: changes)
++                #expect(
++                    Self.sameAnswer(hot.outcome, cold.outcome),
++                    "\(method) child of \(parent): \(hot.outcome.status) \(hot.outcome.objective), cold \(cold.outcome.status) \(cold.outcome.objective)")
++                parents.append(hot.outcome.basis)
++                trace.append(
++                    "\(method) \(hot.held) \(hot.outcome.status) \(hot.outcome.iterations) \(hot.outcome.refactorizations) "
++                        + "\(hot.outcome.objective.bitPattern) \(hot.outcome.x.map(\.bitPattern)) \(hot.outcome.basis.basic) "
++                        + "\(hot.outcome.basis.status)")
++            }
++            trace.append("hot \(engine.hotStarts) cold \(engine.coldStarts)")
++            hotStarts = engine.hotStarts
++            traces.append(trace)
++        }
++        #expect(traces[0] == traces[1])
++        #expect(traces[0].count == 7)
++        // Starts of both kinds are among the six.
++        #expect(hotStarts > 0 && hotStarts < 6)
++    }
++
++    /// The limit and the cutoff of a hot child claim nothing above its optimum. Stopped at an
++    /// iteration limit it has made no more iterations than the limit, and a bound it returns
++    /// is at most the optimum of the child. A dual child that is cut off has an optimum at or
++    /// above the cutoff. A primal child is not stopped by a cutoff: hot as cold it returns the
++    /// optimum.
++    @Test(arguments: bothMethods)
++    func theLimitAndTheCutoffOfAHotChildClaimNothingAboveItsOptimum(_ method: Simplex.Method) async throws {
++        let lp = Self.model(seed: 11)
++        var first = Simplex(method).makeEngine(for: lp, context: SolveContext())
++        let root = try await Self.solveRoot(&first, method: method)
++        guard let (down, _) = Self.branching(lp, at: root) else {
++            Issue.record("the root has no fractional column to branch on")
++            return
++        }
++        let reference = try await Self.coldNode(lp, method: method, parent: root.basis, changes: [down])
++        #expect(reference.outcome.status == .optimal)
++        let optimum = reference.outcome.objective
++        let slack = 1e-7 * Swift.max(1, Swift.abs(optimum))
++        #expect(optimum > root.objective + slack)
++
++        var limitsReached = 0
++        for limit in 0...4 {
++            var engine = Simplex(method).makeEngine(for: lp, context: SolveContext())
++            _ = try await Self.solveRoot(&engine, method: method)
++            let hot = try await Self.node(&engine, method: method, parent: root.basis, changes: [down], iterationLimit: limit)
++            #expect(hot.held, "limit \(limit)")
++            #expect(hot.outcome.iterations <= limit, "limit \(limit): \(hot.outcome.iterations) iterations")
++            if hot.outcome.status == .iterationLimit { limitsReached += 1 }
++            if let bound = hot.outcome.dualBound {
++                #expect(bound <= optimum + slack, "limit \(limit): a bound of \(bound) above the optimum \(optimum)")
++            }
++            if hot.outcome.status == .optimal {
++                #expect(Swift.abs(hot.outcome.objective - optimum) <= slack, "limit \(limit)")
++            }
++        }
++        #expect(limitsReached > 0)
++
++        // A cutoff between the root's objective and the child's optimum.
++        let cutoff = 0.5 * (root.objective + optimum)
++        var engine = Simplex(method).makeEngine(for: lp, context: SolveContext())
++        _ = try await Self.solveRoot(&engine, method: method)
++        let hot = try await Self.node(&engine, method: method, parent: root.basis, changes: [down], cutoff: cutoff)
++        let cold = try await Self.coldNode(lp, method: method, parent: root.basis, changes: [down], cutoff: cutoff)
++        #expect(hot.held)
++        #expect(hot.outcome.status == cold.outcome.status)
++        switch method {
++        case .dual:
++            #expect(hot.outcome.status == .cutoff)
++            if let bound = hot.outcome.dualBound {
++                #expect(bound <= optimum + slack)
++            }
++        case .primal:
++            #expect(hot.outcome.status == .optimal)
++            #expect(Swift.abs(hot.outcome.objective - optimum) <= slack)
++        }
+     }
+ }

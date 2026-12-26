@@ -1,0 +1,91 @@
+lint: nonisolated(unsafe) is banned (rule C2):
+Tests/ZTronLPSimplexTests/ReviewSPX01Step3Tests.swift:103:private nonisolated(unsafe) var countedSize = 0
+Tests/ZTronLPSimplexTests/ReviewSPX01Step3Tests.swift:104:private nonisolated(unsafe) var countedRequests = 0
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:438:nonisolated(unsafe) private var traceFrames = UnsafeMutablePointer<UnsafeMutableRawPointer?>.allocate(capacity: 28 * 80_000)
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:439:nonisolated(unsafe) private var traceLengths = UnsafeMutablePointer<Int32>.allocate(capacity: 80_000)
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:440:nonisolated(unsafe) private var traceSizes = UnsafeMutablePointer<Int>.allocate(capacity: 80_000)
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:441:nonisolated(unsafe) private var traceCount = 0
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:442:nonisolated(unsafe) private var traceRequests = 0
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:443:nonisolated(unsafe) private var traceBytes = 0
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:444:nonisolated(unsafe) private var traceBusy = false
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:446:nonisolated(unsafe) private var traceSmall = 0
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:447:nonisolated(unsafe) private var traceFloor = 256
+@unchecked Sendable occurrences (rule C3):
+  Sources/ZTronLPNumerics/Sparse.swift:329
+  Tests/ZTronLPInteriorPointTests/ReviewDEF01Step6Tests.swift:32
+lint: Tests/ZTronLPInteriorPointTests/ReviewDEF01Step6Tests.swift:32: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:283
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:283: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:346
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:346: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewMPR02Step1Tests.swift:45
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewMPR02Step1Tests.swift:45: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewTRE02Step6Tests.swift:21
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewTRE02Step6Tests.swift:21: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewDEF01GroupTests.swift:15
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewDEF01GroupTests.swift:15: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewTRE03Step3Tests.swift:24
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewTRE03Step3Tests.swift:24: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/NodeBoundExactTests.swift:198
+lint: Tests/ZTronLPBranchAndBoundTests/NodeBoundExactTests.swift:198: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/CutSearchReviewFindingTests.swift:90
+lint: Tests/ZTronLPBranchAndBoundTests/CutSearchReviewFindingTests.swift:90: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:151
+lint: Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:151: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:179
+lint: Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:179: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/NodeHotStartReviewTests.swift:681
+lint: Tests/ZTronLPBranchAndBoundTests/NodeHotStartReviewTests.swift:681: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewSPX01GroupSearchTests.swift:229
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewSPX01GroupSearchTests.swift:229: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewMPR02GroupTests.swift:146
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewMPR02GroupTests.swift:146: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPSimplexTests/ReviewSPX01Step6Tests.swift:25
+lint: Tests/ZTronLPSimplexTests/ReviewSPX01Step6Tests.swift:25: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPSimplexTests/ReviewSPX01Step3Tests.swift:14
+lint: Tests/ZTronLPSimplexTests/ReviewSPX01Step3Tests.swift:14: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:332
+lint: Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:332: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1632
+lint: Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1632: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPSimplexTests/SimplexOlderFindingTests.swift:107
+lint: Tests/ZTronLPSimplexTests/SimplexOlderFindingTests.swift:107: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPSimplexTests/SimplexOlderFindingTests.swift:184
+lint: Tests/ZTronLPSimplexTests/SimplexOlderFindingTests.swift:184: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPOptimizerTests/ReviewAUT01Tests.swift:84
+lint: Tests/ZTronLPOptimizerTests/ReviewAUT01Tests.swift:84: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  22 in total
+lint: blocking primitive matching /NS(Recursive)?Lock|os_unfair_lock|OSAllocatedUnfairLock|pthread_(mutex|rwlock|cond)_/ (rule C6):
+Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:284:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:347:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/ReviewMPR02Step1Tests.swift:46:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/ReviewTRE02Step6Tests.swift:22:        private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/ReviewDEF01GroupTests.swift:16:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/ReviewTRE03Step3Tests.swift:25:        private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/NodeBoundExactTests.swift:217:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/CutSearchReviewFindingTests.swift:91:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:152:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:180:        private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/NodeHotStartReviewTests.swift:682:        private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/ReviewMPR02GroupTests.swift:147:    private let lock = NSLock()
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:333:    private let lock = NSLock()
+Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1633:        private let lock = NSLock()
+Tests/ZTronLPOptimizerTests/ReviewAUT01Tests.swift:85:    private let lock = NSLock()
+lint: blocking primitive matching /(Thread|Darwin|Glibc|Foundation)\.(u|nano)?sleep/ (rule C6):
+Tests/ZTronLPOptimizerTests/ReviewAUT01Tests.swift:338:            if run >= 5 { listening.progress = { _ in Thread.sleep(forTimeInterval: 0.005) } }
+lint: raw tolerance literal 1e-3 in Sources/ZTronLPBenchmarks/main.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPBenchmarks/main.swift:245
+lint: note: fewer tolerance literals than Scripts/tolerance-allowlist.txt allows; write it again with Scripts/lint.sh --write-tolerance-allowlist:
+  Sources/ZTronLPCPSAT/CPModel.swift 1e-9: 0 in the code, 4 allowed
+  Sources/ZTronLPSimplex/SimplexEngine+Dual.swift 1e-7: 0 in the code, 1 allowed
+  Sources/ZTronLPSimplex/SimplexEngine+Primal.swift 1e-7: 0 in the code, 1 allowed
+lint: SPECIFICATION-v0.2.md does not pass Scripts/spec-lint.py (DEF-12):
+spec-lint: 5 problems
+spec-lint: /Users/admin/Documents/ZTronLPOptimizer/SPECIFICATION-v0.2.md:3636: SPX-04: the overview says 5 steps, there are 9
+spec-lint: /Users/admin/Documents/ZTronLPOptimizer/SPECIFICATION-v0.2.md:4799: row PRE-22.2: a raw `|` inside a code span splits the cell in GitHub markdown; write `\|`
+spec-lint: /Users/admin/Documents/ZTronLPOptimizer/SPECIFICATION-v0.2.md:4799: row PRE-22.2: a raw `|` inside a code span splits the cell in GitHub markdown; write `\|`
+spec-lint: /Users/admin/Documents/ZTronLPOptimizer/SPECIFICATION-v0.2.md:4799: row PRE-22.2: a raw `|` inside a code span splits the cell in GitHub markdown; write `\|`
+spec-lint: /Users/admin/Documents/ZTronLPOptimizer/SPECIFICATION-v0.2.md:4799: row PRE-22.2: a raw `|` inside a code span splits the cell in GitHub markdown; write `\|`
+read 160 groups and 13 gates, 956 steps
+needs: acyclic
+references: 4565 resolved

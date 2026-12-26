@@ -1,0 +1,1735 @@
+// Specification v0.2 §5.2, group LU-01: the active matrix of the sparse LU factorization, built
+// from a basis. `Workspace` and `Entry` are internal, so this file reaches them with a testable
+// import (the other suites of the target use the public interface only).
+
+import Testing
+import ZTronLPCore
+@testable import ZTronLPNumerics
+import ZTronLPTestSupport
+
+private typealias Workspace = SparseLU.Workspace
+
+@Suite struct SparseLUTests {
+    // MARK: LU-01.1
+
+    @Test func aFreshWorkspaceIsEmpty() {
+        let workspace = Workspace(m: 4)
+        #expect(workspace.m == 4)
+        #expect(workspace.rows.count == 4)
+        #expect(workspace.positionRows.count == 4)
+        #expect(workspace.rows.allSatisfy { $0.isEmpty })
+        #expect(workspace.positionRows.allSatisfy { $0.isEmpty })
+        #expect(SparseLU(m: 4).m == 4)
+    }
+
+    // MARK: LU-01.2
+
+    @Test func structuralColumnsFillTheWorkspace() {
+        let cases = mixedBasisCases().filter { $0.structural == 1 }
+        #expect(cases.count == 9)
+        for (label, _, lp, basic) in cases {
+            #expect(basic.allSatisfy { Int($0) < lp.n }, "\(label): the basis is all structural")
+            let workspace = Workspace(basic: basic, lp: lp)
+            expectReproducesBasisMatrix(workspace, basic: basic, lp: lp, label)
+            let stored = basic.reduce(0) { $0 + lp.a.count(inColumn: Int($1)) }
+            #expect(workspace.rows.reduce(0) { $0 + $1.count } == stored, "\(label): entries in the rows")
+            #expect(workspace.positionRows.reduce(0) { $0 + $1.count } == stored, "\(label): entries by position")
+        }
+    }
+
+    /// An open point of the rows: a basis that names a column twice is the caller's error; the
+    /// workspace copies the column into both positions and does not crash.
+    @Test func aStructuralColumnNamedTwiceIsCopiedTwice() {
+        let lp = matrixLP(rows: 6, density: 0.5, seed: 2)
+        let basic: [Int32] = [0, 1, 2, 3, 4, 0]
+        let workspace = Workspace(basic: basic, lp: lp)
+        expectReproducesBasisMatrix(workspace, basic: basic, lp: lp, "column 0 twice")
+        #expect(workspace.positionRows[0] == workspace.positionRows[5])
+        #expect(!workspace.positionRows[5].isEmpty)
+    }
+
+    /// An open point of the rows: a zero that `lp.a` stores (either sign) is not an entry.
+    @Test func aStoredZeroIsNotAnEntry() {
+        let a = SparseCSC(rows: 2, cols: 2, colStart: [0, 2, 4], rowIndex: [0, 1, 0, 1], values: [3, 0, -0.0, 5])
+        let lp = CompiledLP(a: a, c: [0, 0], xl: [0, 0], xu: [inf, inf], rl: [0, 0], ru: [1, 1])
+        let workspace = Workspace(basic: [0, 1], lp: lp)
+        expectReproducesBasisMatrix(workspace, basic: [0, 1], lp: lp, "stored zeros")
+        #expect(workspace.rows.map { $0.map(\.position) } == [[0], [1]])
+        #expect(workspace.rows.map { $0.map(\.value) } == [[3], [5]])
+        #expect(workspace.positionRows == [[0], [1]])
+    }
+
+    // MARK: LU-01.3
+
+    @Test func logicalColumnsAreMinusUnit() {
+        // The all-logical basis, in order and reversed: m rows of one entry −1.
+        let lp = matrixLP(rows: 25, density: 0.3, seed: 1)
+        let m = lp.m
+        let inOrder = (0..<m).map { Int32(lp.n + $0) }
+        for (label, basic) in [("all logical", inOrder), ("all logical, reversed", Array(inOrder.reversed()))] {
+            let workspace = Workspace(basic: basic, lp: lp)
+            #expect(workspace.rows.count == m, "\(label)")
+            #expect(workspace.rows.allSatisfy { $0.count == 1 && $0[0].value == -1 }, "\(label): one entry −1 per row")
+            let positions = workspace.rows.map { $0.first.map { Int($0.position) } }
+            let expected: [Int?] = (0..<m).map { row in basic.firstIndex(of: Int32(lp.n + row)) }
+            #expect(positions == expected, "\(label): the position of each row's entry")
+            #expect(workspace.positionRows == basic.map { [$0 - Int32(lp.n)] }, "\(label): one row per position")
+            expectReproducesBasisMatrix(workspace, basic: basic, lp: lp, label)
+        }
+        // Every basis of the family.
+        let cases = mixedBasisCases()
+        #expect(cases.count == 36)
+        #expect(cases.contains { c in c.basic.contains { Int($0) >= c.lp.n } && c.basic.contains { Int($0) < c.lp.n } })
+        for (label, _, lp, basic) in cases {
+            expectReproducesBasisMatrix(Workspace(basic: basic, lp: lp), basic: basic, lp: lp, label)
+        }
+    }
+
+    /// The same open point as for a structural column: a logical column named twice is copied
+    /// into both positions.
+    @Test func aLogicalColumnNamedTwiceIsCopiedTwice() {
+        let lp = matrixLP(rows: 4, density: 0.5, seed: 3)
+        let logical = Int32(lp.n + 2)
+        let basic: [Int32] = [logical, 1, logical, 3]
+        let workspace = Workspace(basic: basic, lp: lp)
+        expectReproducesBasisMatrix(workspace, basic: basic, lp: lp, "logical column of row 2 twice")
+        #expect(workspace.positionRows[0] == [2])
+        #expect(workspace.positionRows[2] == [2])
+    }
+
+    // MARK: LU-01.4
+
+    @Test func countsMatchTheBasisMatrix() {
+        for (label, _, lp, basic) in mixedBasisCases() {
+            let workspace = Workspace(basic: basic, lp: lp)
+            let b = basisMatrix(basic, lp)
+            let m = lp.m
+            let rowNonzeros = (0..<m).map { i in (0..<m).count { b[i, $0] != 0 } }
+            let columnNonzeros = (0..<m).map { p in (0..<m).count { b[$0, p] != 0 } }
+            #expect(workspace.rowCount == rowNonzeros, "\(label): rowCount")
+            #expect(workspace.colCount == columnNonzeros, "\(label): colCount")
+            #expect(workspace.rowCount == workspace.rows.map(\.count), "\(label): rowCount against the rows")
+            #expect(workspace.colCount == workspace.positionRows.map(\.count), "\(label): colCount against the lists")
+            let largest = b.storage.reduce(0) { max($0, abs($1)) }
+            #expect(largest > 0, "\(label): the basis matrix has an entry")
+            #expect(workspace.largest == largest, "\(label): largest")
+        }
+    }
+
+    @Test func aFreshWorkspaceCountsNothing() {
+        let workspace = Workspace(m: 4)
+        #expect(workspace.rowCount == [0, 0, 0, 0])
+        #expect(workspace.colCount == [0, 0, 0, 0])
+        #expect(workspace.largest == 0)
+    }
+
+    /// An open point of the rows: a stored zero is not counted, so the counts are the nonzeros
+    /// of `basisMatrix` and the lengths of the lists at the same time.
+    @Test func theCountsLeaveOutAStoredZero() {
+        let a = SparseCSC(rows: 2, cols: 2, colStart: [0, 2, 4], rowIndex: [0, 1, 0, 1], values: [3, 0, -0.0, -5])
+        let lp = CompiledLP(a: a, c: [0, 0], xl: [0, 0], xu: [inf, inf], rl: [0, 0], ru: [1, 1])
+        let workspace = Workspace(basic: [0, 1], lp: lp)
+        #expect(workspace.rowCount == [1, 1])
+        #expect(workspace.colCount == [1, 1])
+        #expect(workspace.largest == 5)
+    }
+
+    /// An open point of the rows: `largest` is the largest magnitude as it is, however small;
+    /// a logical column brings its 1.
+    @Test func largestOfATinyBasisIsItsLargestMagnitude() {
+        let a = SparseCSC(rows: 2, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 1], values: [1e-300, -3e-300])
+        let lp = CompiledLP(a: a, c: [0, 0], xl: [0, 0], xu: [inf, inf], rl: [0, 0], ru: [1, 1])
+        #expect(Workspace(basic: [0, 1], lp: lp).largest == 3e-300)
+        #expect(Workspace(basic: [0, 3], lp: lp).largest == 1)
+        #expect(Workspace(basic: [0, 3], lp: lp).rowCount == [1, 1])
+    }
+
+    // MARK: LU-01.5
+
+    @Test func anEmptyBasisBuildsAnEmptyWorkspace() {
+        // No rows: with no column, and with three columns that have nowhere to put an entry.
+        let noColumns = matrixLP(rows: 0, density: 0.5, seed: 1)
+        let threeColumns = CompiledLP(
+            a: SparseCSC(rows: 0, cols: 3), c: [0, 0, 0], xl: [0, 0, 0], xu: [inf, inf, inf], rl: [], ru: [])
+        #expect(noColumns.m == 0 && noColumns.n == 0)
+        #expect(threeColumns.m == 0 && threeColumns.n == 3)
+        for (label, workspace) in [
+            ("no column", Workspace(basic: [], lp: noColumns)), ("three columns", Workspace(basic: [], lp: threeColumns)),
+            ("fresh", Workspace(m: 0)),
+        ] {
+            #expect(workspace.m == 0, "\(label)")
+            #expect(workspace.rows.isEmpty, "\(label): rows")
+            #expect(workspace.positionRows.isEmpty, "\(label): position lists")
+            #expect(workspace.rowCount.isEmpty && workspace.colCount.isEmpty, "\(label): counts")
+            #expect(workspace.largest == 0, "\(label): largest")
+            #expect(workspace.denseMatrix().isEmpty, "\(label): the dense matrix")
+        }
+    }
+
+    @Test func denseMatrixEqualsBasisMatrix() {
+        for (label, _, lp, basic) in mixedBasisCases() {
+            let dense = Workspace(basic: basic, lp: lp).denseMatrix()
+            let b = basisMatrix(basic, lp)
+            let m = lp.m
+            #expect(dense.count == m, "\(label): rows of the dense matrix")
+            #expect(dense.allSatisfy { $0.count == m }, "\(label): positions of the dense matrix")
+            guard dense.count == m, dense.allSatisfy({ $0.count == m }) else { continue }
+            var different = 0
+            for i in 0..<m {
+                for p in 0..<m where dense[i][p] != b[i, p] { different += 1 }
+            }
+            #expect(different == 0, "\(label): entries that differ from the basis matrix")
+        }
+    }
+
+    /// The dense matrix is read from `rows` alone: entries in any order, zero where a row has
+    /// none; entries of a row that name the same position (none in a workspace built from a
+    /// basis) add up.
+    @Test func denseMatrixReadsTheRowsAlone() {
+        var workspace = Workspace(m: 3)
+        workspace.rows[0] = [Workspace.Entry(position: 2, value: 2), Workspace.Entry(position: 0, value: -3)]
+        workspace.rows[2] = [Workspace.Entry(position: 1, value: 1.5), Workspace.Entry(position: 1, value: 2)]
+        #expect(workspace.denseMatrix() == [[-3, 0, 2], [0, 0, 0], [0, 3.5, 0]])
+    }
+}
+
+// MARK: - The family and the comparison
+
+/// The bases `randomBasesMatchDenseSolve` of `BasisFactorizationTests` factors: nine sizes and
+/// densities, each with the structural shares 1.0, 0.7, 0.4 and 0.1, and the same seeds.
+private func mixedBasisCases() -> [(label: String, structural: Double, lp: CompiledLP, basic: [Int32])] {
+    let sizes: [(Int, Double)] = [
+        (4, 0.5), (12, 0.05), (12, 0.9), (40, 0.1), (40, 0.6), (90, 0.03), (90, 0.3), (160, 0.02), (160, 0.15),
+    ]
+    var cases: [(label: String, structural: Double, lp: CompiledLP, basic: [Int32])] = []
+    for (m, density) in sizes {
+        for trial in 0..<4 {
+            let seed = UInt64(m * 1000 + trial)
+            let lp = matrixLP(rows: m, density: density, seed: seed)
+            let share = [1.0, 0.7, 0.4, 0.1][trial]
+            let basic = mixedBasis(lp, structural: share, seed: seed &+ 7)
+            cases.append(("m=\(m) density=\(density) structural=\(share)", share, lp, basic))
+        }
+    }
+    return cases
+}
+
+/// The workspace against `basisMatrix`, entry for entry: row i holds the nonzeros of row i of
+/// B by ascending position, with their values exactly, and position p lists the rows of the
+/// nonzeros of column p, ascending. One expectation per kind, naming the rows or positions
+/// that differ.
+private func expectReproducesBasisMatrix(
+    _ workspace: Workspace, basic: [Int32], lp: CompiledLP, _ label: String,
+    sourceLocation: SourceLocation = #_sourceLocation
+) {
+    let b = basisMatrix(basic, lp)
+    let m = lp.m
+    #expect(workspace.m == m, "\(label): m", sourceLocation: sourceLocation)
+    guard workspace.rows.count == m, workspace.positionRows.count == m else {
+        Issue.record("\(label): \(workspace.rows.count) rows and \(workspace.positionRows.count) position lists for m = \(m)", sourceLocation: sourceLocation)
+        return
+    }
+    var wrongRows: [Int] = []
+    var wrongPositions: [Int] = []
+    for i in 0..<m {
+        let expected = (0..<m).filter { b[i, $0] != 0 }
+        let positions = workspace.rows[i].map { Int($0.position) }
+        let values = workspace.rows[i].map(\.value)
+        if positions != expected || values != expected.map({ b[i, $0] }) { wrongRows.append(i) }
+    }
+    for p in 0..<m {
+        let expected = (0..<m).filter { b[$0, p] != 0 }
+        if workspace.positionRows[p].map({ Int($0) }) != expected { wrongPositions.append(p) }
+    }
+    #expect(wrongRows == [], "\(label): rows that differ from the basis matrix", sourceLocation: sourceLocation)
+    #expect(wrongPositions == [], "\(label): positions whose row list differs", sourceLocation: sourceLocation)
+}
+
+// MARK: - Group LU-02: singleton pivots (§5.2, phase 1)
+
+extension SparseLUTests {
+    // MARK: LU-02.1
+
+    @Test func aFreshWorkspaceHasEverythingActive() {
+        let cases = mixedBasisCases()
+        #expect(cases.count == 36)
+        for (label, _, lp, basic) in cases {
+            let workspace = Workspace(basic: basic, lp: lp)
+            let m = lp.m
+            #expect(workspace.rowActive == [Bool](repeating: true, count: m), "\(label): every row is active")
+            #expect(workspace.positionActive == [Bool](repeating: true, count: m), "\(label): every position is active")
+            #expect(workspace.pivots.isEmpty, "\(label): no pivot")
+            #expect(workspace.lEtas.isEmpty, "\(label): no eta")
+            #expect(workspace.uRows.isEmpty, "\(label): no U row")
+        }
+        let fresh = Workspace(m: 4)
+        #expect(fresh.rowActive == [true, true, true, true])
+        #expect(fresh.positionActive == [true, true, true, true])
+        #expect(fresh.pivots.isEmpty && fresh.lEtas.isEmpty && fresh.uRows.isEmpty)
+        // The records the pivots will write.
+        let pivot = Workspace.Pivot(row: 1, position: 2, value: 3)
+        #expect(pivot.row == 1 && pivot.position == 2 && pivot.value == 3)
+        let eta = Workspace.Eta(pivotRow: 1, rows: [2, 3], multipliers: [0.5, -2])
+        #expect(eta.pivotRow == 1 && eta.rows == [2, 3] && eta.multipliers == [0.5, -2])
+    }
+}
+
+/// A workspace written by hand from dense rows: the nonzeros of `dense` as entries (ascending
+/// position in a row, ascending row in a position's list), with the counts and `largest` as
+/// the initializer from a basis fills them. A zero of `dense` is no entry.
+private func handBuilt(_ dense: [[Double]]) -> Workspace {
+    let m = dense.count
+    var built = Workspace(m: m)
+    for i in 0..<m {
+        for p in 0..<m where dense[i][p] != 0 {
+            built.rows[i].append(Workspace.Entry(position: Int32(p), value: dense[i][p]))
+            built.positionRows[p].append(Int32(i))
+            built.rowCount[i] += 1
+            built.colCount[p] += 1
+            built.largest = max(built.largest, dense[i][p].magnitude)
+        }
+    }
+    return built
+}
+
+extension SparseLUTests {
+    // MARK: LU-02.2
+
+    @Test func theQueuesHoldExactlyTheSingletons() {
+        // A full lower triangle: row 0 and position 3 hold one entry each.
+        var full = handBuilt([[2, 0, 0, 0], [1, 3, 0, 0], [4, 5, 6, 0], [7, 8, 9, 10]])
+        #expect(full.rowCount == [1, 2, 3, 4] && full.colCount == [4, 3, 2, 1])
+        #expect(full.positionQueue == [] && full.rowQueue == [], "nothing is queued before the seeding")
+        full.seedSingletonQueues()
+        #expect(full.positionQueue == [3])
+        #expect(full.rowQueue == [0])
+        // A sparser lower triangle: rows 0 and 1 hold one entry each, positions 0, 1, 2 two.
+        var sparse = handBuilt([[2, 0, 0, 0], [0, 3, 0, 0], [4, 0, 6, 0], [0, 8, 9, 10]])
+        #expect(sparse.rowCount == [1, 1, 2, 3] && sparse.colCount == [2, 2, 2, 1])
+        sparse.seedSingletonQueues()
+        #expect(sparse.positionQueue == [3])
+        #expect(sparse.rowQueue == [0, 1])
+        // Seeding again replaces the lists: nothing is queued twice.
+        sparse.seedSingletonQueues()
+        #expect(sparse.positionQueue == [3])
+        #expect(sparse.rowQueue == [0, 1])
+        // Only what is active is queued.
+        sparse.rowActive[0] = false
+        sparse.positionActive[3] = false
+        sparse.seedSingletonQueues()
+        #expect(sparse.positionQueue == [])
+        #expect(sparse.rowQueue == [1])
+    }
+
+    @Test func theSeedingIsAscendingAndLeavesOutWhatIsNoSingleton() {
+        // The all-logical basis reversed: every row and every position is a singleton.
+        let lp = matrixLP(rows: 25, density: 0.3, seed: 1)
+        let ascending = (0..<lp.m).map { Int32($0) }
+        var logical = Workspace(basic: (0..<lp.m).reversed().map { Int32(lp.n + $0) }, lp: lp)
+        logical.seedSingletonQueues()
+        #expect(logical.positionQueue == ascending)
+        #expect(logical.rowQueue == ascending)
+        // A dense matrix has none; a row or a position with no entry is not one either.
+        var dense = handBuilt([[1, 2, 3], [4, 5, 6], [7, 8, 10]])
+        dense.seedSingletonQueues()
+        #expect(dense.positionQueue == [] && dense.rowQueue == [])
+        var holed = handBuilt([[0, 0, 0], [0, 5, 6], [0, 0, 10]])
+        holed.seedSingletonQueues()
+        #expect(holed.positionQueue == [1])
+        #expect(holed.rowQueue == [2])
+    }
+}
+
+/// The invariant of the workspace between two pivots, as `SparseLU.Workspace` states it: `rows`
+/// holds the active entries and nothing else (a pivoted row is empty, no entry stands in a
+/// pivoted position), both counts are the counts of those entries, a position's list names
+/// every row that holds an entry in it (it may name more), and pivot t has its eta and its U
+/// row with the pivot's own entry in it.
+private func expectConsistent(
+    _ workspace: Workspace, _ label: String, sourceLocation: SourceLocation = #_sourceLocation
+) {
+    let m = workspace.m
+    var wrong: [String] = []
+    var held = [Int](repeating: 0, count: m)
+    for i in 0..<m {
+        if workspace.rowCount[i] != workspace.rows[i].count { wrong.append("rowCount of row \(i)") }
+        if !workspace.rowActive[i] && !workspace.rows[i].isEmpty { wrong.append("pivoted row \(i) holds entries") }
+        for entry in workspace.rows[i] {
+            let p = Int(entry.position)
+            held[p] += 1
+            if !workspace.positionActive[p] { wrong.append("row \(i) holds an entry in pivoted position \(p)") }
+            if !workspace.positionRows[p].contains(Int32(i)) { wrong.append("row \(i) is not in the list of position \(p)") }
+        }
+    }
+    for p in 0..<m where workspace.colCount[p] != held[p] { wrong.append("colCount of position \(p)") }
+    let pivots = workspace.pivots
+    if workspace.lEtas.count != pivots.count || workspace.uRows.count != pivots.count {
+        wrong.append("\(pivots.count) pivots, \(workspace.lEtas.count) etas, \(workspace.uRows.count) U rows")
+    } else {
+        for (t, pivot) in pivots.enumerated() {
+            if workspace.rowActive[Int(pivot.row)] || workspace.positionActive[Int(pivot.position)] {
+                wrong.append("pivot \(t) left its row or its position active")
+            }
+            let eta = workspace.lEtas[t]
+            if eta.pivotRow != pivot.row || eta.rows.count != eta.multipliers.count { wrong.append("eta \(t)") }
+            let own = workspace.uRows[t].filter { $0.position == pivot.position }
+            if own.count != 1 || own[0].value != pivot.value || pivot.value == 0 { wrong.append("U row \(t) and its pivot") }
+        }
+    }
+    if Set(pivots.map(\.row)).count != pivots.count || Set(pivots.map(\.position)).count != pivots.count {
+        wrong.append("a row or a position pivoted twice")
+    }
+    if workspace.rowActive.count(where: { !$0 }) != pivots.count || workspace.positionActive.count(where: { !$0 }) != pivots.count {
+        wrong.append("a row or a position inactive without a pivot")
+    }
+    #expect(wrong == [], "\(label)", sourceLocation: sourceLocation)
+}
+
+extension SparseLUTests {
+    // MARK: LU-02.3
+
+    @Test func anUpperTriangularMatrixPivotsByPositions() {
+        let dense: [[Double]] = [[2, 1, 0, 3], [0, 4, 5, 0], [0, 0, 6, 7], [0, 0, 0, 8]]
+        var workspace = handBuilt(dense)
+        workspace.seedSingletonQueues()
+        #expect(workspace.positionQueue == [0])
+        // Position 0 has its one entry in row 0: the row goes to U whole, and position 1,
+        // which loses row 0, is left with one active entry.
+        let first = workspace.pivotPositionSingleton(0)
+        #expect(first)
+        #expect(workspace.positionQueue == [0, 1])
+        #expect(workspace.colCount == [0, 1, 2, 2])
+        #expect(workspace.rowCount == [0, 2, 2, 1])
+        #expect(workspace.rowActive == [false, true, true, true])
+        #expect(workspace.positionActive == [false, true, true, true])
+        expectConsistent(workspace, "after one pivot")
+        let second = workspace.pivotPositionSingleton(1)
+        #expect(second)
+        #expect(workspace.positionQueue == [0, 1, 2])
+        #expect(workspace.colCount == [0, 0, 1, 2])
+        // The dense matrix is the active part: zero in the pivoted rows and positions.
+        #expect(workspace.denseMatrix() == [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 6, 7], [0, 0, 0, 8]])
+        expectConsistent(workspace, "after two pivots")
+        let third = workspace.pivotPositionSingleton(2)
+        let fourth = workspace.pivotPositionSingleton(3)
+        #expect(third && fourth)
+        #expect(workspace.positionQueue == [0, 1, 2, 3])
+        #expect(workspace.rowQueue == [3], "a position pivot queues no row")
+        // Four pivots down the diagonal; each U row is the matrix row over the positions
+        // still active at its pivot (here the whole row), in the row's order.
+        #expect(workspace.pivots.map(\.row) == [0, 1, 2, 3])
+        #expect(workspace.pivots.map(\.position) == [0, 1, 2, 3])
+        #expect(workspace.pivots.map(\.value) == [2, 4, 6, 8])
+        #expect(workspace.uRows.map { $0.map(\.position) } == [[0, 1, 3], [1, 2], [2, 3], [3]])
+        #expect(workspace.uRows.map { $0.map(\.value) } == [[2, 1, 3], [4, 5], [6, 7], [8]])
+        // One eta per pivot, each empty (E3: a position singleton eliminates nothing).
+        #expect(workspace.lEtas.map(\.pivotRow) == [0, 1, 2, 3])
+        #expect(workspace.lEtas.allSatisfy { $0.rows.isEmpty && $0.multipliers.isEmpty })
+        #expect(workspace.rowActive == [false, false, false, false])
+        #expect(workspace.positionActive == [false, false, false, false])
+        #expect(workspace.colCount == [0, 0, 0, 0] && workspace.rowCount == [0, 0, 0, 0])
+        #expect(workspace.rows.allSatisfy { $0.isEmpty })
+        expectConsistent(workspace, "after four pivots")
+    }
+
+    /// A position that is not a live singleton is left alone; the position's list may name
+    /// rows that are no longer active, and they are passed over.
+    @Test func aPositionThatIsNoSingletonIsNotPivoted() {
+        var workspace = handBuilt([[3, 5], [4, 0]])
+        let two = workspace.pivotPositionSingleton(0)
+        #expect(!two, "position 0 holds two entries")
+        workspace.positionActive[1] = false
+        let inactive = workspace.pivotPositionSingleton(1)
+        #expect(!inactive, "position 1 is not active")
+        #expect(workspace.pivots.isEmpty && workspace.uRows.isEmpty && workspace.lEtas.isEmpty)
+        #expect(workspace.rowActive == [true, true] && workspace.colCount == [2, 1])
+        workspace.positionActive[1] = true
+        let live = workspace.pivotPositionSingleton(1)
+        #expect(live)
+        #expect(workspace.positionQueue == [0])
+        // Position 0 lists rows 0 and 1; row 0 is pivoted, so its one active entry is row 1's.
+        #expect(workspace.positionRows[0] == [0, 1])
+        let next = workspace.pivotPositionSingleton(0)
+        #expect(next)
+        #expect(workspace.pivots.map(\.row) == [0, 1])
+        #expect(workspace.pivots.map(\.position) == [1, 0])
+        #expect(workspace.pivots.map(\.value) == [5, 4])
+        #expect(workspace.uRows.map { $0.map(\.value) } == [[3, 5], [4]])
+        let again = workspace.pivotPositionSingleton(0)
+        #expect(!again, "a pivoted position is not pivoted twice")
+        expectConsistent(workspace, "after both pivots")
+    }
+
+    /// An open point of the rows (E8 (d) of the proofs: a pivot of value 0 eliminates nothing):
+    /// a singleton whose one entry is a stored zero, or lies below the floor the caller
+    /// gives, is not a pivot. It stays active and nothing changes.
+    @Test func aPositionSingletonOfValueZeroIsNotAPivot() {
+        let trials: [(value: Double, floor: Double, pivots: Bool)] = [
+            (5, 0, true), (0, 0, false), (-0.0, 0, false), (.nan, 0, false), (5, 6, false), (5, 5, true), (-5, 5, true),
+        ]
+        for (value, floor, pivots) in trials {
+            var workspace = handBuilt([[3, 5], [4, 0]])
+            workspace.rows[0][1].value = value
+            let took = workspace.pivotPositionSingleton(1, floor: floor)
+            #expect(took == pivots, "value \(value), floor \(floor)")
+            #expect(workspace.pivots.count == (pivots ? 1 : 0), "value \(value), floor \(floor): pivots")
+            if pivots { continue }
+            #expect(workspace.rowActive == [true, true] && workspace.positionActive == [true, true])
+            #expect(workspace.rowCount == [2, 1] && workspace.colCount == [2, 1])
+            #expect(workspace.rows[0].count == 2 && workspace.positionQueue == [])
+            #expect(workspace.uRows.isEmpty && workspace.lEtas.isEmpty)
+        }
+    }
+}
+
+extension SparseLUTests {
+    // MARK: LU-02.4
+
+    @Test func aLowerTriangularMatrixPivotsByRows() {
+        // The lower triangle of the proofs' E7: its etas are (1/2, 2, 7/2), (5/3, 8/3), (3/2).
+        var workspace = handBuilt([[2, 0, 0, 0], [1, 3, 0, 0], [4, 5, 6, 0], [7, 8, 9, 10]])
+        workspace.seedSingletonQueues()
+        #expect(workspace.rowQueue == [0])
+        // Row 0 has its one entry in position 0: rows 1, 2, 3 lose theirs there, and row 1 is
+        // left with one entry.
+        let first = workspace.pivotRowSingleton(0)
+        #expect(first)
+        #expect(workspace.rowQueue == [0, 1])
+        #expect(workspace.rowCount == [0, 1, 2, 3])
+        #expect(workspace.colCount == [0, 3, 2, 1])
+        #expect(workspace.rowActive == [false, true, true, true])
+        #expect(workspace.positionActive == [false, true, true, true])
+        // The rows lose the entry at once; the position's list keeps naming them.
+        #expect(workspace.rows.map { $0.map(\.position) } == [[], [1], [1, 2], [1, 2, 3]])
+        #expect(workspace.positionRows[0] == [0, 1, 2, 3])
+        #expect(workspace.denseMatrix() == [[0, 0, 0, 0], [0, 3, 0, 0], [0, 5, 6, 0], [0, 8, 9, 10]])
+        expectConsistent(workspace, "after one pivot")
+        let second = workspace.pivotRowSingleton(1)
+        #expect(second)
+        #expect(workspace.rowQueue == [0, 1, 2])
+        #expect(workspace.rowCount == [0, 0, 1, 2] && workspace.colCount == [0, 0, 2, 1])
+        expectConsistent(workspace, "after two pivots")
+        let third = workspace.pivotRowSingleton(2)
+        let fourth = workspace.pivotRowSingleton(3)
+        #expect(third && fourth)
+        #expect(workspace.rowQueue == [0, 1, 2, 3])
+        #expect(workspace.positionQueue == [3], "a row pivot queues no position")
+        // Four pivots down the diagonal; each eta holds the column below the pivot divided by
+        // it (5/3 and 8/3 are not exact: compared with the same division).
+        #expect(workspace.pivots.map(\.row) == [0, 1, 2, 3])
+        #expect(workspace.pivots.map(\.position) == [0, 1, 2, 3])
+        #expect(workspace.pivots.map(\.value) == [2, 3, 6, 10])
+        #expect(workspace.lEtas.map(\.pivotRow) == [0, 1, 2, 3])
+        #expect(workspace.lEtas.map(\.rows) == [[1, 2, 3], [2, 3], [3], []])
+        #expect(workspace.lEtas.map(\.multipliers) == [[0.5, 2, 3.5], [5.0 / 3.0, 8.0 / 3.0], [1.5], []])
+        // Each U row is the pivot alone (E4).
+        #expect(workspace.uRows.map { $0.map(\.position) } == [[0], [1], [2], [3]])
+        #expect(workspace.uRows.map { $0.map(\.value) } == [[2], [3], [6], [10]])
+        #expect(workspace.rowActive == [false, false, false, false])
+        #expect(workspace.positionActive == [false, false, false, false])
+        #expect(workspace.rowCount == [0, 0, 0, 0] && workspace.colCount == [0, 0, 0, 0])
+        #expect(workspace.rows.allSatisfy { $0.isEmpty })
+        expectConsistent(workspace, "after four pivots")
+    }
+
+    /// A row that is not a live singleton is left alone. The list of the pivot's position may
+    /// name a row that is no longer active and a row that holds no entry there: neither gets
+    /// a multiplier.
+    @Test func aRowThatIsNoSingletonIsNotPivoted() {
+        var workspace = handBuilt([[2, 0, 0, 0], [4, 5, 0, 0], [0, 0, 7, 1], [8, 0, 0, 9]])
+        workspace.positionRows[0].append(2)
+        workspace.rowActive[3] = false
+        workspace.colCount[0] -= 1
+        workspace.colCount[3] -= 1
+        let two = workspace.pivotRowSingleton(1)
+        #expect(!two, "row 1 holds two entries")
+        workspace.rowActive[0] = false
+        let inactive = workspace.pivotRowSingleton(0)
+        #expect(!inactive, "row 0 is not active")
+        #expect(workspace.pivots.isEmpty && workspace.uRows.isEmpty && workspace.lEtas.isEmpty)
+        workspace.rowActive[0] = true
+        let live = workspace.pivotRowSingleton(0)
+        #expect(live)
+        #expect(workspace.lEtas.map(\.rows) == [[1]])
+        #expect(workspace.lEtas.map(\.multipliers) == [[2]])
+        #expect(workspace.rowQueue == [1])
+        #expect(workspace.rowCount == [0, 1, 2, 2] && workspace.colCount == [0, 1, 1, 1])
+        #expect(workspace.rows[2].count == 2 && workspace.rows[3].count == 2, "rows 2 and 3 are not touched")
+        let again = workspace.pivotRowSingleton(0)
+        #expect(!again, "a pivoted row is not pivoted twice")
+        // Two rows whose one entry is in the same position: the second is left with no entry.
+        // It is not a singleton and it is not queued (the matrix is singular).
+        var twins = handBuilt([[2, 0], [3, 0]])
+        let one = twins.pivotRowSingleton(0)
+        #expect(one)
+        #expect(twins.lEtas.map(\.multipliers) == [[1.5]])
+        #expect(twins.rowCount == [0, 0] && twins.rowActive == [false, true] && twins.rowQueue == [])
+        let other = twins.pivotRowSingleton(1)
+        #expect(!other)
+        expectConsistent(twins, "two rows in one position")
+    }
+
+    /// The same open point as for a position (E8 (d)): a row singleton whose entry is a stored
+    /// zero, or lies below the floor the caller gives, is not a pivot, and nothing changes.
+    @Test func aRowSingletonOfValueZeroIsNotAPivot() {
+        let trials: [(value: Double, floor: Double, pivots: Bool)] = [
+            (5, 0, true), (0, 0, false), (-0.0, 0, false), (.nan, 0, false), (5, 6, false), (5, 5, true), (-5, 5, true),
+        ]
+        for (value, floor, pivots) in trials {
+            var workspace = handBuilt([[5, 0], [3, 4]])
+            workspace.rows[0][0].value = value
+            let took = workspace.pivotRowSingleton(0, floor: floor)
+            #expect(took == pivots, "value \(value), floor \(floor)")
+            #expect(workspace.pivots.count == (pivots ? 1 : 0), "value \(value), floor \(floor): pivots")
+            if pivots {
+                #expect(workspace.lEtas.map(\.multipliers) == [[3 / value]], "value \(value)")
+                continue
+            }
+            #expect(workspace.rowActive == [true, true] && workspace.positionActive == [true, true])
+            #expect(workspace.rowCount == [1, 2] && workspace.colCount == [2, 1])
+            #expect(workspace.rows[1].count == 2 && workspace.rowQueue == [])
+            #expect(workspace.uRows.isEmpty && workspace.lEtas.isEmpty)
+        }
+    }
+
+    /// An open point of the rows: a row singleton is the pivot whatever the other entries of
+    /// its position are. The threshold of the pivot search (E6: multipliers of at most 10)
+    /// does not apply, so a multiplier can be large; no other entry changes (E4).
+    @Test func aRowSingletonIsTakenWhateverTheSizeOfItsPosition() {
+        var workspace = handBuilt([[0.0009765625, 0], [1, 1]])
+        let took = workspace.pivotRowSingleton(0)
+        #expect(took)
+        #expect(workspace.lEtas.map(\.multipliers) == [[1024]])
+        #expect(workspace.denseMatrix() == [[0, 0], [0, 1]])
+        expectConsistent(workspace, "a small row singleton")
+    }
+}
+
+/// A lower triangular matrix of order m with a nonzero diagonal and an entry below it with
+/// probability `density`, its rows and its positions shuffled.
+private func permutedTriangular(order m: Int, density: Double, seed: UInt64) -> (dense: [[Double]], nonzeros: Int) {
+    var rng = SeededGenerator(seed: seed)
+    let rowOf = (0..<m).shuffled(using: &rng)
+    let positionOf = (0..<m).shuffled(using: &rng)
+    var dense = [[Double]](repeating: [Double](repeating: 0, count: m), count: m)
+    var nonzeros = 0
+    for i in 0..<m {
+        for p in 0...i where p == i || rng.chance(density) {
+            let magnitude = rng.uniform(in: 1...9)
+            dense[rowOf[i]][positionOf[p]] = rng.chance(0.5) ? magnitude : -magnitude
+            nonzeros += 1
+        }
+    }
+    return (dense, nonzeros)
+}
+
+/// E1 of the proofs read backwards: every row of B from the rows still active, the multipliers
+/// and the U rows. A row is its reduced row (its U row once it is pivoted) plus, for every
+/// pivot that gave it a multiplier, the multiplier times that pivot's U row.
+private func recoveredRows(_ workspace: Workspace) -> [[Double]] {
+    var recovered = workspace.denseMatrix()
+    for (t, pivot) in workspace.pivots.enumerated() {
+        let eta = workspace.lEtas[t]
+        for entry in workspace.uRows[t] {
+            let p = Int(entry.position)
+            recovered[Int(pivot.row)][p] += entry.value
+            for (k, multiplier) in zip(eta.rows, eta.multipliers) { recovered[Int(k)][p] += multiplier * entry.value }
+        }
+    }
+    return recovered
+}
+
+/// max |a − b| over two dense matrices of the same shape.
+private func largestDifference(_ a: [[Double]], _ b: [[Double]]) -> Double {
+    var worst = 0.0
+    for i in a.indices { worst = max(worst, maxDifference(a[i], b[i])) }
+    return worst
+}
+
+/// The multipliers of the etas and the entries of the U rows: the nonzeros of L and U.
+private func factorEntries(_ workspace: Workspace) -> Int {
+    workspace.lEtas.reduce(0) { $0 + $1.multipliers.count } + workspace.uRows.reduce(0) { $0 + $1.count }
+}
+
+extension SparseLUTests {
+    // MARK: LU-02.5
+
+    @Test func aPermutedTriangularMatrixIsAllSingletons() {
+        let m = 200
+        let (dense, nonzeros) = permutedTriangular(order: m, density: 0.05, seed: 2002)
+        #expect(nonzeros > 3 * m, "the triangle has entries off its diagonal")
+        // As seeded: the positions go first and take the whole matrix, so no eta holds a
+        // multiplier and the U rows are the rows of B.
+        var workspace = handBuilt(dense)
+        workspace.seedSingletonQueues()
+        let taken = workspace.runSingletons()
+        #expect(taken == m)
+        #expect(workspace.pivots.count == m)
+        #expect(!workspace.rowActive.contains(true) && !workspace.positionActive.contains(true))
+        #expect(workspace.pivots.map { Int($0.row) }.sorted() == Array(0..<m))
+        #expect(workspace.pivots.map { Int($0.position) }.sorted() == Array(0..<m))
+        #expect(factorEntries(workspace) == nonzeros, "fill ratio 1")
+        #expect(workspace.lEtas.count == m && workspace.lEtas.allSatisfy { $0.rows.isEmpty }, "position singletons alone")
+        #expect(workspace.positionQueue.isEmpty && workspace.rowQueue.isEmpty)
+        #expect(largestDifference(recoveredRows(workspace), dense) == 0)
+        expectConsistent(workspace, "positions first")
+        // The same matrix with the position queue emptied by hand: the rows take it all, each
+        // U row is a pivot alone and the etas hold everything off the diagonal.
+        var byRows = handBuilt(dense)
+        byRows.seedSingletonQueues()
+        byRows.positionQueue = []
+        let takenByRows = byRows.runSingletons()
+        #expect(takenByRows == m)
+        #expect(byRows.uRows.count == m && byRows.uRows.allSatisfy { $0.count == 1 }, "row singletons alone")
+        #expect(factorEntries(byRows) == nonzeros, "fill ratio 1")
+        #expect(byRows.lEtas.reduce(0) { $0 + $1.multipliers.count } == nonzeros - m)
+        #expect(largestDifference(recoveredRows(byRows), dense) <= 1e-12)
+        expectConsistent(byRows, "rows alone")
+    }
+
+    @Test func theAllLogicalBasisTakesMPivots() {
+        let lp = matrixLP(rows: 25, density: 0.3, seed: 1)
+        let m = lp.m
+        let inOrder = (0..<m).map { Int32(lp.n + $0) }
+        for (label, basic) in [("all logical", inOrder), ("all logical, reversed", Array(inOrder.reversed()))] {
+            var workspace = Workspace(basic: basic, lp: lp)
+            workspace.seedSingletonQueues()
+            let taken = workspace.runSingletons()
+            #expect(taken == m, "\(label)")
+            // Positions first, lower index first: pivot t is position t, in the row of its
+            // logical column, with the value −1.
+            #expect(workspace.pivots.map(\.position) == (0..<m).map { Int32($0) }, "\(label): positions")
+            #expect(workspace.pivots.map(\.row) == basic.map { $0 - Int32(lp.n) }, "\(label): rows")
+            #expect(workspace.pivots.count == m && workspace.pivots.allSatisfy { $0.value == -1 }, "\(label): values")
+            #expect(workspace.lEtas.count == m && workspace.lEtas.allSatisfy { $0.rows.isEmpty }, "\(label): etas")
+            #expect(workspace.uRows.count == m && workspace.uRows.allSatisfy { $0.count == 1 }, "\(label): U rows")
+            #expect(!workspace.rowActive.contains(true) && !workspace.positionActive.contains(true), "\(label): flags")
+            #expect(workspace.positionQueue.isEmpty && workspace.rowQueue.isEmpty, "\(label): queues")
+            expectConsistent(workspace, label)
+        }
+    }
+
+    /// An open point of the rows: a queue is taken in the order it was filled (the seeded
+    /// part ascending, then what the pivots queued), and a position goes before any row.
+    /// Position 2 is queued by the first pivot and waits behind position 3; row 3 is a
+    /// singleton from the start and is still pivoted by its position, last.
+    @Test func theQueuesDrainPositionsFirstInTheOrderQueued() {
+        var workspace = handBuilt([[2, 0, 1, 0], [0, 3, 0, 4], [0, 5, 6, 0], [0, 7, 0, 0]])
+        workspace.seedSingletonQueues()
+        #expect(workspace.positionQueue == [0, 3])
+        #expect(workspace.rowQueue == [3])
+        let taken = workspace.runSingletons()
+        #expect(taken == 4)
+        #expect(workspace.pivots.map(\.position) == [0, 3, 2, 1])
+        #expect(workspace.pivots.map(\.row) == [0, 1, 2, 3])
+        #expect(workspace.pivots.map(\.value) == [2, 4, 6, 7])
+        #expect(workspace.lEtas.count == 4 && workspace.lEtas.allSatisfy { $0.rows.isEmpty })
+        #expect(workspace.uRows.map { $0.map(\.value) } == [[2, 1], [3, 4], [5, 6], [7]])
+        #expect(workspace.positionQueue.isEmpty && workspace.rowQueue.isEmpty)
+        expectConsistent(workspace, "after the run")
+    }
+
+    @Test func staleQueueEntriesAreSkipped() {
+        var workspace = handBuilt([[2, 0, 0, 0], [1, 3, 0, 0], [4, 5, 6, 0], [7, 8, 9, 10]])
+        // Queued by hand: positions and rows that hold more than one entry.
+        workspace.positionQueue = [1, 0]
+        workspace.rowQueue = [2, 3]
+        let none = workspace.runSingletons()
+        #expect(none == 0)
+        #expect(workspace.pivots.isEmpty && !workspace.rowActive.contains(false) && !workspace.positionActive.contains(false))
+        #expect(workspace.positionQueue.isEmpty && workspace.rowQueue.isEmpty, "both queues are empty after a run")
+        // Named twice, and rows that a position pivot takes before their turn.
+        workspace.positionQueue = [3, 3]
+        workspace.rowQueue = [3, 0, 0]
+        let taken = workspace.runSingletons()
+        #expect(taken == 4)
+        #expect(workspace.pivots.map(\.position) == [3, 2, 1, 0])
+        #expect(workspace.pivots.map(\.row) == [3, 2, 1, 0])
+        #expect(workspace.lEtas.count == 4 && workspace.lEtas.allSatisfy { $0.rows.isEmpty })
+        #expect(workspace.positionQueue.isEmpty && workspace.rowQueue.isEmpty)
+        expectConsistent(workspace, "after the run")
+        let after = workspace.runSingletons()
+        #expect(after == 0 && workspace.pivots.count == 4, "a finished workspace has nothing to take")
+    }
+
+    /// An open point of the rows (E8 (b), (d)): a singleton whose entry is below
+    /// `singularityTolerance` times the largest entry of B, or a stored zero, is not a pivot.
+    /// It stays active with its count, out of the queues: the pivot search meets it.
+    @Test func aSingletonBelowTheToleranceIsLeftForThePivotSearch() {
+        var workspace = handBuilt([[1, 0], [0, 1e-12]])
+        #expect(workspace.largest == 1)
+        workspace.seedSingletonQueues()
+        let taken = workspace.runSingletons()
+        #expect(taken == 1)
+        #expect(workspace.pivots.map(\.position) == [0])
+        #expect(workspace.rowActive == [false, true] && workspace.positionActive == [false, true])
+        #expect(workspace.rowCount == [0, 1] && workspace.colCount == [0, 1])
+        #expect(workspace.positionQueue.isEmpty && workspace.rowQueue.isEmpty)
+        expectConsistent(workspace, "the tiny singleton stays active")
+        // The tolerance is the judgement: an entry at it is a pivot.
+        var loose = handBuilt([[1, 0], [0, 1e-12]])
+        loose.seedSingletonQueues()
+        let takenLoose = loose.runSingletons(singularityTolerance: 1e-12)
+        #expect(takenLoose == 2)
+        // A row singleton below the tolerance, in a matrix with no position singleton.
+        for (tolerance, pivots) in [(1e-11, 0), (0.0, 1)] {
+            var bordered = handBuilt([[1e-12, 0, 0], [1, 2, 3], [4, 5, 6]])
+            bordered.seedSingletonQueues()
+            #expect(bordered.rowQueue == [0] && bordered.positionQueue == [])
+            let takenBordered = bordered.runSingletons(singularityTolerance: tolerance)
+            #expect(takenBordered == pivots, "tolerance \(tolerance)")
+            #expect(bordered.rowActive == [pivots == 0, true, true], "tolerance \(tolerance)")
+            #expect(bordered.rowQueue.isEmpty, "tolerance \(tolerance)")
+            expectConsistent(bordered, "tolerance \(tolerance)")
+        }
+        // A stored zero is no pivot whatever the tolerance.
+        var zero = handBuilt([[1, 0], [0, 5]])
+        zero.rows[1][0].value = 0
+        zero.seedSingletonQueues()
+        let takenZero = zero.runSingletons(singularityTolerance: 0)
+        #expect(takenZero == 1)
+        #expect(zero.rowActive == [false, true] && zero.positionActive == [false, true])
+    }
+
+    @Test func theSingletonPhaseKeepsEveryBasisOfTheFamilyConsistent() {
+        var withMultipliers = 0
+        var withANucleus = 0
+        for (label, _, lp, basic) in mixedBasisCases() {
+            let m = lp.m
+            var workspace = Workspace(basic: basic, lp: lp)
+            let nonzeros = workspace.rows.reduce(0) { $0 + $1.count }
+            workspace.seedSingletonQueues()
+            let taken = workspace.runSingletons()
+            #expect(taken == workspace.pivots.count, "\(label): the pivots returned")
+            let logical = basic.count(where: { Int($0) >= lp.n })
+            #expect(taken >= logical, "\(label): every logical column is a position singleton")
+            expectConsistent(workspace, label)
+            // No fill and nothing lost: the factors and the active part hold the entries of B.
+            let active = workspace.rows.reduce(0) { $0 + $1.count }
+            #expect(factorEntries(workspace) + active == nonzeros, "\(label): entries")
+            // No singleton is left behind.
+            let leftRows = (0..<m).filter { workspace.rowActive[$0] && workspace.rowCount[$0] < 2 }
+            let leftPositions = (0..<m).filter { workspace.positionActive[$0] && workspace.colCount[$0] < 2 }
+            #expect(leftRows == [] && leftPositions == [], "\(label): singletons left")
+            // E1: the rows of B come back from the active rows, the multipliers and U.
+            let b = basisMatrix(basic, lp)
+            let dense = (0..<m).map { i in (0..<m).map { b[i, $0] } }
+            #expect(largestDifference(recoveredRows(workspace), dense) <= 1e-12, "\(label): the rows recovered")
+            if workspace.lEtas.contains(where: { !$0.rows.isEmpty }) { withMultipliers += 1 }
+            if taken < m { withANucleus += 1 }
+        }
+        #expect(withMultipliers > 0, "the family has row singletons with entries in their position")
+        #expect(withANucleus > 0, "the family has bases the singletons do not finish")
+    }
+}
+
+// MARK: - LU-02.6: a dense block stops the singleton phase
+
+/// How the triangular part of `denseBlockBordered` is taken: by position singletons alone, by
+/// row singletons alone, or by a mix of both.
+private enum BorderKind: String, CaseIterable {
+    case positions, rows, mixed
+}
+
+/// A matrix of order m that rows and positions can be permuted into a triangular part of order
+/// k = m − 3 bordering a dense 3 × 3 block that no singleton reaches. In the unpermuted
+/// numbering pivot s (s < k) is row s with position s, and step s is taken by a row singleton
+/// (`rowStep[s]`) or by a position singleton:
+/// - (t, s) with t < s may be an entry only when step t is a position step (row t is a U row
+///   with that entry in it), (t, s) with t > s only when step s is a row step (row t loses the
+///   entry with a multiplier);
+/// - the border is full where those rules allow it: the rows of the position steps in the
+///   three block positions, the three block rows in the positions of the row steps. So a
+///   position step's row never has one entry, a row step's position never has one: each kind is
+///   the only one that can take its step.
+/// The block's entries are nonzero, of magnitude 1 to 9. `rowOf[s]` and `positionOf[s]` are the
+/// row and the position of unpermuted index s in the matrix handed back.
+private struct BorderedMatrix {
+    var dense: [[Double]]
+    var rowOf: [Int]
+    var positionOf: [Int]
+    var rowStep: [Bool]
+    var nonzeros: Int
+}
+
+private func denseBlockBordered(order m: Int, kind: BorderKind, permuted: Bool, seed: UInt64) -> BorderedMatrix {
+    var rng = SeededGenerator(seed: seed)
+    let k = m - 3
+    func entry(_ rng: inout SeededGenerator) -> Double {
+        let magnitude = rng.uniform(in: 1...9)
+        return rng.chance(0.5) ? magnitude : -magnitude
+    }
+    var rowStep = [Bool](repeating: kind == .rows, count: k)
+    if kind == .mixed {
+        for s in 0..<k { rowStep[s] = rng.chance(0.5) }
+        // Both kinds are present whenever there is room for both.
+        if k >= 2 { rowStep[0] = true; rowStep[1] = false }
+    }
+    var rowOf = Array(0..<m)
+    var positionOf = Array(0..<m)
+    if permuted {
+        rowOf.shuffle(using: &rng)
+        positionOf.shuffle(using: &rng)
+    }
+    var dense = [[Double]](repeating: [Double](repeating: 0, count: m), count: m)
+    var nonzeros = 0
+    func put(_ t: Int, _ s: Int, _ value: Double) {
+        dense[rowOf[t]][positionOf[s]] = value
+        nonzeros += 1
+    }
+    for s in 0..<k {
+        put(s, s, entry(&rng))
+        for t in 0..<k where t != s {
+            let allowed = t < s ? !rowStep[t] : rowStep[s]
+            if allowed && rng.chance(0.5) { put(t, s, entry(&rng)) }
+        }
+        for b in k..<m where rowStep[s] { put(b, s, entry(&rng)) }
+        for q in k..<m where !rowStep[s] { put(s, q, entry(&rng)) }
+    }
+    for b in k..<m { for q in k..<m { put(b, q, entry(&rng)) } }
+    return BorderedMatrix(dense: dense, rowOf: rowOf, positionOf: positionOf, rowStep: rowStep, nonzeros: nonzeros)
+}
+
+extension SparseLUTests {
+    // MARK: LU-02.6
+
+    /// A triangular matrix bordering a 3 × 3 dense block: the singletons take the triangular
+    /// part and stop at the block, in the three kinds of the border, with and without a
+    /// permutation of the rows and of the positions.
+    @Test func aDenseBlockStopsTheSingletonPhase() {
+        var matrices = 0
+        for (kindIndex, kind) in BorderKind.allCases.enumerated() {
+            for m in [4, 5, 12, 60] {
+                for (variant, permuted) in [false, true, true].enumerated() {
+                    let label = "\(kind) m=\(m) permutation \(variant)"
+                    let seed = UInt64(5000 + 100 * m + 10 * variant + kindIndex)
+                    let bordered = denseBlockBordered(order: m, kind: kind, permuted: permuted, seed: seed)
+                    let k = m - 3
+                    let dense = bordered.dense
+                    let rowOf = bordered.rowOf
+                    let positionOf = bordered.positionOf
+                    matrices += 1
+                    var workspace = handBuilt(dense)
+                    #expect(workspace.rowCount.reduce(0, +) == bordered.nonzeros, "\(label): the entries of the matrix")
+                    workspace.seedSingletonQueues()
+                    // By construction: a border of positions starts with no row singleton, a
+                    // border of rows with no position singleton.
+                    if kind == .positions { #expect(workspace.rowQueue.isEmpty, "\(label): no row singleton at the start") }
+                    if kind == .rows { #expect(workspace.positionQueue.isEmpty, "\(label): no position singleton at the start") }
+                    let taken = workspace.runSingletons()
+                    #expect(taken == m - 3, "\(label): pivots taken")
+                    #expect(workspace.pivots.count == m - 3, "\(label): pivots recorded")
+                    // The triangular part is pivoted, the block is what is left, each row and
+                    // each position of it with its 3 entries.
+                    let activeRows = (0..<m).filter { workspace.rowActive[$0] }
+                    let activePositions = (0..<m).filter { workspace.positionActive[$0] }
+                    #expect(activeRows == rowOf[k...].sorted(), "\(label): the rows left")
+                    #expect(activePositions == positionOf[k...].sorted(), "\(label): the positions left")
+                    #expect(activeRows.count == 3 && activePositions.count == 3, "\(label): 3 rows and 3 positions active")
+                    #expect(activeRows.map { workspace.rowCount[$0] } == [3, 3, 3], "\(label): rowCount of the block")
+                    #expect(activePositions.map { workspace.colCount[$0] } == [3, 3, 3], "\(label): colCount of the block")
+                    #expect(workspace.pivots.map { Int($0.row) }.sorted() == rowOf[..<k].sorted(), "\(label): pivoted rows")
+                    #expect(workspace.pivots.map { Int($0.position) }.sorted() == positionOf[..<k].sorted(), "\(label): pivoted positions")
+                    #expect(workspace.positionQueue.isEmpty && workspace.rowQueue.isEmpty, "\(label): queues")
+                    // The active matrix is the Schur complement of the block after the pivots,
+                    // from a dense elimination of my own in the order of the construction.
+                    var eliminated = dense
+                    for s in 0..<k {
+                        let r = rowOf[s]
+                        let p = positionOf[s]
+                        let pivot = eliminated[r][p]
+                        if pivot == 0 { Issue.record("\(label): a zero pivot in step \(s)"); break }
+                        for t in (s + 1)..<m {
+                            let i = rowOf[t]
+                            let multiplier = eliminated[i][p] / pivot
+                            if multiplier == 0 { continue }
+                            for q in 0..<m { eliminated[i][q] -= multiplier * eliminated[r][q] }
+                        }
+                    }
+                    var schur = [[Double]](repeating: [Double](repeating: 0, count: m), count: m)
+                    var block = schur
+                    for i in rowOf[k...] {
+                        for p in positionOf[k...] {
+                            schur[i][p] = eliminated[i][p]
+                            block[i][p] = dense[i][p]
+                        }
+                    }
+                    #expect(largestDifference(workspace.denseMatrix(), schur) <= 1e-12, "\(label): the active matrix is the Schur complement")
+                    #expect(largestDifference(schur, block) <= 1e-12, "\(label): the singletons leave the block as it was")
+                    expectConsistent(workspace, label)
+                    #expect(
+                        factorEntries(workspace) + workspace.rows.reduce(0) { $0 + $1.count } == bordered.nonzeros,
+                        "\(label): no entry gained or lost")
+                    #expect(largestDifference(recoveredRows(workspace), dense) <= 1e-12, "\(label): the rows of the matrix recovered")
+                    // Which kind of pivot did the work.
+                    let withMultipliers = workspace.lEtas.filter { !$0.rows.isEmpty }.count
+                    let wide = workspace.uRows.filter { $0.count > 1 }.count
+                    switch kind {
+                    case .positions:
+                        #expect(withMultipliers == 0, "\(label): position singletons alone, no multiplier")
+                        #expect(wide == k, "\(label): every U row holds its row's border")
+                    case .rows:
+                        #expect(withMultipliers == k, "\(label): row singletons alone, every eta holds the border rows")
+                        #expect(wide == 0, "\(label): every U row is its pivot alone")
+                    case .mixed:
+                        #expect(withMultipliers == bordered.rowStep.count(where: { $0 }), "\(label): one eta with rows per row step")
+                        #expect(wide == bordered.rowStep.count(where: { !$0 }), "\(label): one wide U row per position step")
+                        if k >= 2 { #expect(withMultipliers > 0 && wide > 0, "\(label): both kinds of pivot") }
+                    }
+                    // A second run has nothing left to take.
+                    #expect(workspace.runSingletons() == 0 && workspace.pivots.count == m - 3, "\(label): a second run")
+                }
+            }
+        }
+        #expect(matrices == 36)
+    }
+}
+
+// MARK: - Group LU-03: the pivot search with a threshold (§5.2, phase 2)
+
+/// A workspace written by hand whose position p holds `counts[p]` entries: in the rows p,
+/// p + 1, … (wrapping at m), each of value 1 + its row.
+private func withColumnCounts(_ counts: [Int]) -> Workspace {
+    let m = counts.count
+    var dense = [[Double]](repeating: [Double](repeating: 0, count: m), count: m)
+    for p in 0..<m {
+        for k in 0..<counts[p] { dense[(p + k) % m][p] = Double(1 + (p + k) % m) }
+    }
+    return handBuilt(dense)
+}
+
+extension SparseLUTests {
+    // MARK: LU-03.1
+
+    @Test func theFourSparsestPositionsAreFound() {
+        // Column counts from 1 to 6 with one tie: positions 1 and 4 hold two entries each.
+        let pattern = withColumnCounts([4, 2, 6, 1, 2, 3])
+        #expect(pattern.colCount == [4, 2, 6, 1, 2, 3])
+        #expect(pattern.sparsestPositions(limit: 4) == [3, 1, 4, 5], "by count, a tie to the lower index")
+        #expect(pattern.sparsestPositions() == [3, 1, 4, 5], "the default limit is four")
+        // The tie stands at the cut: positions 0 and 2 hold four entries each, one place is left.
+        let cut = withColumnCounts([4, 1, 4, 2, 3, 6])
+        #expect(cut.sparsestPositions(limit: 4) == [1, 3, 4, 0], "the lower index of a tie at the cut")
+        // Other limits: fewer, all, more than there are, none.
+        #expect(pattern.sparsestPositions(limit: 1) == [3])
+        #expect(pattern.sparsestPositions(limit: 2) == [3, 1])
+        #expect(pattern.sparsestPositions(limit: 6) == [3, 1, 4, 5, 0, 2])
+        #expect(pattern.sparsestPositions(limit: 9) == [3, 1, 4, 5, 0, 2])
+        #expect(pattern.sparsestPositions(limit: 0) == [])
+        // The order of the counts along the positions decides nothing.
+        #expect(withColumnCounts([6, 5, 4, 3, 2, 1]).sparsestPositions(limit: 4) == [5, 4, 3, 2])
+        #expect(withColumnCounts([1, 2, 3, 4, 5, 6]).sparsestPositions(limit: 4) == [0, 1, 2, 3])
+        #expect(withColumnCounts([3, 3, 3, 3, 3, 3]).sparsestPositions(limit: 4) == [0, 1, 2, 3])
+        #expect(withColumnCounts([2, 5, 2, 5, 2, 5]).sparsestPositions(limit: 4) == [0, 2, 4, 1])
+    }
+
+    @Test func theSparsestPositionsAreActiveAndHoldAnEntry() {
+        // A position that is no longer active is passed over; fewer than four are returned
+        // when fewer are there.
+        var pattern = withColumnCounts([4, 2, 6, 1, 2, 3])
+        pattern.positionActive[3] = false
+        #expect(pattern.sparsestPositions(limit: 4) == [1, 4, 5, 0])
+        pattern.positionActive[1] = false
+        pattern.positionActive[4] = false
+        #expect(pattern.sparsestPositions(limit: 4) == [5, 0, 2], "three are left")
+        // An active position with no entry can never be pivoted: it is not among them.
+        let holes = withColumnCounts([0, 2, 3, 0, 2, 5])
+        #expect(holes.positionActive[0] && holes.colCount[0] == 0)
+        #expect(holes.sparsestPositions(limit: 4) == [1, 4, 2, 5])
+        #expect(holes.sparsestPositions(limit: 6) == [1, 4, 2, 5])
+        #expect(Workspace(m: 4).sparsestPositions(limit: 4) == [])
+        #expect(Workspace(m: 0).sparsestPositions(limit: 4) == [])
+        // After pivots the counts are those of the active part: the lower triangle
+        // (2; 1,3; 4,5,6; 7,8,9,10) has the counts 4, 3, 2, 1.
+        var triangle = handBuilt([[2, 0, 0, 0], [1, 3, 0, 0], [4, 5, 6, 0], [7, 8, 9, 10]])
+        #expect(triangle.sparsestPositions(limit: 4) == [3, 2, 1, 0])
+        let rowTaken = triangle.pivotRowSingleton(0)
+        #expect(rowTaken)
+        #expect(triangle.sparsestPositions(limit: 4) == [3, 2, 1], "position 0 is pivoted")
+        let positionTaken = triangle.pivotPositionSingleton(3)
+        #expect(positionTaken)
+        #expect(triangle.colCount == [0, 2, 1, 0])
+        #expect(triangle.sparsestPositions(limit: 4) == [2, 1], "row 3 took its entries with it")
+    }
+}
+
+/// `columnMax` of every position, in order.
+private func columnMaxima(_ workspace: Workspace) -> [Double] {
+    (0..<workspace.m).map { workspace.columnMax(Int32($0)) }
+}
+
+extension SparseLUTests {
+    // MARK: LU-03.2
+
+    @Test func columnMaxIgnoresInactiveRowsAndDroppedEntries() {
+        var example = handBuilt([[9, 1, 0, 2], [-3, 4, 0, 0], [5, -8, 7, 0], [0, 2, -6, 1]])
+        #expect(columnMaxima(example) == [9, 8, 7, 2], "everything active: the largest magnitudes")
+        // Row 0 is deactivated by its flag alone: its entries still stand in `rows[0]`.
+        example.rowActive[0] = false
+        #expect(example.rows[0].count == 3)
+        #expect(columnMaxima(example) == [5, 8, 7, 1], "without row 0")
+        // Row 2 loses its entry in position 1 as a pivot or a drop takes one: from the row
+        // and from both counts. The list of position 1 still names row 2.
+        example.rows[2].remove(at: 1)
+        example.rowCount[2] -= 1
+        example.colCount[1] -= 1
+        #expect(example.positionRows[1] == [0, 1, 2, 3])
+        #expect(example.columnMax(1) == 4, "the dropped −8 and the 1 of the inactive row are passed over")
+        #expect(columnMaxima(example) == [5, 4, 7, 1])
+        // A position that is no longer active has no active entry.
+        example.positionActive[2] = false
+        #expect(example.columnMax(2) == 0)
+        // A position whose rows are all inactive.
+        example.rowActive[3] = false
+        #expect(example.columnMax(3) == 0)
+        #expect(columnMaxima(example) == [5, 4, 0, 0])
+    }
+
+    @Test func anEntryIsReadOnlyWhereItsRowAndItsPositionAreActive() {
+        var example = handBuilt([[9, 1, 0, 2], [-3, 4, 0, 0], [5, -8, 7, 0], [0, 2, -6, 1]])
+        #expect(example.entry(row: 1, position: 0) == -3)
+        #expect(example.entry(row: 2, position: 2) == 7)
+        #expect(example.entry(row: 0, position: 3) == 2)
+        #expect(example.entry(row: 1, position: 2) == nil, "row 1 has no entry in position 2")
+        example.rowActive[0] = false
+        #expect(example.entry(row: 0, position: 0) == nil, "an inactive row, though its list holds the entry")
+        #expect(example.entry(row: 1, position: 0) == -3)
+        example.rows[2].remove(at: 1)
+        example.rowCount[2] -= 1
+        example.colCount[1] -= 1
+        #expect(example.entry(row: 2, position: 1) == nil, "a dropped entry, though the position's list names the row")
+        #expect(example.entry(row: 2, position: 0) == 5)
+        #expect(example.entry(row: 2, position: 2) == 7)
+        example.positionActive[2] = false
+        #expect(example.entry(row: 2, position: 2) == nil, "an inactive position")
+        #expect(example.entry(row: 3, position: 2) == nil, "an inactive position")
+        #expect(example.entry(row: 3, position: 3) == 1)
+    }
+
+    @Test func columnMaxPassesOverANaNAndFollowsThePivots() {
+        // A NaN hides nothing and is not the largest; the entry itself is read as it is.
+        var odd = handBuilt([[1, 2], [3, 4]])
+        odd.rows[0][0].value = .nan
+        #expect(odd.columnMax(0) == 3, "a NaN beside a 3")
+        #expect(odd.entry(row: 0, position: 0)?.isNaN == true)
+        odd.rows[1][0].value = .nan
+        #expect(odd.columnMax(0) == 0, "nothing but NaN")
+        // A stored zero is an entry of value 0.
+        odd.rows[0][1].value = 0
+        #expect(odd.entry(row: 0, position: 1) == 0)
+        #expect(odd.columnMax(1) == 4)
+        odd.rows[1][1].value = 0
+        #expect(odd.columnMax(1) == 0, "nothing but stored zeros")
+        // Magnitudes, not values.
+        let signed = handBuilt([[1, -5], [-7, 2]])
+        #expect(columnMaxima(signed) == [7, 5])
+        #expect(columnMaxima(Workspace(m: 3)) == [0, 0, 0], "no entry at all")
+        // After the pivots of LU-02 on the lower triangle (2; 1,3; 4,5,6; 7,8,9,10).
+        var triangle = handBuilt([[2, 0, 0, 0], [1, 3, 0, 0], [4, 5, 6, 0], [7, 8, 9, 10]])
+        #expect(columnMaxima(triangle) == [7, 8, 9, 10])
+        let rowTaken = triangle.pivotRowSingleton(0)
+        #expect(rowTaken)
+        #expect(columnMaxima(triangle) == [0, 8, 9, 10])
+        #expect(triangle.positionRows[0] == [0, 1, 2, 3], "the list of position 0 is kept lazily")
+        #expect(triangle.entry(row: 0, position: 0) == nil, "the pivot's own entry")
+        #expect(triangle.entry(row: 1, position: 0) == nil, "lost to the pivot at once")
+        #expect(triangle.entry(row: 1, position: 1) == 3)
+        let positionTaken = triangle.pivotPositionSingleton(3)
+        #expect(positionTaken)
+        #expect(columnMaxima(triangle) == [0, 5, 6, 0], "row 3 moved to U")
+        #expect(triangle.entry(row: 3, position: 1) == nil)
+        #expect(triangle.entry(row: 2, position: 1) == 5)
+    }
+
+    @Test func columnMaxAndEntryAgreeWithTheActiveMatrixOnTheFamily() {
+        var seen = 0
+        for (label, _, lp, basic) in mixedBasisCases() {
+            var workspace = Workspace(basic: basic, lp: lp)
+            for stage in ["at the build", "after the singletons"] {
+                let dense = workspace.denseMatrix()
+                let m = workspace.m
+                var wrongMax: [Int] = []
+                var wrongEntry: [String] = []
+                for p in 0..<m {
+                    var expected = 0.0
+                    for i in 0..<m {
+                        expected = max(expected, dense[i][p].magnitude)
+                        let read = workspace.entry(row: Int32(i), position: Int32(p))
+                        if dense[i][p] == 0 ? read != nil : read != dense[i][p] { wrongEntry.append("(\(i), \(p))") }
+                    }
+                    if workspace.columnMax(Int32(p)) != expected { wrongMax.append(p) }
+                    if expected > 0 { seen += 1 }
+                }
+                #expect(wrongMax == [], "\(label), \(stage): positions whose columnMax differs")
+                #expect(wrongEntry == [], "\(label), \(stage): entries read wrongly")
+                workspace.seedSingletonQueues()
+                _ = workspace.runSingletons()
+            }
+        }
+        #expect(seen > 0)
+    }
+}
+
+/// A chosen pivot as text, "(row, position)" or "nil": a tuple has no `==`.
+private func pivotText(_ pivot: (row: Int32, position: Int32)?) -> String {
+    guard let pivot else { return "nil" }
+    return "(\(pivot.row), \(pivot.position))"
+}
+
+/// The 6 × 6 pattern of LU-03.3: the entry of row 0 in position 0 has the smallest Markowitz
+/// count, (2 − 1)·(2 − 1) = 1, and stands beside a 10; the next count, 2, is that of the 3
+/// in (row 0, position 1). Counts by position: 2, 3, 4, 3, 4, 4; by row: 2, 4, 3, 4, 4, 3.
+private func thresholdPattern(corner: Double) -> [[Double]] {
+    [
+        [corner, 3, 0, 0, 0, 0],
+        [10, 0, 2, 4, 0, 1],
+        [0, 5, 6, 0, 1, 0],
+        [0, 0, 7, 3, 2, 8],
+        [0, 2, 0, 5, 4, 6],
+        [0, 0, 3, 0, 9, 2],
+    ]
+}
+
+extension SparseLUTests {
+    // MARK: LU-03.3
+
+    @Test func theSmallestMarkowitzCountWins() {
+        // Counts by position 2, 3, 2, 4 and by row 3, 3, 2, 3. Every entry passes the
+        // threshold; the counts (rowCount − 1)·(colCount − 1) are
+        //   2 4 . 6
+        //   2 4 . 6
+        //   . . 1 3
+        //   . 4 2 6
+        // so the 4 of (row 2, position 2) wins: it is not in the first position looked at
+        // (position 0) and it is not the largest of its position (the 8 is).
+        let example = handBuilt([[6, 2, 0, 5], [5, 1, 0, 7], [0, 0, 4, 3], [0, 9, 8, 1]])
+        #expect(example.rowCount == [3, 3, 2, 3])
+        #expect(example.colCount == [2, 3, 2, 4])
+        #expect(example.sparsestPositions() == [0, 2, 1, 3])
+        #expect(pivotText(example.choosePivot(pivotThreshold: 0.1, singularityTolerance: 1e-11)) == "(2, 2)")
+        #expect(pivotText(example.choosePivot(singularityTolerance: 1e-11)) == "(2, 2)", "the default threshold is a tenth")
+        #expect(NumericsConstants.sparseLUPivotThreshold == 0.1)
+    }
+
+    @Test func anEntryBelowATenthOfItsColumnIsNeverChosen() {
+        // The sparsest candidate is 0.09 of its position's largest entry: not chosen.
+        let below = handBuilt(thresholdPattern(corner: 0.9))
+        #expect(below.rowCount == [2, 4, 3, 4, 4, 3])
+        #expect(below.colCount == [2, 3, 4, 3, 4, 4])
+        #expect(below.sparsestPositions() == [0, 1, 3, 2])
+        #expect(pivotText(below.choosePivot(singularityTolerance: 1e-11)) == "(0, 1)", "0.9 beside 10")
+        // At a tenth exactly the entry is a candidate (0.1 · 10 is 1 in doubles), and wins.
+        #expect(0.1 * 10.0 == 1.0)
+        let at = handBuilt(thresholdPattern(corner: 1))
+        #expect(pivotText(at.choosePivot(singularityTolerance: 1e-11)) == "(0, 0)", "1 beside 10")
+        // The threshold is the argument: at 0.05 the 0.9 is a candidate; at 1 only the
+        // largest entry of each position is, and the 10 has the smallest count of those.
+        #expect(pivotText(below.choosePivot(pivotThreshold: 0.05, singularityTolerance: 1e-11)) == "(0, 0)")
+        #expect(pivotText(below.choosePivot(pivotThreshold: 1, singularityTolerance: 1e-11)) == "(1, 0)")
+    }
+
+    @Test func aStoredZeroOrANaNIsNeverChosen() {
+        // With the threshold 0 every entry passes it: a stored zero and a NaN still are no
+        // pivot, though the corner has the smallest count.
+        for corner in [0.0, Double.nan] {
+            var odd = handBuilt(thresholdPattern(corner: 1))
+            odd.rows[0][0].value = corner
+            #expect(odd.colCount[0] == 2 && odd.rowCount[0] == 2)
+            #expect(pivotText(odd.choosePivot(pivotThreshold: 0, singularityTolerance: 1e-11)) == "(0, 1)", "corner \(corner), threshold 0")
+            #expect(pivotText(odd.choosePivot(singularityTolerance: 1e-11)) == "(0, 1)", "corner \(corner)")
+        }
+        // A position whose entries are all stored zeros: its largest is 0, and 0 ≥ 0.1 · 0.
+        var zeros = handBuilt(thresholdPattern(corner: 1))
+        zeros.rows[0][0].value = 0
+        zeros.rows[1][0].value = 0
+        #expect(zeros.columnMax(0) == 0 && zeros.colCount[0] == 2)
+        #expect(pivotText(zeros.choosePivot(singularityTolerance: 1e-11)) == "(0, 1)", "a position of zeros")
+    }
+
+    @Test func theChosenPivotOfEveryNucleusOfTheFamilyHasTheSmallestCount() {
+        var nuclei = 0
+        for (label, _, lp, basic) in mixedBasisCases() {
+            var workspace = Workspace(basic: basic, lp: lp)
+            workspace.seedSingletonQueues()
+            _ = workspace.runSingletons()
+            let chosen = workspace.choosePivot(singularityTolerance: 1e-11)
+            guard workspace.rowActive.contains(true) else {
+                #expect(chosen == nil, "\(label): a pivot with nothing active")
+                continue
+            }
+            nuclei += 1
+            // The active matrix and its counts, from the dense rows alone.
+            let dense = workspace.denseMatrix()
+            let m = workspace.m
+            var rowCounts = [Int](repeating: 0, count: m)
+            var colCounts = [Int](repeating: 0, count: m)
+            var colMax = [Double](repeating: 0, count: m)
+            for i in 0..<m {
+                for p in 0..<m where dense[i][p] != 0 {
+                    rowCounts[i] += 1
+                    colCounts[p] += 1
+                    colMax[p] = max(colMax[p], dense[i][p].magnitude)
+                }
+            }
+            var order: [Int] = []
+            for p in 0..<m where colCounts[p] > 0 { order.append(p) }
+            order.sort { colCounts[$0] != colCounts[$1] ? colCounts[$0] < colCounts[$1] : $0 < $1 }
+            let four = Array(order.prefix(4))
+            var smallest = Int.max
+            for p in four {
+                for i in 0..<m where dense[i][p] != 0 && dense[i][p].magnitude >= 0.1 * colMax[p] {
+                    smallest = min(smallest, (rowCounts[i] - 1) * (colCounts[p] - 1))
+                }
+            }
+            guard let chosen else {
+                Issue.record("\(label): no pivot in a nucleus of \(order.count) positions")
+                continue
+            }
+            let i = Int(chosen.row)
+            let p = Int(chosen.position)
+            #expect(four.contains(p), "\(label): position \(p) is not among the four sparsest \(four)")
+            #expect(dense[i][p] != 0 && dense[i][p].magnitude >= 0.1 * colMax[p], "\(label): (\(i), \(p)) is below the threshold")
+            #expect((rowCounts[i] - 1) * (colCounts[p] - 1) == smallest, "\(label): the count of (\(i), \(p))")
+        }
+        #expect(nuclei > 0, "no basis of the family leaves a nucleus")
+    }
+}
+
+/// The first 6 × 6 pattern of LU-03.4. Counts by row 2, 3, 3, 4, 3, 3 and by position
+/// 2, 3, 4, 2, 4, 3. Row 0 holds two entries, both with the Markowitz count 1, the smallest:
+/// the 2 in position 0 and `far` in position 3. Every other candidate has a count of 2 or more.
+private func magnitudeTiePattern(far: Double) -> [[Double]] {
+    [
+        [2, 0, 0, far, 0, 0],
+        [3, 4, 1, 0, 0, 0],
+        [0, 5, 6, 0, 1, 0],
+        [0, 0, 7, 3, 2, 8],
+        [0, 2, 0, 0, 4, 6],
+        [0, 0, 3, 0, 9, 2],
+    ]
+}
+
+/// The second 6 × 6 pattern of LU-03.4. Counts by row 3, 2, 3, 4, 2, 4 and by position
+/// 2, 3, 4, 2, 4, 3. Two entries have the Markowitz count 1, the smallest, and the same
+/// magnitude: the 5 of (row 4, position 0), in the position looked at first, and the −5 of
+/// (row 1, position 3).
+private func rowTiePattern() -> [[Double]] {
+    [
+        [0, 3, 4, 0, 1, 0],
+        [0, 0, 0, -5, 0, 2],
+        [1, 5, 6, 0, 0, 0],
+        [0, 0, 7, 2, 2, 8],
+        [5, 0, 0, 0, 4, 0],
+        [0, 2, 3, 0, 9, 2],
+    ]
+}
+
+/// `rowTiePattern()` with its rows 1 and 4 exchanged and the −5 made a −6: the two entries of
+/// count 1 are the 5 of (row 1, position 0) and the −6 of (row 4, position 3): the larger
+/// one is in the higher row and in the position looked at later.
+private func magnitudeBeforeRowPattern() -> [[Double]] {
+    [
+        [0, 3, 4, 0, 1, 0],
+        [5, 0, 0, 0, 4, 0],
+        [1, 5, 6, 0, 0, 0],
+        [0, 0, 7, 2, 2, 8],
+        [0, 0, 0, -6, 0, 2],
+        [0, 2, 3, 0, 9, 2],
+    ]
+}
+
+extension SparseLUTests {
+    // MARK: LU-03.4
+
+    @Test func tiesGoToTheLargerMagnitudeThenTheLowerRow() {
+        // Rule 1, the larger magnitude: |−7| against 2, both of count 1.
+        let byMagnitude = handBuilt(magnitudeTiePattern(far: -7))
+        #expect(byMagnitude.rowCount == [2, 3, 3, 4, 3, 3])
+        #expect(byMagnitude.colCount == [2, 3, 4, 2, 4, 3])
+        #expect(byMagnitude.sparsestPositions() == [0, 3, 1, 5])
+        #expect(pivotText(byMagnitude.choosePivot(singularityTolerance: 1e-11)) == "(0, 3)", "the −7, not the 2 seen first")
+        // The dense 3 × 3 of E7: every count is 4 and every entry passes; the 9 is the largest.
+        let dense = handBuilt([[2, 1, 1], [4, 3, 3], [8, 7, 9]])
+        #expect(pivotText(dense.choosePivot(singularityTolerance: 1e-11)) == "(2, 2)", "the largest of nine equal counts")
+        // Rule 2, the lower row: 5 in row 4 against −5 in row 1, both of count 1.
+        let byRow = handBuilt(rowTiePattern())
+        #expect(byRow.rowCount == [3, 2, 3, 4, 2, 4])
+        #expect(byRow.colCount == [2, 3, 4, 2, 4, 3])
+        #expect(byRow.sparsestPositions() == [0, 3, 1, 5])
+        #expect(pivotText(byRow.choosePivot(singularityTolerance: 1e-11)) == "(1, 3)", "row 1, not row 4 seen first")
+        // Four equal counts, the two 2s the largest: the one in row 0.
+        let small = handBuilt([[1, 2], [2, 1]])
+        #expect(pivotText(small.choosePivot(singularityTolerance: 1e-11)) == "(0, 1)", "the 2 of row 0")
+    }
+
+    @Test func theLargerMagnitudeGoesBeforeTheLowerRow() {
+        let example = handBuilt(magnitudeBeforeRowPattern())
+        #expect(example.rowCount == [3, 2, 3, 4, 2, 4])
+        #expect(example.colCount == [2, 3, 4, 2, 4, 3])
+        #expect(example.sparsestPositions() == [0, 3, 1, 5])
+        #expect(pivotText(example.choosePivot(singularityTolerance: 1e-11)) == "(4, 3)", "the −6 of row 4, not the 5 of row 1")
+    }
+
+    @Test func aTieInOneRowGoesToTheLowerPosition() {
+        // Same count, same magnitude, same row: the 2 of position 0 and the −2 (or 2) of
+        // position 3. The lower position decides.
+        for far in [-2.0, 2.0] {
+            let example = handBuilt(magnitudeTiePattern(far: far))
+            #expect(example.sparsestPositions() == [0, 3, 1, 5])
+            #expect(pivotText(example.choosePivot(singularityTolerance: 1e-11)) == "(0, 0)", "far \(far)")
+        }
+        let ones = handBuilt([[1, 1], [1, 1]])
+        #expect(pivotText(ones.choosePivot(singularityTolerance: 1e-11)) == "(0, 0)", "four equal entries")
+    }
+}
+
+/// The 6 × 6 pattern of LU-03.5: the four sparsest positions (0 to 3, two entries each) hold
+/// entries of 1e-13 to 3e-13 beside a largest entry of 8, and positions 4 and 5 are full.
+/// Counts by row 4, 4, 4, 4, 2, 2 and by position 2, 2, 2, 2, 6, 6.
+private func unusablePattern() -> [[Double]] {
+    [
+        [1e-13, 0, 0, 2e-13, 3, 1],
+        [2e-13, 1e-13, 0, 0, 5, 2],
+        [0, 3e-13, 1e-13, 0, 1, 4],
+        [0, 0, 2e-13, 1e-13, 2, 8],
+        [0, 0, 0, 0, 4, 6],
+        [0, 0, 0, 0, 2, 7],
+    ]
+}
+
+/// A copy with the entries of every row and the rows of every position's list in another
+/// order: the matrix is the same.
+private func shuffled(_ workspace: Workspace, seed: UInt64) -> Workspace {
+    var rng = SeededGenerator(seed: seed)
+    var copy = workspace
+    for i in 0..<copy.m { copy.rows[i].shuffle(using: &rng) }
+    for p in 0..<copy.m { copy.positionRows[p].shuffle(using: &rng) }
+    return copy
+}
+
+/// The positions of every row's entries, in the order the row holds them.
+private func rowOrders(_ workspace: Workspace) -> [[Int32]] {
+    workspace.rows.map { row in row.map { $0.position } }
+}
+
+/// The pivot §5.2 defines, computed from the dense active matrix alone, as `pivotText`
+/// writes one: among the four positions with the fewest entries (ties to the lower index)
+/// of those whose largest magnitude is not below `tolerance · largest`, the entries of at
+/// least `threshold` times their position's largest and not below the tolerance either;
+/// the smallest Markowitz count, then the larger magnitude, the lower row, the lower position.
+private func referencePivot(_ workspace: Workspace, threshold: Double, tolerance: Double) -> String {
+    let dense = workspace.denseMatrix()
+    let m = workspace.m
+    let floor = tolerance * workspace.largest
+    var rowCounts = [Int](repeating: 0, count: m)
+    var colCounts = [Int](repeating: 0, count: m)
+    var colMax = [Double](repeating: 0, count: m)
+    for i in 0..<m {
+        for p in 0..<m where dense[i][p] != 0 {
+            rowCounts[i] += 1
+            colCounts[p] += 1
+            colMax[p] = max(colMax[p], dense[i][p].magnitude)
+        }
+    }
+    var usable: [Int] = []
+    for p in 0..<m where colMax[p] > 0 && colMax[p] >= floor { usable.append(p) }
+    usable.sort { colCounts[$0] != colCounts[$1] ? colCounts[$0] < colCounts[$1] : $0 < $1 }
+    var best: (count: Int, magnitude: Double, row: Int, position: Int)?
+    for p in usable.prefix(4) {
+        for i in 0..<m {
+            let magnitude = dense[i][p].magnitude
+            guard magnitude > 0, magnitude >= floor, magnitude >= threshold * colMax[p] else { continue }
+            let count = (rowCounts[i] - 1) * (colCounts[p] - 1)
+            if let held = best {
+                var better = p < held.position
+                if count != held.count {
+                    better = count < held.count
+                } else if magnitude != held.magnitude {
+                    better = magnitude > held.magnitude
+                } else if i != held.row {
+                    better = i < held.row
+                }
+                if !better { continue }
+            }
+            best = (count, magnitude, i, p)
+        }
+    }
+    guard let best else { return "nil" }
+    return "(\(best.row), \(best.position))"
+}
+
+extension SparseLUTests {
+    // MARK: LU-03.5
+
+    @Test func noUsablePositionGivesNil() {
+        // After the pivot on the 1, what is left is below 1e-11 times the largest entry of B.
+        var block = handBuilt([[1, 0, 0], [0, 1e-12, 2e-12], [0, 3e-12, 4e-12]])
+        block.seedSingletonQueues()
+        let taken = block.runSingletons()
+        #expect(taken == 1)
+        #expect(block.rowActive == [false, true, true])
+        #expect(block.colCount == [0, 2, 2])
+        #expect(block.largest == 1, "the largest entry of B, not of what is left")
+        #expect(pivotText(block.choosePivot(singularityTolerance: 1e-11)) == "nil", "nothing usable is left")
+        #expect(block.sparsestPositions() == [1, 2])
+        #expect(block.sparsestPositions(floor: 1e-11) == [])
+        // With a smaller tolerance the same block has a pivot: four counts of 1, the largest entry.
+        #expect(pivotText(block.choosePivot(singularityTolerance: 1e-13)) == "(2, 2)")
+        #expect(pivotText(block.choosePivot(singularityTolerance: 0)) == "(2, 2)")
+        // "Below" is strict: at 4e-12 position 2 is usable by its 4e-12, position 1 is not.
+        #expect(block.sparsestPositions(floor: 4e-12) == [2])
+        #expect(pivotText(block.choosePivot(singularityTolerance: 4e-12)) == "(2, 2)")
+        #expect(pivotText(block.choosePivot(singularityTolerance: 5e-12)) == "nil")
+        // Nothing active, or no entry at all.
+        #expect(pivotText(Workspace(m: 0).choosePivot(singularityTolerance: 1e-11)) == "nil")
+        #expect(pivotText(Workspace(m: 3).choosePivot(singularityTolerance: 1e-11)) == "nil")
+        var triangle = handBuilt([[2, 0, 0, 0], [1, 3, 0, 0], [4, 5, 6, 0], [7, 8, 9, 10]])
+        triangle.seedSingletonQueues()
+        let all = triangle.runSingletons()
+        #expect(all == 4)
+        #expect(pivotText(triangle.choosePivot(singularityTolerance: 1e-11)) == "nil", "everything is pivoted")
+        // Entries that are all stored zeros are no pivot at any tolerance.
+        var zeros = handBuilt([[1, 2], [3, 4]])
+        for i in 0..<2 {
+            for slot in 0..<2 { zeros.rows[i][slot].value = 0 }
+        }
+        #expect(pivotText(zeros.choosePivot(singularityTolerance: 0)) == "nil")
+        #expect(zeros.sparsestPositions() == [0, 1])
+        #expect(zeros.sparsestPositions(floor: 0) == [])
+    }
+
+    @Test func theFourSparsestAreChosenAmongTheUsablePositions() {
+        // The four sparsest positions are all below the tolerance and a fifth is usable:
+        // `nil` would be a false "singular". The search goes on to positions 4 and 5.
+        let example = handBuilt(unusablePattern())
+        #expect(example.largest == 8)
+        #expect(example.rowCount == [4, 4, 4, 4, 2, 2])
+        #expect(example.colCount == [2, 2, 2, 2, 6, 6])
+        #expect(example.sparsestPositions() == [0, 1, 2, 3])
+        #expect(example.sparsestPositions(floor: 8e-11) == [4, 5])
+        #expect(example.sparsestPositions(limit: 1, floor: 8e-11) == [4])
+        // Four candidates of count 5 (rows 4 and 5 in positions 4 and 5): the 7 is the largest.
+        #expect(pivotText(example.choosePivot(singularityTolerance: 1e-11)) == "(5, 5)")
+        // With the tolerance 0 the four sparsest are usable: eight counts of 3, the 3e-13.
+        #expect(pivotText(example.choosePivot(singularityTolerance: 0)) == "(2, 1)")
+        // A floor of 0 leaves out a position of stored zeros; no floor does not look.
+        var zeros = handBuilt(thresholdPattern(corner: 1))
+        zeros.rows[0][0].value = 0
+        zeros.rows[1][0].value = 0
+        #expect(zeros.sparsestPositions() == [0, 1, 3, 2])
+        #expect(zeros.sparsestPositions(floor: 0) == [1, 3, 2, 4])
+    }
+
+    @Test func anEntryBelowTheToleranceIsNotChosenInAUsablePosition() {
+        // Position 0 is usable by its 2e-11 (the largest entry of B is 1). Its 5e-12 passes
+        // the threshold (a quarter of 2e-11) and has the smallest count, 1, but is below
+        // the tolerance: it is no pivot here, as it is none for the singleton phase. Of the
+        // two candidates of count 3, the 2e-11 of (1, 0) and the 0.5 of (0, 2), the larger wins.
+        let example = handBuilt([
+            [5e-12, 0, 0.5, 0],
+            [2e-11, 1, 0.5, 0.5],
+            [0, 0.5, 0.25, 1],
+            [0, 0.25, 1, 0.5],
+        ])
+        #expect(example.largest == 1)
+        #expect(example.rowCount == [2, 4, 3, 3])
+        #expect(example.colCount == [2, 3, 4, 3])
+        #expect(example.sparsestPositions(floor: 1e-11) == [0, 1, 3, 2])
+        #expect(pivotText(example.choosePivot(singularityTolerance: 1e-11)) == "(0, 2)")
+        // At or under the entry's own magnitude it is the pivot ("below" is strict).
+        #expect(pivotText(example.choosePivot(singularityTolerance: 5e-12)) == "(0, 0)")
+        #expect(pivotText(example.choosePivot(singularityTolerance: 1e-12)) == "(0, 0)")
+    }
+
+    @Test func theChoiceDoesNotDependOnInsertionOrder() {
+        let patterns: [(label: String, dense: [[Double]], expected: String)] = [
+            ("the threshold pattern, corner 0.9", thresholdPattern(corner: 0.9), "(0, 1)"),
+            ("the threshold pattern, corner 1", thresholdPattern(corner: 1), "(0, 0)"),
+            ("the magnitude tie", magnitudeTiePattern(far: -7), "(0, 3)"),
+            ("the position tie", magnitudeTiePattern(far: -2), "(0, 0)"),
+            ("the row tie", rowTiePattern(), "(1, 3)"),
+            ("magnitude before row", magnitudeBeforeRowPattern(), "(4, 3)"),
+            ("the unusable pattern", unusablePattern(), "(5, 5)"),
+        ]
+        var reordered = 0
+        for (label, dense, expected) in patterns {
+            let built = handBuilt(dense)
+            #expect(pivotText(built.choosePivot(singularityTolerance: 1e-11)) == expected, "\(label): as built")
+            let positions = built.sparsestPositions(floor: 1e-11 * built.largest)
+            let maxima = columnMaxima(built)
+            var different: [String] = []
+            for shuffle in 0..<20 {
+                let mixed = shuffled(built, seed: UInt64(1000 + shuffle))
+                if rowOrders(mixed) != rowOrders(built) { reordered += 1 }
+                let chosen = pivotText(mixed.choosePivot(singularityTolerance: 1e-11))
+                if chosen != expected { different.append("shuffle \(shuffle): \(chosen)") }
+                if mixed.sparsestPositions(floor: 1e-11 * mixed.largest) != positions || columnMaxima(mixed) != maxima {
+                    different.append("shuffle \(shuffle): the positions or their largest entries")
+                }
+            }
+            #expect(different == [], "\(label)")
+        }
+        #expect(reordered > 0, "no shuffle changed the order of a row")
+    }
+
+    @Test func theChoiceOnEveryNucleusOfTheFamilyIsTheOneTheRulesDefine() {
+        var nuclei = 0
+        var refused = 0
+        for (label, _, lp, basic) in mixedBasisCases() {
+            var workspace = Workspace(basic: basic, lp: lp)
+            workspace.seedSingletonQueues()
+            _ = workspace.runSingletons()
+            guard workspace.rowActive.contains(true) else { continue }
+            nuclei += 1
+            let mixed = shuffled(workspace, seed: UInt64(nuclei))
+            var different: [String] = []
+            for tolerance in [1e-11, 0.01, 0.5, 2] {
+                for threshold in [0.1, 0.5, 1] {
+                    let expected = referencePivot(workspace, threshold: threshold, tolerance: tolerance)
+                    let chosen = pivotText(workspace.choosePivot(pivotThreshold: threshold, singularityTolerance: tolerance))
+                    let again = pivotText(mixed.choosePivot(pivotThreshold: threshold, singularityTolerance: tolerance))
+                    if chosen != expected || again != expected {
+                        different.append("tolerance \(tolerance), threshold \(threshold): \(chosen) and \(again) for \(expected)")
+                    }
+                    if expected == "nil" { refused += 1 }
+                }
+            }
+            #expect(different == [], "\(label)")
+        }
+        #expect(nuclei > 0, "no basis of the family leaves a nucleus")
+        #expect(refused > 0, "no tolerance of the test refuses a whole nucleus")
+    }
+}
+
+// MARK: - Group LU-04: elimination and fill (§5.2, "Elimination")
+
+extension SparseLUTests {
+    // MARK: LU-04.1
+
+    /// The row's test, on every basis of the family and every row of it: the loaded row is
+    /// the row of the dense matrix, with a mark exactly where the row holds an entry and the
+    /// positions listed in the row's order; clearing leaves both arrays zero and false.
+    @Test func theScatterRoundTrips() {
+        var loadedEntries = 0
+        for (label, _, lp, basic) in mixedBasisCases() {
+            var workspace = Workspace(basic: basic, lp: lp)
+            let m = lp.m
+            let dense = workspace.denseMatrix()
+            let zeros = [Double](repeating: 0, count: m)
+            let unmarked = [Bool](repeating: false, count: m)
+            #expect(workspace.scatter == zeros && workspace.scatterMark == unmarked, "\(label): before any load")
+            var wrongLoads: [Int] = []
+            var wrongClears: [Int] = []
+            for i in 0..<m {
+                workspace.loadPivotRow(Int32(i))
+                let marks = dense[i].map { $0 != 0 }
+                let listed = workspace.rows[i].map(\.position)
+                if workspace.scatter != dense[i] || workspace.scatterMark != marks || workspace.scatterLoaded != listed {
+                    wrongLoads.append(i)
+                }
+                loadedEntries += workspace.scatterLoaded.count
+                workspace.clearPivotRow()
+                if workspace.scatter != zeros || workspace.scatterMark != unmarked || !workspace.scatterLoaded.isEmpty {
+                    wrongClears.append(i)
+                }
+            }
+            #expect(wrongLoads == [], "\(label): rows whose load is not the row")
+            #expect(wrongClears == [], "\(label): rows whose clearing leaves something")
+        }
+        #expect(loadedEntries > 1000, "the family loads entries")
+    }
+
+    /// Both arrays are sized m once, at the build; a load replaces what was loaded (the
+    /// arrays hold one row), a row with no entry loads nothing, a clear with nothing loaded
+    /// changes nothing, and neither changes anything else of the workspace.
+    @Test func theScatterIsSizedOnceAndHoldsOneRow() {
+        for m in [0, 1, 5] {
+            var fresh = Workspace(m: m)
+            #expect(fresh.scatter == [Double](repeating: 0, count: m), "m = \(m)")
+            #expect(fresh.scatterMark == [Bool](repeating: false, count: m), "m = \(m)")
+            #expect(fresh.scatter.count == m && fresh.scatterMark.count == m && fresh.scatterLoaded == [], "m = \(m)")
+            fresh.clearPivotRow()
+            #expect(fresh.scatter.count == m && fresh.scatterMark.count == m, "m = \(m): after a clear with nothing loaded")
+        }
+        let dense: [[Double]] = [[0, 3, 0, -2], [1, 0, 0, 0], [0, 0, 0, 0], [5, 6, 7, 8]]
+        var example = handBuilt(dense)
+        example.loadPivotRow(0)
+        #expect(example.scatter == [0, 3, 0, -2])
+        #expect(example.scatterMark == [false, true, false, true])
+        #expect(example.scatterLoaded == [1, 3])
+        example.loadPivotRow(1)
+        #expect(example.scatter == [1, 0, 0, 0], "a load replaces what was loaded")
+        #expect(example.scatterMark == [true, false, false, false])
+        #expect(example.scatterLoaded == [0])
+        example.loadPivotRow(2)
+        #expect(example.scatter == [0, 0, 0, 0], "a row with no entry loads nothing")
+        #expect(example.scatterMark == [false, false, false, false])
+        #expect(example.scatterLoaded == [])
+        example.loadPivotRow(3)
+        #expect(example.scatter == [5, 6, 7, 8])
+        #expect(example.scatterMark == [true, true, true, true])
+        #expect(example.scatterLoaded == [0, 1, 2, 3])
+        example.clearPivotRow()
+        example.clearPivotRow()
+        #expect(example.scatter == [0, 0, 0, 0], "cleared, and cleared again")
+        #expect(example.scatterMark == [false, false, false, false])
+        #expect(example.scatterLoaded == [])
+        #expect(example.scatter.count == 4 && example.scatterMark.count == 4)
+        #expect(example.denseMatrix() == dense, "the rows are not touched")
+        #expect(example.rowCount == [2, 1, 0, 4] && example.colCount == [2, 2, 1, 2])
+    }
+
+    /// What the scatter does with a row the build never makes. A stored zero is marked: the
+    /// mark says that the row holds an entry, not that its value is not zero. A row that
+    /// holds a position twice loads the sum, as `denseMatrix()` reads it, and lists the
+    /// position once, so clearing still puts everything back.
+    @Test func theScatterMarksAStoredZeroAndAddsADoubledPosition() {
+        var odd = handBuilt([[4, 0, 5, 0], [0, 1, 0, 0], [0, 0, 2, 0], [0, 0, 0, 3]])
+        odd.rows[0][1].value = 0
+        odd.loadPivotRow(0)
+        #expect(odd.scatter == [4, 0, 0, 0])
+        #expect(odd.scatterMark == [true, false, true, false], "the stored zero of position 2 is marked")
+        #expect(odd.scatterLoaded == [0, 2])
+        odd.clearPivotRow()
+        #expect(odd.scatterMark == [false, false, false, false] && odd.scatterLoaded == [])
+        var doubled = Workspace(m: 4)
+        doubled.rows[2] = [
+            Workspace.Entry(position: 3, value: 1.5), Workspace.Entry(position: 0, value: -2),
+            Workspace.Entry(position: 3, value: 0.25),
+        ]
+        doubled.loadPivotRow(2)
+        #expect(doubled.scatter == [-2, 0, 0, 1.75], "the two entries of position 3 add up")
+        #expect(doubled.scatter == doubled.denseMatrix()[2])
+        #expect(doubled.scatterMark == [true, false, false, true])
+        #expect(doubled.scatterLoaded == [3, 0], "each position once, in the row's order")
+        doubled.clearPivotRow()
+        #expect(doubled.scatter == [0, 0, 0, 0])
+        #expect(doubled.scatterMark == [false, false, false, false] && doubled.scatterLoaded == [])
+    }
+
+    /// After pivots a row holds its active entries alone, so that is what is loaded: nothing
+    /// for a row that is pivoted and nothing in a position that is pivoted.
+    @Test func theScatterLoadsTheActiveEntriesOfARow() {
+        var loadedEntries = 0
+        for (label, _, lp, basic) in mixedBasisCases() {
+            var workspace = Workspace(basic: basic, lp: lp)
+            workspace.seedSingletonQueues()
+            _ = workspace.runSingletons()
+            let dense = workspace.denseMatrix()
+            var wrong: [Int] = []
+            for i in 0..<lp.m {
+                workspace.loadPivotRow(Int32(i))
+                if workspace.scatter != dense[i] || workspace.scatterMark != dense[i].map({ $0 != 0 }) { wrong.append(i) }
+                if !workspace.rowActive[i] && !workspace.scatterLoaded.isEmpty { wrong.append(i) }
+                if workspace.scatterLoaded.contains(where: { !workspace.positionActive[Int($0)] }) { wrong.append(i) }
+                loadedEntries += workspace.scatterLoaded.count
+            }
+            workspace.clearPivotRow()
+            #expect(wrong == [], "\(label): rows whose load is not the active row")
+            #expect(workspace.scatter == [Double](repeating: 0, count: lp.m), "\(label): cleared")
+            #expect(!workspace.scatterMark.contains(true) && workspace.scatterMark.count == lp.m, "\(label): cleared")
+            expectConsistent(workspace, label)
+        }
+        #expect(loadedEntries > 0, "no basis of the family leaves an active entry")
+    }
+}

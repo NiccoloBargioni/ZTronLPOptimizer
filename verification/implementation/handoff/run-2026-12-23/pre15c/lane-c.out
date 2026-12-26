@@ -1,0 +1,140 @@
+start 23:30:46 UTC
+built before in 3 s [23:30:50]
+c-before: ˜ Test run with 56 tests in 12 suites failed after 7.769 seconds with 46 issues. | red names 34 [18 s, 23:31:08]
+   red before: aFreeSingletonValueThatOverflowsIsNotReturnedAsAPoint() aLargeRightHandSideCostsNoIterationInTheRestart() aModelWithAnOptimumGetsNoColumnThatImprovesForever() aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) aRangeRowRoundedToAnEquationIsNotFixedInTheExpandedBasis() aRecognisedSingletonHasFiniteQuotients() aRecordWhoseRayIsRefusedGetsTheAnswerOfTheRunWithoutPresolve(_:) aRecordedImprovingColumnAfterAMergeCarriesARay() aRoundingOfTheRowsDirectionIsNotMultipliedIntoASlackThatHasABoundThere() aRowASlackWithARangeWidenedIsARange() aRowLeftByAnInexactSubstitutionIsForcing() aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt() aSlackTheDataStateIsNotGivenUpWhereAnotherRowMultipliesIt() aSlackWhoseRowIsARangeIsNamedAtTheBoundItsValueIsOn() anAnswerOfThePresolveAloneDoesNotMissARowOfLargeTerms() noColumnOfAPlantedProblemIsRecordedAsImprovingForever() noSentenceSaysThatTheRuleStaysOutOfModeFull() reducingABasisNamesNoBoundAFreeRowDoesNotHave() severalNearMultiplesIntoOneColumnStayInsideTheRowTolerance() theBasisFormsWithoutThePointNameTheValuesOfTheSlacks() theChainMeetsTheHypothesesOfTheTheoremsCitedForIt() theCountIsWhatItsDocumentationSays() theDocOfExpandPrimalNamesThePointWhoseSlackIsNotInsideItsBounds() theDocOfTheRuleSaysWhatTheRowsMustNotDo() theHeaderOfTheSlackRuleDoesNotSayAWideningNeverMakesARowCross() theHeaderOfTheSlackRuleSaysWhatHoldsOfAStoredZeroAndOfARemovedRow() theRecordOfAnImprovingColumnIsNotDocumentedAsAnEmptyColumn() theRoundTripNamesTheRecordsItExcuses() theSingletonsReducedCostIsWithinTheStatedRounding() theThinFallsAreAWithdrawnClaimAgain(_:) theTwinOfModeFullComparesTwoDifferentRuns() twoStoredEntriesInOneRowAreOneEntry() withThePointAFreeSlackOfAFreeRowIsNamedByItsValue() withThePointASlackOfASmallEntryIsNamedByItsValue() 
+built kit in 69 s [23:32:27]
+c-kit: ˜ Test run with 68 tests in 16 suites failed after 6.768 seconds with 40 issues. | red names 34 [18 s, 23:32:46]
+   red with the kit: aFreeSingletonValueThatOverflowsIsNotReturnedAsAPoint() aLargeRightHandSideCostsNoIterationInTheRestart() aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) aRangeRowRoundedToAnEquationIsNotFixedInTheExpandedBasis() aRecognisedSingletonHasFiniteQuotients() aRecordWhoseRayIsRefusedGetsTheAnswerOfTheRunWithoutPresolve(_:) aRoundingOfTheRowsDirectionIsNotMultipliedIntoASlackThatHasABoundThere() aRowASlackWithARangeWidenedIsARange() aRowLeftByAnInexactSubstitutionIsForcing() aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt() aSlackTheDataStateIsNotGivenUpWhereAnotherRowMultipliesIt() aSlackWhoseRowIsARangeIsNamedAtTheBoundItsValueIsOn() anAnswerOfThePresolveAloneDoesNotMissARowOfLargeTerms() noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) noSentenceSaysThatTheRuleStaysOutOfModeFull() reducingABasisNamesNoBoundAFreeRowDoesNotHave() severalNearMultiplesIntoOneColumnStayInsideTheRowTolerance() theBasisFormsWithoutThePointNameTheValuesOfTheSlacks() theChainMeetsTheHypothesesOfTheTheoremsCitedForIt() theDocOfExpandPrimalNamesThePointWhoseSlackIsNotInsideItsBounds() theDocOfTheRuleSaysWhatTheRowsMustNotDo() theHeaderOfTheSlackRuleDoesNotSayAWideningNeverMakesARowCross() theHeaderOfTheSlackRuleSaysWhatHoldsOfAStoredZeroAndOfARemovedRow() theRecordOfAnImprovingColumnIsNotDocumentedAsAnEmptyColumn() theRoundTripNamesTheRecordsItExcuses() theSingletonsReducedCostIsWithinTheStatedRounding() theThinFallsAreAWithdrawnClaimAgain(_:) theTwinOfModeFullComparesTwoDifferentRuns() twoStoredEntriesInOneRowAreOneEntry() withThePointAFreeSlackOfAFreeRowIsNamedByItsValue() withThePointASlackOfASmallEntryIsNamedByItsValue() 
+   GONE with the kit: aModelWithAnOptimumGetsNoColumnThatImprovesForever() aRecordedImprovingColumnAfterAMergeCarriesARay() noColumnOfAPlantedProblemIsRecordedAsImprovingForever() theCountIsWhatItsDocumentationSays() 
+   NEW with the kit: aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) 
+aFreeSingletonValueThatOverflowsIsNotReturnedAsAPoint() recorded an issue at PresolveReviewFindingTests.swift:623:9: Expectation failed: finite
+aFreeSingletonValueThatOverflowsIsNotReturnedAsAPoint() recorded an issue at PresolveReviewFindingTests.swift:624:9: Expectation failed: violation.rows <= 1e-9
+aLargeRightHandSideCostsNoIterationInTheRestart() recorded an issue at ReviewMPR04Step4SolveTests.swift:166:13: Expectation failed: on.optimal && again.status == .optimal && again.iterations == 0
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at ReviewPRE15GroupFindingTests.swift:130:9: Expectation failed: reducedCost >= -Tolerances.default.dualFeasibility
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at ReviewPRE15GroupFindingTests.swift:130:9: Expectation failed: reducedCost >= -Tolerances.default.dualFeasibility
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at RepairPRE15FindingTests.swift:30:9: Expectation failed: x[1] > 0 || cost >= -Tolerances.default.dualFeasibility
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at RepairPRE15FindingTests.swift:30:9: Expectation failed: x[1] > 0 || cost >= -Tolerances.default.dualFeasibility
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method â†’ .dual at NearMultipleRepairSimplexTests.swift:127:9: Expectation failed: answer.status == .optimal
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method â†’ .primal at NearMultipleRepairSimplexTests.swift:127:9: Expectation failed: answer.status == .optimal
+aRangeRowRoundedToAnEquationIsNotFixedInTheExpandedBasis() recorded an issue at PresolveReviewFindingTests.swift:667:13: Expectation failed: basis.status[2] == .atLower
+aRecognisedSingletonHasFiniteQuotients() recorded an issue at PresolveReviewFindingTests.swift:537:9: Expectation failed: entry == nil || (dual!.isFinite && transfer!.isFinite && constant!.isFinite)
+aRecordWhoseRayIsRefusedGetsTheAnswerOfTheRunWithoutPresolve(_:) recorded an issue with 1 argument method â†’ .dual at PresolveRayCheckEngineTests.swift:71:17: Expectation failed: lp.rayCheck(returned) == nil
+aRecordWhoseRayIsRefusedGetsTheAnswerOfTheRunWithoutPresolve(_:) recorded an issue with 1 argument method â†’ .primal at PresolveRayCheckEngineTests.swift:71:17: Expectation failed: lp.rayCheck(returned) == nil
+aRoundingOfTheRowsDirectionIsNotMultipliedIntoASlackThatHasABoundThere() recorded an issue at PresolveReviewFindingTests.swift:462:13: Expectation failed: lp.rayCheck(ray) == nil
+aRowASlackWithARangeWidenedIsARange() recorded an issue at PresolveReviewFindingTests.swift:517:9: Expectation failed: workspace.rl[0] != workspace.ru[0]
+aRowLeftByAnInexactSubstitutionIsForcing() recorded an issue at PresolveReviewFindingTests.swift:162:9: Expectation failed: ws.forcingSide(row: 0) == .upper
+aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt() recorded an issue at PresolveReviewFindingTests.swift:119:9: Expectation failed: pre.outcome != .solved || lp.internalObjective(at: pre.expandPrimal([])) <= -18.5
+aSlackTheDataStateIsNotGivenUpWhereAnotherRowMultipliesIt() recorded an issue at PresolveReviewFindingTests.swift:32:9: Expectation failed: Presolve.run(needs).outcome == .reduced
+aSlackWhoseRowIsARangeIsNamedAtTheBoundItsValueIsOn() recorded an issue at PresolveReviewFindingTests.swift:388:9: Expectation failed: pre.expandBasis(reduced, duals: [0]).status == [.atLower, .atUpper, .basic]
+aSlackWhoseRowIsARangeIsNamedAtTheBoundItsValueIsOn() recorded an issue at PresolveReviewFindingTests.swift:389:9: Expectation failed: pre.expandBasis(reduced).status == [.atLower, .atUpper, .basic]
+anAnswerOfThePresolveAloneDoesNotMissARowOfLargeTerms() recorded an issue at PresolveReviewFindingTests.swift:184:9: Expectation failed: pre.outcome != .solved || lp.maxViolation(at: pre.expandPrimal([])).rows <= 1e-6
+anAnswerOfThePresolveAloneDoesNotMissARowOfLargeTerms() recorded an issue at PresolveReviewFindingTests.swift:187:9: Expectation failed: v01.outcome != .solved || alone.maxViolation(at: v01.expandPrimal([])).rows <= 1e-6
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -10000.0, method â†’ .dual at NearMultipleRepairSimplexTests.swift:112:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -10000.0, method â†’ .primal at NearMultipleRepairSimplexTests.swift:112:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -100000000.0, method â†’ .dual at NearMultipleRepairSimplexTests.swift:112:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -100000000.0, method â†’ .primal at NearMultipleRepairSimplexTests.swift:112:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at NearMultipleRepairInteriorPointTests.swift:93:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at NearMultipleRepairInteriorPointTests.swift:93:9: Expectation failed: named == 0
+noSentenceSaysThatTheRuleStaysOutOfModeFull() recorded an issue at ReviewMPR04Step4Tests.swift:28:9: Expectation failed: !workspace.contains("Only in mode `.reduceMILP` and when `rules` names the rule (`doubletonEquations()`")
+noSentenceSaysThatTheRuleStaysOutOfModeFull() recorded an issue at ReviewMPR04Step4Tests.swift:34:9: Expectation failed: !singletons.contains("In mode `.full`, where the rule runs, no rule of `runPasses` derives a column bound from a row with two or more active columns")
+noSentenceSaysThatTheRuleStaysOutOfModeFull() recorded an issue at ReviewMPR04Step4Tests.swift:39:9: Expectation failed: !activity.contains("so in the modes `.full` and `.boundsOnly` of these tests the member has no rule")
+reducingABasisNamesNoBoundAFreeRowDoesNotHave() recorded an issue at PresolveReviewFindingTests.swift:435:9: Expectation failed: reduced.status[1] == .basic || reduced.status[1] == .free
+severalNearMultiplesIntoOneColumnStayInsideTheRowTolerance() recorded an issue at ReviewPRE15GroupFindingTests.swift:91:9: Expectation failed: miss <= tolerance
+theBasisFormsWithoutThePointNameTheValuesOfTheSlacks() recorded an issue at PresolveReviewFindingTests.swift:376:9: Expectation failed: disagree == 0
+theChainMeetsTheHypothesesOfTheTheoremsCitedForIt() recorded an issue at PresolveReviewFindingTests.swift:599:9: Expectation failed: rows[0][3] == 0
+theDocOfExpandPrimalNamesThePointWhoseSlackIsNotInsideItsBounds() recorded an issue at PresolveReviewFindingTests.swift:324:9: Expectation failed: inside || doc.contains("NaN")
+theDocOfTheRuleSaysWhatTheRowsMustNotDo() recorded an issue at PresolveReviewFindingTests.swift:243:9: Expectation failed: !doc.contains("that no row keeps there")
+theHeaderOfTheSlackRuleDoesNotSayAWideningNeverMakesARowCross() recorded an issue at PresolveReviewFindingTests.swift:306:9: Expectation failed: !header.contains("never make a row cross")
+theHeaderOfTheSlackRuleSaysWhatHoldsOfAStoredZeroAndOfARemovedRow() recorded an issue at PresolveReviewFindingTests.swift:272:9: Expectation failed: !header.contains("it is rule 4's, or P4's")
+theHeaderOfTheSlackRuleSaysWhatHoldsOfAStoredZeroAndOfARemovedRow() recorded an issue at PresolveReviewFindingTests.swift:273:9: Expectation failed: !header.contains("wherever the entry is")
+ReviewPRE15 finding B: c_m -10000.0, duals [-10000.0, 10001.0], reduced cost of the fixed column -8.990900823846459e-07
+ReviewPRE15 finding B: c_m -100000000.0, duals [-100000000.0, 100000001.0], reduced cost of the fixed column -0.009000003337860107
+ReviewPRE15 finding A: 3 fixings [(column: 1, value: 0.0, atUpper: false), (column: 2, value: 0.0, atUpper: false), (column: 3, value: 0.0, atUpper: false)]; reduced columns [0, 4]; expanded point [3300.0, 0.0, 0.0, 0.0, 3300.0]; row 1 missed by 2.9699999999999997e-07 against 1e-07; v0.1 with P8: in
+ROUNDEDCOSTS of 1200 problems, terms that cancel false: 0 record a column that improves forever
+ROUNDEDCOSTS of 1200 problems, terms that cancel false: 0 record a column that improves forever
+ROUNDEDCOSTS of 1200 problems, terms that cancel true: 0 record a column that improves forever
+ROUNDEDCOSTS of 1200 problems, terms that cancel true: 0 record a column that improves forever
+ROUNDEDCOSTS terms that cancel: 641 of 1200 costs are not 0, 136 beyond the roundings without the sum's
+ROUNDEDCOSTS 369 costs above 0, the largest 0.892607983972203 of what the numbers and the updates account for
+ROUNDEDCOSTS of the 1995 wide planted problems 0 record a column; 41671 columns leave
+built mutant in 4 s [23:33:00]
+c-mutant: ˜ Test run with 68 tests in 16 suites failed after 6.663 seconds with 75 issues. | red names 53 [18 s, 23:33:18]
+   red without the fix: aCostThatIsMeantToBeZeroImprovesNothing(_:) aFreeSingletonValueThatOverflowsIsNotReturnedAsAPoint() aLargeRightHandSideCostsNoIterationInTheRestart() aLinearProgramIsNotAskedForWholeValues() aModelWithAnOptimumGetsNoColumnThatImprovesForever() aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) aRangeRowRoundedToAnEquationIsNotFixedInTheExpandedBasis() aRecognisedSingletonHasFiniteQuotients() aRecordWhoseRayIsRefusedGetsTheAnswerOfTheRunWithoutPresolve(_:) aRecordedImprovingColumnAfterAMergeCarriesARay() aRoundingOfTheRowsDirectionIsNotMultipliedIntoASlackThatHasABoundThere() aRowASlackWithARangeWidenedIsARange() aRowLeftByAnInexactSubstitutionIsForcing() aRunWithoutProbingIsWhatItWasBeforeTheGroup() aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt() aSlackTheDataStateIsNotGivenUpWhereAnotherRowMultipliesIt() aSlackWhoseRowIsARangeIsNamedAtTheBoundItsValueIsOn() anAnswerOfThePresolveAloneDoesNotMissARowOfLargeTerms() noColumnOfAPlantedProblemIsRecordedAsImprovingForever() noColumnOfTheWidePlantedProblemsIsRecordedAsImprovingForever() noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) noSentenceSaysThatTheRuleStaysOutOfModeFull() onThePlantedFamilyThreeProblemsAreSolvedASecondTime() onThePlantedFamilyThreeProblemsAreSolvedASecondTime(_:) onThePlantedInstancesTheRuleAddsNoRecord() onlyACostThatTheRuleHasWrittenCanBeRounding() reducingABasisNamesNoBoundAFreeRowDoesNotHave() severalNearMultiplesIntoOneColumnStayInsideTheRowTolerance() theBasisFormsWithoutThePointNameTheValuesOfTheSlacks() theChainMeetsTheHypothesesOfTheTheoremsCitedForIt() theCopiesOfColumnsAreTakenAndTheOptimaStay() theCountIsOneForAnAnswerThatCameThroughThePostsolve() theCountIsWhatItsDocumentationSays() theDefaultPathsAreThoseOfBeforeTheGroupBitForBit() theDocOfExpandPrimalNamesThePointWhoseSlackIsNotInsideItsBounds() theDocOfTheRuleSaysWhatTheRowsMustNotDo() theFingerprintOfProbingsFamiliesWithTheDoubletonRule() theFingerprintOfTheLinearProgramsWithTheDoubletonRule() theHeaderOfTheSlackRuleDoesNotSayAWideningNeverMakesARowCross() theHeaderOfTheSlackRuleSaysWhatHoldsOfAStoredZeroAndOfARemovedRow() theRecordOfAnImprovingColumnIsNotDocumentedAsAnEmptyColumn() theRecordOnInstance29IsP4sOverACostP6Rounded() theRecordOnSeed29IsARoundingOfTheDataThatTheOtherZeroCostReadingWritesAsZero() theRoundTripNamesTheRecordsItExcuses() theSingletonsReducedCostIsWithinTheStatedRounding() theThinFallsAreAWithdrawnClaimAgain(_:) theTwinOfModeFullComparesTwoDifferentRuns() twoStoredEntriesInOneRowAreOneEntry() withThePointAFreeSlackOfAFreeRowIsNamedByItsValue() withThePointASlackOfASmallEntryIsNamedByItsValue() 
+   red without the fix and green with it: aCostThatIsMeantToBeZeroImprovesNothing(_:) aLinearProgramIsNotAskedForWholeValues() aModelWithAnOptimumGetsNoColumnThatImprovesForever() aRecordedImprovingColumnAfterAMergeCarriesARay() aRunWithoutProbingIsWhatItWasBeforeTheGroup() noColumnOfAPlantedProblemIsRecordedAsImprovingForever() noColumnOfTheWidePlantedProblemsIsRecordedAsImprovingForever() onThePlantedFamilyThreeProblemsAreSolvedASecondTime() onThePlantedFamilyThreeProblemsAreSolvedASecondTime(_:) onThePlantedInstancesTheRuleAddsNoRecord() onlyACostThatTheRuleHasWrittenCanBeRounding() theCopiesOfColumnsAreTakenAndTheOptimaStay() theCountIsOneForAnAnswerThatCameThroughThePostsolve() theCountIsWhatItsDocumentationSays() theDefaultPathsAreThoseOfBeforeTheGroupBitForBit() theFingerprintOfProbingsFamiliesWithTheDoubletonRule() theFingerprintOfTheLinearProgramsWithTheDoubletonRule() theRecordOnInstance29IsP4sOverACostP6Rounded() theRecordOnSeed29IsARoundingOfTheDataThatTheOtherZeroCostReadingWritesAsZero() 
+built with-B in 135 s [23:35:43]
+c-with-B: ˜ Test run with 4 tests in 3 suites failed after 0.003 seconds with 7 issues. | red names 6 [6 s, 23:35:50]
+   red with the pass's repair of B laid over: aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) severalNearMultiplesIntoOneColumnStayInsideTheRowTolerance() whereTheFixedColumnsOwnRangeEndsThePivotTheDualsAreTheOptimalOnes(costOfM:) 
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at RepairPRE15FindingTests.swift:30:9: Expectation failed: x[1] > 0 || cost >= -Tolerances.default.dualFeasibility
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at RepairPRE15FindingTests.swift:30:9: Expectation failed: x[1] > 0 || cost >= -Tolerances.default.dualFeasibility
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method â†’ .dual at NearMultipleRepairSimplexTests.swift:127:9: Expectation failed: answer.status == .optimal
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method â†’ .primal at NearMultipleRepairSimplexTests.swift:127:9: Expectation failed: answer.status == .optimal
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -10000.0, method â†’ .dual at NearMultipleRepairSimplexTests.swift:112:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -10000.0, method â†’ .primal at NearMultipleRepairSimplexTests.swift:112:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -100000000.0, method â†’ .dual at NearMultipleRepairSimplexTests.swift:112:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -100000000.0, method â†’ .primal at NearMultipleRepairSimplexTests.swift:112:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at NearMultipleRepairInteriorPointTests.swift:93:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at NearMultipleRepairInteriorPointTests.swift:93:9: Expectation failed: named == 0
+severalNearMultiplesIntoOneColumnStayInsideTheRowTolerance() recorded an issue at ReviewPRE15GroupFindingTests.swift:91:9: Expectation failed: miss <= tolerance
+whereTheFixedColumnsOwnRangeEndsThePivotTheDualsAreTheOptimalOnes(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at NearMultipleExchangeNoteTests.swift:62:9: Expectation failed: costs[1] < 0
+whereTheFixedColumnsOwnRangeEndsThePivotTheDualsAreTheOptimalOnes(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at NearMultipleExchangeNoteTests.swift:63:9: Expectation failed: Swift.abs(worth - optimum) <= 1e-7
+whereTheFixedColumnsOwnRangeEndsThePivotTheDualsAreTheOptimalOnes(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at NearMultipleExchangeNoteTests.swift:62:9: Expectation failed: costs[1] < 0
+whereTheFixedColumnsOwnRangeEndsThePivotTheDualsAreTheOptimalOnes(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at NearMultipleExchangeNoteTests.swift:63:9: Expectation failed: Swift.abs(worth - optimum) <= 1e-7
+built after in 233 s [23:39:55]
+c-after: ˜ Test run with 68 tests in 16 suites failed after 7.995 seconds with 40 issues. | red names 34 [25 s, 23:40:20]
+   after: the same red names as with the kit
+whole-Simplex: ˜ Test run with 976 tests in 165 suites failed after 232.711 seconds with 297 issues (including 37 | red names 92 [239 s, 23:44:29]
+whole-Core: ˜ Test run with 1629 tests in 171 suites failed after 84.947 seconds with 200 issues (including 18 | red names 121 [88 s, 23:46:17]
+whole-InteriorPoint: ˜ Test run with 176 tests in 62 suites failed after 32.279 seconds with 33 issues. | red names 16 [35 s, 23:47:12]
+whole-bb1: ˜ Test run with 759 tests in 54 suites failed after 75.076 seconds with 158 issues. | red names 118 [78 s, 23:48:50]
+whole-bb2: ˜ Test run with 437 tests in 45 suites failed after 197.387 seconds with 116 issues. | red names 67 [200 s, 23:52:30]
+whole-bb3: ˜ Test run with 260 tests in 40 suites failed after 27.349 seconds with 181 issues (including 16 k | red names 28 [30 s, 23:53:20]
+whole-bb4: ˜ Test run with 107 tests in 25 suites failed after 78.417 seconds with 38 issues. | red names 31 [81 s, 23:55:01]
+whole-bb5: ˜ Test run with 306 tests in 65 suites failed after 75.102 seconds with 83 issues. | red names 58 [78 s, 23:56:39]
+whole-bb6: ˜ Test run with 36 tests in 11 suites failed after 0.881 seconds with 18 issues. | red names 5 [4 s, 23:57:03]
+whole-Optimizer: ˜ Test run with 199 tests in 51 suites failed after 122.063 seconds with 28 issues. | red names 14 [125 s, 23:59:28]
+whole-CPSAT: ˜ Test run with 139 tests in 22 suites failed after 23.473 seconds with 4 issues. | red names 3 [26 s, 00:00:14]
+whole-Integration: ˜ Test run with 50 tests in 12 suites failed after 239.687 seconds with 5 issues (including 2 know | red names 2 [242 s, 00:04:36]
+whole-pins: ˜ Test run with 17 tests in 2 suites failed after 114.994 seconds with 2 issues. | red names 1 [117 s, 00:06:54]
+whole-Conditioning: ” Test run with 37 tests in 3 suites passed after 1.717 seconds. | red names 0 [5 s, 00:07:19]
+whole-Liveness: ” Test run with 27 tests in 12 suites passed after 129.096 seconds. | red names 0 [132 s, 00:09:51]
+whole-Numerics: ˜ Test run with 357 tests in 40 suites failed after 29.923 seconds with 29 issues. | red names 27 [34 s, 00:10:45]
+whole-TestSupport: ” Test run with 43 tests in 5 suites passed after 34.799 seconds. | red names 0 [47 s, 00:11:52]
+LISTS DONE 00:12:12
+The lane with the kit REP-C (lists of 2026-12-25, lane-c.sh) against the lane with the switch and without the kit (W/switch, lists of lane-prove.sh).
+Simplex: before (91 names) -> with the kit (92)
+   GONE (1): theCountIsWhatItsDocumentationSays() 
+   NEW (2): aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) 
+Core: before (123 names) -> with the kit (121)
+   GONE (3): aModelWithAnOptimumGetsNoColumnThatImprovesForever() aRecordedImprovingColumnAfterAMergeCarriesARay() noColumnOfAPlantedProblemIsRecordedAsImprovingForever() 
+   NEW (1): aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) 
+InteriorPoint: before (14 names) -> with the kit (16)
+   GONE (0): 
+   NEW (2): noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) theCertificateSolveKeepsTheTimeLimitOfTheFirst() 
+bb: before (309 names) -> with the kit (307)
+   GONE (4): aDeadlineReturnsTheCandidatesFoundSoFar() theObservedEngineIsTheSearchOfSimplexItself(_:) theSearchForAPointHoldsOnMixedModelsAndWithSeveralWorkers() whatTheSecondSearchEndsWithDecidesTheWordOnly() 
+   NEW (2): aDeadlineEndsTheRun() theSearchForAPointFindsThePointOfParityModels() 
+Optimizer: before (14 names) -> with the kit (14)
+   GONE (0): 
+   NEW (0): 
+CPSAT: before (3 names) -> with the kit (3)
+   GONE (0): 
+   NEW (0): 
+Integration: before (2 names) -> with the kit (2)
+   GONE (0): 
+   NEW (0): 
+pins: before (1 names) -> with the kit (1)
+   GONE (0): 
+   NEW (0): 
+Conditioning: before (0 names) -> with the kit (0)
+   GONE (0): 
+   NEW (0): 
+Liveness: before (0 names) -> with the kit (0)
+   GONE (0): 
+   NEW (0): 
+Numerics: before (27 names) -> with the kit (27)
+   GONE (0): 
+   NEW (0): 
+TestSupport: before (0 names) -> with the kit (0)
+   GONE (0): 
+   NEW (0): 
+done-lane-c 00:12:13 UTC

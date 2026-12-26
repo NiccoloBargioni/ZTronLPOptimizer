@@ -1,0 +1,832 @@
+diff -ruN before/Sources/ZTronLPBranchAndBound/Constants.swift after/Sources/ZTronLPBranchAndBound/Constants.swift
+--- before/Sources/ZTronLPBranchAndBound/Constants.swift	2026-12-20 18:59:38
++++ after/Sources/ZTronLPBranchAndBound/Constants.swift	2026-12-20 18:59:38
+@@ -304,4 +304,33 @@
+     /// Protects: the same sums: one factor for all keeps the order of the scores, and the
+     /// reciprocal of the limit brings the largest weight back near 1. The number of HiGHS.
+     static let feasibilityJumpWeightRescale = 1e-20
++
++    /// `FeasibilityJump.stallDivisor`: a run ends once more than its budget divided by this
++    /// has been spent without a lower violation at unit weights than the run has seen (§8.3:
++    /// "a quarter of its budget").
++    /// Protects: the budget of a search from a run that has stopped getting nearer a feasible
++    /// point; what is left goes to a restart from the run's best point.
++    static let feasibilityJumpStallDivisor = 4
++
++    /// `FeasibilityJump.baseWork`: the work a search of effort 1 may do whatever the size of
++    /// the problem (§8.3: "effort × (1,000,000 + 200·nnz)").
++    /// Protects: a small problem from a search that ends before it has left its start, and
++    /// the solve from a heuristic without an end. The number of §8.3, after Spoorendonk
++    /// (2026); that it suits is an inference.
++    static let feasibilityJumpBaseWork = 1_000_000
++
++    /// `FeasibilityJump.workPerNonzero`: the work a search of effort 1 may do more for every
++    /// stored entry of the matrix (§8.3).
++    /// Protects: a large problem from a search too short to visit its entries more than a
++    /// few times; the budget stays proportional to the size, so the heuristic's share of a
++    /// solve does not grow with it. The number of §8.3; that it suits is an inference.
++    static let feasibilityJumpWorkPerNonzero = 200
++
++    /// `FeasibilityJump.minimumImprovement`: a candidate is kept when its objective is lower
++    /// than the best kept by more than this, relative to the larger of 1 and its magnitude.
++    /// Protects: the list of candidates from one entry for every local minimum of a search
++    /// that improves by rounding or by a hair, each a copy of the point; and the order of
++    /// the list from the rounding of a running objective. The number of HiGHS
++    /// (`kMinRelativeObjectiveImprovement`).
++    static let feasibilityJumpMinimumImprovement = 1e-4
+ }
+diff -ruN before/Sources/ZTronLPBranchAndBound/Heuristics/FeasibilityJump.swift after/Sources/ZTronLPBranchAndBound/Heuristics/FeasibilityJump.swift
+--- before/Sources/ZTronLPBranchAndBound/Heuristics/FeasibilityJump.swift	2026-12-20 18:59:38
++++ after/Sources/ZTronLPBranchAndBound/Heuristics/FeasibilityJump.swift	2026-12-20 18:59:38
+@@ -2,6 +2,7 @@
+ // no LP, after Luteberget and Sartor (2023).
+ 
+ import ZTronLPCore
++import ZTronLPNumerics
+ 
+ /// The state of one run of Feasibility Jump on a problem: a value for every column, inside its
+ /// bounds and integral on the integer columns.
+@@ -33,6 +34,18 @@
+     private(set) var weightedViolation: Double
+     /// c·x at the current values, in the minimization form and without the constant.
+     private(set) var objective: Double
++    /// Σ violation_i over every row at the current values: `weightedViolation` as it would be
++    /// with every weight at 1. `move(column:to:)` keeps it along the moved column, in the
++    /// pass that keeps `weightedViolation`, so it costs no work of its own and carries
++    /// rounding as that total does; no weight enters it, so a bump or a rescaling of the
++    /// weights leaves it as it is.
++    private(set) var unitViolation: Double
++    /// The lowest `unitViolation` a run has seen: that of the start, and after every step of
++    /// `run(budget:gate:)` the lower of it and the current one.
++    private(set) var bestUnitViolation: Double
++    /// What `work` was when `bestUnitViolation` was last lowered; at the start, the work of
++    /// the start.
++    private(set) var workAtBest: Int
+     /// The weight of the objective beside the rows' violations.
+     var objectiveWeight: Double
+     /// What a violated row's weight grows by at the next local minimum.
+@@ -60,6 +73,20 @@
+     /// The point of the last local minimum at which no row was violated, as it was then;
+     /// `nil` while there has been none. `bumpWeights()` stores it.
+     private(set) var candidate: Candidate?
++    /// The candidates `run(budget:gate:)` has kept, in the order found: the first candidate
++    /// of the run, and after it every one whose objective improves on the last kept
++    /// (`improves(_:on:)`). The objectives fall along the list, so the last is the best.
++    private(set) var candidates: [Candidate]
++    /// The columns that have moved since `bestUnitViolation` was last lowered, or since the
++    /// start, each once, with the value each had then (`bestJournalValues`, place for place).
++    private var bestJournalColumns: [Int]
++    /// The values of the columns of `bestJournalColumns` at the best point.
++    private var bestJournalValues: [Double]
++    /// For every column, the number `bestSerial` had when the column was last put in the
++    /// journal; 0 when it never was.
++    private var bestStamp: [Int]
++    /// The number of the journal in use; it starts at 1 and grows by 1 when the best is lowered.
++    private var bestSerial: Int
+     /// Whether `step()` has been called: its first call recomputes every column.
+     private var started: Bool
+     /// The number of the pass that last recomputed column j while it walked rows; a pass is
+@@ -94,6 +121,38 @@
+         case candidate
+     }
+ 
++    /// Why a run ended.
++    enum RunEnd: Sendable, Hashable {
++        /// The work reached the run's budget.
++        case budget
++        /// More than a quarter of the budget was spent since the violation at unit weights
++        /// was last lower than ever before in the run.
++        case stalled
++        /// The gate signalled a stop: a cancellation, a raised flag or a deadline.
++        case stopped
++    }
++
++    /// One run of a search: its index, the work it did, the start included, and why it ended.
++    struct RunRecord: Sendable, Equatable {
++        /// The run's index: 0 for the first run of a search, and one more for every restart.
++        let index: Int
++        /// The run's `work` when it ended.
++        let work: Int
++        /// Why the run ended.
++        let end: RunEnd
++    }
++
++    /// What a search did: the candidates it kept, the best first, and its runs in the order
++    /// it made them.
++    struct SearchRecord: Sendable, Equatable {
++        /// The candidates kept, in the order of their objectives, the lowest first: each
++        /// improves on the one after it (`improves(_:on:)`), so no two are as good, and each
++        /// was found before the one in front of it.
++        var candidates: [Candidate]
++        /// The runs made.
++        var runs: [RunRecord]
++    }
++
+     /// How many columns a move is chosen among.
+     static var samples: Int { BranchAndBoundConstants.feasibilityJumpSamples }
+     /// The probability that a move takes the first column drawn.
+@@ -104,7 +163,22 @@
+     static var weightLimit: Double { BranchAndBoundConstants.feasibilityJumpWeightLimit }
+     /// What a rescaling multiplies the weights by.
+     static var weightRescale: Double { BranchAndBoundConstants.feasibilityJumpWeightRescale }
++    /// The work a search of effort 1 may do on a problem without a stored entry.
++    static var baseWork: Int { BranchAndBoundConstants.feasibilityJumpBaseWork }
++    /// The work a search of effort 1 may do more for every stored entry of the matrix.
++    static var workPerNonzero: Int { BranchAndBoundConstants.feasibilityJumpWorkPerNonzero }
++    /// What a candidate's objective must be lower by than the best kept, relative to its own
++    /// magnitude or to 1, to be kept.
++    static var minimumImprovement: Double { BranchAndBoundConstants.feasibilityJumpMinimumImprovement }
++    /// The part of its budget a run may spend without progress: the budget divided by this.
++    static var stallDivisor: Int { BranchAndBoundConstants.feasibilityJumpStallDivisor }
+ 
++    /// The most that one `step()` adds to `work` on this problem: the columns a move draws,
++    /// the columns and the rows once each for a candidate and a rescaling, and four passes
++    /// over the stored entries (the first step's recomputation of every column, the rows
++    /// walked, the columns recomputed, and a rescaling's recomputation).
++    var stepWorkLimit: Int { Self.samples + lp.n + lp.m + 4 * lp.nnz }
++
+     /// A run on `lp`, the one of index `run` under `seed`: its generator starts from
+     /// `seed ^ (run &* 0x9E37_79B9_7F4A_7C15)`, so equal seeds and indices draw equal numbers.
+     /// Each column starts at its entry of `start` moved into the column's bounds,
+@@ -146,6 +220,9 @@
+         work = lp.nnz
+         weightedViolation = 0
+         objective = 0
++        unitViolation = 0
++        bestUnitViolation = 0
++        workAtBest = work
+         objectiveWeight = 0
+         increment = 1
+         generator = SplitMix64(state: seed ^ (UInt64(truncatingIfNeeded: run) &* SplitMix64.step))
+@@ -154,6 +231,11 @@
+         good = []
+         goodPosition = [Int](repeating: -1, count: lp.n)
+         candidate = nil
++        candidates = []
++        bestJournalColumns = []
++        bestJournalValues = []
++        bestStamp = [Int](repeating: 0, count: lp.n)
++        bestSerial = 1
+         started = false
+         recomputedInPass = [Int](repeating: 0, count: lp.n)
+         pass = 0
+@@ -164,14 +246,150 @@
+         baseSlope = 0
+         for i in 0..<lp.m { noteViolation(row: i) }
+         refreshTotals()
++        bestUnitViolation = unitViolation
+     }
+ 
+-    /// Computes `weightedViolation` and `objective` anew from the values, the activities and
+-    /// the weights: the first over every row, violated or not, the second over every column.
++    /// Takes steps (`step()`) until one of three things ends the run, and says which.
++    ///
++    /// - The work: no step begins once `work` has reached `budget`. A step is not cut short,
++    ///   so `work` at return is below `budget + stepWorkLimit`; when the start alone has
++    ///   used the budget up, or the budget is 0 or below, no step is taken.
++    /// - A stop: `gate.tick()` is called before every step, and a signal it throws ends the
++    ///   run there. The signal is not thrown on and the state is that of the last step.
++    /// - No progress: after every step the violation at unit weights (`unitViolation`) is
++    ///   compared with the lowest the run has seen, and a lower one becomes the new best.
++    ///   No step begins once more than `budget / stallDivisor` work has been done since the
++    ///   best was last lowered, or since the start when it never was.
++    ///
++    /// A step that stores a candidate adds it to `candidates` when it is the run's first or
++    /// improves on the last one kept (`improves(_:on:)`); `bestPoint()` is the point of the
++    /// best violation at unit weights. Every step adds at least 1 to `work`, so the run ends
++    /// whatever the problem. The run reads no clock itself.
++    @discardableResult
++    mutating func run(budget: Int, gate: inout WorkGate) async -> RunEnd {
++        let patience = budget / Self.stallDivisor
++        while work < budget {
++            if work - workAtBest > patience { return .stalled }
++            do { try await gate.tick() } catch { return .stopped }
++            let kind = step()
++            if unitViolation < bestUnitViolation {
++                bestUnitViolation = unitViolation
++                workAtBest = work
++                bestSerial += 1
++                bestJournalColumns.removeAll(keepingCapacity: true)
++                bestJournalValues.removeAll(keepingCapacity: true)
++            }
++            if kind == .candidate, let found = candidate,
++                Self.improves(found.objective, on: candidates.last?.objective ?? .infinity)
++            {
++                candidates.append(found)
++            }
++        }
++        return .budget
++    }
++
++    /// The point at which `unitViolation` was lowest: the values the columns had when
++    /// `run(budget:gate:)` last lowered `bestUnitViolation`, and the start point when it
++    /// never did. It is the current point with every column that has moved since put back,
++    /// which `move(column:to:)` notes once for each such column, so reading it visits each
++    /// column once and a move pays a constant for it.
++    func bestPoint() -> [Double] {
++        var point = values
++        for k in bestJournalColumns.indices { point[bestJournalColumns[k]] = bestJournalValues[k] }
++        return point
++    }
++
++    /// Whether a candidate of objective `objective` is kept beside one of objective `best`:
++    /// when it is lower by more than `minimumImprovement` times the larger of 1 and its own
++    /// magnitude. Any finite objective improves on `+∞`, which stands for no candidate. The
++    /// rounding of a running objective is far below that margin, so it does not decide.
++    static func improves(_ objective: Double, on best: Double) -> Bool {
++        (best - objective) / Swift.max(1, abs(objective)) > minimumImprovement
++    }
++
++    /// The work a search of effort `effort` may do on `lp`: `effort × (baseWork +
++    /// workPerNonzero·nnz)`, rounded toward 0; 0 when that is below 1 or `effort` is not a
++    /// number, and the largest integer when it is beyond the integers.
++    static func budget(lp: CompiledLP, effort: Double) -> Int {
++        let units = effort * Double(baseWork + workPerNonzero * lp.nnz)
++        guard units >= 1 else { return 0 }
++        return units < Double(Int.max) ? Int(units) : Int.max
++    }
++
++    /// The candidates a search finds on `lp`, the best first: those of `searchRecord`, which
++    /// describes the search. Each has passed `IncumbentRule.admits` on `lp`.
++    static func search(
++        lp: CompiledLP, tolerances: Tolerances = .default, seed: UInt64, effort: Double, gate: inout WorkGate
++    ) async -> [Candidate] {
++        await searchRecord(lp: lp, tolerances: tolerances, seed: seed, effort: effort, gate: &gate).candidates
++    }
++
++    /// Runs Feasibility Jump on `lp` until `budget(lp:effort:)` work is done, in one run
++    /// after another, and returns the candidates kept and the runs made.
++    ///
++    /// Run 0 starts from the default start point. Run r ≥ 1 is a new run of index r, so with
++    /// every weight at 1, the objective weight at 0 and its own generator, started from the
++    /// best point of run r − 1: the last candidate that run kept, its best, or, when it kept
++    /// none, the point of its lowest violation at unit weights (`bestPoint()`). Each run is
++    /// given what the runs before it left of the budget, its start's work included, and ends
++    /// as `run(budget:gate:)` says; so the work of all runs is at least the budget, unless a
++    /// stop ends the search, and below the budget plus `stepWorkLimit`. A run costs at least
++    /// 1 work unless it is stopped, so the search ends.
++    ///
++    /// A candidate of a run is kept when it improves on every candidate kept before it, in
++    /// this run or an earlier one (`improves(_:on:)`), and `IncumbentRule.admits` holds for
++    /// its point on `lp` at the feasibility tolerance of `tolerances`. A restart finds its
++    /// start point again and it is not kept twice; a point the rule refuses is dropped and
++    /// does not stand in the way of a later one. The rule is asked once for each candidate
++    /// that improves, and its pass over the matrix is not counted in any run's work. The
++    /// candidates are returned in the order of their objectives, the lowest first, which is
++    /// the reverse of the order found.
++    ///
++    /// A stop signal of the gate ends the run it arrives in and the search with it; what was
++    /// kept until then is returned. With a budget of 0 no run is made. The result depends on
++    /// the problem, the tolerances, the seed and the effort, and, through the moment of a
++    /// stop alone, on the gate.
++    static func searchRecord(
++        lp: CompiledLP, tolerances: Tolerances = .default, seed: UInt64, effort: Double, gate: inout WorkGate
++    ) async -> SearchRecord {
++        var record = SearchRecord(candidates: [], runs: [])
++        var remaining = budget(lp: lp, effort: effort)
++        var start: [Double]? = nil
++        var best = Double.infinity
++        var index = 0
++        while remaining > 0 {
++            var engine = FeasibilityJump(lp: lp, tolerances: tolerances, seed: seed, run: index, start: start)
++            let end = await engine.run(budget: remaining, gate: &gate)
++            record.runs.append(RunRecord(index: index, work: engine.work, end: end))
++            for found in engine.candidates
++            where improves(found.objective, on: best)
++                && IncumbentRule.admits(found.values, on: lp, feasibility: tolerances.primalFeasibility)
++            {
++                record.candidates.append(found)
++                best = found.objective
++            }
++            if end == .stopped { break }
++            remaining -= engine.work
++            start = engine.candidates.last?.values ?? engine.bestPoint()
++            index += 1
++        }
++        record.candidates.reverse()
++        return record
++    }
++
++    /// Computes `weightedViolation`, `unitViolation` and `objective` anew from the values,
++    /// the activities and the weights: the first two over every row, violated or not, the
++    /// third over every column.
+     mutating func refreshTotals() {
+         var violation = 0.0
+-        for i in 0..<lp.m { violation += weights[i] * self.violation(row: i) }
++        var unit = 0.0
++        for i in 0..<lp.m {
++            let distance = self.violation(row: i)
++            violation += weights[i] * distance
++            unit += distance
++        }
+         weightedViolation = violation
++        unitViolation = unit
+         var cost = 0.0
+         for j in 0..<lp.n { cost += lp.c[j] * values[j] }
+         objective = cost
+@@ -180,11 +398,18 @@
+     /// Gives column `column` the value `value` and brings the activities, the list of violated
+     /// rows and the two totals up to date along the column: the activity of each of its rows
+     /// changes by the entry times the change of the value, `weightedViolation` by the row's
+-    /// weight times the change of its violation, and `objective` by the cost times the change
+-    /// of the value. `work` grows by the column's stored entries. The value is taken as it is:
+-    /// keeping it inside the bounds, and integral on an integer column, is the caller's part.
++    /// weight times the change of its violation, `unitViolation` by that change, and
++    /// `objective` by the cost times the change of the value. The value the column had is
++    /// noted for `bestPoint()` when this is the column's first move since the best point.
++    /// `work` grows by the column's stored entries. The value is taken as it is: keeping it
++    /// inside the bounds, and integral on an integer column, is the caller's part.
+     mutating func move(column: Int, to value: Double) {
+         let delta = value - values[column]
++        if bestStamp[column] != bestSerial {
++            bestStamp[column] = bestSerial
++            bestJournalColumns.append(column)
++            bestJournalValues.append(values[column])
++        }
+         values[column] = value
+         objective += lp.c[column] * delta
+         let entries = lp.a.range(ofColumn: column)
+@@ -192,7 +417,9 @@
+             let row = Int(lp.a.rowIndex[p])
+             let before = violation(row: row)
+             activity[row] += lp.a.values[p] * delta
+-            weightedViolation += weights[row] * (violation(row: row) - before)
++            let change = violation(row: row) - before
++            weightedViolation += weights[row] * change
++            unitViolation += change
+             noteViolation(row: row)
+         }
+         work += entries.count
+diff -ruN before/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpFindingTests.swift after/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpFindingTests.swift
+--- before/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpFindingTests.swift	2026-12-20 18:59:38
++++ after/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpFindingTests.swift	2026-12-20 18:59:38
+@@ -1,5 +1,7 @@
+ import Testing
+ import ZTronLPCore
++import ZTronLPNumerics
++import ZTronLPTestSupport
+ @testable import ZTronLPBranchAndBound
+ 
+ /// What was found while the state of Feasibility Jump was built (specification v0.2, group
+@@ -82,5 +84,70 @@
+         engine.refreshTotals()
+         engine.recompute(column: 0)
+         #expect(engine.jumpValue == [5], "the jump value is \(engine.jumpValue) from 5, with no row violated on [3, 8]")
++    }
++
++    // Found while the run under a budget was built (group FJ-04).
++
++    // Seen: `move(column:to:)` adds the change of each row's violation to `unitViolation` in the
++    // pass that keeps `weightedViolation`, and the rounding of those sums stays in it as it
++    // does there (the first test of this file). `run(budget:gate:)` counts a quarter of its
++    // budget from the last step after which `unitViolation` was below every value before it,
++    // so the rounding alone can make a point the run has been at a new best, or keep a return
++    // to the best point from being one.
++    // Input: that test's. 0.1x + 0.3y ≤ 1 and 0.7x − 0.2y ≤ 2 on x, y in [0, 100], from (0, 0):
++    // x moves to 84.7399882769051 and back to 0. Both activities are 0 again, exactly, and the
++    // running violation at unit weights is 7.1e-15 where the one computed anew is 0.
++    @Test func theRunningUnitViolationIsTheOneComputedAnew() {
++        let lp = denseMIP(
++            c: [0, 0], rows: [[0.1, 0.3], [0.7, -0.2]], rl: [-.infinity, -.infinity], ru: [1, 2], xu: [100, 100],
++            integer: [])
++        var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0)
++        #expect(engine.unitViolation == 0 && engine.bestUnitViolation == 0)
++        engine.move(column: 0, to: 84.7399882769051)
++        engine.move(column: 0, to: 0)
++        #expect(engine.activity == [0, 0])
++        let running = engine.unitViolation
++        engine.refreshTotals()
++        #expect(running == engine.unitViolation, "the running violation is \(running) and the one computed anew \(engine.unitViolation)")
++    }
++
++    // Seen: row FJ-04.5 asks that a search with a deadline of 50 ms on a model of at least
++    // 200,000 nonzeros returns within `LatencyBounds` of the deadline. It does not. The gate is
++    // asked before every step (`run(budget:gate:)`), but a step is not cut short, and on this
++    // model one step is long: the engine's start and the first step (every column recomputed)
++    // take 1.3 s in a debug build, and every later step about 0.6 s (a move recomputes each
++    // column of each row of the moved column, and the rows are dense). The search returns when
++    // the step it is in is over.
++    // Input: `InstanceGenerator.randomMILP(rows: 500, columns: 900, seed: 20)`, 225,317
++    // nonzeros, effort 100, seeds 0 to 4. `LatencyBounds.max` (`ZTronLPLivenessTests`, which that
++    // target does not export; it is 0.8 s in a debug build and 0.2 s in an optimized one, times
++    // the instrumentation scale) is copied here as `latencyBound`.
++    // Measured, ms after the deadline, five searches each. Debug: 1584.6, 1737.8, 1762.4, 1859.0,
++    // 1726.0 in a first run and 947.6, 949.7, 940.4, 938.4, 941.7 in a second, against a bound of
++    // 800: the test fails. Release: 10.2, 2.6, 9.5, 10.1, 3.2 against 200 (and 5.0, 4.9, 4.9, 6.5,
++    // 35.2 in the green test of the suite beside the row's, which holds in both builds): in an
++    // optimized build the row's test passes, so the finding is that of the unoptimized build.
++    @Test func aDeadlineEndsTheRun() async {
++        #if DEBUG
++        let latencyBound = 0.800 * LivenessHarness.instrumentationScale
++        #else
++        let latencyBound = 0.200 * LivenessHarness.instrumentationScale
++        #endif
++        let lp = InstanceGenerator.randomMILP(rows: 500, columns: 900, seed: 20, integerFraction: 1, upper: 1)
++        #expect(lp.nnz >= 200_000, "the model has \(lp.nnz) nonzeros")
++        let feasibility = Tolerances.default.primalFeasibility
++        var latencies: [Double] = []
++        for attempt in 0..<5 {
++            let deadline = Deadline.after(seconds: 0.050)
++            var gate = WorkGate(deadline: deadline)
++            let list = await FeasibilityJump.search(lp: lp, seed: UInt64(attempt), effort: 100, gate: &gate)
++            let late = Double(Int64(bitPattern: Deadline.now &- (deadline.uptimeNanoseconds ?? 0))) / 1e9
++            latencies.append(late)
++            #expect(late <= latencyBound, "attempt \(attempt): the search returned \(late * 1000) ms after its deadline, bound \(latencyBound * 1000) ms")
++            for (place, found) in list.enumerated() {
++                #expect(IncumbentRule.admits(found.values, on: lp, feasibility: feasibility), "attempt \(attempt), candidate \(place) is not admitted")
++            }
++        }
++        print("aDeadlineEndsTheRun: ms after the deadline \(latencies.map { String(format: "%.1f", $0 * 1000) }), bound \(latencyBound * 1000) ms")
+     }
+ }
+diff -ruN before/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpTests.swift after/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpTests.swift
+--- before/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpTests.swift	2026-12-20 18:59:38
++++ after/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpTests.swift	2026-12-20 18:59:38
+@@ -1,5 +1,6 @@
+ import Testing
+ import ZTronLPCore
++import ZTronLPNumerics
+ import ZTronLPTestSupport
+ @testable import ZTronLPBranchAndBound
+ 
+@@ -1185,6 +1186,380 @@
+         #expect(kinds(noColumn, start: nil, "no column, a violated row") == [.bumped])
+         let nothing = denseMIP(c: [], rows: [], rl: [], ru: [], integer: [])
+         #expect(kinds(nothing, start: nil, "no column, no row") == [.candidate])
++    }
++
++    @Test func aRunRespectsItsBudget() async {
++        let infinity = Double.infinity
++        // No step adds more than the limit a run's budget is allowed to be passed by.
++        for seed in 1...10 {
++            let lp = randomModel(seed: UInt64(seed)).lp
++            var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: UInt64(seed), run: 0)
++            let limit = engine.stepWorkLimit
++            #expect(limit >= lp.nnz, "model \(seed): the limit \(limit) is below the start's work")
++            for step in 1...300 {
++                let before = engine.work
++                _ = engine.step()
++                #expect(engine.work - before <= limit, "model \(seed), step \(step): \(engine.work - before) work, the limit is \(limit)")
++            }
++        }
++
++        // Whatever the budget, the work at return is at most the budget plus one step's work,
++        // and the run did not end before its budget without a reason.
++        for seed in 1...10 {
++            let lp = randomModel(seed: UInt64(seed)).lp
++            for budget in [lp.nnz + 1, 2 * lp.nnz + 40, 1_000, 20_000] {
++                let label = "model \(seed), budget \(budget)"
++                var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: UInt64(seed), run: 0)
++                var gate = WorkGate(deadline: .none)
++                let end = await engine.run(budget: budget, gate: &gate)
++                #expect(engine.work <= budget + engine.stepWorkLimit, "\(label): the work at return is \(engine.work)")
++                #expect(engine.work > lp.nnz, "\(label): the run took no step")
++                switch end {
++                case .budget: #expect(engine.work >= budget, "\(label): ended on the budget at \(engine.work)")
++                case .stalled: #expect(engine.work - engine.workAtBest > budget / 4, "\(label): ended as stalled \(engine.work - engine.workAtBest) after its best")
++                case .stopped: Issue.record("\(label): stopped without a signal")
++                }
++                // The measure the run ends on is the violation at unit weights, not the
++                // weighted one.
++                var direct = 0.0
++                for i in 0..<lp.m { direct += engine.violation(row: i) }
++                #expect(abs(engine.unitViolation - direct) <= 1e-9 * max(1, direct), "\(label): the violation at unit weights is \(engine.unitViolation), directly \(direct)")
++                #expect(engine.bestUnitViolation <= engine.unitViolation, "\(label): the best, \(engine.bestUnitViolation), is above the current \(engine.unitViolation)")
++            }
++        }
++
++        // A run without progress: x + y ≥ 3 over binaries at (1, 1) only grows the weight of
++        // its row. It ends near a quarter of the budget.
++        let short = denseMIP(c: [0, 0], rows: [[1, 1]], rl: [3], ru: [infinity], xu: [1, 1], integer: [0, 1])
++        for budget in [400, 10_000, 1_000_000] {
++            var engine = FeasibilityJump(lp: short, tolerances: .default, seed: 5, run: 0, start: [1, 1])
++            let start = engine.work
++            var gate = WorkGate(deadline: .none)
++            let end = await engine.run(budget: budget, gate: &gate)
++            #expect(end == .stalled, "budget \(budget): the run ended as \(end)")
++            #expect(engine.values == [1, 1] && engine.bestUnitViolation == 1 && engine.workAtBest == start, "budget \(budget): the run found progress")
++            let spent = engine.work - start
++            #expect(spent > budget / 4 && spent <= budget / 4 + engine.stepWorkLimit, "budget \(budget): the run ended after \(spent) work")
++            #expect(engine.weights[0] > 1, "budget \(budget): the run took no step")
++        }
++
++        // A run that makes progress goes on past a quarter of its budget: 200 rows x_j ≥ 1
++        // over binaries from 0, each move satisfies one more row.
++        let count = 200
++        var rows = [[Double]](repeating: [Double](repeating: 0, count: count), count: count)
++        for j in 0..<count { rows[j][j] = 1 }
++        let covering = denseMIP(
++            c: [Double](repeating: 0, count: count), rows: rows, rl: [Double](repeating: 1, count: count),
++            ru: [Double](repeating: infinity, count: count), xu: [Double](repeating: 1, count: count),
++            integer: Array(0..<count))
++        do {
++            // Too little for all the rows: the run ends on its budget, still improving.
++            var engine = FeasibilityJump(lp: covering, tolerances: .default, seed: 9, run: 0)
++            var gate = WorkGate(deadline: .none)
++            let end = await engine.run(budget: 2_000, gate: &gate)
++            #expect(end == .budget, "the run ended as \(end)")
++            #expect(engine.work >= 2_000 && engine.work <= 2_000 + engine.stepWorkLimit, "the work at return is \(engine.work)")
++            #expect(!engine.violatedRows.isEmpty && engine.bestUnitViolation < Double(count), "\(engine.violatedRows.count) rows are violated")
++            #expect(engine.bestUnitViolation == Double(engine.violatedRows.count), "the best violation is \(engine.bestUnitViolation) with \(engine.violatedRows.count) rows violated")
++        }
++        do {
++            // Enough for all the rows: the quarter is counted from the last improvement.
++            let budget = 12_000
++            var engine = FeasibilityJump(lp: covering, tolerances: .default, seed: 9, run: 0)
++            var gate = WorkGate(deadline: .none)
++            let end = await engine.run(budget: budget, gate: &gate)
++            #expect(end == .stalled, "the run ended as \(end)")
++            #expect(engine.violatedRows.isEmpty && engine.bestUnitViolation == 0, "\(engine.violatedRows.count) rows are violated")
++            #expect(engine.workAtBest > covering.nnz + budget / 4, "the last improvement came at \(engine.workAtBest)")
++            let since = engine.work - engine.workAtBest
++            #expect(since > budget / 4 && since <= budget / 4 + engine.stepWorkLimit, "the run ended \(since) work after its best")
++        }
++
++        // A signal ends the run before its next step, and is not thrown on: a raised flag,
++        // and a deadline that has passed.
++        let flag = StopFlag()
++        flag.set()
++        var flagged = WorkGate(deadline: .none)
++        flagged.stopFlag = flag
++        var late = WorkGate(deadline: Deadline(uptimeNanoseconds: 0))
++        for which in 0..<2 {
++            var engine = FeasibilityJump(lp: covering, tolerances: .default, seed: 9, run: 0)
++            let before = engine
++            let end = which == 0 ? await engine.run(budget: 12_000, gate: &flagged) : await engine.run(budget: 12_000, gate: &late)
++            #expect(end == .stopped, "gate \(which): the run ended as \(end)")
++            #expect(engine.work == before.work && engine.values == before.values, "gate \(which): the run took a step")
++        }
++
++        // A budget the start has used up already, 0, or below: no step, whatever the gate.
++        for budget in [covering.nnz, 0, -5, Int.min] {
++            var engine = FeasibilityJump(lp: covering, tolerances: .default, seed: 9, run: 0)
++            let end = await engine.run(budget: budget, gate: &flagged)
++            #expect(end == .budget && engine.work == covering.nnz, "budget \(budget): the run ended as \(end) at \(engine.work)")
++        }
++    }
++
++    @Test func restartsShareOneBudget() async {
++        let infinity = Double.infinity
++        // The budget of a search: effort × (1,000,000 + 200·nnz), and nothing for an effort
++        // that is 0, below 0 or not a number.
++        let sized = randomModel(seed: 1).lp
++        #expect(FeasibilityJump.budget(lp: sized, effort: 1) == 1_000_000 + 200 * sized.nnz)
++        #expect(FeasibilityJump.budget(lp: sized, effort: 0.5) == 500_000 + 100 * sized.nnz)
++        #expect(FeasibilityJump.budget(lp: sized, effort: infinity) == Int.max)
++        for effort in [0, -1, -infinity, Double.nan] {
++            #expect(FeasibilityJump.budget(lp: sized, effort: effort) == 0, "effort \(effort)")
++            var gate = WorkGate(deadline: .none)
++            let record = await FeasibilityJump.searchRecord(lp: sized, seed: 1, effort: effort, gate: &gate)
++            #expect(record.runs.isEmpty && record.candidates.isEmpty, "effort \(effort): \(record.runs.count) runs")
++        }
++
++        // x + y ≥ 3 over binaries, which no run gets nearer; a row 0 ≥ 1 without a column;
++        // no row and no column; a feasible start with costs; and the random models.
++        var models: [(name: String, lp: CompiledLP)] = [
++            ("no progress", denseMIP(c: [0, 0], rows: [[1, 1]], rl: [3], ru: [infinity], xu: [1, 1], integer: [0, 1])),
++            ("no column", denseMIP(c: [], rows: [[]], rl: [1], ru: [infinity], integer: [])),
++            ("nothing", denseMIP(c: [], rows: [], rl: [], ru: [], integer: [])),
++            ("knapsack", InstanceGenerator.randomMILP(rows: 6, columns: 15, seed: 4, upper: 3)),
++        ]
++        for seed in 1...6 { models.append(("model \(seed)", randomModel(seed: UInt64(seed)).lp)) }
++        var restarted = 0
++        var withCandidates = 0
++        var shapes: [String] = []
++        for (name, lp) in models {
++            for effort in [0.0005, 0.004] {
++                let label = "\(name), effort \(effort)"
++                let budget = FeasibilityJump.budget(lp: lp, effort: effort)
++                let limit = FeasibilityJump(lp: lp, tolerances: .default, seed: 7, run: 0).stepWorkLimit
++                var gate = WorkGate(deadline: .none)
++                let record = await FeasibilityJump.searchRecord(lp: lp, seed: 7, effort: effort, gate: &gate)
++                var total = 0
++                for run in record.runs { total += run.work }
++                #expect(total <= budget + limit, "\(label): the runs did \(total) work, the budget is \(budget)")
++                #expect(total >= budget, "\(label): the runs did \(total) work and left some of the budget \(budget)")
++                #expect(record.runs.map(\.index) == Array(0..<record.runs.count), "\(label): the run indices are \(record.runs.map(\.index))")
++                #expect(!record.runs.contains { $0.end == .stopped }, "\(label): a run was stopped without a signal")
++                if record.runs.count > 1 { restarted += 1 }
++                shapes.append("\(label): \(record.runs.map { "\($0.work) \($0.end)" })")
++                if !record.candidates.isEmpty { withCandidates += 1 }
++
++                // The same runs by hand: run 0 from the default start, run r from the best
++                // point of run r − 1 with the weights of a new run, each on what is left.
++                var left = budget
++                var start: [Double]? = nil
++                var best = infinity
++                var expected: [FeasibilityJump.Candidate] = []
++                for run in record.runs {
++                    var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: 7, run: run.index, start: start)
++                    #expect(engine.weights.allSatisfy { $0 == 1 } && engine.objectiveWeight == 0, "\(label), run \(run.index): the weights at the start")
++                    var own = WorkGate(deadline: .none)
++                    let end = await engine.run(budget: left, gate: &own)
++                    #expect(run.work == engine.work && run.end == end, "\(label), run \(run.index): \(run.work) work and \(run.end), by hand \(engine.work) and \(end)")
++                    #expect(left > 0, "\(label), run \(run.index): started with \(left) left")
++                    left -= engine.work
++                    for found in engine.candidates
++                    where FeasibilityJump.improves(found.objective, on: best)
++                        && IncumbentRule.admits(found.values, on: lp, feasibility: Tolerances.default.primalFeasibility)
++                    {
++                        expected.append(found)
++                        best = found.objective
++                    }
++                    // The best point of a run: its best candidate, or where the violation
++                    // at unit weights was lowest.
++                    let point = engine.bestPoint()
++                    let there = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: point)
++                    #expect(there.values == point, "\(label), run \(run.index): the best point is outside the bounds or fractional")
++                    #expect(abs(there.unitViolation - engine.bestUnitViolation) <= 1e-9 * max(1, there.unitViolation), "\(label), run \(run.index): the violation at the best point is \(there.unitViolation), the best was \(engine.bestUnitViolation)")
++                    for (k, found) in engine.candidates.enumerated() {
++                        let at = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: found.values)
++                        #expect(at.values == found.values && at.violatedRows.isEmpty, "\(label), run \(run.index): candidate \(k) has a violated row")
++                        if k > 0 { #expect(found.objective < engine.candidates[k - 1].objective, "\(label), run \(run.index): candidate \(k) is no better than the one before") }
++                    }
++                    start = engine.candidates.last?.values ?? point
++                }
++                #expect(record.candidates == Array(expected.reversed()), "\(label): \(record.candidates.count) candidates, by hand \(expected.count)")
++
++                var again = WorkGate(deadline: .none)
++                let list = await FeasibilityJump.search(lp: lp, seed: 7, effort: effort, gate: &again)
++                #expect(list == record.candidates, "\(label): the list of the search is not the one of its record")
++            }
++        }
++        // Measured: 11 of the 20 searches restart; the others are random models whose one run
++        // keeps lowering its violation until the budget ends.
++        #expect(restarted >= 10, "\(restarted) searches of \(2 * models.count) took a second run: \(shapes)")
++        #expect(withCandidates >= 4, "\(withCandidates) searches found a candidate")
++
++        // The model without a row and a column has one point, and it is found once.
++        var gate = WorkGate(deadline: .none)
++        let trivial = await FeasibilityJump.search(lp: models[2].lp, seed: 7, effort: 0.004, gate: &gate)
++        #expect(trivial == [FeasibilityJump.Candidate(values: [], objective: 0)], "the candidates are \(trivial)")
++
++        // A stop ends the search with the run it arrives in.
++        let flag = StopFlag()
++        flag.set()
++        var flagged = WorkGate(deadline: .none)
++        flagged.stopFlag = flag
++        let stopped = await FeasibilityJump.searchRecord(lp: models[3].lp, seed: 7, effort: 1, gate: &flagged)
++        #expect(stopped.runs.map(\.end) == [.stopped] && stopped.candidates.isEmpty, "the runs ended as \(stopped.runs.map(\.end))")
++    }
++
++    /// 200 instances; 40 in a debug build.
++    private var admittedInstanceCount: Int {
++        #if DEBUG
++        return 40
++        #else
++        return 200
++        #endif
++    }
++
++    @Test func returnedPointsAreAdmitted() async {
++        let feasibility = Tolerances.default.primalFeasibility
++        let count = admittedInstanceCount
++        // 150 of 200, 30 of 40.
++        let needed = count * 3 / 4
++        var returned = 0
++        var improved = 0
++        var several = 0
++        for k in 0..<count {
++            // Feasible at 0, the default start: pure and mixed, binary and general integer
++            // columns, integral and fractional data.
++            let lp = InstanceGenerator.randomMILP(
++                rows: 4 + k % 9, columns: 8 + k % 23, seed: UInt64(k) + 1, integerFraction: k % 3 == 0 ? 0.6 : 1,
++                upper: 1 + k % 4, integralData: k % 5 != 0)
++            var gate = WorkGate(deadline: .none)
++            let list = await FeasibilityJump.search(lp: lp, seed: UInt64(k), effort: 0.2, gate: &gate)
++            for (place, found) in list.enumerated() {
++                let label = "instance \(k), candidate \(place)"
++                #expect(IncumbentRule.admits(found.values, on: lp, feasibility: feasibility), "\(label) is not admitted")
++                let direct = lp.internalObjective(at: found.values) - lp.c0
++                #expect(abs(found.objective - direct) <= 1e-9 * max(1, abs(direct)), "\(label): the objective is \(found.objective), at the point \(direct)")
++                if place > 0 {
++                    #expect(list[place - 1].objective < found.objective, "\(label): \(found.objective) comes after \(list[place - 1].objective)")
++                }
++            }
++            if !list.isEmpty { returned += 1 }
++            // Every cost is below 0, so a point other than the start is better than it.
++            if let best = list.first, best.objective < 0 { improved += 1 }
++            if list.count > 1 { several += 1 }
++        }
++        print("returnedPointsAreAdmitted: of \(count) instances, a point on \(returned), one better than the start on \(improved), more than one point on \(several)")
++        #expect(returned >= needed, "a point was returned on \(returned) of \(count) instances")
++        #expect(improved >= needed, "the best point is better than the start on \(improved) of \(count) instances")
++        #expect(several >= needed, "more than one point was returned on \(several) of \(count) instances")
++
++        // A point the run holds and the rule refuses is not returned. 0.001·x ≤ 0.001 − 5e-8
++        // with x in {0, …, 5} and the cost −1: at x = 1 the row is 5e-8 over its side, which
++        // is within the feasibility tolerance, so the run keeps the point; the rule measures
++        // the row in its own units, where that is 5e-5 over, and refuses it.
++        let strict = denseMIP(
++            c: [-1], rows: [[0.001]], rl: [-.infinity], ru: [0.001 - 5e-8], xl: [0], xu: [5], integer: [0])
++        var byHand = FeasibilityJump(lp: strict, tolerances: .default, seed: 3, run: 0)
++        var own = WorkGate(deadline: .none)
++        await byHand.run(budget: FeasibilityJump.budget(lp: strict, effort: 0.01), gate: &own)
++        #expect(byHand.candidates.map(\.values) == [[0], [1]], "the run kept \(byHand.candidates.map(\.values))")
++        #expect(IncumbentRule.admits([0], on: strict, feasibility: feasibility) && !IncumbentRule.admits([1], on: strict, feasibility: feasibility))
++        var gate = WorkGate(deadline: .none)
++        let kept = await FeasibilityJump.search(lp: strict, seed: 3, effort: 0.01, gate: &gate)
++        #expect(kept == [FeasibilityJump.Candidate(values: [0], objective: 0)], "the search returned \(kept)")
++    }
++
++    /// What a candidate list is, bit for bit: the bit pattern of every value and of the objective
++    /// of every candidate, in order. `==` on Doubles would call −0.0 and 0.0 equal and NaN unequal.
++    private func bits(_ list: [FeasibilityJump.Candidate]) -> [[UInt64]] {
++        list.map { found in found.values.map(\.bitPattern) + [found.objective.bitPattern] }
++    }
++
++    @Test func equalSeedsGiveEqualPoints() async {
++        let effort = 0.05
++        var returned = 0
++        var several = 0
++        var restarted = 0
++        var differ = 0
++        var runsDiffer = 0
++        for k in 0..<50 {
++            // The recipe of `returnedPointsAreAdmitted`: pure and mixed, binary and general
++            // integer columns, integral and fractional data, feasible at the default start.
++            let lp = InstanceGenerator.randomMILP(
++                rows: 4 + k % 9, columns: 8 + k % 23, seed: UInt64(k) + 1, integerFraction: k % 3 == 0 ? 0.6 : 1,
++                upper: 1 + k % 4, integralData: k % 5 != 0)
++            var gateA = WorkGate(deadline: .none)
++            var gateB = WorkGate(deadline: .none)
++            var gateC = WorkGate(deadline: .none)
++            let first = await FeasibilityJump.searchRecord(lp: lp, seed: UInt64(k), effort: effort, gate: &gateA)
++            let second = await FeasibilityJump.searchRecord(lp: lp, seed: UInt64(k), effort: effort, gate: &gateB)
++            let other = await FeasibilityJump.searchRecord(lp: lp, seed: UInt64(k) + 1000, effort: effort, gate: &gateC)
++            #expect(bits(first.candidates) == bits(second.candidates), "instance \(k): the two candidate lists differ")
++            #expect(first.candidates.count == second.candidates.count, "instance \(k): \(first.candidates.count) and \(second.candidates.count) candidates")
++            #expect(first.runs == second.runs, "instance \(k): the runs differ: \(first.runs) and \(second.runs)")
++            if !first.candidates.isEmpty { returned += 1 }
++            if first.candidates.count > 1 { several += 1 }
++            if first.runs.count > 1 { restarted += 1 }
++            if bits(first.candidates) != bits(other.candidates) { differ += 1 }
++            if first.runs != other.runs { runsDiffer += 1 }
++        }
++        print("equalSeedsGiveEqualPoints: of 50 instances, a point on \(returned), more than one point on \(several), a restart on \(restarted); another seed gave another list on \(differ), other runs on \(runsDiffer)")
++        // Measured in a debug build at effort 0.05: a point on 50, several points on 50, a restart
++        // on 50, another list for another seed on 38 (the runs differ on 50). The bounds below
++        // keep the test strong: most lists hold several points and a restart happens, and the
++        // seed is used, as a generator that is never drawn from would give 0 here.
++        #expect(returned >= 45, "a point was returned on \(returned) of 50 instances")
++        #expect(several >= 45, "more than one point was returned on \(several) of 50 instances")
++        #expect(restarted >= 45, "a restart happened on \(restarted) of 50 instances")
++        #expect(differ >= 30, "another seed gave another list on \(differ) of 50 instances")
++    }
++
++    /// What the search does when the gate's deadline arrives while it works on a model of over
++    /// 200,000 nonzeros: it returns without throwing, with what it has found, every point of it
++    /// admitted. How late it is has no bound of `LatencyBounds` here (see
++    /// `FeasibilityJumpFindingTests.aDeadlineEndsTheRun`): a step of the run is not cut short, and
++    /// on this model one step is a pass over the matrix and more. So the test asserts what holds:
++    /// the search returns within twice the time of the longest stretch the gate cannot cut, which
++    /// it measures by hand on the same model (a run's start and first step), and a little more.
++    @Test func aDeadlineReturnsTheCandidatesFoundSoFar() async {
++        // About 450,000 entries at density one half.
++        let lp = InstanceGenerator.randomMILP(rows: 500, columns: 900, seed: 20, integerFraction: 1, upper: 1)
++        #expect(lp.nnz >= 200_000, "the model has \(lp.nnz) nonzeros")
++        let feasibility = Tolerances.default.primalFeasibility
++        // Far more work than 50 ms allows, so that the deadline is what ends the search.
++        let effort = 100.0
++
++        // The longest stretch the gate is not asked in, at the start of a run: the engine's start
++        // and its first step, which recomputes every column.
++        let begun = Deadline.now
++        var byHand = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0)
++        _ = byHand.step()
++        let stretch = Double(Deadline.now - begun) / 1e9
++        let allowed = 2 * stretch + 0.050
++
++        var latencies: [Double] = []
++        for attempt in 0..<5 {
++            let deadline = Deadline.after(seconds: 0.050)
++            var gate = WorkGate(deadline: deadline)
++            let record = await FeasibilityJump.searchRecord(lp: lp, seed: UInt64(attempt), effort: effort, gate: &gate)
++            let late = Double(Int64(bitPattern: Deadline.now &- (deadline.uptimeNanoseconds ?? 0))) / 1e9
++            latencies.append(late)
++            #expect(record.runs.last?.end == .stopped, "attempt \(attempt): the last run ended as \(String(describing: record.runs.last?.end))")
++            #expect(late >= 0, "attempt \(attempt): the search returned \(-late) s before its deadline")
++            #expect(late <= allowed, "attempt \(attempt): the search returned \(late * 1000) ms after its deadline, twice the start and first step (\(stretch * 1000) ms) and 50 ms is \(allowed * 1000) ms")
++            for (place, found) in record.candidates.enumerated() {
++                #expect(IncumbentRule.admits(found.values, on: lp, feasibility: feasibility), "attempt \(attempt), candidate \(place) is not admitted")
++                if place > 0 {
++                    #expect(record.candidates[place - 1].objective < found.objective, "attempt \(attempt): the list is not in order at \(place)")
++                }
++            }
++        }
++        print("aDeadlineReturnsTheCandidatesFoundSoFar: nnz \(lp.nnz), start and first step by hand \(stretch * 1000) ms, ms after the deadline: \(latencies.map { String(format: "%.1f", $0 * 1000) }), allowed \(allowed * 1000) ms")
++
++        // A deadline that has passed before the call: the gate is asked before the first step, so
++        // the run ends there, after the start alone, with nothing found. Only the start (a pass
++        // over the matrix) is paid.
++        var passed = WorkGate(deadline: Deadline(uptimeNanoseconds: 0))
++        let before = Deadline.now
++        let record = await FeasibilityJump.searchRecord(lp: lp, seed: 1, effort: effort, gate: &passed)
++        let took = Double(Deadline.now - before) / 1e9
++        #expect(record.candidates.isEmpty, "a search stopped before its first step found \(record.candidates.count) candidates")
++        #expect(record.runs.map(\.end) == [.stopped] && record.runs.map(\.index) == [0], "the runs were \(record.runs)")
++        print("aDeadlineReturnsTheCandidatesFoundSoFar: a deadline already passed: \(took * 1000) ms, work \(record.runs.map(\.work))")
++        #expect(took <= allowed, "a search with a passed deadline took \(took * 1000) ms, allowed \(allowed * 1000) ms")
+     }
+ }
+ 

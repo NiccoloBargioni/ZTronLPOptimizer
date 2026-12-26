@@ -487,7 +487,12 @@ extension DualPhaseOneTests {
             var engine = try Self.engine(on: Self.finiteExample())
             var gate = WorkGate(deadline: .none)
             if failure {
-                engine.iterationsSinceResidualCheck = 49
+                // Until step SPX-01.7 (2026-12-22) the line here was
+                // `engine.iterationsSinceResidualCheck = 49`: it made the check that came every
+                // 50 iterations come after the first pivot. The dual loop has not read that
+                // count since SPX-01.6 and the count is gone with SPX-01.7. The three failures
+                // are taken by the first check the run makes, which on this model comes after
+                // its first pivot too: the expectation below is as it was.
                 engine.faults.failingResidualChecks = 3
             } else {
                 let flag = StopFlag()

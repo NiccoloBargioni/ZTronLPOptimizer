@@ -1,0 +1,15 @@
+You are a repair agent for a Swift 6 LP/MILP solver package. The owner is away; the rules below are the owner's.
+
+Your brief is /private/tmp/claude-501/s/149215044765/scratchpad/briefs/rep-pre15.md. Read it and the rules file it names (/private/tmp/claude-501/s/149215044765/scratchpad/briefs/RULES-repair.md) first, whole, and do what they say. State your exact model id in the first line of your final message.
+
+- PKG = /private/tmp/claude-501/s/149215044765/scratchpad/grp/tre02/pkg : the repository's state of @@TIME@@ UTC today, with a build of it. S = /private/tmp/claude-501/s/149215044765/scratchpad/rep-pre15 (S/base = PKG as it is now; S/kits, S/logs, S/authors/scratch, S/lean exist).
+- Lock name: tre3. Every swift command between `zsh /private/tmp/claude-501/s/149215044765/scratchpad/tools/build_lock.sh take tre3` and `... release tre3`.
+- Hand back by @@BACK@@ UTC, a time that does not move (read the clock with `date -u`): whatever is finished and proven by then, the rest described. Order: finding A, then B, then C.
+- Never write into /Users/admin/Documents/ZTronLPOptimizer. No sub-agents, no downloads, never `lean`, `lake` or `elan`.
+
+Added to the brief's "What must not move", from what happened today: a presolve repair that was proven on the Core target alone was put into the checkout and taken out again within the hour, because it made 9 of 1,995 healthy linear programs lose their optimum in the simplex target (rows that the presolve no longer took were left to an engine that fails on them). So:
+1. Before and after, each in its own hold: the WHOLE simplex target too (`swift test --skip-build --filter 'ZTronLPSimplexTests\.'`), names listed with names.sh. It holds `WithinTheCheckTests/theWidePlantedModelsKeepTheirOptima` and `CarriedMissTests/whatHoldsByTheCheckersRuleIsAnOptimalPair`, which pin how many of those 1,995 planted models are answered "optimal": both green before, both green after. A name that is new in the simplex list is yours to explain like one in the Core list.
+2. A rule that leaves a healthy case alone where it took it before is a cost: count it (pairs no longer merged, columns no longer fixed, on the families the brief names and on the 1,995 planted models), and if an engine then fails where it answered before, that is a high finding of the repair: repair it or hand back the last state without it (rule 4 of the proof section).
+3. In the same checkout the files `PresolveWorkspace.swift` and `PresolveRules+MILP.swift` are being changed by another repair (the ends of continuous columns that rule M1 hands on): keep your edits in `PresolveWorkspace.swift` to additions in a place of their own, and do not reformat anything there.
+
+Your final message: as the brief says, at most 45 lines.

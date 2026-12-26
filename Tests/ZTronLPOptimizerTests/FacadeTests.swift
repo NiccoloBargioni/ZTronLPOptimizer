@@ -175,11 +175,43 @@ private let inf = Double.infinity
         let reference = ReferenceValues.netlib(named: "afiro")!.optimalObjective
         #expect(ReferenceValues.relativeError(analysis.objectiveValue!, reference: reference) <= 1e-6)
 
+        // A model whose columns are all integer (15 binaries, whole data) is the integer
+        // portfolio with two threads or more and branch and bound alone with one (specification
+        // v0.2 §9.4). The threads are set here so the answer does not depend on the machine.
         let mip = InstanceGenerator.randomMILP(rows: 5, columns: 15, seed: 3)
-        let second = try await Automatic().solve(mip)
-        #expect(second.status == .optimal && second.engine == "BranchAndBound<Simplex(.primal)>")
-        #expect(second.unwrap(as: BranchAndBoundAnalysis<SimplexAnalysis>.self) != nil)
+        var portfolioContext = SolveContext()
+        portfolioContext.threads = 2
+        let second = try await Automatic().solve(mip, context: portfolioContext)
+        #expect(second.status == .optimal && second.engine == "Portfolio(BranchAndBound<Simplex(.primal)>, CPSAT)")
+        #expect(second.unwrap(as: PortfolioAnalysis.self) != nil)
         #expect(second.dual == nil)
+        #expect(!second.warnings.contains(Self.oneThreadWarning))
+
+        var oneThread = SolveContext()
+        oneThread.threads = 1
+        let alone = try await Automatic().solve(mip, context: oneThread)
+        #expect(alone.status == .optimal && alone.engine == "BranchAndBound<Simplex(.primal)>")
+        #expect(alone.unwrap(as: BranchAndBoundAnalysis<SimplexAnalysis>.self) != nil)
+        #expect(alone.dual == nil)
+        #expect(alone.warnings.first == Self.oneThreadWarning, "\(alone.warnings)")
+    }
+
+    static let oneThreadWarning = "one thread: the integer portfolio was not used"
+
+    /// A model with a continuous column among the integer ones is not the portfolio: branch and
+    /// bound alone, at one thread and at eight, and no warning about the portfolio.
+    @Test func aMixedModelRunsBranchAndBoundAloneAtAnyThreadCount() async throws {
+        let mixed = Self.shell(rows: 5, columns: 5, integer: true)
+        #expect(Automatic.choice(for: mixed) == .branchAndBound)
+        for threads in [1, 8] {
+            var context = SolveContext()
+            context.threads = threads
+            let analysis = try await Automatic().solve(mixed, context: context)
+            #expect(analysis.status == .optimal, "\(threads) threads: \(analysis.status)")
+            #expect(analysis.engine == "BranchAndBound<Simplex(.primal)>", "\(threads) threads: \(analysis.engine)")
+            #expect(analysis.unwrap(as: BranchAndBoundAnalysis<SimplexAnalysis>.self) != nil, "\(threads) threads")
+            #expect(!analysis.warnings.contains(Self.oneThreadWarning), "\(threads) threads: \(analysis.warnings)")
+        }
     }
 
     @Test func eventsFinishExactlyOnce() async throws {

@@ -41,7 +41,10 @@ import ZTronLPTestSupport
             // The record is there exactly where the warning is.
             #expect((Presolve.run(planted.lp).unboundedColumn != nil) == analysis.warnings.contains(Simplex.refusedPresolveRay), "seed \(seed)")
         }
-        #expect(again == [2, 29, 37, 66], "\(again)")
+        // Read again on 2026-12-24 (finding C of the closing review of PRE-15, repaired): this was
+        // [2, 29, 37, 66], the seeds named above. Presolve records no column any more for a cost
+        // that is no more than what was rounded in its numbers, and none is solved twice.
+        #expect(again == [], "\(again)")
     }
 
     /// What the check costs, the sharpest case found (the model of

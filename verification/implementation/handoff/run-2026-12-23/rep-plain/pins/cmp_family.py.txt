@@ -1,0 +1,40 @@
+# cmp_family.py <old.log> <new.log>: the lines ZZF of two runs of ZZDiagFamily, key by key: statuses that change,
+# and the answers whose miss by the checker's rule (compensated sums; 1 is the limit) crosses the limit either way.
+import sys, math
+def load(p):
+    d = {}
+    for l in open(p, errors='replace'):
+        if not l.startswith('ZZF '): continue
+        f = l.split()
+        seed = int(f[1].split('=')[1]); fam = int(f[2].split('=')[1]); r = {'fam': fam}
+        for cell in f[3:]:
+            k, v = cell.split('=', 1); s, o, m = v.split(','); r[k] = (s, float(o), float(m))
+        d[seed] = r
+    return d
+a, b = load(sys.argv[1]), load(sys.argv[2])
+print('models: before %d, after %d, in both %d' % (len(a), len(b), len(set(a) & set(b))))
+for key in ('soff', 'son', 'soffp', 'sonp', 'aut', 'xon', 'xdef', 'xno'):
+    n = 0; status = {}; out = []; back = []; both = []; smaller = larger = 0; worst_new = (0, None); worst_old = (0, None); grow = []
+    for s in sorted(set(a) & set(b)):
+        if key not in a[s] or key not in b[s]: continue
+        n += 1; p, q = a[s][key], b[s][key]
+        if p[0] != q[0]: status[(p[0], q[0])] = status.get((p[0], q[0]), []) + [s]
+        pm, qm = p[2], q[2]
+        if not math.isnan(qm) and qm > worst_new[0]: worst_new = (qm, s)
+        if not math.isnan(pm) and pm > worst_old[0]: worst_old = (pm, s)
+        if math.isnan(pm) or math.isnan(qm): continue
+        if qm < pm: smaller += 1
+        elif qm > pm:
+            larger += 1; grow.append((qm - pm, s, pm, qm))
+        if pm <= 1 < qm: out.append((s, a[s]['fam'], p, q))
+        elif qm <= 1 < pm: back.append((s, a[s]['fam'], p, q))
+        elif pm > 1 and qm > 1: both.append((s, a[s]['fam'], p, q))
+    print('== %s on %d models' % (key, n))
+    print('   status changes: %s' % {('%s -> %s' % k): (len(v), v[:12]) for k, v in status.items()})
+    print('   a point on both sides: miss smaller on %d, larger on %d; worst miss before %.6g (seed %s), after %.6g (seed %s)' % (smaller, larger, worst_old[0], worst_old[1], worst_new[0], worst_new[1]))
+    print('   within the limit before and beyond it after: %d' % len(out))
+    for s, fam, p, q in out[:40]: print('      seed %d fam %d: %s %r miss %.6g -> %s %r miss %.6g' % (s, fam, p[0], p[1], p[2], q[0], q[1], q[2]))
+    print('   beyond the limit before and within it after: %d %s' % (len(back), [(s, round(p[2], 3), round(q[2], 6)) for s, fam, p, q in back[:30]]))
+    print('   beyond the limit on both sides: %d %s' % (len(both), [(s, round(p[2], 3), round(q[2], 3)) for s, fam, p, q in both[:30]]))
+    grow.sort(reverse=True)
+    print('   the largest growths of a miss: %s' % [(s, float('%.4g' % pm), float('%.4g' % qm)) for d, s, pm, qm in grow[:12]])

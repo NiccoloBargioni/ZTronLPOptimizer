@@ -1,0 +1,495 @@
+diff --git a/Sources/ZTronLPBranchAndBound/BranchAndBound.swift b/Sources/ZTronLPBranchAndBound/BranchAndBound.swift
+index aa8c8f6e..d4df122a 100644
+--- a/Sources/ZTronLPBranchAndBound/BranchAndBound.swift
++++ b/Sources/ZTronLPBranchAndBound/BranchAndBound.swift
+@@ -182,6 +182,19 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
+     /// engines, and what a probe computes does not depend on how many tasks share them.
+     public let deterministic: Bool
+     public let seed: UInt64
++    /// The rules of the root presolve, a run in mode `.boundsOnly` at the engine's tolerances:
++    /// `.all` by default, which holds bound tightening by activity (rule M1, specification
++    /// v0.2 §7.3) since PRE-21.6. A set without a rule gives the search the model as that
++    /// rule would have left it alone: for a comparison, or for a model whose situation a
++    /// rule would decide before the tree sees it. The cut loop and the tree read the bounds
++    /// this presolve leaves.
++    public let presolveRules: Presolve.Options.Rules
++    /// How the root presolve's rule M1 reads the tolerance
++    /// (`Presolve.Options.boundTighteningTolerance`): `.column` by default, the reading of
++    /// HiGHS; `.row` takes a bound only where no point the incumbent rule admits lies
++    /// outside it. A switch for the measurement that decides between the two
++    /// (specification §13.17 item 42).
++    public let boundTighteningTolerance: Presolve.Options.BoundTighteningTolerance
+ 
+     public init(
+         engine: Engine,
+@@ -197,7 +210,9 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
+         gap: Gap = Gap(relative: 1e-4, absolute: 1e-6),
+         nodeLimit: Int? = nil,
+         deterministic: Bool = false,
+-        seed: UInt64 = 0
++        seed: UInt64 = 0,
++        presolveRules: Presolve.Options.Rules = .all,
++        boundTighteningTolerance: Presolve.Options.BoundTighteningTolerance = .column
+     ) {
+         self.engine = engine
+         self.branching = branching
+@@ -208,6 +223,8 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
+         self.nodeLimit = nodeLimit
+         self.deterministic = deterministic
+         self.seed = seed
++        self.presolveRules = presolveRules
++        self.boundTighteningTolerance = boundTighteningTolerance
+     }
+ 
+     public var engineName: String { "BranchAndBound<\(engine.engineName)>" }
+@@ -242,7 +259,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
+         // all live in the original column space (and the root analysis describes the
+         // problem as given). The presolve and the search use the engine's tolerances.
+         let tolerances = engine.searchTolerances
+-        let pre = Presolve.run(problem, tolerances: tolerances, mode: .boundsOnly)
++        let pre = Presolve.run(problem, tolerances: tolerances, mode: .boundsOnly, options: .init(rules: presolveRules, boundTighteningTolerance: boundTighteningTolerance))
+         var presolveInfeasible: String? = nil
+         if case .infeasible(let reason) = pre.outcome { presolveInfeasible = reason }
+         let lp = presolveInfeasible == nil ? pre.reduced : problem
+@@ -583,11 +600,14 @@ extension BranchAndBound where Engine == Simplex {
+         gap: Gap = Gap(relative: 1e-4, absolute: 1e-6),
+         nodeLimit: Int? = nil,
+         deterministic: Bool = false,
+-        seed: UInt64 = 0
++        seed: UInt64 = 0,
++        presolveRules: Presolve.Options.Rules = .all,
++        boundTighteningTolerance: Presolve.Options.BoundTighteningTolerance = .column
+     ) {
+         self.init(
+             engine: Simplex(.primal), branching: branching, nodeSelection: nodeSelection, heuristics: heuristics,
+-            cuts: cuts, gap: gap, nodeLimit: nodeLimit, deterministic: deterministic, seed: seed)
++            cuts: cuts, gap: gap, nodeLimit: nodeLimit, deterministic: deterministic, seed: seed,
++            presolveRules: presolveRules, boundTighteningTolerance: boundTighteningTolerance)
+     }
+ }
+ 
+diff --git a/Sources/ZTronLPCore/Model/Presolve.swift b/Sources/ZTronLPCore/Model/Presolve.swift
+index 07c9e352..101e8115 100644
+--- a/Sources/ZTronLPCore/Model/Presolve.swift
++++ b/Sources/ZTronLPCore/Model/Presolve.swift
+@@ -88,7 +88,9 @@ public struct Presolve: Sendable {
+         /// LPs, bases and bound changes all live in the original column space. The activity
+         /// test of P1 runs here too when `Options.rules` goes beyond v0.1, and bound
+         /// tightening by activity (rule M1, `Rules.boundTightening`) when `Options.rules`
+-        /// names it: a rule of this mode alone, which records no step. A rule that
++        /// names it, which the default rules do since PRE-21.6: a rule of this mode alone,
++        /// which records no step. So branch and bound's root presolve, a default run in
++        /// this mode, tightens bounds by M1. A rule that
+         /// removes rows or columns (fixed columns, empty rows and columns, redundant rows,
+         /// forcing rows, dominated columns, slack columns, free column singletons) does
+         /// nothing.
+@@ -183,7 +185,9 @@ public struct Presolve: Sendable {
+             /// inward, and a bound only where it improves by more than 1e-3·max(1, range)
+             /// or becomes finite. Bounds that cross beyond the feasibility tolerance end
+             /// the run as infeasible. Mode `.boundsOnly` only: in mode `.full` the rule
+-            /// does nothing. Not among the default rules (`all`).
++            /// does nothing. Among the default rules (`all`) since PRE-21.6: the default
++            /// presolve of an LP (mode `.full`) does what it did, and branch and bound's
++            /// root presolve (mode `.boundsOnly`) tightens bounds by it.
+             public static let boundTightening = Rules(rawValue: 1 << 12)
+             /// Integer-row reductions (reserved).
+             public static let integerRows = Rules(rawValue: 1 << 13)
+@@ -196,13 +200,18 @@ public struct Presolve: Sendable {
+             public static let v01: Rules = [.fixedColumns, .singletonRows, .emptyRows, .emptyColumns, .integerRounding]
+             /// The rules of the default presolve: those of v0.1, redundant rows (P2),
+             /// forcing rows (P3), dominated columns (P4), slack columns (P5), free
+-            /// column singletons (P6), duplicate rows (P7, since PRE-14.6) and duplicate
+-            /// columns (P8, since PRE-16.6). A rule joins this set in the last step of
+-            /// its group, once its postsolve is complete. Since the set holds a member
+-            /// outside `v01`, the activity test of P1 runs by default.
++            /// column singletons (P6), duplicate rows (P7, since PRE-14.6), duplicate
++            /// columns (P8, since PRE-16.6) and bound tightening by activity (M1, §7.3,
++            /// since PRE-21.6). A rule joins this set in the last step of its group, once
++            /// its postsolve is complete; M1 has none to complete, since it runs in mode
++            /// `.boundsOnly` only, where no step is recorded: the default presolve of an
++            /// LP (mode `.full`) does what it did before M1 joined, and branch and
++            /// bound's root presolve (mode `.boundsOnly`) tightens bounds by M1. Since
++            /// the set holds a member outside `v01`, the activity test of P1 runs by
++            /// default.
+             public static let all: Rules = v01.union([
+                 .redundantRows, .forcingRows, .dominatedColumns, .slackColumns, .freeColumnSingletons,
+-                .duplicateRows, .duplicateColumns,
++                .duplicateRows, .duplicateColumns, .boundTightening,
+             ])
+         }
+ 
+@@ -292,16 +301,50 @@ public struct Presolve: Sendable {
+         /// detection's tolerance; `.acceptedInsideRange` by default. Read by rule P8 only.
+         public var nearDuplicateColumns: NearDuplicateColumns
+ 
++        /// In whose units rule M1 (bound tightening by activity, v0.2 §7.3) reads the
++        /// feasibility tolerance (§13.17 item 42; the owner, 2026-12-20: "Build the switch").
++        /// Two readings of one rule, to be decided by measurement: neither is the exact one,
++        /// which has no tolerance.
++        public enum BoundTighteningTolerance: Sendable, Equatable, CaseIterable {
++            /// In the column's units, the reading of HiGHS and the default: the bound a row
++            /// implies is the exact quotient, an integer column's is rounded inward with a
++            /// snap of the feasibility tolerance (`boundTighteningSnap`), and a column whose
++            /// bounds then cross by more than the tolerance ends the run as infeasible.
++            /// What it costs: a point that misses a row by less than the search admits on a
++            /// row can lie outside the bound, behind a coefficient below 1 in magnitude or
++            /// at a large magnitude, and the search with M1 then answers otherwise than
++            /// the search without it (`BoundTighteningSmallCoefficientFindingTests`,
++            /// `BoundTighteningLargeMagnitudeFindingTests`; HiGHS answers such a model
++            /// otherwise with its presolve than without).
++            case column
++            /// In the row's units, as the search's incumbent rule reads it (§9.5): a bound
++            /// is taken only where no point that rule admits lies outside it. The bounds
++            /// are those of `LinearPropagator` (§8.2), run over the problem's rows from the
++            /// run's working bounds: each row with its allowance, the feasibility tolerance
++            /// in the row's unit plus the rounding the rule allows on the row's sum. What
++            /// it costs: weaker bounds (at a large magnitude the rounding term is the
++            /// larger one and a row may give nothing), and a propagation over the whole
++            /// problem in each pass.
++            case row
++        }
++
++        /// How rule M1 reads the tolerance; `.column` by default. Read by M1 only, so in
++        /// mode `.boundsOnly` only.
++        public var boundTighteningTolerance: BoundTighteningTolerance
++
+         /// Options with every rule, at most 20 passes and the default reading of a computed
+-        /// cost and of a near multiple among duplicate columns unless told otherwise.
++        /// cost, of a near multiple among duplicate columns and of M1's tolerance unless
++        /// told otherwise.
+         public init(
+             rules: Rules = .all, maxPasses: Int = 20, zeroCost: ZeroCost = .withinAccountedRounding,
+-            nearDuplicateColumns: NearDuplicateColumns = .acceptedInsideRange
++            nearDuplicateColumns: NearDuplicateColumns = .acceptedInsideRange,
++            boundTighteningTolerance: BoundTighteningTolerance = .column
+         ) {
+             self.rules = rules
+             self.maxPasses = maxPasses
+             self.zeroCost = zeroCost
+             self.nearDuplicateColumns = nearDuplicateColumns
++            self.boundTighteningTolerance = boundTighteningTolerance
+         }
+     }
+ 
+@@ -313,8 +356,9 @@ public struct Presolve: Sendable {
+         public internal(set) var rowsRemoved = 0
+         /// Columns removed from the problem.
+         public internal(set) var columnsRemoved = 0
+-        /// Column bounds that were tightened: by a singleton row, by integer rounding. Counted
+-        /// in mode `.boundsOnly` too, where no step is recorded.
++        /// Column bounds that were tightened: by a singleton row, by integer rounding, by
++        /// bound tightening by activity (rule M1, mode `.boundsOnly` only). Counted in mode
++        /// `.boundsOnly` too, where no step is recorded.
+         public internal(set) var boundsTightened = 0
+         /// Row ends that a kept row took from the duplicate row merged into it (rule P7): the
+         /// ends of the intersection that come from the removed row. Read from the step
+diff --git a/Sources/ZTronLPCore/Model/PresolveRules+MILP.swift b/Sources/ZTronLPCore/Model/PresolveRules+MILP.swift
+index ecfed74c..8c969a9e 100644
+--- a/Sources/ZTronLPCore/Model/PresolveRules+MILP.swift
++++ b/Sources/ZTronLPCore/Model/PresolveRules+MILP.swift
+@@ -7,10 +7,33 @@
+ // `tighten(row:column:coefficient:)` on one entry, `boundTightening()` over the problem.
+ 
+ extension PresolveWorkspace {
+-    /// The snap of M1's inward rounding of an integer column's implied bound: upper
+-    /// `floor(v + snap)`, lower `ceil(v − snap)` (§7.3). An absolute number, not the
+-    /// relative `integerSnap(_:)` of rule 6.
+-    static let boundTighteningIntegerSnap = CoreConstants.boundTighteningIntegerSnap
++    /// The snap of M1's inward rounding of an integer column's implied bound `value`: upper
++    /// `floor(v + snap)`, lower `ceil(v − snap)` (§7.3). The largest of three terms:
++    ///
++    /// - the feasibility tolerance of the run, the pick of HiGHS (`floor(value + feastol)`
++    ///   in its presolve and in its search): an integer point that lies within the tolerance
++    ///   of the implied bound, which the search admits, is kept
++    ///   (`verification/lean/BoundTightening.lean`: `snap_keeps_point_within_tolerance`);
++    /// - `integerSnap(value)`, the relative term of rule 6 (1e-9 of the value, at most the
++    ///   integrality tolerance);
++    /// - two units in the last place of the value, which is more than the rounding of the
++    ///   difference and of the quotient the value was computed with where the activity of
++    ///   the row's other columns is exact: an integer point at the exact bound is kept at
++    ///   any magnitude (`snap_keeps_exact_point_under_rounding`).
++    ///
++    /// The terms do not add up: a point within the tolerance of a bound that is also off by
++    /// its rounding can be cut off (`snap_fails_when_tolerance_and_error_add_up`). The
++    /// tolerance is read in the column's units, as HiGHS reads it: behind a coefficient
++    /// below 1 in magnitude a point that misses the row by less than the tolerance in the
++    /// row's units can lie more than the snap above the implied bound, and is cut off
++    /// (specification §13.17 item 42; HiGHS answers such a model otherwise with its presolve
++    /// than without). The rounded bound admits no point more than the snap beyond the value
++    /// (`floor_round_at_most_snap_above`, `ceil_round_at_most_snap_below`). O(1).
++    ///
++    /// - Precondition: `value` is finite.
++    func boundTighteningSnap(_ value: Double) -> Double {
++        Swift.max(feasibility, integerSnap(value), 2 * value.ulp)
++    }
+ 
+     /// M1's improvement threshold, as a fraction of max(1, range) of the column's working
+     /// bounds: a bound is replaced only when it improves by more than this, or becomes
+@@ -49,17 +72,18 @@ extension PresolveWorkspace {
+     ///   says nothing about (`nil` there: an infinite row bound, an infinite activity of the
+     ///   other columns, a quotient that is not finite) is left alone, so a bound is written
+     ///   only when the activities involved are finite.
+-    /// - An integer column rounds inward, with M1's own snap
+-    ///   (`boundTighteningIntegerSnap`): the upper value `v` becomes `floor(v + snap)`, the
+-    ///   lower one `ceil(v − snap)`. Not gated by `.integerRounding`, which is rule 6. The
+-    ///   rounding keeps every integer point of the column where the computed `v` is within
+-    ///   the snap of the exact implied bound (`verification/lean/BoundTightening.lean`:
+-    ///   `floor_round_valid`, `ceil_round_valid`), and not beyond
+-    ///   (`floor_round_invalid_beyond_eps`, `ceil_round_invalid_beyond_eps`). The snap is
+-    ///   an absolute number: where the rounding of the difference and the quotient behind
+-    ///   `v` exceeds it (integer values of about 1e7 and above), an integer point at the
+-    ///   bound can be cut off. A value just below an integer by rounding stays that integer
+-    ///   (`tolerance_keeps_one_unit_more`: 3 − 1e-12 stays 3).
++    /// - An integer column rounds inward, with M1's own snap (`boundTighteningSnap(_:)` of
++    ///   the value: the run's feasibility tolerance, or more for a large value): the upper
++    ///   value `v` becomes `floor(v + snap)`, the lower one `ceil(v − snap)`. Not gated by
++    ///   `.integerRounding`, which is rule 6. The rounding keeps every integer point of the
++    ///   column where the computed `v` is within the snap of the exact implied bound
++    ///   (`verification/lean/BoundTightening.lean`: `floor_round_valid`,
++    ///   `ceil_round_valid`), and not beyond (`floor_round_invalid_beyond_eps`,
++    ///   `ceil_round_invalid_beyond_eps`). A value just below an integer by rounding stays
++    ///   that integer (`tolerance_keeps_one_unit_more`: 3 − 1e-12 stays 3). Until the repair
++    ///   of 2026-12-20 the snap was an absolute 1e-9 (row PRE-21.2 as written): tighter than
++    ///   the tolerance the search admits points at, and smaller than the rounding of `v`
++    ///   from about 1e7 on.
+     /// - An end is replaced only when it becomes finite or improves by more than
+     ///   `boundTighteningImprovement · max(1, range)`, to keep the passes finite: the upper
+     ///   bound when `xu` is `+∞` or `xu − new > threshold`, the lower bound when `xl` is
+@@ -73,6 +97,22 @@ extension PresolveWorkspace {
+     ///   Only the infinite end can become finite; once it has, the range is finite and a
+     ///   later call judges the other end against it. (A fixed improvement is never enough
+     ///   over a range that is large enough: `large_range_defeats_threshold`.)
++    /// - **A crossing within the tolerance takes the row's value.** Where one end was
++    ///   replaced and it lies beyond the column's other end by no more than the feasibility
++    ///   tolerance (`CompiledLP.boundsCross`, the test of `normalizeBounds`), a continuous
++    ///   column is fixed at the replaced end, the value the row asks for: there the row holds
++    ///   with the other columns at their bounds, and the column's own bound is missed by no
++    ///   more than the tolerance (`BoundTightening.lean`, section 9: `row_holds_at_row_value`,
++    ///   `row_value_within_bound_tolerance`). It is what the singleton-row rule does for a
++    ///   row of one column since 2026-12-14. The midpoint, which `normalizeBounds` takes for
++    ///   crossed bounds, misses the row by half the crossing times the entry
++    ///   (`midpoint_misses_row_by_half`), and the column's own bound, which HiGHS's search
++    ///   keeps, by all of it (`own_bound_misses_row_by_all`): behind an entry of 1000 either
++    ///   is more than the search admits, and the default search gave up on such a model
++    ///   (review of the group, finding 1; repaired 2026-12-20). The model as given has no
++    ///   exact point there (`crossing_no_exact_point`). Where both ends were replaced and
++    ///   cross each other, and for an integer column, the bounds are written as they are
++    ///   and judged by the caller.
+     /// - One call of `setBounds(column:lower:upper:)` with both ends, the one writer of a
+     ///   working bound, which keeps the row activities current.
+     /// - Counts nothing, does not set `changed`, and does not judge bounds that cross (a new
+@@ -87,24 +127,33 @@ extension PresolveWorkspace {
+         guard rules.contains(.boundTightening) else { return 0 }
+         var implied = impliedBounds(column: column, row: row, coefficient: coefficient)
+         if isInteger[column] {
+-            let snap = Self.boundTighteningIntegerSnap
+-            implied.upper = implied.upper.map { ($0 + snap).rounded(.down) }
+-            implied.lower = implied.lower.map { ($0 - snap).rounded(.up) }
++            implied.upper = implied.upper.map { ($0 + boundTighteningSnap($0)).rounded(.down) }
++            implied.lower = implied.lower.map { ($0 - boundTighteningSnap($0)).rounded(.up) }
+         }
+         var lower = xl[column]
+         var upper = xu[column]
+         // One range for both ends, of the bounds as they stand. `+∞` when an end is infinite.
+         let threshold = Self.boundTighteningImprovement * Swift.max(1, upper - lower)
+         var replaced = 0
++        var upperReplaced = false
++        var lowerReplaced = false
+         if let value = implied.upper, xu[column] == .infinity || xu[column] - value > threshold {
+             upper = value
++            upperReplaced = true
+             replaced += 1
+         }
+         if let value = implied.lower, xl[column] == -.infinity || value - xl[column] > threshold {
+             lower = value
++            lowerReplaced = true
+             replaced += 1
+         }
+         guard replaced > 0 else { return 0 }
++        // A crossing within the tolerance: the column takes the row's value.
++        if lower > upper, upperReplaced != lowerReplaced, !isInteger[column],
++            !CompiledLP.boundsCross(lower: lower, upper: upper, tolerance: feasibility)
++        {
++            if lowerReplaced { upper = lower } else { lower = upper }
++        }
+         setBounds(column: column, lower: lower, upper: upper)
+         return replaced
+     }
+@@ -118,6 +167,13 @@ extension PresolveWorkspace {
+     ///   run keeps its rows and columns (`removing` is false: mode `.boundsOnly`). In mode
+     ///   `.full` the rule does nothing: rows, duals and bases are postsolved there, and a
+     ///   tightened bound has no postsolve step.
++    /// - A row of one active column is left to the singleton-row rule where `rules` holds
++    ///   `.singletonRows` (it runs later in the same pass): that rule judges a row against
++    ///   the bounds of its column in its own way (the pick of 2026-12-14, as HiGHS: within
++    ///   the tolerance the column takes the row's value), and M1 taking the row first wrote
++    ///   the crossing, had it collapsed to the midpoint and made the row miss it
++    ///   (specification §13.17 item 42 (3); repaired 2026-12-20). Without that rule M1 takes
++    ///   the row, since nothing else reads it.
+     /// - One firing is one entry at which at least one bound of the column was replaced:
+     ///   `record(nil, rule: .boundTightening, boundsTightened:)` with the number of bounds
+     ///   replaced there (1 or 2), no step, and `changed` is set, so another pass follows. The
+@@ -130,13 +186,23 @@ extension PresolveWorkspace {
+     ///   integer column's rounded bounds, the run is infeasible with that function's reason
+     ///   (no point lies between crossed bounds: `crossed_no_point`,
+     ///   `floor_below_lower_no_integer_point`); a continuous column within the tolerance
+-    ///   takes the midpoint, as that function documents.
++    ///   takes the midpoint, as that function documents. Since the repair of 2026-12-20 only
++    ///   a crossing of two ends that the same call replaced reaches that judge inside the
++    ///   tolerance: where one end was replaced, `tighten` has fixed the column at the row's
++    ///   value and nothing crosses.
++    ///
++    /// - The above is the reading `.column` of `Presolve.Options.boundTighteningTolerance`,
++    ///   the default. In the reading `.row` the pass is
++    ///   `boundTighteningByTheRowsAllowance()`.
+     ///
+     /// O(stored entries of the active rows), plus one column walk for each bound replaced.
+     mutating func boundTightening() -> String? {
+         guard rules.contains(.boundTightening), !removing else { return nil }
++        if boundTighteningTolerance == .row { return boundTighteningByTheRowsAllowance() }
+         let aT = lp.aT
++        let singletonRowsRun = rules.contains(.singletonRows)
+         for i in 0..<lp.m where rowActive[i] {
++            if singletonRowsRun && rowCount[i] == 1 { continue }
+             for p in aT.range(ofColumn: i) {
+                 let j = Int(aT.rowIndex[p])
+                 guard columnActive[j] else { continue }
+@@ -150,4 +216,90 @@ extension PresolveWorkspace {
+         }
+         return nil
+     }
++
++
++    /// What a propagation of the reading `.row` may cost in one pass, in the propagator's
++    /// units of work (stored entries read): this many times the problem's stored entries,
++    /// plus a floor for a small problem. Past it the pass takes the bounds found so far,
++    /// which are valid, and the next pass goes on from them.
++    static let rowsReadingWorkPerEntry = 50
++    static let rowsReadingWorkFloor = 10_000
++
++    /// Rule M1 (§7.3) over the problem in the reading `.row` of
++    /// `Presolve.Options.boundTighteningTolerance`: the tolerance in the row's units, as the
++    /// search's incumbent rule reads it (§9.5). Returns the reason when the run is
++    /// infeasible, `nil` otherwise. Called by `boundTightening()`, behind its gate (the rule
++    /// named, mode `.boundsOnly`).
++    ///
++    /// The bounds are not computed here: a `LinearPropagator` (§8.2) is made over the
++    /// problem as given, with the run's tolerances, given the working bounds of every
++    /// column, and propagated. Its promise is the reading: a bound it sets holds at every
++    /// point the incumbent rule admits inside the bounds it was given, each row taken with
++    /// its allowance (the feasibility tolerance in the row's unit, what the continuous
++    /// columns may lie outside their bounds, and the rounding the rule allows on the row's
++    /// sum), and it reports `.infeasible` only where that rule admits no point. No
++    /// arithmetic of M1's own is added to it. The problem's rows are read as the model gives
++    /// them, whatever the run has done with them: in mode `.boundsOnly` every row and column
++    /// stays, and a row of the model is valid whether or not a rule has set it aside.
++    ///
++    /// - An integer column takes the propagator's bounds where they are tighter than its
++    ///   working bounds: one call of `setBounds(column:lower:upper:)`, one firing
++    ///   (`record(nil, rule: .boundTightening, boundsTightened:)` with the number of ends
++    ///   replaced, 1 or 2), and `changed` is set. The propagator's own thresholds decide
++    ///   what is worth taking (`LinearPropagator.accepted`); none is added.
++    /// - **A continuous column keeps its working bounds.** Its bound with the row's
++    ///   allowance lies a little beyond what the row itself allows the column (on
++    ///   `3150·x ≤ 6070.4` by 4e-11), and the row stays in the problem: the bound tells
++    ///   the engine nothing the row does not, and written, it is a second face next to the
++    ///   row's at which the engine may stop, within its own tolerance on the scaled row and
++    ///   beyond what the incumbent rule admits. Measured before this was so, 2026-12-20: on
++    ///   the review's 300 mixed models the search gave up at the root on 3 (primal nodes)
++    ///   and 8 (dual nodes) that it solves without M1 (the failure of §13.17 item 48). The
++    ///   propagator still tightens the continuous columns for itself, so an integer
++    ///   column's bound has what they give it. An integer column's bound is an integer and
++    ///   is not next to anything.
++    /// - **A column whose propagated bounds pass each other keeps its working bounds.**
++    ///   The propagator has not called the problem infeasible, so they pass each other
++    ///   inside what the incumbent rule allows a column, and the admitted points lie outside
++    ///   a bound of the column as given; there is no pair of bounds to write that holds them
++    ///   and that an engine takes. The search then meets the column as it does without M1
++    ///   (the singleton-row rule and the bound normalization judge it as they do without).
++    /// - A row of one column is not left out, as it is in the reading `.column`: its bound
++    ///   with the row's allowance is no tighter than the one the singleton-row rule takes
++    ///   from it afterwards.
++    /// - `.infeasible`: the reason names the row the propagator gives, or says that a
++    ///   column's bounds cross where it gives none.
++    /// - `.limit`: the bounds found so far are valid and are taken; `changed` is set where
++    ///   one was, so another pass follows, from those bounds.
++    /// - The passes end: a pass that writes nothing does not set `changed`, a pass that
++    ///   writes one has tightened a bound by more than the propagator's threshold, and
++    ///   `maxPasses` ends them in any case.
++    ///
++    /// O(stored entries) to make the propagator, plus its work, at most
++    /// `rowsReadingWorkPerEntry` times the stored entries plus `rowsReadingWorkFloor`.
++    mutating func boundTighteningByTheRowsAllowance() -> String? {
++        var propagator = LinearPropagator(lp, tolerances: tolerances)
++        for j in 0..<lp.n where columnActive[j] {
++            propagator.setBounds(column: j, lower: xl[j], upper: xu[j])
++        }
++        let limit = Self.rowsReadingWorkPerEntry * lp.a.values.count + Self.rowsReadingWorkFloor
++        if case .infeasible(let row) = propagator.propagate(workLimit: limit) {
++            guard let row else {
++                return "bound tightening: the bounds of a column cross by more than the tolerances allow"
++            }
++            return "row \(lp.names.row(row)) cannot hold: no point within the tolerances satisfies it over the bounds (bound tightening, the row's reading)"
++        }
++        for j in 0..<lp.n where columnActive[j] && isInteger[j] {
++            let lower = Swift.max(xl[j], propagator.lower[j])
++            let upper = Swift.min(xu[j], propagator.upper[j])
++            // Bounds that pass each other inside the tolerance: the column stays as it is.
++            guard lower <= upper else { continue }
++            let replaced = (lower > xl[j] ? 1 : 0) + (upper < xu[j] ? 1 : 0)
++            guard replaced > 0 else { continue }
++            setBounds(column: j, lower: lower, upper: upper)
++            record(nil, rule: .boundTightening, boundsTightened: replaced)
++            changed = true
++        }
++        return nil
++    }
+ }
+diff --git a/Sources/ZTronLPCore/Model/PresolveWorkspace.swift b/Sources/ZTronLPCore/Model/PresolveWorkspace.swift
+index 567f5428..4d7289d6 100644
+--- a/Sources/ZTronLPCore/Model/PresolveWorkspace.swift
++++ b/Sources/ZTronLPCore/Model/PresolveWorkspace.swift
+@@ -10,6 +10,11 @@
+ struct PresolveWorkspace: Sendable {
+     /// The problem as given; its matrix and its transpose are read, never written.
+     let lp: CompiledLP
++    /// The tolerances of the run, whole: what M1 gives the propagator in the reading
++    /// `.row` (`Presolve.Options.boundTighteningTolerance`).
++    let tolerances: Tolerances
++    /// How M1 reads the tolerance (`Presolve.Options.boundTighteningTolerance`).
++    let boundTighteningTolerance: Presolve.Options.BoundTighteningTolerance
+     /// `Tolerances.primalFeasibility` of the run.
+     let feasibility: Double
+     /// `Tolerances.dualFeasibility` of the run. Read by rule P8 alone, for the costs of a
+@@ -125,6 +130,8 @@ struct PresolveWorkspace: Sendable {
+         let m = lp.m
+         let a = lp.a
+         self.lp = lp
++        self.tolerances = tolerances
++        boundTighteningTolerance = options.boundTighteningTolerance
+         feasibility = tolerances.primalFeasibility
+         dualFeasibility = tolerances.dualFeasibility
+         integrality = tolerances.integrality
+@@ -179,14 +186,17 @@ struct PresolveWorkspace: Sendable {
+     /// with its row (mode `.full` only); `.duplicateRows`, one row merged into the row it
+     /// is a multiple of and removed (mode `.full` only); `.duplicateColumns`, one column
+     /// removed: fixed at a bound (the domination) or merged into the column it is a
+-    /// multiple of (mode `.full` only).
++    /// multiple of (mode `.full` only); `.boundTightening`, one entry (a row and one of its
++    /// columns) at which at least one bound of the column was replaced (mode `.boundsOnly`
++    /// only; no step).
+     ///
+     /// What is counted where: rows and columns removed, from the step; column bounds
+     /// tightened (`Statistics.boundsTightened`), from `boundsTightened`, which the singleton
+-    /// rows and the integer rounding pass; the ends a kept row took from its duplicate
+-    /// (`Statistics.rowBoundsTightened`), from the flags of the step `.duplicateRow`, so rule
+-    /// P7 passes nothing. The merge of rule P8 counts no bound: the kept column takes the
+-    /// range of the merged variable, which is not a tighter range of its own.
++    /// rows, the integer rounding and the bound tightening by activity (M1) pass; the ends a
++    /// kept row took from its duplicate (`Statistics.rowBoundsTightened`), from the flags of
++    /// the step `.duplicateRow`, so rule P7 passes nothing. The merge of rule P8 counts no
++    /// bound: the kept column takes the range of the merged variable, which is not a tighter
++    /// range of its own.
+     mutating func record(_ step: Presolve.Step?, rule: Presolve.Options.Rules, boundsTightened: Int = 0) {
+         precondition(rule.rawValue.nonzeroBitCount == 1, "a firing belongs to exactly one rule")
+         if let step, removing { steps.append(step) }

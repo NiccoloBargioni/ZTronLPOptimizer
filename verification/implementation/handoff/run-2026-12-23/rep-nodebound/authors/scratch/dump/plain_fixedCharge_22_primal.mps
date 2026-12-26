@@ -1,0 +1,135 @@
+NAME          ZTRONLP
+ROWS
+ N COST
+ G c1
+ G c2
+ G c3
+ G c4
+ L c5
+ L c6
+ L c7
+ L c8
+ L c9
+ L c10
+COLUMNS
+    x1 COST 22.0
+    x1 c5 -8.0
+    x2 COST 28.0
+    x2 c6 -12.0
+    x3 COST 19.0
+    x3 c7 -8.0
+    x4 COST 30.0
+    x4 c8 -7.0
+    x5 COST 15.0
+    x5 c9 -12.0
+    x6 COST 32.0
+    x6 c10 -10.0
+    x7 COST 1.9256126728063778
+    x7 c1 1.0
+    x7 c5 1.0
+    x8 COST 4.986157503241698
+    x8 c2 1.0
+    x8 c5 1.0
+    x9 COST 5.42691326244518
+    x9 c3 1.0
+    x9 c5 1.0
+    x10 COST 3.9982644876250046
+    x10 c4 1.0
+    x10 c5 1.0
+    x11 COST 2.393505797060973
+    x11 c1 1.0
+    x11 c6 1.0
+    x12 COST 5.162173895984738
+    x12 c2 1.0
+    x12 c6 1.0
+    x13 COST 2.4597118808432796
+    x13 c3 1.0
+    x13 c6 1.0
+    x14 COST 5.584008624325419
+    x14 c4 1.0
+    x14 c6 1.0
+    x15 COST 5.88314857531191
+    x15 c1 1.0
+    x15 c7 1.0
+    x16 COST 4.071126457428939
+    x16 c2 1.0
+    x16 c7 1.0
+    x17 COST 5.118651994313563
+    x17 c3 1.0
+    x17 c7 1.0
+    x18 COST 3.060544826886828
+    x18 c4 1.0
+    x18 c7 1.0
+    x19 COST 3.1241516879863798
+    x19 c1 1.0
+    x19 c8 1.0
+    x20 COST 5.751320366471869
+    x20 c2 1.0
+    x20 c8 1.0
+    x21 COST 2.158251554481698
+    x21 c3 1.0
+    x21 c8 1.0
+    x22 COST 5.42205207319203
+    x22 c4 1.0
+    x22 c8 1.0
+    x23 COST 4.166585630672997
+    x23 c1 1.0
+    x23 c9 1.0
+    x24 COST 2.6598217421628485
+    x24 c2 1.0
+    x24 c9 1.0
+    x25 COST 4.099331153018502
+    x25 c3 1.0
+    x25 c9 1.0
+    x26 COST 2.284466709523241
+    x26 c4 1.0
+    x26 c9 1.0
+    x27 COST 5.794900742947062
+    x27 c1 1.0
+    x27 c10 1.0
+    x28 COST 3.3332741770872585
+    x28 c2 1.0
+    x28 c10 1.0
+    x29 COST 2.2873911570090764
+    x29 c3 1.0
+    x29 c10 1.0
+    x30 COST 4.867077988846241
+    x30 c4 1.0
+    x30 c10 1.0
+RHS
+    RHS c1 5.0
+    RHS c2 4.0
+    RHS c3 2.0
+    RHS c4 8.0
+BOUNDS
+ UP BND x1 1.0
+ UP BND x2 1.0
+ UP BND x3 1.0
+ UP BND x4 1.0
+ UP BND x5 1.0
+ UP BND x6 1.0
+ UP BND x7 8.0
+ UP BND x8 8.0
+ UP BND x9 8.0
+ UP BND x10 8.0
+ UP BND x11 12.0
+ UP BND x12 12.0
+ UP BND x13 12.0
+ UP BND x14 12.0
+ UP BND x15 8.0
+ UP BND x16 8.0
+ UP BND x17 8.0
+ UP BND x18 8.0
+ UP BND x19 7.0
+ UP BND x20 7.0
+ UP BND x21 7.0
+ UP BND x22 7.0
+ UP BND x23 12.0
+ UP BND x24 12.0
+ UP BND x25 12.0
+ UP BND x26 12.0
+ UP BND x27 10.0
+ UP BND x28 10.0
+ UP BND x29 10.0
+ UP BND x30 10.0
+ENDATA

@@ -1,0 +1,18 @@
+// TEMPORARY diagnostic of the session (2026-12-24): the statuses of the planted healthy LPs of the DEF-01 group
+// review through the default LP solve, and what the default presolve makes of each. Not part of the repository.
+import Foundation
+import Testing
+@testable import ZTronLPCore
+@testable import ZTronLPSimplex
+
+@Suite struct ZZDiagPlanted {
+    @Test func plantedStatuses() async throws {
+        for k in 0..<3334 where (k / 5) % 5 >= 2 {
+            let planted = ReviewDEF01Group.healthy(k)
+            let answer = try await Simplex().solve(planted.lp, context: SolveContext())
+            let pre = Presolve.run(planted.lp)
+            let objective = answer.objectiveValue.map { "\($0)" } ?? "nil"
+            print("ZZP \(k) \(answer.status) obj \(objective) planted \(planted.objective) pre \(pre.outcome) steps \(pre.stepCount)")
+        }
+    }
+}

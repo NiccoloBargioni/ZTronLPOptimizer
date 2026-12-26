@@ -1,0 +1,41 @@
+// A probe of the session (2026-12-25), not a test of the package: the answers of the seeded family
+// of near multiples whose objective is above that of the planted point, how far above, and for
+// three of them the whole problem and the answer, for exact arithmetic outside the package.
+import Testing
+import ZTronLPNumerics
+import ZTronLPTestSupport
+@testable import ZTronLPCore
+@testable import ZTronLPSimplex
+
+@Suite struct ZZAbovePlantedProbe {
+    @Test(arguments: [Simplex.Method.dual, .primal])
+    func above(_ method: Simplex.Method) async throws {
+        for seed in UInt64(0)..<400 {
+            let (lp, point) = SeededNearMultiples.problem(seed)
+            let planted = lp.objective(at: point)
+            if method == .dual { print("ABOVEP|PLANTED|\(seed)|\(planted)|\(lp.maxViolation(at: point).rows)") }
+            var insideRange = Simplex(method)
+            insideRange.presolveOptions.nearDuplicateColumns = .acceptedInsideRange
+            let ways: [(String, Simplex)] = [("default", Simplex(method)), ("insideRange", insideRange), ("none", Simplex(method, presolve: false))]
+            for (name, engine) in ways {
+                let answer = try await engine.solve(lp, context: SolveContext())
+                guard answer.status == .optimal, let value = answer.objectiveValue else { continue }
+                let excess = (value - planted) / Swift.max(1, Swift.abs(planted))
+                if excess > 1e-6 {
+                    let miss = answer.primal.map { lp.maxViolation(at: $0).rows } ?? .nan
+                    print("ABOVEP|ABOVE|\(method)|\(name)|\(seed)|\(value)|\(planted)|\(excess)|\(miss)")
+                }
+                if name == "none", excess > 1e-6, let x = answer.primal, let y = answer.dual, let d = answer.reducedCosts {
+                    var columns: [[Double]] = []
+                    for j in 0..<lp.n {
+                        var column = [Double](repeating: 0, count: lp.m)
+                        for p in lp.a.range(ofColumn: j) { column[Int(lp.a.rowIndex[p])] = lp.a.values[p] }
+                        columns.append(column)
+                    }
+                    print("ABOVEP|DUMP|\(method)|\(seed)|{'xl': \(lp.xl), 'xu': \(lp.xu), 'b': \(lp.rl), 'c': \(lp.c), 'columns': \(columns), "
+                        + "'point': \(point), 'x': \(x), 'y': \(y), 'd': \(d)}")
+                }
+            }
+        }
+    }
+}

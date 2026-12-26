@@ -1,0 +1,15 @@
+--- a/Tests/ZTronLPBranchAndBoundTests/UnboundedPointFamiliesTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/UnboundedPointFamiliesTests.swift
+@@ -69,7 +69,11 @@
+             ways = zip(ways, said).map { $0 + $1 }
+             if Self.withoutAPoint.contains(seed) {
+                 #expect(answer.status == .infeasible && said == [0, 1, 0], "seed \(seed): \(answer.status)")
+-                let ray = answer.dualRay ?? []
++                // A certificate of another length would stop the process in the step's own check of it.
++                guard let ray = answer.dualRay, ray.count == lp.m else {
++                    Issue.record("seed \(seed): no certificate")
++                    continue
++                }
+                 #expect(lp.farkasCheck(ray).certifies, "seed \(seed)")
+                 #expect(Simplex.proofThatNonePasses(ray, on: lp, exactZeros: true) == ray, "seed \(seed)")
+             } else if Self.left.contains(seed) {

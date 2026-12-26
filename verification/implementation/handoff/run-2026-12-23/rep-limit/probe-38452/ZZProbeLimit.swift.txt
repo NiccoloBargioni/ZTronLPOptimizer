@@ -1,0 +1,51 @@
+// TEMPORARY probe of the session (2026-12-24), for a scratch lane only: what the step `withinTheCheck`
+// (the checker's-limit kit, §13.17 item 99) does to the LP answers of three models of the family of
+// `ReviewMPR03GroupTests` on which the family's own judge, which sums a row in plain doubles, says that
+// the miss grew. The lane's source has a switch that returns the answer as it was before the step.
+// Every number that the exact judge needs is printed as its bit pattern.
+
+import Foundation
+import Testing
+@testable import ZTronLPBranchAndBound
+@testable import ZTronLPCore
+import ZTronLPOptimizer
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+
+@Suite(.serialized) struct ZZProbeLimit {
+    typealias Support = ReviewMPR03Group
+    typealias Rules = Presolve.Options.Rules
+
+    static func bits(_ values: [Double]) -> String { values.map { String($0.bitPattern, radix: 16) }.joined(separator: ",") }
+
+    @Test(arguments: [38_452, 58_660, 97_348] as [UInt64])
+    func theAnswersBeforeAndAfterTheStep(_ seed: UInt64) async throws {
+        let model = Support.model(seed).relaxed
+        let lp = model.lp
+        let cells = model.entries.map { "\($0.row):\($0.col):\(String($0.value.bitPattern, radix: 16))" }.joined(separator: ",")
+        print("ZZL model seed=\(seed) n=\(model.n) m=\(model.m) c=\(Self.bits(model.c)) xl=\(Self.bits(model.xl)) xu=\(Self.bits(model.xu)) rl=\(Self.bits(model.rl)) ru=\(Self.bits(model.ru)) a=\(cells)")
+        let settings: [(String, Bool, Rules?)] = [("xon", true, .milp), ("xdef", true, nil), ("xno", false, nil)]
+        for (name, presolve, rules) in settings {
+            for old in [true, false] {
+                var engine = Simplex(.dual, presolve: presolve)
+                if let rules { engine.presolveOptions = Presolve.Options(rules: rules) }
+                Simplex.zzNoCheck = old
+                let answer = try await engine.solve(lp, context: Support.context())
+                Simplex.zzNoCheck = false
+                let which = old ? "before" : "after"
+                guard let point = answer.primal else {
+                    print("ZZL answer seed=\(seed) \(name) \(which) status=\(answer.status) no point")
+                    continue
+                }
+                let plain = Support.miss(point, model)
+                let compensated = Simplex.missByTheCheck(point, on: lp)
+                print(
+                    "ZZL answer seed=\(seed) \(name) \(which) status=\(answer.status) objective=\(answer.objectiveValue ?? .nan) plain=\(plain) compensated=\(compensated) x=\(Self.bits(point))"
+                )
+                for warning in answer.warnings where warning.contains("checker") {
+                    print("ZZL warning seed=\(seed) \(name) \(which): \(warning)")
+                }
+            }
+        }
+    }
+}

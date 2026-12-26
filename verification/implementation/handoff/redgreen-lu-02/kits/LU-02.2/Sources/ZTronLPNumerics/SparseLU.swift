@@ -1,0 +1,151 @@
+// Specification v0.2 §5.2: the sparse LU factorization of a simplex basis. Group LU-01 builds
+// only the workspace the elimination will run on: the basis matrix B (the columns `basic` of
+// [A −I]) copied into rows of (position, value) with, for each basis position, the rows that
+// hold an entry in it. Group LU-02 adds the pivots that need no elimination (phase 1, the
+// singletons) and the records every pivot writes: the pivot, its eta of L and its row of U.
+// No engine uses the type yet.
+
+import ZTronLPCore
+
+/// The sparse LU factorization of an m × m basis matrix (§5.2). For now it only knows its order.
+struct SparseLU: Sendable {
+    /// The order of the basis matrix: the rows of the problem.
+    let m: Int
+
+    /// The active matrix of the elimination (§5.2, "Active matrix"): row i is a list of
+    /// (basis position, value), and each basis position has the list of the rows that hold an
+    /// entry in it (the pattern only).
+    struct Workspace: Sendable {
+        /// One entry of a row: the basis position it stands in and its value.
+        struct Entry: Sendable {
+            var position: Int32
+            var value: Double
+        }
+
+        /// The order of the matrix.
+        let m: Int
+        /// `rows[i]`: the entries of row i.
+        var rows: [[Entry]]
+        /// `positionRows[p]`: the rows that hold an entry in basis position p.
+        var positionRows: [[Int32]]
+        /// `rowCount[i]`: the active entries of row i.
+        var rowCount: [Int]
+        /// `colCount[p]`: the active entries of basis position p.
+        var colCount: [Int]
+        /// The largest magnitude of an entry of B; 0 for a matrix with no entry.
+        var largest: Double
+
+        /// One pivot of the elimination: its row, its basis position and the pivot value.
+        struct Pivot: Sendable {
+            var row: Int32
+            var position: Int32
+            var value: Double
+        }
+
+        /// One column of L: the pivot row and, for each other row that held an entry in the
+        /// pivot's position, the multiplier (that entry divided by the pivot): `multipliers[s]`
+        /// belongs to `rows[s]`.
+        struct Eta: Sendable {
+            var pivotRow: Int32
+            var rows: [Int32]
+            var multipliers: [Double]
+        }
+
+        /// The pivots taken so far, in the order they were taken.
+        var pivots: [Pivot]
+        /// `rowActive[i]`: row i has not been pivoted.
+        var rowActive: [Bool]
+        /// `positionActive[p]`: basis position p has not been pivoted.
+        var positionActive: [Bool]
+        /// L: `lEtas[t]` is the eta of `pivots[t]` (empty when the pivot eliminated nothing).
+        var lEtas: [Eta]
+        /// U: `uRows[t]` is the row of `pivots[t]` as it stood at the pivot: the pivot's own
+        /// entry and the row's other active entries.
+        var uRows: [[Entry]]
+        /// The positions that may hold one active entry, in the order `runSingletons` takes
+        /// them: what `seedSingletonQueues()` found, ascending, then what later pivots queued,
+        /// in the order they queued it. An entry can be stale (its position pivoted meanwhile).
+        var positionQueue: [Int32]
+        /// The rows that may hold one active entry: as `positionQueue`.
+        var rowQueue: [Int32]
+
+        /// An m × m workspace with no entry.
+        init(m: Int) {
+            self.m = m
+            positionQueue = []
+            rowQueue = []
+            pivots = []
+            rowActive = [Bool](repeating: true, count: m)
+            positionActive = [Bool](repeating: true, count: m)
+            lEtas = []
+            uRows = []
+            rowCount = [Int](repeating: 0, count: m)
+            colCount = [Int](repeating: 0, count: m)
+            largest = 0
+            rows = [[Entry]](repeating: [], count: m)
+            positionRows = [[Int32]](repeating: [], count: m)
+        }
+
+        /// The basis matrix B: the columns `basic` of [A −I], `basic.count == m`.
+        ///
+        /// The positions are walked in ascending order and `lp.a` keeps the rows of a column
+        /// sorted, so `rows[i]` is in ascending position and `positionRows[p]` in ascending
+        /// row. A zero that `lp.a` stores is not an entry. A column that `basic` names twice
+        /// is copied into both positions: the matrix is singular, and saying so is the
+        /// elimination's work.
+        init(basic: [Int32], lp: CompiledLP) {
+            precondition(basic.count == lp.m, "the basis must have m columns")
+            self.init(m: lp.m)
+            let n = lp.n
+            let a = lp.a
+            for (p, column) in basic.enumerated() {
+                let j = Int(column)
+                if j >= n {
+                    // A logical column of [A −I]: the single entry −1 in its own row.
+                    let i = j - n
+                    rows[i].append(Entry(position: Int32(p), value: -1))
+                    positionRows[p].append(Int32(i))
+                    continue
+                }
+                for k in a.colStart[j]..<a.colStart[j + 1] {
+                    let value = a.values[k]
+                    if value == 0 { continue }
+                    let i = a.rowIndex[k]
+                    rows[Int(i)].append(Entry(position: Int32(p), value: value))
+                    positionRows[p].append(i)
+                }
+            }
+            // Everything is active at the start: the counts are the lengths of the lists.
+            for i in 0..<m {
+                rowCount[i] = rows[i].count
+                for entry in rows[i] { largest = max(largest, entry.value.magnitude) }
+            }
+            for p in 0..<m { colCount[p] = positionRows[p].count }
+        }
+
+        /// The matrix as dense rows: `denseMatrix()[i][p]` is the value of row i in basis
+        /// position p, zero where the row has no entry. It reads `rows` alone, whatever is
+        /// active; entries of a row that name the same position add up. For tests.
+        func denseMatrix() -> [[Double]] {
+            var dense = [[Double]](repeating: [Double](repeating: 0, count: m), count: m)
+            for i in 0..<m {
+                for entry in rows[i] { dense[i][Int(entry.position)] += entry.value }
+            }
+            return dense
+        }
+    }
+}
+
+// MARK: - Phase 1: the singleton pivots (§5.2, group LU-02)
+
+extension SparseLU.Workspace {
+    /// Fills both queues from the counts: every active position with one active entry and
+    /// every active row with one active entry, each list ascending. What the queues held
+    /// before is replaced.
+    mutating func seedSingletonQueues() {
+        positionQueue.removeAll(keepingCapacity: true)
+        rowQueue.removeAll(keepingCapacity: true)
+        for p in 0..<m where positionActive[p] && colCount[p] == 1 { positionQueue.append(Int32(p)) }
+        for i in 0..<m where rowActive[i] && rowCount[i] == 1 { rowQueue.append(Int32(i)) }
+    }
+}

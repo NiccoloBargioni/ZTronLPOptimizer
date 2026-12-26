@@ -1,0 +1,63 @@
+"""assign_share.py <models.log> <seed> <col:value;col:value…> [...more assignments]: for one model of the family and
+whole values for its integer columns: (1) the least share t of the checker's allowance by which every finite side and
+bound must be moved out before the model has a point with these whole values (exact fractions over the stored
+doubles); (2) the exact optimum with these whole values, as stored, if there is one; (3) the exact optimum with these
+whole values when every side and bound is moved out by the whole allowance (t = 1): the best value that a point within
+the checker's rule has."""
+import sys, signal, collections, re
+S='/private/tmp/claude-501/s/149215044765/scratchpad/rep-mpr03g/authors/scratch'
+sys.path.insert(0,S)
+import judge, exactlp
+INF=float('inf')
+def allow(b): return 1e-6*max(1.0,abs(b))
+def relaxed(m, fixed, share=None):
+    """share None: a new column t to minimise; share a number: the sides moved out by that share, the objective kept."""
+    n=m['n']; t=n
+    byrow=collections.defaultdict(list)
+    for r,c,v in m['a']: byrow[r].append((c,v))
+    new_a=[]; new_rl=[]; new_ru=[]
+    def add(cells,lower,upper):
+        i=len(new_rl)
+        for c,v in cells: new_a.append((i,c,v))
+        new_rl.append(lower); new_ru.append(upper)
+    def side(cells, bound, sign):
+        if share is None: return cells+[(t,-sign*allow(bound))], bound
+        return cells, bound+sign*share*allow(bound)
+    for i in range(m['m']):
+        if m['ru'][i]!=INF:
+            cells,b=side(byrow[i],m['ru'][i],1); add(cells,-INF,b)
+        if m['rl'][i]!=-INF:
+            cells,b=side(byrow[i],m['rl'][i],-1); add(cells,b,INF)
+    xl=[]; xu=[]
+    for j in range(n):
+        if j in fixed:
+            xl.append(fixed[j]); xu.append(fixed[j]); continue
+        if m['xu'][j]!=INF:
+            cells,b=side([(j,1.0)],m['xu'][j],1); add(cells,-INF,b)
+        if m['xl'][j]!=-INF:
+            cells,b=side([(j,1.0)],m['xl'][j],-1); add(cells,b,INF)
+        xl.append(-INF); xu.append(INF)
+    if share is None:
+        return {'seed':m['seed'],'n':n+1,'m':len(new_rl),'c':[0.0]*n+[1.0],'xl':xl+[0.0],'xu':xu+[INF],'rl':new_rl,'ru':new_ru,'int':[],'a':new_a}
+    return {'seed':m['seed'],'n':n,'m':len(new_rl),'c':list(m['c']),'xl':xl,'xu':xu,'rl':new_rl,'ru':new_ru,'int':[],'a':new_a}
+def bail(*a): raise TimeoutError()
+signal.signal(signal.SIGALRM,bail)
+def solve(r, seconds=100):
+    exactlp.STORED=True; signal.alarm(seconds)
+    try:
+        e=exactlp.solve(r); return (e[0], float(e[1]) if e[0]=='optimal' else None)
+    except TimeoutError: return ('timeout',None)
+    finally: signal.alarm(0)
+seed=int(sys.argv[2])
+for l in open(sys.argv[1],errors='replace'):
+    if not l.startswith('@@M '): continue
+    m=judge.parse_model(l)
+    if m['seed']!=seed: continue
+    print('seed',seed,'n',m['n'],'m',m['m'],'integer columns',sorted(m['int']),'their bounds',[(m['xl'][j],m['xu'][j]) for j in sorted(m['int'])],'costs of them',[m['c'][j] for j in sorted(m['int'])])
+    for arg in sys.argv[3:]:
+        fixed={int(t.split(':')[0]):float(t.split(':')[1]) for t in arg.split(';')}
+        print(' whole values',sorted(fixed.items()))
+        print('   least share of the allowance:',solve(relaxed(m,fixed)))
+        print('   exact optimum as stored, these whole values:',solve(relaxed(m,fixed,0.0)))
+        print('   exact optimum with every side moved out by the whole allowance:',solve(relaxed(m,fixed,1.0)))
+    break

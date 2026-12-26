@@ -1,0 +1,57 @@
+--- a/Sources/ZTronLPInteriorPoint/InteriorPoint.swift
++++ b/Sources/ZTronLPInteriorPoint/InteriorPoint.swift
+@@ -90,8 +90,11 @@
+         // everything inside it runs by the default, and the name goes to its answer at the end.
+         let (name, context) = context.takingTheName()
+         do {
+-            let analysis = try await solve(problem, context: context, sink: sink, started: started)
+-                .named(name, on: problem)
++            let answer = try await solve(problem, context: context, sink: sink, started: started)
++            let analysis = try await unboundedWithinTheCheck(
++                answer, on: presolve ? problem.relaxed().withoutScaleFactors : problem.relaxed(), context: context,
++                sink: sink, started: started
++            ).named(name, on: problem)
+             await sink.finish(status: analysis.status, seconds: analysis.seconds)
+             return analysis
+         } catch {
+@@ -518,6 +521,40 @@
+         return result
+     }
+ 
++    /// `answer`, the answer of a solve of `original`, as `Simplex.withinTheCheck` leaves an "unbounded" of
++    /// `Simplex.solve`: where the checker of specification v0.2 §13.4 refuses its point, with one that it
++    /// accepts if one is found, or "infeasible" if it is proved that it accepts none. The ray is presolve's or
++    /// the crossover's, and the search starts from the crossover's basis, or from the logical one.
++    ///
++    /// Where the answer changes, the run that gave it is this one's `crossover`, beside the iteration
++    /// figures of the interior point; where it does not, the record has the warning that says so.
++    private func unboundedWithinTheCheck(
++        _ answer: InteriorPointAnalysis, on original: CompiledLP, context: SolveContext, sink: EventSink,
++        started: UInt64
++    ) async throws -> InteriorPointAnalysis {
++        guard answer.status == .unbounded, let ray = answer.presolveRay ?? answer.crossover?.primalRay else {
++            return answer
++        }
++        let claim = SimplexAnalysis(
++            base: answer.base, method: .dual, basis: answer.crossover?.basis ?? Basis.allLogical(for: original),
++            iterations: 0, phase1Iterations: 0, refactorizations: 0, degeneracy: 0, primalRay: ray, dualRay: nil)
++        let checked = try await Simplex(.dual, presolve: false, scaling: scaling, tolerances: tolerances).withinTheCheck(
++            claim, on: original, context: context, sink: sink, started: started,
++            deadline: Deadline.after(seconds: context.timeLimit.map { $0 - secondsSince(started) }))
++        if checked.warnings == claim.warnings { return answer }
++
++        let stands = checked.status == .unbounded && checked.primal == answer.primal
++        var result = InteriorPointAnalysis(
++            base: checked.base, iterations: answer.iterations, finalMu: answer.finalMu,
++            primalResidual: answer.primalResidual, dualResidual: answer.dualResidual,
++            crossover: stands ? answer.crossover : checked)
++        result.presolveRay = checked.status == .unbounded ? answer.presolveRay : nil
++        result.postsolveChecks = answer.postsolveChecks
++        result.postsolveViolation = answer.postsolveViolation
++        result.postsolveRepairs = answer.postsolveRepairs
++        return result
++    }
++
+     /// The checked bound (specification v0.2 §4.4) of row multipliers `y` of `problem`, in
+     /// the minimization form, as the model reports it: a lower bound on a minimum, an upper
+     /// bound on a maximum. By weak duality any `y` gives a valid bound or none in exact

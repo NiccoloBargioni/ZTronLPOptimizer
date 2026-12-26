@@ -1,0 +1,166 @@
+// TEMPORARY probe of the session (2026-12-25), for §13.17 item 106: what the simplex answers
+// on problems with near multiples among their columns under the reading of rule P8 that is the
+// default today (`.acceptedInsideRange`), under `.left` and without presolve. Each reading is
+// named, so the lines are the same whatever the default is. Not for the checkout.
+//
+// One line per answer, tab separated:
+//   LEFT  family  model  engine  way  status  objective  reference  rows  bounds  size  signs  largest  relative
+// `rows`: the largest miss of a row side at the point; `bounds`: of a column bound; `size`: the
+// largest finite row side; `signs`: reduced costs beyond 1e-7 and the rounding of their own sum
+// on a bound that their column is not on; `largest`: the largest of those; `relative`: the
+// largest over max(1, the sizes of the column's terms).
+// And one per presolve run:  LEFTPRE  family  model  way  outcome  fired(P8)  columns  rows
+
+import Testing
+import ZTronLPNumerics
+import ZTronLPTestSupport
+@testable import ZTronLPCore
+@testable import ZTronLPSimplex
+
+// `inf` is the target's (`SimplexTests.swift`).
+private let delta = 9e-11
+
+private func problem(
+    rows: [[Double]], rl: [Double], ru: [Double], c: [Double], xl: [Double], xu: [Double]
+) -> CompiledLP {
+    var entries: [(row: Int, col: Int, value: Double)] = []
+    for (i, row) in rows.enumerated() { for (j, value) in row.enumerated() where value != 0 { entries.append((i, j, value)) } }
+    return CompiledLP(a: SparseCSC.fromTriplets(rows: rows.count, cols: c.count, entries), c: c, xl: xl, xu: xu, rl: rl, ru: ru)
+}
+
+/// Family A of the first repair pass (`NearMultipleRepairTests.several` of its kit, copied): one
+/// twin, column 0, and 2 to 12 near multiples of it with ratios of both signs, 2 to 5 rows, every
+/// row an equation with a point inside every box. Each entry but the first is 2e-11 to 9e-11 of
+/// itself away from the multiple, the ranges go from 10 to 2000.
+private func several(_ seed: UInt64) -> CompiledLP {
+    var rng = SeededGenerator(seed: 15_100 + seed)
+    let m = rng.integer(in: 2...5)
+    let count = rng.integer(in: 2...12)
+    let twin = (0..<m).map { _ in rng.uniform(in: 0.25...4) * (rng.chance(0.5) ? 1 : -1) }
+    var rows = twin.map { [$0] }
+    var c = [1.0]
+    var xl = [0.0]
+    var xu = [Double.infinity]
+    var x = [rng.uniform(in: 0...50)]
+    for _ in 0..<count {
+        let ratio = [1, 2, 0.5, -1, -3][rng.integer(in: 0...4)]
+        for i in 0..<m {
+            let off = i == 0 ? 0 : rng.uniform(in: 2e-11...9e-11) * (rng.chance(0.5) ? 1 : -1)
+            rows[i].append(ratio * twin[i] * (1 + off))
+        }
+        let range = 10 * [1, 3, 10, 30, 100, 200][rng.integer(in: 0...5)]
+        let isMerged = rng.chance(0.4)
+        c.append(isMerged ? ratio : ratio + (ratio > 0 ? 1 : -1))
+        xl.append(isMerged && rng.chance(0.5) ? -Double(range) : 0)
+        xu.append(Double(range))
+        x.append(rng.uniform(in: 0...1) * Double(range))
+    }
+    let sides = rows.map { row in zip(row, x).reduce(0) { $0 + $1.0 * $1.1 } }
+    return problem(rows: rows, rl: sides, ru: sides, c: c, xl: xl, xu: xu)
+}
+
+/// The models of the closing review and of the first pass: finding A's, finding B's with both
+/// costs, and the pair that is merged with both costs.
+private func reviewModel(_ index: Int) -> CompiledLP {
+    switch index {
+    case 0:
+        return problem(
+            rows: [[1, 1, 1, 1, -1], [1, 1 + delta, 1 + delta, 1 + delta, -1], [0, 0, 0, 0, 1]],
+            rl: [0, 3300 * delta, 3300], ru: [0, 3300 * delta, 3300], c: [0, 1, 1, 1, 0],
+            xl: [0, 0, 0, 0, -inf], xu: [inf, 1100, 1100, 1100, inf])
+    case 1, 2:
+        return problem(
+            rows: [[1, 1, 1], [1, 1 + delta, 0]], rl: [2, 1], ru: [2, 1],
+            c: [1, 1 + 1e-9, index == 1 ? -1e4 : -1e8], xl: [0, 0, 0], xu: [inf, 10, inf])
+    default:
+        return problem(
+            rows: [[1, 1, 1], [1, 1 + delta, 0]], rl: [2, 1], ru: [2, 1],
+            c: [1, 1, index == 3 ? -1e4 : -1e8], xl: [0, 0, 0], xu: [inf, 10, inf])
+    }
+}
+
+private func measured(_ lp: CompiledLP, x: [Double], y given: [Double]) -> String {
+    guard x.count == lp.n, given.count == lp.m else { return "nan\tnan\tnan\t-1\tnan\tnan" }
+    var activity = [Double](repeating: 0, count: lp.m)
+    for j in 0..<lp.n {
+        for p in lp.a.range(ofColumn: j) { activity[Int(lp.a.rowIndex[p])] += lp.a.values[p] * x[j] }
+    }
+    var rows = 0.0, bounds = 0.0, size = 0.0
+    for i in 0..<lp.m {
+        rows = Swift.max(rows, lp.rl[i] - activity[i], activity[i] - lp.ru[i])
+        if lp.rl[i].isFinite { size = Swift.max(size, Swift.abs(lp.rl[i])) }
+        if lp.ru[i].isFinite { size = Swift.max(size, Swift.abs(lp.ru[i])) }
+    }
+    for j in 0..<lp.n { bounds = Swift.max(bounds, lp.xl[j] - x[j], x[j] - lp.xu[j]) }
+    let y = given.map { lp.sense == .maximize ? -$0 : $0 }
+    var signs = 0, largest = 0.0, relative = 0.0
+    for j in 0..<lp.n {
+        var cost = lp.c[j]
+        var terms = Swift.abs(cost)
+        for p in lp.a.range(ofColumn: j) {
+            let part = lp.a.values[p] * y[Int(lp.a.rowIndex[p])]
+            cost -= part
+            terms += Swift.abs(part)
+        }
+        guard Swift.abs(cost) > Swift.max(1e-7, 64 * terms.ulp) else { continue }
+        let bound = cost > 0 ? lp.xl[j] : lp.xu[j]
+        if bound.isFinite && Swift.abs(x[j] - bound) <= 1e-9 * Swift.max(1, Swift.abs(bound)) { continue }
+        signs += 1
+        largest = Swift.max(largest, Swift.abs(cost))
+        relative = Swift.max(relative, Swift.abs(cost) / Swift.max(1, terms))
+    }
+    return "\(rows)\t\(bounds)\t\(size)\t\(signs)\t\(largest)\t\(relative)"
+}
+
+private func word(_ status: SolveStatus) -> String {
+    let text = "\(status)"
+    return String(text.prefix { $0 != "(" })
+}
+
+private let ways: [(name: String, reading: Presolve.Options.NearDuplicateColumns?)] =
+    [("b", .acceptedInsideRange), ("c", .left), ("none", nil)]
+
+private func solveAll(_ family: String, _ model: Int, _ lp: CompiledLP, reference: Double?, methods: [Simplex.Method]) async {
+    for (name, reading) in ways {
+        if let reading {
+            let pre = Presolve.run(lp, options: Presolve.Options(nearDuplicateColumns: reading))
+            print("LEFTPRE\t\(family)\t\(model)\t\(name)\t\(String("\(pre.outcome)".prefix { $0 != "(" }))\t"
+                + "\(pre.statistics.fired(.duplicateColumns))\t\(pre.removedColumns)\t\(pre.removedRows)")
+        }
+        for method in methods {
+            var strategy = Simplex(method, presolve: reading != nil)
+            if let reading { strategy.presolveOptions.nearDuplicateColumns = reading }
+            let engine = method == .dual ? "dual" : "primal"
+            let head = "LEFT\t\(family)\t\(model)\t\(engine)\t\(name)"
+            do {
+                let answer = try await strategy.solve(lp, context: SolveContext())
+                let objective = answer.objectiveValue.map { "\($0)" } ?? "nan"
+                let rest = answer.primal.map { measured(lp, x: $0, y: answer.dual ?? []) } ?? "nan\tnan\tnan\t-1\tnan\tnan"
+                print("\(head)\t\(word(answer.status))\t\(objective)\t\(reference.map { "\($0)" } ?? "nan")\t\(rest)")
+            } catch {
+                print("\(head)\tthrew\tnan\tnan\tnan\tnan\tnan\t-1\tnan\tnan")
+            }
+        }
+    }
+}
+
+@Suite struct ZZLeftProbeSimplexTests {
+    @Test func theReviewsModelsAndTheFirstPassFamily() async {
+        for index in 0..<5 { await solveAll("R", index, reviewModel(index), reference: nil, methods: [.dual, .primal]) }
+        for seed in UInt64(0)..<400 { await solveAll("A", Int(seed), several(seed), reference: nil, methods: [.dual, .primal]) }
+    }
+
+    @Test func thePlantedCopies() async {
+        for seed in UInt64(0)..<1000 {
+            let (lp, objective) = NearMultipleRepairSimplexTests.family(seed)
+            await solveAll("P", Int(seed), lp, reference: objective, methods: [.dual, .primal])
+        }
+    }
+
+    @Test(arguments: [0, 1, 2, 3, 4, 5, 6, 7]) func theWidePlantedProblems(_ slice: Int) async {
+        for k in 0..<3334 where (k / 5) % 5 >= 2 && (k / 25) % 8 == slice {
+            let planted = ReviewDEF01Group.healthy(k)
+            await solveAll("W", k, planted.lp, reference: planted.objective, methods: [.dual])
+        }
+    }
+}

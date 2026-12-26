@@ -1,13 +1,20 @@
 // The switch `Presolve.Options.nearDuplicateColumns` (specification §13.17 item 35): which
 // pairs of duplicate columns rule P8 acts on. Built 2026-12-14 on the owner's word ("as built
 // stays the default"), to decide among the three readings later by measurement. Green: each
-// test pins what a reading does, and what it costs where that is known. Nothing here repairs
-// a finding: the red tests of `PRE15FindingTests` and `ReviewPRE15GroupFindingTests` stay as
-// they are, on the default reading.
+// test pins what a reading does, and what it costs where that is known.
+//
+// Since 2026-12-25 the default is (c) (§13.17 item 106; by the session while the owner was
+// away): both high findings of the closing review of the group are in what (b) does with a
+// near multiple, and the owner's rule of 2026-12-24 is that a high finding is repaired. What
+// was measured before the turn is in item 106 and, as tests that stay, in
+// `DefaultLeavesNearMultiplesTests` (simplex target) and its twin of the interior point. The
+// red test of `PRE15FindingTests` (a rounded multiple far out) stays as it is, under every
+// reading. Of `ReviewPRE15GroupFindingTests` the first test is green on the default now, not
+// edited, and the second names reading (b), whose finding it is.
 //
 //   (a) `.accepted`             every pair of the detection (the row as first written)
-//   (b) `.acceptedInsideRange`  a rounded multiple, or a near multiple inside its range (built; the default)
-//   (c) `.left`                 a rounded multiple only
+//   (b) `.acceptedInsideRange`  a rounded multiple, or a near multiple inside its range (as built; the default until 2026-12-25)
+//   (c) `.left`                 a rounded multiple only (the default)
 
 import Testing
 import ZTronLPNumerics
@@ -42,15 +49,18 @@ import ZTronLPTestSupport
         denseLP(rows: [[1, 1], [1, 1 + 9e-11]], rl: [1, lower], ru: [1, inf], c: [0, 1], xl: [-inf, 0], xu: [inf, upper])
     }
 
-    /// Options that do not name the switch get the reading that was built, and the switch
-    /// has the three readings of item 35 and no other.
-    @Test func theDefaultIsTheReadingThatWasBuilt() {
-        #expect(Presolve.Options().nearDuplicateColumns == .acceptedInsideRange)
-        #expect(Presolve.Options(rules: [.duplicateColumns]).nearDuplicateColumns == .acceptedInsideRange)
-        #expect(Presolve.Options(rules: .all, maxPasses: 3, zeroCost: .withinRoundingFloor).nearDuplicateColumns == .acceptedInsideRange)
+    /// Options that do not name the switch leave a near multiple to the engine, and the switch
+    /// has the three readings of item 35 and no other. (Until 2026-12-25 this test was
+    /// `theDefaultIsTheReadingThatWasBuilt` and held `.acceptedInsideRange` in its first three
+    /// lines: §13.17 item 106.)
+    @Test func theDefaultLeavesANearMultiple() {
+        #expect(Presolve.Options().nearDuplicateColumns == .left)
+        #expect(Presolve.Options(rules: [.duplicateColumns]).nearDuplicateColumns == .left)
+        #expect(Presolve.Options(rules: .all, maxPasses: 3, zeroCost: .withinRoundingFloor).nearDuplicateColumns == .left)
         #expect(Reading.allCases == [.accepted, .acceptedInsideRange, .left])
         // The switch is part of what two sets of options are compared by.
-        #expect(Presolve.Options(nearDuplicateColumns: .left) != Presolve.Options())
+        #expect(Presolve.Options(nearDuplicateColumns: .acceptedInsideRange) != Presolve.Options())
+        #expect(Presolve.Options(nearDuplicateColumns: .left) == Presolve.Options())
     }
 
     /// What each reading fixes, pair by pair, with P8 alone. j is the cheaper column and
@@ -127,7 +137,7 @@ import ZTronLPTestSupport
     /// The two models of the closing review's findings (`ReviewPRE15GroupFindingTests`),
     /// under each reading. Both findings are in the range test: under (c) no column of
     /// either model is fixed, so neither arises; under (a) and (b) the same columns are
-    /// fixed (three and one), and the findings are those of the red tests.
+    /// fixed (three and one), and the findings are those that file describes.
     @Test func leavingNearMultiplesFixesNoColumnOfTheReviewsTwoModels() {
         let delta = 9e-11
         let range = 1100.0
@@ -159,6 +169,98 @@ import ZTronLPTestSupport
                 Issue.record("\(entry.reading), the reduced cost's model: declared infeasible")
             }
         }
+    }
+
+    /// The two models of the closing review's findings and the one of the finding beside them
+    /// (`RepairPRE15FindingTests`: the merge), the last two with both costs of the column m.
+    private static let reviewsModels: [(name: String, lp: CompiledLP)] = {
+        let delta = 9e-11
+        let range = 1100.0
+        var models: [(name: String, lp: CompiledLP)] = [
+            (
+                "three near multiples",
+                denseLP(
+                    rows: [[1, 1, 1, 1, -1], [1, 1 + delta, 1 + delta, 1 + delta, -1], [0, 0, 0, 0, 1]],
+                    rl: [0, 3 * range * delta, 3 * range], ru: [0, 3 * range * delta, 3 * range],
+                    c: [0, 1, 1, 1, 0], xl: [0, 0, 0, 0, -inf], xu: [inf, range, range, range, inf])
+            )
+        ]
+        for costOfM in [-1e4, -1e8] {
+            models.append(
+                (
+                    "a near multiple that is fixed, c_m \(costOfM)",
+                    denseLP(
+                        rows: [[1, 1, 1], [1, 1 + delta, 0]], rl: [2, 1], ru: [2, 1],
+                        c: [1, 1 + 1e-9, costOfM], xl: [0, 0, 0], xu: [inf, 10, inf])
+                ))
+        }
+        for costOfM in [-1e4, -1e8] {
+            models.append(
+                (
+                    "a near multiple that is merged, c_m \(costOfM)",
+                    denseLP(
+                        rows: [[1, 1, 1], [1, 1 + delta, 0]], rl: [2, 1], ru: [2, 1],
+                        c: [1, 1, costOfM], xl: [0, 0, 0], xu: [inf, 10, inf])
+                ))
+        }
+        return models
+    }()
+
+    /// Those five models under options that name no reading, with rule P8 alone, with the
+    /// rules of v0.1 beside it, and with every default rule: none is answered infeasible, and
+    /// every near multiple stays in the reduced problem beside the column it is a near multiple
+    /// of (columns 0 to 3 of the first model, 0 and 1 of the others). The rule takes no pair of
+    /// the last four under any of the rules, and none of the first when it runs alone; beside
+    /// the other rules it fires once on the first, on another pair: when the row `x_4 = 3300`
+    /// has left, x_4 = (−1, −1) is a multiple of x_0 = (1, 1) to the bit and is merged into it,
+    /// as under every reading. Red until 2026-12-25, when options that name no reading fixed
+    /// three columns of the first and took a pair of each other (§13.17 item 106), and red
+    /// again if the default is turned back.
+    @Test func theDefaultTakesNoNearMultipleOfTheReviewsModels() {
+        for (index, (name, lp)) in Self.reviewsModels.enumerated() {
+            for rules in [Self.onlyP8, Self.v01WithP8, Presolve.Options.Rules.all] {
+                let pre = Presolve.run(lp, options: Presolve.Options(rules: rules))
+                if case .infeasible(let reason) = pre.outcome {
+                    Issue.record("\(name), rules \(rules.rawValue): answered infeasible: \(reason)")
+                    continue
+                }
+                let near: [Int32] = index == 0 ? [0, 1, 2, 3] : [0, 1]
+                #expect(
+                    near.allSatisfy { pre.columnOrigin.contains($0) },
+                    "\(name), rules \(rules.rawValue): the columns left are \(pre.columnOrigin)")
+                let fired = pre.statistics.fired(.duplicateColumns)
+                let expected = index == 0 && rules != Self.onlyP8 ? 1 : 0
+                #expect(fired == expected, "\(name), rules \(rules.rawValue): \(fired) firings of the rule")
+                if expected == 1 {
+                    let merges = pre.steps.compactMap { step -> (kept: Int, removed: Int, ratio: Double)? in
+                        if case .mergedColumn(let kept, let removed, let ratio, _, _, _, _) = step { return (kept, removed, ratio) }
+                        return nil
+                    }
+                    #expect(
+                        merges.count == 1 && merges.first?.kept == 0 && merges.first?.removed == 4 && merges.first?.ratio == -1,
+                        "\(name), rules \(rules.rawValue): \(merges)")
+                }
+            }
+        }
+    }
+
+    /// What reading (b), the default until 2026-12-25, costs on the same models: with rule P8
+    /// alone it takes three pairs of the first and one of each other, and with every default
+    /// rule the first, which has the point (0, 1100, 1100, 1100, 3300), is answered
+    /// infeasible. Pinned as what the reading does; a repair of the reading moves it.
+    @Test func insideTheRangeTheReviewsModelsAreTaken() {
+        for ((name, lp), count) in zip(Self.reviewsModels, [3, 1, 1, 1, 1]) {
+            let alone = Presolve.run(lp, options: Presolve.Options(rules: Self.onlyP8, nearDuplicateColumns: .acceptedInsideRange))
+            let fired = alone.statistics.fired(.duplicateColumns)
+            #expect(fired == count, "\(name): \(fired) firings of the rule, \(alone.outcome)")
+        }
+        let first = Self.reviewsModels[0].lp
+        let miss = first.maxViolation(at: [0, 1100, 1100, 1100, 3300])
+        #expect(miss.bounds == 0 && miss.rows <= 1e-11, "the point of the first model misses by \(miss)")
+        let whole = Presolve.run(first, options: Presolve.Options(nearDuplicateColumns: .acceptedInsideRange))
+        var infeasible = false
+        if case .infeasible = whole.outcome { infeasible = true }
+        #expect(infeasible, "\(whole.outcome)")
     }
 
     /// On the 100 planted instances the three readings take the same steps: every planted

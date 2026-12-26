@@ -3,9 +3,10 @@
 // 1. Row selection. The leaving row r maximizes infeasibility_r² / w_r with dual
 //    steepest-edge (DSE) weights; for the all-logical starting basis the weights are exact.
 // 2. Pivot row. ρ_r = B⁻ᵀe_r (BTRAN), then α_r = ρ_rᵀA_N through aT.
-// 3. Dual ratio test with bound flipping (long step): sort breakpoints, flip boxed nonbasics
-//    while the dual slope stays positive, then apply the Harris two-pass to pick the entering
-//    column among the remaining candidates. Flipped columns are applied in one FTRAN.
+// 3. Dual ratio test with bound flipping (long step): take the breakpoints from a heap in the
+//    order (ratio, column), flip boxed nonbasics while the dual slope stays positive, then
+//    apply the Harris two-pass to pick the entering column among the remaining candidates,
+//    which are not sorted. Flipped columns are applied in one FTRAN.
 // 4. Update. FTRAN of the entering column, x_B update, d_N update from α_r, DSE weight update
 //    (one extra FTRAN of ρ_r), eta update.
 // 5. Termination. No primal-infeasible row → optimal. Infeasible row with no eligible
@@ -21,6 +22,15 @@
 
 import ZTronLPCore
 import ZTronLPNumerics
+
+/// One breakpoint of the dual ratio test: a nonbasic column whose reduced cost reaches 0 when
+/// the dual step is `ratio`. `entry` is the pivot row's entry in the column, oriented so that a
+/// column at its lower bound has a positive one (s·α_rj).
+struct DualCandidate {
+    var column: Int32
+    var entry: Double
+    var ratio: Double
+}
 
 extension SimplexEngine {
     /// The magnitude of the artificial bounds of dual phase 1, in the scaled problem.
@@ -44,7 +54,8 @@ extension SimplexEngine {
     /// whole iteration cap with it: at the budget the start falls back to the ±1e6 boxes, from
     /// the basis it was entered with. The case that showed it is netlib `israel` without
     /// presolve or scaling (m + n = 316), whose subproblem stalls with its objective at −1:
-    /// 1,325 iterations in phase 1 under `.onStall`, the whole cap under `.off` (STB-05.7).
+    /// 1,325 iterations in phase 1 under `.onStall`, the whole cap under `.off` (STB-05.7;
+    /// 1,238 since SPX-01.1, which moved this run's pivots).
     ///
     /// The number is a choice the owner can revisit. Measured on 2026-12-09 on netlib's 13
     /// models and the 20 LPs of the STB-05.3 family, two ways each (66 runs, 54 of them with
@@ -68,7 +79,7 @@ extension SimplexEngine {
     /// does not reset, still ends phase 1 if the perturbed subproblem has not ended by then.
     /// On `israel` under `.onStall`, with a test's hook in place of the budget: the objective
     /// last grows at the check of pivot 100, the perturbation comes after pivot 1,100, and
-    /// phase 1 ends at 1,325; a limit of 1,000 ends phase 1 before the perturbation, one of
+    /// phase 1 ends at 1,238 (1,325 before SPX-01.1); a limit of 1,000 ends phase 1 before the perturbation, one of
     /// 1,100 right after it, and one of 1,400 lets it end on its own
     /// (`demonstration_onIsraelTheStallPerturbationComesAfterPivot1100`).
     static var phaseOneBudgetFactor: Int { SimplexConstants.phaseOneBudgetFactor }
@@ -370,6 +381,215 @@ extension SimplexEngine {
         await computeDualsAsync()
     }
 
+    // MARK: - The order of the ratio test (SPX-01.1)
+
+    /// Whether the breakpoint of ratio `ratioA` in column `columnA` comes before the one of
+    /// ratio `ratioB` in column `columnB` in the dual ratio test: the smaller ratio first, and
+    /// at equal ratios the lower column. A column has one breakpoint, so this is a total
+    /// order, and a list of breakpoints has one sorted order however it arrives.
+    ///
+    /// Before SPX-01.1 the loop sorted by the ratio alone, and breakpoints of equal ratio kept
+    /// the order in which the pivot row listed them, which the standard library's sort keeps
+    /// without promising to: ascending columns for a row computed column-wise, the order of
+    /// `rowTouched` for one computed row-wise.
+    ///
+    /// The loop's ratios are 0 or more; +∞ is a ratio like another (a quotient that
+    /// overflows). A ratio that is not a number can only come from a reduced cost that is
+    /// none; it is compared with nothing, so it is put after every number, and two of them go
+    /// by column: the order stays total.
+    @inline(__always)
+    static func breakpointPrecedes(_ ratioA: Double, _ columnA: Int32, _ ratioB: Double, _ columnB: Int32) -> Bool {
+        if ratioA < ratioB { return true }
+        if ratioA > ratioB { return false }
+        if ratioA == ratioB { return columnA < columnB }
+        if ratioA.isNaN != ratioB.isNaN { return ratioB.isNaN }
+        return columnA < columnB
+    }
+
+    /// Whether the second pass of the Harris ratio test takes a candidate in place of the one
+    /// it holds: the larger magnitude of the entry, then the breakpoint that comes first
+    /// (`breakpointPrecedes`: the smaller ratio, then the lower column).
+    ///
+    /// Before SPX-01.1 the pass asked only for a larger magnitude, and walked the candidates
+    /// in sorted order: of equal magnitudes the first one walked stayed. Written out, the rule
+    /// does not need the walk to be in order.
+    @inline(__always)
+    static func harrisPrefers(
+        magnitude: Double, ratio: Double, column: Int32, toMagnitude held: Double, heldRatio: Double, heldColumn: Int32
+    ) -> Bool {
+        magnitude > held || (magnitude == held && breakpointPrecedes(ratio, column, heldRatio, heldColumn))
+    }
+
+    // MARK: - The heap of breakpoints (SPX-01.4)
+
+    /// Orders `candidateBuffer` as a binary heap by `breakpointPrecedes`: the entry at index
+    /// k has its children at 2k + 1 and 2k + 2, and no entry comes before its parent, so the
+    /// first breakpoint in the order of the ratio test is at index 0. In place, in time linear
+    /// in the count, with no allocation.
+    ///
+    /// The order is total whatever the ratios (`breakpointPrecedes`), so the heap needs
+    /// nothing of them. The loop's own are 0 or more: the entries it keeps are larger than
+    /// the pivot tolerance, at least 1e-12, so a ratio is infinite only by overflow and is no
+    /// number only if a reduced cost is none.
+    mutating func heapifyCandidates() {
+        let count = candidateBuffer.count
+        guard count > 1 else { return }
+        candidateBuffer.withUnsafeMutableBufferPointer { heap in
+            var start = (count - 2) / 2
+            while true {
+                Self.siftDown(heap, from: start, count: count)
+                if start == 0 { break }
+                start -= 1
+            }
+        }
+    }
+
+    /// Removes and returns the first breakpoint in the order of the ratio test. The buffer
+    /// has to be a heap (`heapifyCandidates`, and since then only this method) and not empty;
+    /// it is a heap of one entry less afterwards, with the storage it had. Logarithmic in the
+    /// count.
+    mutating func popMinCandidate() -> DualCandidate {
+        precondition(!candidateBuffer.isEmpty, "popMinCandidate() needs a breakpoint in the buffer")
+        let last = candidateBuffer.count - 1
+        candidateBuffer.swapAt(0, last)
+        let first = candidateBuffer.removeLast()
+        if last > 1 {
+            candidateBuffer.withUnsafeMutableBufferPointer { heap in
+                Self.siftDown(heap, from: 0, count: last)
+            }
+        }
+        return first
+    }
+
+    /// Moves the entry at `start` down until neither child comes before it, among the first
+    /// `count` entries of `heap`, whose subtrees below `start` are heaps already.
+    @inline(__always)
+    static func siftDown(_ heap: UnsafeMutableBufferPointer<DualCandidate>, from start: Int, count: Int) {
+        let moved = heap[start]
+        var parent = start
+        while true {
+            var child = 2 * parent + 1
+            if child >= count { break }
+            let right = child + 1
+            if right < count,
+                breakpointPrecedes(heap[right].ratio, heap[right].column, heap[child].ratio, heap[child].column) {
+                child = right
+            }
+            if !breakpointPrecedes(heap[child].ratio, heap[child].column, moved.ratio, moved.column) { break }
+            heap[parent] = heap[child]
+            parent = child
+        }
+        heap[parent] = moved
+    }
+
+    // MARK: - The long step and the Harris pass (SPX-01.5)
+
+    /// The entering column of the dual ratio test, from the breakpoints in `candidateBuffer`,
+    /// of which there is at least one. `gap` is how far the leaving variable is from the
+    /// bound it violates; the long step reduces it by what the flipped columns give, and
+    /// lists those columns in `flipBuffer`, in the order of the ratio test.
+    ///
+    /// The breakpoints are not sorted. The long step takes them from a heap, first in the
+    /// order of the ratio test (`breakpointPrecedes`): it passes the breakpoint of a boxed
+    /// column while the leaving variable would still be infeasible after the flip and more
+    /// than one breakpoint is left. The Harris two-pass then scans what is left in whatever
+    /// order the heap holds it. Its result does not depend on that order: the bound of the
+    /// first pass is a minimum, and the second pass keeps the largest candidate of a total
+    /// order (`harrisPrefers`; under Bland's rule the lowest column). It is the candidate the
+    /// loop took from the sorted array until SPX-01.5, where it walked in order and kept the
+    /// first of equal magnitudes.
+    mutating func chooseDualEntering(gap: inout Double) -> Int {
+        let feasibility = tol.primalFeasibility
+        heapifyCandidates()
+        flipBuffer.removeAll(keepingCapacity: true)
+        while candidateBuffer.count > 1 {
+            let candidate = candidateBuffer[0]
+            let j = Int(candidate.column)
+            let range = upper[j] - lower[j]
+            guard status[j] != .free, range < .infinity else { break }
+            let reduction = Swift.abs(candidate.entry) * range
+            if gap - reduction <= feasibility { break }
+            gap -= reduction
+            flipBuffer.append(candidate.column)
+            _ = popMinCandidate()
+        }
+
+        // Harris two-pass among the remaining candidates, in no order.
+        let dualTolerance = tol.dualFeasibility
+        let count = candidateBuffer.count
+        var ratioMax = Double.infinity
+        for k in 0..<count {
+            let limit = candidateBuffer[k].ratio + dualTolerance / Swift.abs(candidateBuffer[k].entry)
+            if limit < ratioMax { ratioMax = limit }
+        }
+        var chosen = -1
+        var bestMagnitude = 0.0
+        for k in 0..<count where candidateBuffer[k].ratio <= ratioMax {
+            let magnitude = Swift.abs(candidateBuffer[k].entry)
+            if blandRemaining > 0 {
+                if chosen < 0 || candidateBuffer[k].column < candidateBuffer[chosen].column { chosen = k }
+            } else {
+                // The first candidate needs a magnitude above 0; a later one the tie rule.
+                let better =
+                    chosen < 0
+                    ? magnitude > bestMagnitude
+                    : Self.harrisPrefers(
+                        magnitude: magnitude, ratio: candidateBuffer[k].ratio, column: candidateBuffer[k].column,
+                        toMagnitude: bestMagnitude, heldRatio: candidateBuffer[chosen].ratio,
+                        heldColumn: candidateBuffer[chosen].column)
+                if better {
+                    bestMagnitude = magnitude
+                    chosen = k
+                }
+            }
+        }
+        // No candidate within the Harris bound (ratios that are not numbers): the first
+        // breakpoint in the order of the ratio test, which is the heap's first entry.
+        if chosen < 0 { chosen = 0 }
+        return Int(candidateBuffer[chosen].column)
+    }
+
+    // MARK: - The rows set aside (SPX-01.3)
+
+    /// Sets row r aside for the dual loop's choice of the leaving row, and lists it once.
+    mutating func rejectRow(_ r: Int) {
+        if !rejectedRows[r] {
+            rejectedRows[r] = true
+            rejectedList.append(Int32(r))
+        }
+    }
+
+    /// Takes every row back: walks the list of the flags set, and keeps the list's storage.
+    mutating func clearRejectedRows() {
+        for k in 0..<rejectedList.count { rejectedRows[Int(rejectedList[k])] = false }
+        rejectedList.removeAll(keepingCapacity: true)
+    }
+
+    // MARK: - The breakpoints of a pivot row (SPX-01.3)
+
+    /// Adds nonbasic column j to `candidateBuffer` if the pivot row, oriented by `s`, has a
+    /// breakpoint in it, and keeps the row's largest magnitude over the nonbasic columns in
+    /// `rowMax`. A column at its lower bound needs a positive entry, one at its upper bound a
+    /// negative one, a free column any; the ratio is 0 or more, a reduced cost on the wrong
+    /// side counting as 0.
+    @inline(__always)
+    mutating func considerDualCandidate(_ j: Int, sign s: Double, rowMax: inout Double) {
+        guard pos[j] < 0 else { return }
+        let entry = s * rowAlpha[j]
+        let magnitude = Swift.abs(entry)
+        if magnitude > rowMax { rowMax = magnitude }
+        switch status[j] {
+        case .atLower where entry > 0:
+            candidateBuffer.append(DualCandidate(column: Int32(j), entry: entry, ratio: Swift.max(d[j], 0) / entry))
+        case .atUpper where entry < 0:
+            candidateBuffer.append(DualCandidate(column: Int32(j), entry: entry, ratio: Swift.min(d[j], 0) / entry))
+        case .free where entry != 0:
+            candidateBuffer.append(DualCandidate(column: Int32(j), entry: entry, ratio: 0))
+        default:
+            break
+        }
+    }
+
     // MARK: - The dual loop
 
     /// Runs the dual method from the current basis, which must be dual feasible (after
@@ -403,12 +623,28 @@ extension SimplexEngine {
         }
         var verifications = 0
         var forceRefactor = false
+        // A conclusion on kept factors (`Simplex.Conclusion.onKeptFactors`): whether the next
+        // pass computes the iterate through the factorization as it is, and the iteration
+        // count at which that was last done. Every pivot moves the count on, so in a pass with
+        // `keptAt == iterations` the iterate is the one computed through the kept factors.
+        var recomputeOnKeptFactors = false
+        var keptAt = -1
+        // The iteration count at which a residual check last saw the values as they are. Every
+        // pivot moves the count on, and values computed again after a check put it back: on
+        // updated factors, `checkedAt != iterations` says that no check has seen them.
+        var checkedAt = -1
         var shifts = 0
         bestProgressValue = -.infinity
         lastProgressIteration = iterations
         clearCycleHistory()
-        var rejectedRows = [Bool](repeating: false, count: m)
-        var rejectedCount = 0
+        // No row is set aside when a run starts, whatever the last one left.
+        clearRejectedRows()
+        // A pivot row has at most one breakpoint for each nonbasic column, n of them, and the
+        // long step flips fewer. With room for n from the engine's first run of this loop, no
+        // ratio test allocates: grown on demand, the buffer of degen2 still grew after its
+        // iteration 100 (capacity 148 there, 596 at the end).
+        if candidateBuffer.capacity < n { candidateBuffer.reserveCapacity(n) }
+        if flipBuffer.capacity < n { flipBuffer.reserveCapacity(n) }
         // Dual stalling: the objective at the last check that showed growth, the iteration of
         // that check, and whether this run has already been perturbed for a stall.
         var stallReference = -Double.infinity
@@ -422,6 +658,7 @@ extension SimplexEngine {
 
             if forceRefactor || !hasFactor || factor.needsRefactor {
                 forceRefactor = false
+                recomputeOnKeptFactors = false
                 try refactorize()
                 computePrimals()
                 _ = try checkResidual()
@@ -431,7 +668,29 @@ extension SimplexEngine {
                 // is cleaned up like one.
                 if restoreDualFeasibilityByFlipping().flipped { computePrimals() }
                 shifts += shiftCostsToDualFeasibility()
-            } else if iterationsSinceResidualCheck >= 50 {
+            } else if recomputeOnKeptFactors {
+                // What follows a factorization above, through the factorization as it is, with
+                // its updates: the values, their residual check, which builds the factorization
+                // afresh when it fails, the duals, the flips and the shifts (in HiGHS, the
+                // rebuild that does not reinvert, `HEkkDual::rebuild`).
+                recomputeOnKeptFactors = false
+                computePrimals()
+                _ = try checkResidual()
+                checkedAt = iterations
+                await computeDualsAsync()
+                if restoreDualFeasibilityByFlipping().flipped {
+                    computePrimals()
+                    checkedAt = -1
+                }
+                shifts += shiftCostsToDualFeasibility()
+                keptAt = iterations
+            } else if residualCheckDue {
+                // A check that is due: a small pivot asks for one (§6.3), and so do the two
+                // answers below, `.cutoff` and `.optimal`, on values no check has seen. Until
+                // SPX-01.6 the loop also checked every 50 iterations; the checks that remain are
+                // this one, the one after each factorization the loop makes (the one a run starts
+                // with has none) and the one of a conclusion on kept factors.
+                checkedAt = iterations
                 if try checkResidual() {
                     await computeDualsAsync()
                     if restoreDualFeasibilityByFlipping().flipped { computePrimals() }
@@ -441,8 +700,20 @@ extension SimplexEngine {
 
             // The dual objective only grows; once it reaches the cutoff the node is done. Not
             // under the boxes of dual phase 1: the objective there is the subproblem's.
-            if let cutoff, !costsPerturbed, !artificialBounds, !phaseOneBounds, objectiveValue() >= cutoff {
-                return .cutoff
+            //
+            // The objective is a bound only at values that satisfy the rows and with every
+            // reduced cost on its right side; neither is enough alone
+            // (`verification/lean/CutoffSigns.lean`, `objective_is_a_bound`,
+            // `zero_residual_is_not_enough`, `right_signs_are_not_enough`). A pivot can lose the
+            // signs: the ratio test sets a column aside whose entry is below the pivot
+            // tolerance, and its reduced cost then goes past zero. The run goes on from there as
+            // one without a cutoff does, and its next conclusion sets the signs right. The
+            // values are those of a residual check, made here when they have had none.
+            if let cutoff, !costsPerturbed, !artificialBounds, !phaseOneBounds, objectiveValue() >= cutoff,
+                dualInfeasibility() <= tol.dualFeasibility {
+                if factor.updatesSinceRefactor == 0 || checkedAt == iterations { return .cutoff }
+                residualCheckDue = true
+                continue
             }
 
             // 1. Leaving row: largest infeasibility² / weight.
@@ -467,21 +738,31 @@ extension SimplexEngine {
             }
             await report(phase: 2, infeasibility: infeasibilitySum)
             if r < 0 {
-                if factor.updatesSinceRefactor > 0 && verifications < 8 {
+                if factor.updatesSinceRefactor > 0 && verifications < 8 && keptAt != iterations {
                     verifications += 1
-                    forceRefactor = true
+                    if keepsFactorsToConclude() {
+                        recomputeOnKeptFactors = true
+                    } else {
+                        forceRefactor = true
+                    }
                     continue
                 }
-                if rejectedCount > 0 {
+                if !rejectedList.isEmpty {
                     // Rows whose pivot was numerically unusable are still infeasible.
                     if verifications < 12 {
                         verifications += 1
-                        for k in 0..<m { rejectedRows[k] = false }
-                        rejectedCount = 0
+                        clearRejectedRows()
                         forceRefactor = true
                         continue
                     }
                     throw EngineFailure.numerical("the dual method found no stable pivot for an infeasible row")
+                }
+                // The 8 verifications of a call can be spent while pivots go on: updated values
+                // are then trusted only after a residual check, as in the primal loop. One that
+                // passes leads back here, and one that fails to a new factorization.
+                if factor.updatesSinceRefactor > 0 && checkedAt != iterations {
+                    residualCheckDue = true
+                    continue
                 }
                 return .optimal
             }
@@ -497,48 +778,32 @@ extension SimplexEngine {
             await computePivotRow(r)
 
             // 3. Ratio test with bound flipping.
-            struct Candidate {
-                var column: Int32
-                var entry: Double      // s·α_rj, signed
-                var ratio: Double
-            }
-            var candidates: [Candidate] = []
+            // The breakpoints go to the engine's buffer, emptied here with its storage kept.
+            candidateBuffer.removeAll(keepingCapacity: true)
             var rowMax = 0.0
-            func consider(_ j: Int) {
-                guard pos[j] < 0 else { return }
-                let entry = s * rowAlpha[j]
-                let magnitude = Swift.abs(entry)
-                if magnitude > rowMax { rowMax = magnitude }
-                switch status[j] {
-                case .atLower where entry > 0:
-                    candidates.append(Candidate(column: Int32(j), entry: entry, ratio: Swift.max(d[j], 0) / entry))
-                case .atUpper where entry < 0:
-                    candidates.append(Candidate(column: Int32(j), entry: entry, ratio: Swift.min(d[j], 0) / entry))
-                case .free where entry != 0:
-                    candidates.append(Candidate(column: Int32(j), entry: entry, ratio: 0))
-                default:
-                    break
-                }
-            }
             if rowIsSparse {
-                for j in rowTouched { consider(Int(j)) }
+                for t in 0..<rowTouched.count { considerDualCandidate(Int(rowTouched[t]), sign: s, rowMax: &rowMax) }
             } else {
-                for j in 0..<total { consider(j) }
+                for j in 0..<total { considerDualCandidate(j, sign: s, rowMax: &rowMax) }
             }
             let pivotTolerance = Swift.max(tol.pivot * rowMax, 1e-12)
             // Entries too small for a stable pivot are set aside, not forgotten: a row that no
             // usable entry can repair proves infeasibility only if no entry can.
             var fragile = false
-            if !candidates.contains(where: { Swift.abs($0.entry) > pivotTolerance }) {
+            if !candidateBuffer.contains(where: { Swift.abs($0.entry) > pivotTolerance }) {
                 // Dual unbounded, as far as usable pivots go.
-                if factor.updatesSinceRefactor > 0 && verifications < 8 {
+                if factor.updatesSinceRefactor > 0 && verifications < 8 && keptAt != iterations {
                     verifications += 1
-                    forceRefactor = true
+                    if keepsFactorsToConclude() {
+                        recomputeOnKeptFactors = true
+                    } else {
+                        forceRefactor = true
+                    }
                     continue
                 }
                 let floor = Swift.max(Self.fragilePivotFactor * pivotTolerance, 1e-12)
-                candidates.removeAll { Swift.abs($0.entry) <= floor }
-                if candidates.isEmpty {
+                candidateBuffer.removeAll { Swift.abs($0.entry) <= floor }
+                if candidateBuffer.isEmpty {
                     // The row cannot be repaired by any nonbasic column.
                     lastDualRay = farkasRay(from: rho)
                     return .infeasible
@@ -552,46 +817,11 @@ extension SimplexEngine {
                 }
                 fragile = true
             } else {
-                candidates.removeAll { Swift.abs($0.entry) <= pivotTolerance }
+                candidateBuffer.removeAll { Swift.abs($0.entry) <= pivotTolerance }
             }
-            candidates.sort { $0.ratio < $1.ratio }
-
-            // Long step: pass breakpoints of boxed columns while the leaving variable would
-            // still be infeasible after they flip.
-            var firstRemaining = 0
-            var flips: [Int32] = []
-            while firstRemaining < candidates.count - 1 {
-                let candidate = candidates[firstRemaining]
-                let j = Int(candidate.column)
-                let range = upper[j] - lower[j]
-                guard status[j] != .free, range < .infinity else { break }
-                let reduction = Swift.abs(candidate.entry) * range
-                if gap - reduction <= feasibility { break }
-                gap -= reduction
-                flips.append(candidate.column)
-                firstRemaining += 1
-            }
-
-            // Harris two-pass among the remaining candidates.
-            let dualTolerance = tol.dualFeasibility
-            var ratioMax = Double.infinity
-            for k in firstRemaining..<candidates.count {
-                let limit = candidates[k].ratio + dualTolerance / Swift.abs(candidates[k].entry)
-                if limit < ratioMax { ratioMax = limit }
-            }
-            var chosen = -1
-            var bestMagnitude = 0.0
-            for k in firstRemaining..<candidates.count where candidates[k].ratio <= ratioMax {
-                let magnitude = Swift.abs(candidates[k].entry)
-                if blandRemaining > 0 {
-                    if chosen < 0 || candidates[k].column < candidates[chosen].column { chosen = k }
-                } else if magnitude > bestMagnitude {
-                    bestMagnitude = magnitude
-                    chosen = k
-                }
-            }
-            if chosen < 0 { chosen = firstRemaining }
-            let q = Int(candidates[chosen].column)
+            // Long step and Harris two-pass. The breakpoints are taken from a heap in the order
+            // of the ratio test and are not sorted (SPX-01.5).
+            let q = chooseDualEntering(gap: &gap)
 
             // 4. FTRAN of the entering column and the consistency check on the pivot element.
             ftranColumn(q)
@@ -604,19 +834,16 @@ extension SimplexEngine {
                 } else {
                     // A fresh factorization disagrees with itself on this row: skip the row
                     // for now and come back to it after other pivots.
-                    if !rejectedRows[r] {
-                        rejectedRows[r] = true
-                        rejectedCount += 1
-                    }
+                    rejectRow(r)
                 }
                 continue
             }
 
             // Flipped columns: one FTRAN of A_F·Δx_F updates the basic values.
-            if !flips.isEmpty {
+            if !flipBuffer.isEmpty {
                 for i in 0..<m { work[i] = 0 }
-                for column in flips {
-                    let j = Int(column)
+                for f in 0..<flipBuffer.count {
+                    let j = Int(flipBuffer[f])
                     let delta = status[j] == .atLower ? upper[j] - lower[j] : lower[j] - upper[j]
                     if j < n {
                         lp.a.axpy(column: j, delta, into: &work)
@@ -659,17 +886,14 @@ extension SimplexEngine {
             updateDuals(q: q, r: r, leaving: p)
             if !exchange(q: q, r: r, leavingStatus: below ? .atLower : .atUpper) { forceRefactor = true }
             iterations += 1
-            iterationsSinceResidualCheck += 1
             if faults.costPerturbationAfter == iterations - started {
                 faults.costPerturbationAfter = nil
                 perturbCosts()
             }
-            if rejectedCount > 0 {
-                for k in 0..<m { rejectedRows[k] = false }
-                rejectedCount = 0
-            }
+            if !rejectedList.isEmpty { clearRejectedRows() }
             if blandRemaining > 0 { blandRemaining -= 1 }
-            if Swift.abs(alphaR) < 1e-7 { iterationsSinceResidualCheck = 50 }
+            // A small pivot is checked at the top of the next iteration (§6.3).
+            if Swift.abs(alphaR) < Self.smallPivot { residualCheckDue = true }
             if fragile {
                 fragilePivots += 1
                 forceRefactor = true

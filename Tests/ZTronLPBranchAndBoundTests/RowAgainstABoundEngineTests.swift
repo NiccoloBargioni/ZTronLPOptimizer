@@ -274,9 +274,11 @@ enum RowAgainstABoundModels {
 
     /// The column of the row also stands in another row, which can follow the row's value
     /// (eps = 5e-8): the seven solves do not give one answer. The three solves through the
-    /// whole presolve answer "optimal"; the three without presolve and the branch and bound
-    /// answer "infeasible". The same before and after the reading of HiGHS for a column
-    /// that is not fixed (only the point changes: x1 = 1 before, 1 + eps since).
+    /// whole presolve answer "optimal" and the three without presolve "infeasible". The
+    /// branch and bound answered "infeasible" when this was written; it answers with a
+    /// solution on both models now (seen 2026-12-22; on `merge(5e-8)` since PRE-22.5:
+    /// "optimal", 2.50000005, with a violation of 5e-8). The reading of HiGHS for a column
+    /// that is not fixed changed only the point (x1 = 1 before, 1 + eps since).
     ///
     /// The model with a third column in the equation: HiGHS 1.16.1 answers "optimal", with
     /// and without its presolve (x1 = 1 + eps, x3 = 0.95). The model of the review of step

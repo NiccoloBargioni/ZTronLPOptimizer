@@ -16,7 +16,7 @@
 // that are not 0, in rows that are still in the problem (`rowActive`). A row that was
 // removed says nothing any more, and a stored entry equal to 0 says nothing about its row.
 // That is not what `columnCount` counts (stored zeros in active rows are counted there).
-// The column is read through `lp.a`; the entries are taken in ascending row order and
+// The column is read through `entries(ofColumn:)`; the entries are taken in ascending row order and
 // divided by the first of them, exactly as the duplicate-row detection does with a row:
 // the functions are the rows' own (`normalized(_:)`, `key(of:)`, `ratio(from:to:)`,
 // `canPair(_:)` of `PresolveRules+DuplicateRows.swift`), handed a column's entries. They work
@@ -75,6 +75,14 @@
 // `act_moveJ_lower`, `act_moveJ_upper`; `near_v` for the pair above with a range of 100).
 // All of it over the rationals: nothing here is proved of the doubles.
 //
+// Which of the two a run makes is `Presolve.Options.nearDuplicateColumns`. Since 2026-12-25
+// (specification §13.17 item 106) the default is `.left`: a rounded multiple is fixed or
+// merged, and a near multiple is left to the engine. The range test judges each pair on its
+// own (several near multiples fixed into one column move a row past its tolerance together)
+// and bounds no dual (a column fixed or merged through it comes back with a reduced cost of
+// the wrong sign): the two high findings of the closing review of the group. It is what
+// `.acceptedInsideRange` still makes.
+//
 // What the rule reads: the working costs `c`, the working column bounds `xl`, `xu` (judged
 // by `normalizeBounds` first, as P4 does and for P4's reason), the matrix over the active
 // rows, and `removalTolerance(row:)`. Mode `.full` only, and only where `rules` names
@@ -105,12 +113,12 @@ extension PresolveWorkspace {
     /// does not promise it; `normalized(_:)` sorts when they are not); two arrays of the
     /// column's length are allocated.
     func normalizedColumn(column: Int) -> NormalizedRow {
-        let a = lp.a
+        let stored = self.entries(ofColumn: column)
         var entries: [(column: Int32, value: Double)] = []
-        entries.reserveCapacity(a.count(inColumn: column))
-        for p in a.range(ofColumn: column) {
-            let row = a.rowIndex[p]
-            let value = a.values[p]
+        entries.reserveCapacity(stored.count)
+        for entry in stored {
+            let row = entry.row
+            let value = entry.value
             guard rowActive[Int(row)], value != 0 else { continue }
             // The rows' functions take (index, value) pairs and label the index `column`:
             // for a column of the matrix the index in the tuple's first place is the row.
@@ -138,7 +146,7 @@ extension PresolveWorkspace {
     /// has the same key in every process; no value is converted to an integer, so nothing
     /// traps. `columnActive` is not read. O(column length).
     func columnKey(column: Int) -> UInt64? {
-        guard !isInteger[column] else { return nil }
+        guard allows(.duplicateColumns, column: column) else { return nil }
         return Self.key(of: normalizedColumn(column: column))
     }
 
@@ -158,7 +166,7 @@ extension PresolveWorkspace {
     /// `columnActive` is not read, and only `duplicateColumnPairs()` reads it.
     /// O(the longer column).
     func columnsAreProportional(_ j: Int, _ k: Int) -> Double? {
-        guard !isInteger[j], !isInteger[k] else { return nil }
+        guard allows(.duplicateColumns, column: j), allows(.duplicateColumns, column: k) else { return nil }
         return Self.ratio(from: normalizedColumn(column: j), to: normalizedColumn(column: k))
     }
 
@@ -213,7 +221,7 @@ extension PresolveWorkspace {
     func duplicateColumnPairs() -> [(kept: Int, removed: Int, ratio: Double)] {
         var pairs: [(kept: Int, removed: Int, ratio: Double)] = []
         var buckets: [UInt64: [Int]] = [:]
-        for j in 0..<lp.n where columnActive[j] && !isInteger[j] {
+        for j in 0..<lp.n where columnActive[j] && allows(.duplicateColumns, column: j) {
             let column = normalizedColumn(column: j)
             guard Self.canPair(column) else { continue }
             let key = Self.key(of: column)
@@ -306,13 +314,13 @@ extension PresolveWorkspace {
     /// (`normalizedColumn(column:)`): row active, stored value not 0, sorted by row, and by
     /// position among the entries of one row. The values as stored, not divided.
     func activeEntries(column: Int) -> [(row: Int32, value: Double)] {
-        let a = lp.a
+        let stored = self.entries(ofColumn: column)
         var entries: [(row: Int32, value: Double)] = []
-        entries.reserveCapacity(a.count(inColumn: column))
+        entries.reserveCapacity(stored.count)
         var ascending = true
-        for p in a.range(ofColumn: column) {
-            let row = a.rowIndex[p]
-            let value = a.values[p]
+        for entry in stored {
+            let row = entry.row
+            let value = entry.value
             guard rowActive[Int(row)], value != 0 else { continue }
             if let last = entries.last, last.row > row { ascending = false }
             entries.append((row, value))
@@ -400,10 +408,11 @@ extension PresolveWorkspace {
     ///    travels, which has no bound where the column has none (the rows' open question,
     ///    specification §13.17 item 33, and item 35 for this test as a whole). This is the
     ///    test under `Presolve.Options.nearDuplicateColumns == .acceptedInsideRange`, the
-    ///    default. Under `.accepted` the test is not made at all and every pair that
-    ///    passed 1 to 3 is fixed (the row as first written; no residual is computed, so a
-    ///    pair this test cannot judge is fixed as well); under `.left` a rounded multiple
-    ///    is fixed and any other pair is left alone, whatever its range.
+    ///    default until 2026-12-25 (specification §13.17 item 106). Under `.accepted` the
+    ///    test is not made at all and every pair that passed 1 to 3 is fixed (the row as
+    ///    first written; no residual is computed, so a pair this test cannot judge is fixed
+    ///    as well); under `.left`, the default, a rounded multiple is fixed and any other
+    ///    pair is left alone, whatever its range.
     /// 5. **The fixing** is P4's, line for line: the value goes into every active row of
     ///    the column through `substitute(row:coefficient:value:)` (this file adds no
     ///    arithmetic of its own to a row bound), `cost·value` with the working cost goes
@@ -420,7 +429,6 @@ extension PresolveWorkspace {
     /// one `removalTolerance` (O(row length)) per row with a residual, per pair.
     mutating func duplicateColumns() -> String? {
         guard removing, rules.contains(.duplicateColumns) else { return nil }
-        let a = lp.a
         for pair in duplicateColumnPairs() {
             let j = pair.kept
             let k = pair.removed
@@ -440,19 +448,20 @@ extension PresolveWorkspace {
                 continue
             }
             // 3. The four cases: the cheaper column without a bound on the side that grows
-            // its share of z, the other at the bound it is pushed to.
+            // its share of z, the other at the bound it is pushed to (`placed(column:atUpper:)`
+            // where that bound was moved outward).
             let fixed: Int
             let value: Double
             let atUpper: Bool
             if cheaper == k {
                 guard ratio > 0 ? xu[k] == .infinity : xl[k] == -.infinity else { continue }
                 fixed = j
-                value = xl[j]
+                value = placed(column: j, atUpper: false)
                 atUpper = false
             } else {
                 guard xu[j] == .infinity else { continue }
                 fixed = k
-                value = ratio > 0 ? xl[k] : xu[k]
+                value = placed(column: k, atUpper: ratio < 0)
                 atUpper = ratio < 0
             }
             // An infinite bound: the pair improves forever. Nothing is recorded.
@@ -479,8 +488,9 @@ extension PresolveWorkspace {
             }
             // 5. The fixing, as `dominatedColumns()` removes its column.
             let cost = c[fixed]
-            for p in a.range(ofColumn: fixed) where rowActive[Int(a.rowIndex[p])] {
-                substitute(row: Int(a.rowIndex[p]), coefficient: a.values[p], value: value)
+            let moved = (value - (atUpper ? xu[fixed] : xl[fixed])).magnitude
+            for entry in entries(ofColumn: fixed) where rowActive[Int(entry.row)] {
+                substitute(row: Int(entry.row), coefficient: entry.value, value: value, valueRounding: moved)
             }
             c0 += cost * value
             deactivate(column: fixed)
@@ -529,12 +539,12 @@ extension PresolveWorkspace {
     /// merged, made a feasible problem infeasible by 5e-5 (exact arithmetic, part 5).
     ///
     /// - `.accepted`: every pair, and no residual is computed.
-    /// - `.acceptedInsideRange` (the default): a rounded multiple
+    /// - `.acceptedInsideRange`: a rounded multiple
     ///   (`dominationResiduals(kept:removed:ratio:)` says `rounded`; an exact one is
     ///   that), whatever the bounds; or a near multiple where both working bounds of x_k
     ///   are finite and every row with a residual has
     ///   `|r_i|·max(|xl_k|, |xu_k|) ≤ removalTolerance(row: i)`.
-    /// - `.left`: a rounded multiple only.
+    /// - `.left` (the default): a rounded multiple only.
     ///
     /// A pair `dominationResiduals` cannot judge (an entry below 2⁻⁹⁶⁹, columns that no
     /// longer have the same active rows) is left under the last two. The product and the
@@ -575,12 +585,16 @@ extension PresolveWorkspace {
     /// them:
     ///
     /// - `.accepted`: nothing more than the class.
-    /// - `.acceptedInsideRange` (the default): a rounded product,
+    /// - `.acceptedInsideRange`: a rounded product,
     ///   `δ ≤ duplicateResidualUnits·2⁻⁵³·max(|c_k|, |p|)` (one rounding of the product
     ///   leaves at most one unit; the constant is the columns' own), or
     ///   `δ ≤ dualFeasibility·min(1, |λ|)`: the reduced cost of either column is then off
     ///   by no more than the tolerance its sign is judged with (that of x_j by δ/|λ|).
-    /// - `.left`: a rounded product only.
+    /// - `.left` (the default): a rounded product only. The working costs are read, so a
+    ///   pair is left where earlier steps of the run have moved one of its costs by more
+    ///   than that (208 merges of healthy pairs on the 1,995 wide planted problems, 58 of
+    ///   them of columns that are multiples as written with costs that are a rounded
+    ///   product as written: specification §13.17 item 106).
     ///
     /// The comparisons are in doubles, not rounded outward. Reads `c` and nothing else of
     /// the problem. O(1).
@@ -648,15 +662,23 @@ extension PresolveWorkspace {
         let step = Presolve.Step.mergedColumn(
             kept: j, removed: k, ratio: ratio, keptLower: xl[j], keptUpper: xu[j], removedLower: xl[k],
             removedUpper: xu[k])
+        if mergedEndIsRounded(merged.lower, of: xl[j]) || mergedEndIsRounded(merged.upper, of: xu[j]) {
+            handsOnComputedEnds = true
+        }
         setBounds(column: j, lower: merged.lower, upper: merged.upper)
         // Column k leaves its rows: a count each, and nothing into their bounds.
-        let a = lp.a
-        for p in a.range(ofColumn: k) where rowActive[Int(a.rowIndex[p])] { rowCount[Int(a.rowIndex[p])] -= 1 }
+        for entry in entries(ofColumn: k) where rowActive[Int(entry.row)] { rowCount[Int(entry.row)] -= 1 }
         deactivate(column: k)
         removedValue[k] = 0
         record(step, rule: .duplicateColumns)
         changed = true
         return true
+    }
+
+    /// Whether a finite end `end` of a merged column was left of two numbers that leave digits
+    /// of it open, `own` the bound of the kept column in it (`cancellationRounding(of:terms:)`).
+    private func mergedEndIsRounded(_ end: Double, of own: Double) -> Bool {
+        end.isFinite && Self.cancellationRounding(of: end, terms: Swift.max(Swift.abs(own), Swift.abs(end - own))) > 0
     }
 
     // MARK: - The merged range (PRE-16.1)

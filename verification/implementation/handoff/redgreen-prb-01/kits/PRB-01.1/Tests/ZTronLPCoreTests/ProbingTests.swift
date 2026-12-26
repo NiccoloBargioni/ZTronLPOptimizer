@@ -1,0 +1,116 @@
+// Probing on binary columns (specification v0.2 §7.9; group PRB-01, rows PRB-01.1 to
+// PRB-01.6). Each section names its row. The claims the code stands on are proved in
+// `verification/lean/Probing.lean` (H1 to H7), over mixed-integer points in exact arithmetic.
+
+import Testing
+import ZTronLPTestSupport
+@testable import ZTronLPCore
+
+@Suite struct ProbingTests {
+    typealias Rules = Presolve.Options.Rules
+
+    /// A workspace of mode `.reduceMILP` that has run nothing yet.
+    static func workspace(
+        _ lp: CompiledLP, rules: Rules = [.fixedColumns, .probing], mode: Presolve.Mode = .reduceMILP
+    ) -> PresolveWorkspace {
+        PresolveWorkspace(lp, tolerances: .default, mode: mode, options: .init(rules: rules))
+    }
+
+    /// `ReviewMPR01Support.fingerprint` (outcome, mapping, the reduced problem whole, the
+    /// statistics, the three postsolve maps on fixed arguments) and `hasDualPostsolve`.
+    static func whole(_ pre: Presolve) -> UInt64 {
+        var hash = ReviewMPR01Support.fingerprint(pre)
+        ReviewMPR01Support.mix("\(pre.hasDualPostsolve)", into: &hash)
+        return hash
+    }
+
+    // MARK: - PRB-01.1: the bit, the literal, the order
+
+    /// `Rules.probing` is a bit of its own, the seventeenth, in none of the named sets and
+    /// not among the rules of a default run; the statistics count it apart from the others.
+    @Test func probingIsOffByDefault() {
+        #expect(Rules.probing.rawValue == 1 << 16)
+        #expect(!Rules.all.contains(.probing))
+        #expect(!Rules.milp.contains(.probing))
+        #expect(!Rules.v01.contains(.probing))
+        #expect(!Presolve.Options().rules.contains(.probing))
+        let members: [Rules] = [
+            .fixedColumns, .singletonRows, .emptyRows, .emptyColumns, .integerRounding,
+            .redundantRows, .forcingRows, .dominatedColumns, .slackColumns, .freeColumnSingletons,
+            .duplicateRows, .duplicateColumns, .boundTightening, .integerRows,
+            .coefficientTightening, .doubletonEquations,
+        ]
+        for member in members { #expect(member.isDisjoint(with: .probing), "\(member.rawValue)") }
+
+        var statistics = Presolve.Statistics()
+        #expect(statistics.fired(.probing) == 0)
+        statistics.count(nil, rule: .probing, boundsTightened: 0)
+        #expect(statistics.fired(.probing) == 1)
+        #expect(statistics.fired(.milp) == 0)
+        #expect(statistics.fired(Rules.milp.union(.probing)) == 1)
+        #expect(statistics.boundsTightened == 0)
+
+        requireSendable(Literal.self)
+        #expect(Literal(column: 3, complemented: true) != Literal(column: 3, complemented: false))
+        #expect(Set([Literal(column: 3, complemented: true), Literal(column: 3, complemented: true)]).count == 1)
+    }
+
+    /// Five rows over four binary columns with 3, 5, 5 and 1 entries.
+    static func lengths3551() -> CompiledLP {
+        denseLP(
+            rows: [[1, 1, 1, 1], [1, 1, 1, 0], [1, 1, 1, 0], [0, 1, 1, 0], [0, 1, 1, 0]],
+            rl: [Double](repeating: -inf, count: 5), ru: [Double](repeating: 3, count: 5),
+            c: [0, 0, 0, 0], xl: [0, 0, 0, 0], xu: [1, 1, 1, 1], integer: [0, 1, 2, 3])
+    }
+
+    /// The row's case: lengths 3, 5, 5, 1 order as columns 1, 2, 0, 3 (longest first, a tie
+    /// to the lower index).
+    @Test func theProbingOrderIsByColumnLength() {
+        #expect(Self.workspace(Self.lengths3551()).probingOrder() == [1, 2, 0, 3])
+    }
+
+    /// Only an active integer column with working bounds exactly 0 and 1 is in the order,
+    /// and its length is the number of its entries in active rows. Columns: 0 binary; 1 an
+    /// integer in [0, 2]; 2 continuous in [0, 1]; 3 binary; 4 an integer fixed at 1; 5 binary.
+    @Test func theProbingOrderTakesActiveBinaryColumnsAndCountsTheirActiveEntries() {
+        let lp = denseLP(
+            rows: [[1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 0], [1, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 1]],
+            rl: [Double](repeating: -inf, count: 4), ru: [Double](repeating: 9, count: 4),
+            c: [0, 0, 0, 0, 0, 0], xl: [0, 0, 0, 0, 1, 0], xu: [1, 2, 1, 1, 1, 1], integer: [0, 1, 3, 4, 5])
+        var workspace = Self.workspace(lp)
+        // Lengths 3, 2 and 3 of the binary columns 0, 3 and 5.
+        #expect(workspace.probingOrder() == [0, 5, 3])
+        workspace.deactivate(column: 3)
+        #expect(workspace.probingOrder() == [0, 5])
+        // Without row 1, column 0 has two active entries and column 5 three.
+        workspace.rowActive[1] = false
+        #expect(workspace.probingOrder() == [5, 0])
+        // A column whose working bounds are no longer 0 and 1 is not binary.
+        workspace.setBounds(column: 5, lower: 0, upper: 0)
+        #expect(workspace.probingOrder() == [0])
+    }
+
+    /// A run without `.probing` among its rules is what it was before the group, bit for
+    /// bit: over 420 models (40 planted LPs and 40 planted MILPs of `PresolveMILPTests`, 300
+    /// seeded mixed models, the 40 `leavingInstance`s) and four runs (mode `.reduceMILP`
+    /// under `Rules.milp` and under `Rules.all`, modes `.full` and `.boundsOnly` under
+    /// `Rules.milp`), the fingerprint of everything a result shows hashes to the number a
+    /// scratch test computed on the tree before the group's first step (1680 lines).
+    @Test func aRunWithoutProbingIsWhatItWasBeforeTheGroup() {
+        let runs: [(String, Presolve.Mode, Rules)] = [
+            ("reduceMILP/milp", .reduceMILP, .milp), ("reduceMILP/all", .reduceMILP, .all),
+            ("full/milp", .full, .milp), ("boundsOnly/milp", .boundsOnly, .milp),
+        ]
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        var lines = 0
+        for (name, lp) in ReviewMPR01Support.fingerprintFamilies(lps: 40, mixed: 300) {
+            for (label, mode, rules) in runs {
+                let pre = Presolve.run(lp, mode: mode, options: .init(rules: rules))
+                ReviewMPR01Support.mix("\(name)\t\(label)\t\(Self.whole(pre))\n", into: &hash)
+                lines += 1
+            }
+        }
+        #expect(lines == 1680)
+        #expect(hash == 1_706_415_927_732_343_413, "a run without .probing changed: \(hash)")
+    }
+}

@@ -9,6 +9,8 @@ public enum CutFamily: Sendable, Hashable, CaseIterable {
     case knapsackCover
     /// Mixed-integer rounding cuts read from the rows of the problem (§6.10).
     case mir
+    /// Clique cuts read from the clique table of the problem (§6.11).
+    case clique
 }
 
 /// The cutting-plane options of `BranchAndBound` (§6.9).
@@ -23,6 +25,10 @@ public struct Cuts: Sendable, Hashable {
     /// CUT-22.2). With it alone the search enters the cut loop (`anyFamilyOn`), for an engine
     /// whose state is no basis after a solve of the root's LP of its own.
     public var mir: Bool = false
+    /// Separate clique cuts (§6.11). Off by default: the default is decided by a measurement
+    /// (gate G11). With it off no clique table is built or read, and the search is what it is
+    /// without the family.
+    public var clique: Bool = false
     /// The most separation rounds at the root. A value below 0 is read as 0 (see `normalized`).
     public var maxRounds: Int = 10
     /// The most cuts added in one round. A value below 0 is read as 0 (see `normalized`).
@@ -59,12 +65,14 @@ public struct Cuts: Sendable, Hashable {
 
     /// Creates options; every parameter defaults to the value of `.default`.
     public init(
-        gomory: Bool = true, knapsackCover: Bool = true, mir: Bool = false, maxRounds: Int = 10, maxCutsPerRound: Int = 100,
+        gomory: Bool = true, knapsackCover: Bool = true, mir: Bool = false, clique: Bool = false, maxRounds: Int = 10,
+        maxCutsPerRound: Int = 100,
         minEfficacy: Double = 1e-5, maxParallelism: Double = 0.9, afterDropping: AfterDropping = .lastResolveStands
     ) {
         self.gomory = gomory
         self.knapsackCover = knapsackCover
         self.mir = mir
+        self.clique = clique
         self.maxRounds = maxRounds
         self.maxCutsPerRound = maxCutsPerRound
         self.minEfficacy = minEfficacy
@@ -72,13 +80,13 @@ public struct Cuts: Sendable, Hashable {
         self.afterDropping = afterDropping
     }
 
-    /// Gomory and cover cuts on and MIR cuts off, at most 10 rounds of 100 cuts, efficacy at least
+    /// Gomory and cover cuts on, MIR and clique cuts off, at most 10 rounds of 100 cuts, efficacy at least
     /// 1e-5, parallelism at most 0.9, and no solve after the slack cuts have gone.
     public static let `default` = Cuts()
     /// Every family off. Numeric limits and `afterDropping` keep their defaults, so `Cuts(gomory: false,
     /// knapsackCover: false, maxRounds: 5) != .none`: ask `anyFamilyOn` whether cuts can run. A
     /// new `CutFamily` must be switched off in this declaration.
-    public static let none = Cuts(gomory: false, knapsackCover: false, mir: false)
+    public static let none = Cuts(gomory: false, knapsackCover: false, mir: false, clique: false)
 
     /// Whether `family` is switched on. The switch is exhaustive: a new family does not compile
     /// until it is handled here.
@@ -87,6 +95,7 @@ public struct Cuts: Sendable, Hashable {
         case .gomory: return gomory
         case .knapsackCover: return knapsackCover
         case .mir: return mir
+        case .clique: return clique
         }
     }
 

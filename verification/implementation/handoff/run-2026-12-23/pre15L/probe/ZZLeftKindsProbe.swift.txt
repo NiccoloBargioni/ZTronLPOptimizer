@@ -1,0 +1,95 @@
+// A probe of the session (2026-12-25), not a test of the package: what rule P8 takes under the
+// reading `.acceptedInsideRange` and no longer under `.left`, on the wide planted problems (W) and
+// on the planted copies (P), and which forcing row is new.
+import Testing
+import ZTronLPNumerics
+import ZTronLPTestSupport
+@testable import ZTronLPCore
+@testable import ZTronLPSimplex
+
+@Suite struct ZZLeftKindsProbe {
+    typealias Reading = Presolve.Options.NearDuplicateColumns
+
+    static func tally(_ name: String, _ models: [(Int, CompiledLP)]) {
+        let readings: [Reading] = [.acceptedInsideRange, .left]
+        var fired = [0, 0], merged = [0, 0], removed = [0, 0], forcing = [0, 0], dominated = [0, 0]
+        var mergedRounded = 0, mergedNear = 0, mergedUnjudged = 0
+        var lostRounded = 0, lostNear = 0, lostUnjudged = 0, lostRoundedWithRoundedCosts = 0
+        var gained = 0
+        var modelsThatDiffer = 0
+        var forcingDiffer: [String] = []
+        var largestCostGap = 0.0
+        for (k, lp) in models {
+            var keys: [Set<String>] = []
+            var pairs: [[(kept: Int, removed: Int, ratio: Double)]] = []
+            var forcingOf: [Int] = []
+            var stepsOf: [Int] = []
+            for (r, reading) in readings.enumerated() {
+                let pre = Presolve.run(lp, options: Presolve.Options(nearDuplicateColumns: reading))
+                fired[r] += pre.statistics.fired(.duplicateColumns)
+                removed[r] += pre.removedColumns
+                var mine = Set<String>()
+                var list: [(kept: Int, removed: Int, ratio: Double)] = []
+                var f = 0
+                for step in pre.steps {
+                    if case .mergedColumn(let kept, let gone, let ratio, _, _, _, _) = step {
+                        mine.insert("\(kept) \(gone) \(ratio.bitPattern)")
+                        list.append((kept, gone, ratio))
+                        merged[r] += 1
+                    }
+                    if case .dominatedColumn = step { dominated[r] += 1 }
+                    if case .forcingRow = step { f += 1 }
+                }
+                keys.append(mine)
+                pairs.append(list)
+                forcingOf.append(f)
+                forcing[r] += f
+                stepsOf.append(pre.stepCount)
+            }
+            if keys[0] != keys[1] || stepsOf[0] != stepsOf[1] { modelsThatDiffer += 1 }
+            if forcingOf[0] != forcingOf[1] { forcingDiffer.append("\(k): \(forcingOf[0]) -> \(forcingOf[1])") }
+            gained += keys[1].subtracting(keys[0]).count
+            let fresh = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: Presolve.Options(nearDuplicateColumns: .acceptedInsideRange))
+            for pair in pairs[0] {
+                let test = fresh.dominationResiduals(kept: pair.kept, removed: pair.removed, ratio: pair.ratio)
+                let lost = !keys[1].contains("\(pair.kept) \(pair.removed) \(pair.ratio.bitPattern)")
+                let product = pair.ratio * lp.c[pair.kept]
+                let gap = Swift.abs(lp.c[pair.removed] - product)
+                let roundedCosts = gap <= 4 * (Double.ulpOfOne / 2) * Swift.max(Swift.abs(lp.c[pair.removed]), Swift.abs(product))
+                if let test {
+                    if test.rounded { mergedRounded += 1 } else { mergedNear += 1 }
+                    if lost {
+                        if test.rounded {
+                            lostRounded += 1
+                            if roundedCosts { lostRoundedWithRoundedCosts += 1 }
+                            largestCostGap = Swift.max(largestCostGap, gap / Swift.max(1e-300, Swift.max(Swift.abs(lp.c[pair.removed]), Swift.abs(product))))
+                        } else { lostNear += 1 }
+                    }
+                } else {
+                    mergedUnjudged += 1
+                    if lost { lostUnjudged += 1 }
+                }
+            }
+        }
+        print("KINDS|\(name)|models \(models.count), with other merges or another number of steps \(modelsThatDiffer)")
+        print("KINDS|\(name)|P8 fired: inside range \(fired[0]), left \(fired[1]) | columns removed \(removed[0]), \(removed[1]) | merged steps \(merged[0]), \(merged[1]) | dominated-column steps (P4 and P8) \(dominated[0]), \(dominated[1]) | forcing rows \(forcing[0]), \(forcing[1])")
+        print("KINDS|\(name)|merges under inside range, by the columns as written: rounded or exact \(mergedRounded), near \(mergedNear), not judged \(mergedUnjudged)")
+        print("KINDS|\(name)|of them not merged under left: rounded or exact columns \(lostRounded) (of which the costs as written are a rounded product: \(lostRoundedWithRoundedCosts); largest relative gap of the costs as written \(largestCostGap)), near columns \(lostNear), not judged \(lostUnjudged) | merges under left that inside range does not make: \(gained)")
+        print("KINDS|\(name)|forcing rows differ on: \(forcingDiffer)")
+    }
+
+    @Test func theWidePlantedProblems() {
+        var models: [(Int, CompiledLP)] = []
+        for k in 0..<3334 where (k / 5) % 5 >= 2 { models.append((k, ReviewDEF01Group.healthy(k).lp)) }
+        Self.tally("W", models)
+    }
+
+    @Test func thePlantedCopies() {
+        var models: [(Int, CompiledLP)] = []
+        for seed in UInt64(0)..<1000 { models.append((Int(seed), NearMultipleRepairSimplexTests.family(seed).lp)) }
+        Self.tally("P", models)
+        // The same split by whether the copies of the seed were moved (two seeds of three).
+        Self.tally("P-moved", models.filter { $0.0 % 3 != 0 })
+        Self.tally("P-as-planted", models.filter { $0.0 % 3 == 0 })
+    }
+}

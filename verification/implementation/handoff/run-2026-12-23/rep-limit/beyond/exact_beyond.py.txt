@@ -1,0 +1,27 @@
+"""exact_beyond.py <models.log> <judged-beyond.txt> <out>: the exact answer (fractions) of each model, for the doubles
+as stored and for the decimals as typed, beside what the searches and HiGHS said (judged-beyond.txt)."""
+import sys, os, signal, collections
+S='/private/tmp/claude-501/s/149215044765/scratchpad/rep-mpr03g/authors/scratch'
+sys.path.insert(0,S)
+import judge, exactlp
+said={}
+for l in open(sys.argv[2],errors='replace'):
+    if l.startswith('seed '): said[int(l.split()[1])]=l.strip()
+def bail(*a): raise TimeoutError()
+signal.signal(signal.SIGALRM,bail)
+out=open(sys.argv[3],'w'); c=collections.Counter(); rows=[]
+for l in open(sys.argv[1],errors='replace'):
+    if not l.startswith('@@M '): continue
+    m=judge.parse_model(l); res=[]
+    for stored in (True,False):
+        exactlp.STORED=stored; signal.alarm(25)
+        try:
+            e=exactlp.solve(m); r=(e[0], float(e[1]) if e[0]=='optimal' else None)
+        except TimeoutError: r=('timeout',None)
+        except Exception as ex: r=('error:%s'%type(ex).__name__,None)
+        signal.alarm(0); res.append(r)
+    c[(res[0][0],res[1][0])]+=1
+    out.write('%s || exact, stored: %s %r | typed: %s %r\n'%(said.get(m['seed'],'seed %d'%m['seed']),res[0][0],res[0][1],res[1][0],res[1][1])); out.flush()
+    rows.append((m['seed'],res))
+out.close()
+print('exact answers (doubles as stored, decimals as typed):',dict(c))

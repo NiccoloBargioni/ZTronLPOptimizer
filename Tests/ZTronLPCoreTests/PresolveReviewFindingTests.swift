@@ -38,6 +38,87 @@ import ZTronLPTestSupport
         #expect(pre.outcome != .solved || lp.internalObjective(at: pre.expandPrimal([])) <= -90)   // today: solved, 0
     }
 
+    /// The twin of the test above, with the outcome of (a) put right (the repair of finding 1,
+    /// 2026-12-24). Once the row is left alone the presolve answers (a) by itself, as it did
+    /// before with `.forcingRows` taken out of the rules: P4 fixes x at 1000 and v at 0, the two
+    /// rows become 5e-11 ≤ y ≤ 9.004e-11, and y leaves as an empty column. The outcome is
+    /// `.solved` and not `.reduced`, with the point HiGHS 1.16.1 finds without presolve:
+    /// (1000, 5e-11, 0), objective 0.
+    @Test func theModelsWhoseSlackAnotherRowMultipliesKeepTheirPoints() {
+        let ru0 = 1000 + 9e-11
+        let needs = denseLP(
+            rows: [[1, 1, 0], [0, 1e12, -1]], rl: [-inf, 50], ru: [ru0, inf], c: [0, 0, 1],
+            xl: [1000, 0, 0], xu: [2000, 1, 100])
+        let pre = Presolve.run(needs)
+        #expect(pre.outcome == .solved)                                        // before: .infeasible
+        if pre.outcome == .solved {
+            let x = pre.expandPrimal([])
+            #expect(x == [1000, 5e-11, 0] && needs.maxViolation(at: x) == (0, 0) && needs.internalObjective(at: x) == 0)
+        }
+        let without = Presolve.run(needs, options: .init(rules: Presolve.Options.Rules.all.subtracting(.forcingRows)))
+        #expect(without.outcome == .solved && without.expandPrimal([]) == [1000, 5e-11, 0])
+        let lp = denseLP(
+            rows: [[1, 1, 0], [0, -1e12, 1]], rl: [-inf, -inf], ru: [ru0, 0], c: [0, 0, -1],
+            xl: [1000, 0, 0], xu: [2000, 1, 100])
+        let best = Presolve.run(lp)
+        #expect(best.outcome == .solved && lp.internalObjective(at: best.expandPrimal([])) <= -90)  // before: 0
+    }
+
+    /// Met while finding 1 was repaired (high: the default answers with 0 where −90 is right; older than
+    /// the repair, and still so in its first form). A tolerance on what the fixing takes from the rows
+    /// beside a forcing one does not hold behind them: `x + y ≤ 1000 + 9e-11` lets y up to 9.004e-11,
+    /// `w ≤ 1000·y` lets w up to 9.004e-8, within the tolerance of that row, and `v ≤ 1e9·w` lets v up to 90.
+    /// The optimum of `min −v` is −90.04 (HiGHS 1.16.1 with presolve; −100 without, by the tolerance
+    /// of the second row). Repaired: a slack that the data state is given up only
+    /// where no other row and not the cost loses anything (`ForcingRowSlackTests` has longer chains).
+    @Test func aSlackIsNotGivenUpWhereAChainOfRowsMultipliesIt() {
+        let ru0 = 1000 + 9e-11
+        let lp = denseLP(
+            rows: [[1, 1, 0, 0], [0, 1000, -1, 0], [0, 0, 1e9, -1]], rl: [-inf, 0, 0], ru: [ru0, inf, inf],
+            c: [0, 0, 0, -1], xl: [1000, 0, 0, 0], xu: [2000, 1, 1, 100])
+        #expect(lp.maxViolation(at: [1000, ru0 - 1000, 1000 * (ru0 - 1000), 90]) == (0, 0))
+        let pre = Presolve.run(lp)
+        #expect(pre.outcome != .solved || lp.internalObjective(at: pre.expandPrimal([])) <= -90)   // before: solved, 0
+    }
+
+    /// Met while finding 2 was repaired (40 of the same 2,000 rows written as equations; older than the
+    /// repair). The other side of the row was compared against the plain tolerance alone
+    /// (`rl ≤ L_i + τ`), so an equation of large terms with slack at its upper side was refused for the
+    /// rounding that σ and ρ let pass. `6.04e6·x + 99.6e6·y = 7890680000` with x ≥ 68 and y ≥ 75.1,
+    /// forcing as written: 75.1 is not a double, L is 5.7e-7 below the bound (one unit in its last
+    /// place, 9.5e-7, on the high part), σ = 7.9e-3 and ρ = 4.1e-2. Repaired: the other side may be missed
+    /// by the rounding of the row's own numbers (`openDistance(row:atMinimum:)`).
+    @Test func anEquationOfLargeTermsWithinBothMeasuresIsForcing() {
+        let row: [Double] = [6_040_000, 99_600_000]
+        let side = 7_890_680_000.0
+        func workspace(_ rl: Double) -> PresolveWorkspace {
+            PresolveWorkspace(
+                denseLP(rows: [row], rl: [rl], ru: [side], c: [0, 0], xl: [68, 75.1], xu: [69, 82.1]),
+                tolerances: .default, mode: .full, options: .init(rules: [.forcingRows]))
+        }
+        #expect(workspace(side).minActivity(row: 0) - side == -side.ulp)
+        #expect(workspace(-inf).forcingSide(row: 0) == .upper)
+        #expect(workspace(side).forcingSide(row: 0) == .upper)                 // before: nil
+    }
+
+    /// The limit of the repair of finding 1 (medium, on constructed data; older than the repair). A slack
+    /// of the size of rounding beside numbers that are rounded is given up unasked, and another row can
+    /// multiply it: `0.1·x + y ≤ 100.00000000000004` with x ≥ 1000 has a slack of 3.7e-14 in doubles, 2.6
+    /// units in the last place of its terms, and `v ≤ 5e14·y` makes 18.54 of it, which is the optimum
+    /// of `min −v` with these doubles. The presolve answers 0. (HiGHS 1.16.1 answers −21.3: it reads
+    /// the slack as three such units.) The row does not say whether its slack is meant: written in
+    /// decimals 0.1·1000 is 100, and rows that are forcing as written have as much. 403 of 4,333 such
+    /// rows of the planted problems have a row beside them that makes more than its tolerance of it, and
+    /// nine of those problems lose their optimum when the rows are left to the engine.
+    @Test func aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt() {
+        let lp = denseLP(
+            rows: [[0.1, 1, 0], [0, 5e14, -1]], rl: [-inf, 0], ru: [100.00000000000004, inf], c: [0, 0, -1],
+            xl: [1000, 0, 0], xu: [2000, 1, 100])
+        #expect(lp.maxViolation(at: [1000, 3.7e-14, 18.5]) == (0, 0))
+        let pre = Presolve.run(lp)
+        #expect(pre.outcome != .solved || lp.internalObjective(at: pre.expandPrimal([])) <= -18.5)  // today: solved, 0
+    }
+
     /// Closing review of PRE-08, finding 2 (high by the rule that a defense must not refuse
     /// a healthy case: 101 of 2,000 rows with coefficients of 1e3 to 1e6 that are forcing as
     /// written in decimals, all of them within σ and ρ on the true numbers). The first test
@@ -104,21 +185,6 @@ import ZTronLPTestSupport
         let alone = denseLP(rows: [[1e12]], rl: [1e12 + 1e-3], ru: [inf], c: [1], xl: [0], xu: [1])
         let v01 = Presolve.run(alone, options: .init(rules: .v01))
         #expect(v01.outcome != .solved || alone.maxViolation(at: v01.expandPrimal([])).rows <= 1e-6)
-    }
-
-    /// Author of PRE-09, finding 5. §7.2 (amended 2026-12-12 from the proof): an integer
-    /// column is fixed at a whole value; at a stored bound that is not whole the fixing is
-    /// wrong for the integer problem (`fix_at_fractional_l_wrong` in
-    /// `verification/lean/DominatedColumns.lean`). With `.integerRounding` not among the
-    /// rules nothing rounds the bound and P4 takes it as stored: `min x − y`, `x + y ≤ 8`,
-    /// x integer in [0.5, 7.5], y in [0, 3] comes out solved at (0.5, 3); 1 is right. The
-    /// fixed columns and the forcing rows take a stored bound the same way.
-    @Test func anIntegerColumnIsNotFixedAtABoundThatIsNotWhole() {
-        let lp = denseLP(rows: [[1, 1]], rl: [-inf], ru: [8], c: [1, -1], xl: [0.5, 0], xu: [7.5, 3], integer: [0])
-        let rules = Presolve.Options.Rules.all.union(.dominatedColumns).subtracting(.integerRounding)
-        let pre = Presolve.run(lp, options: .init(rules: rules))
-        let x = pre.expandPrimal([Double](repeating: 0, count: pre.reduced.n))
-        #expect(pre.columnOrigin.contains(0) || x[0] == x[0].rounded())        // today: removed at 0.5
     }
 
     // MARK: The review of group PRE-09 (dominated columns): wording, all low

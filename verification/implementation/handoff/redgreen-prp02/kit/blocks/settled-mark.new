@@ -1,0 +1,9 @@
+    /// the queue, so it holds the queue of the second. A propagation that ends `.consistent`
+    /// at the height of a saved queue drops it: its rows have been looked at.
+    ///
+    /// A caller that takes one mark and undoes to it many times (a probing, a dive) should
+    /// propagate to `.consistent` before it takes the mark. The rows saved with a mark are
+    /// queued again by every undo to it, ahead of the rows of whatever the caller changes
+    /// next, and a propagation with a work limit can spend its limit on them every time
+    /// (the review of the group, 2026-12-19, finding 3).
+    ///

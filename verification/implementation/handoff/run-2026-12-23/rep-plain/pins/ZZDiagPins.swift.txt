@@ -1,0 +1,183 @@
+// TEMPORARY diagnostic of the session (2026-12-24), for a scratch lane only: what the repair of
+// finding C (the ends of continuous columns that rule M1 hands on) moves in the results of the
+// presolve, model by model, against the behaviour of before it. The lane's sources have two
+// switches for that: ZZM2 (the other columns of a row are read at their working bounds) and ZZM4
+// (nothing is noted in mode `.boundsOnly`); with both on the code computes what it computed before.
+
+import Foundation
+import Testing
+@testable import ZTronLPCore
+import ZTronLPTestSupport
+
+@Suite(.serialized) struct ZZDiagPins {
+    typealias Rules = Presolve.Options.Rules
+
+    struct Shown {
+        var outcome = ""
+        var structure = ""
+        var n = 0
+        var bounds: [Double] = []
+        var rest: [Double] = []
+        var expanded: [Double] = []
+    }
+
+    static func shown(_ lp: CompiledLP, _ mode: Presolve.Mode, _ rules: Rules, old: Bool) -> Shown {
+        PresolveWorkspace.zzM2 = old
+        PresolveWorkspace.zzM4 = old
+        defer {
+            PresolveWorkspace.zzM2 = false
+            PresolveWorkspace.zzM4 = false
+        }
+        let pre = Presolve.run(lp, mode: mode, options: .init(rules: rules))
+        var s = Shown()
+        s.outcome = "\(pre.outcome)"
+        s.structure = "\(pre.columnOrigin) \(pre.rowOrigin)"
+        let r = pre.reduced
+        s.n = r.n
+        s.bounds = r.xl + r.xu
+        s.rest = r.rl + r.ru + r.c + [r.c0]
+        if pre.outcome == .reduced || pre.outcome == .solved {
+            s.expanded = pre.expandPrimal([Double](repeating: 0, count: r.n))
+        }
+        return s
+    }
+
+    /// The difference of two numbers against the larger of 1 and their sizes.
+    static func distance(_ a: Double, _ b: Double) -> Double {
+        if a == b || (a.isNaN && b.isNaN) { return 0 }
+        if !a.isFinite || !b.isFinite { return .infinity }
+        return abs(a - b) / Swift.max(1, abs(a), abs(b))
+    }
+
+    /// The same difference in units in the last place of the larger of the two.
+    static func units(_ a: Double, _ b: Double) -> Double {
+        if a == b || (a.isNaN && b.isNaN) { return 0 }
+        if !a.isFinite || !b.isFinite { return .infinity }
+        return abs(a - b) / Swift.max(abs(a), abs(b)).ulp
+    }
+
+    static func bucket(_ u: Double) -> Int {
+        if u <= 1 { return 0 }
+        if u <= 2 { return 1 }
+        if u <= 4 { return 2 }
+        if u <= 16 { return 3 }
+        if u <= 1e6 { return 4 }
+        return 5
+    }
+
+    struct Tally {
+        var models = 0, differing = 0, structural = 0, outcomes = 0
+        var boundsMoved = 0, restMoved = 0, expandedMoved = 0, outside = 0
+        var worst = 0.0, worstUnits = 0.0
+        var example = ""
+
+        mutating func note(_ name: String, _ old: Shown, _ new: Shown, boxed: Bool) {
+            models += 1
+            if old.outcome != new.outcome || old.structure != new.structure {
+                differing += 1
+                if old.structure != new.structure { structural += 1 } else { outcomes += 1 }
+                if example.isEmpty { example = "\(name): \(old.outcome.prefix(60)) -> \(new.outcome.prefix(60))" }
+                return
+            }
+            var any = false
+            func walk(_ a: [Double], _ b: [Double], _ count: inout Int, _ worst: inout Double, _ worstUnits: inout Double) {
+                for (x, y) in zip(a, b) where !(x == y || (x.isNaN && y.isNaN)) {
+                    count += 1
+                    any = true
+                    worst = Swift.max(worst, ZZDiagPins.distance(x, y))
+                    worstUnits = Swift.max(worstUnits, ZZDiagPins.units(x, y))
+                }
+            }
+            walk(old.bounds, new.bounds, &boundsMoved, &worst, &worstUnits)
+            walk(old.rest, new.rest, &restMoved, &worst, &worstUnits)
+            walk(old.expanded, new.expanded, &expandedMoved, &worst, &worstUnits)
+            if boxed {
+                for j in 0..<old.n where new.bounds[j] < old.bounds[j] || new.bounds[old.n + j] > old.bounds[old.n + j] {
+                    outside += 1
+                }
+            }
+            if any {
+                differing += 1
+                if example.isEmpty { example = name }
+            }
+        }
+
+        var text: String {
+            var line = "models \(models), differing \(differing), structure \(structural), outcome \(outcomes), bounds moved \(boundsMoved)"
+            line += " (outside the box of before \(outside)), other numbers \(restMoved), expanded values \(expandedMoved),"
+            line += " worst \(worst) (units \(worstUnits)), e.g. \(example)"
+            return line
+        }
+    }
+
+    static let runs: [(String, Presolve.Mode, Rules)] = [
+        ("full/all", .full, .all), ("full/milp", .full, .milp),
+        ("boundsOnly/all", .boundsOnly, .all), ("boundsOnly/milp", .boundsOnly, .milp),
+        ("reduceMILP/all", .reduceMILP, .all), ("reduceMILP/milp", .reduceMILP, .milp),
+    ]
+
+    /// The families of the fingerprint tests (50 planted LPs, 50 planted MILPs, 300 mixed models, 40
+    /// leaving instances), six runs, with the rule sets as they are and as the older pins take them.
+    @Test func whatTheRepairMovesInTheFingerprintFamilies() {
+        let models = ReviewMPR01Support.fingerprintFamilies(lps: 50, mixed: 300)
+        for (label, mode, rules) in Self.runs {
+            let variants: [(String, Rules)] = [
+                ("rules as they are", rules),
+                ("without integerRows and doubleton", rules.subtracting([.integerRows, .doubletonEquations])),
+            ]
+            for (variant, ruleSet) in variants {
+                var tallies: [String: Tally] = [:]
+                var order: [String] = []
+                for (name, lp) in models {
+                    let group = String(name.prefix(while: { !$0.isNumber })).trimmingCharacters(in: .whitespaces)
+                    if tallies[group] == nil {
+                        tallies[group] = Tally()
+                        order.append(group)
+                    }
+                    let old = Self.shown(lp, mode, ruleSet, old: true)
+                    let new = Self.shown(lp, mode, ruleSet, old: false)
+                    tallies[group]!.note(name, old, new, boxed: mode == .boundsOnly)
+                }
+                for group in order { print("ZZPINS \(label) | \(variant) | \(group): \(tallies[group]!.text)") }
+            }
+        }
+    }
+
+    /// The family of `LargeSidesRepairTests.smallNumbersKeepTheirBoundsBitForBit`: the bounds of the
+    /// continuous columns against those of the rule as it was, with the repair and without it.
+    @Test func whatTheRepairMovesInTheSmallNumbers() {
+        for old in [true, false] {
+            var columns = 0, moved = 0, outside = 0, tightened = 0
+            var worst = 0.0, worstUnits = 0.0
+            var byUnits = [Int](repeating: 0, count: 6)
+            for seed in 0..<UInt64(1500) {
+                let lp = LargeSidesRepairTests.smallModel(
+                    seed, scale: 10, entries: [5, 7, 10, 12, 15, 20, 23, 30, -5, -7, -10, -13, -20, -30])
+                guard let was = LargeSidesRepairTests.ruleAsItWas(lp) else { continue }
+                PresolveWorkspace.zzM2 = old
+                PresolveWorkspace.zzM4 = old
+                let pre = Presolve.run(lp, mode: .boundsOnly, options: .init(rules: [.boundTightening]))
+                PresolveWorkspace.zzM2 = false
+                PresolveWorkspace.zzM4 = false
+                guard pre.outcome == .reduced else { continue }
+                tightened += pre.statistics.boundsTightened
+                for j in 0..<lp.n where !lp.integerColumns.contains(Int32(j)) {
+                    columns += 1
+                    let (low, high) = (pre.reduced.xl[j], pre.reduced.xu[j])
+                    guard low != was.xl[j] || high != was.xu[j] else { continue }
+                    moved += 1
+                    if low < was.xl[j] || high > was.xu[j] { outside += 1 }
+                    let u = Swift.max(Self.units(low, was.xl[j]), Self.units(high, was.xu[j]))
+                    worstUnits = Swift.max(worstUnits, u)
+                    worst = Swift.max(worst, Self.distance(low, was.xl[j]), Self.distance(high, was.xu[j]))
+                    byUnits[Self.bucket(u)] += 1
+                }
+            }
+            let which = old ? "as before the repair" : "with the repair"
+            var line = "ZZPINS small numbers, \(which): continuous columns \(columns), bounds tightened \(tightened),"
+            line += " with a bound that is not the one of the rule as it was \(moved) (outside its box \(outside)),"
+            line += " worst \(worst) (units \(worstUnits)); by units [1, 2, 3-4, 5-16, to 1e6, more]: \(byUnits)"
+            print(line)
+        }
+    }
+}

@@ -34,8 +34,31 @@ enum CPSATConstants {
     static let exactIntegerLimit = 9.007_199_254_740_992e15
 
     /// `CPModel.boundSnap`: how far short of an integer a bound may fall and still be read as
-    /// that integer: absolute and fixed, a hundredth of the default
-    /// `Tolerances.primalFeasibility` (not of a scaled one).
+    /// that integer by the arithmetic of `scaledFloor` alone: absolute and fixed, a hundredth
+    /// of the default `Tolerances.primalFeasibility` (not of a scaled one). A side of a model is
+    /// read by `CPModel.wholeSide` and a column's bound by `CPModel.wholeBound`, which reach further.
     /// Protects: a computed bound such as 2.9999999999 from losing a whole unit.
     static let boundSnap = 1e-9
+
+    /// `CPModel.boundAllowance`: the part of the rule for incumbents that forgives rounding at a
+    /// column's bound, relative to the size of a value. The number of `IncumbentRule.roundoff` (and of
+    /// `LinearPropagator.roundoff`), which this target does not see.
+    /// Protects: the integer portfolio from two answers to one model: its members read a bound
+    /// with one allowance.
+    static let roundoff = 1e4 * Double.ulpOfOne
+
+    /// `CPSAT.withWholeSides`: the largest part of max(1, |side|) by which a point may miss a
+    /// side and still be returned by a strategy of the package (the independent checker of
+    /// specification v0.2 §13.4, `FinalCheck`). Beyond it no tolerance reaches a whole activity.
+    /// Protects: a side that every strategy reads alike from being moved.
+    static let widestMiss = 1e-6
+
+    /// `CPWorker.closeTheGapIfDue`: the propagations and the simplex iterations that a worker
+    /// may spend after the incumbent is within the relative gap, where the search had not
+    /// spent more before.
+    /// Protects: the exact optimum of a small model with a large objective (99 steps lost on
+    /// "max x over [1e10, 1e10 + 100]"), and the caller from a proof that does not end: with
+    /// these the part of the search within the gap costs at most as much again.
+    static let closingPropagations = 100_000
+    static let closingIterations = 1_000
 }

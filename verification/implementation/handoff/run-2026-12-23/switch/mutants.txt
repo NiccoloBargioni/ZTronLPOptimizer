@@ -1,0 +1,19 @@
+The three mutants of the switch (2026-12-24, the scratch lane; W/switch/mutate.py; logs mutant-A.log, mutant-B.log,
+mutant-B2.log, mutant-C.log with the names beside each), each built and asked the filter 'BeyondTheCheckSwitch'.
+
+A. The naming taken out (`SolveStatus.named` returns the status as it is): 15 red names (mutant-A-names.txt).
+B. What runs inside a solve is asked for the caller's name too (`takingTheName()` leaves the name in the context
+   for the inside). At first 2 red names: whatRunsInsideASolveIsAskedForTheDefault (core), aPortfolioNamesItsWinnersAnswer
+   (the facade's target). No test asked what a search hands to its engine. Two tests added, B asked again
+   (23:20 UTC), 4 red names: the two, and
+     aSearchHandsItsEngineNoName (the search's target): an engine that writes down what every context it is handed
+       asks for: 3 contexts heard by either name, 1 of them of a whole solve (a search out of time before its root);
+     theRootOfASearchIsARunInsideAndKeepsItsWord (the facade's target, 3 models): the search with the interior point
+       as its engine; under B the interior point's root comes back renamed and the search takes the dual simplex's
+       record with a warning. (Its first form compared the status of the root's record alone and stayed green under
+       B: that status is ".optimal" either way. The expectation on the warning was added for that.)
+C. Three in three modules, each with a test of its own: the portfolio does not name its answer; the search names on
+   the problem it ran on, whatever it stands for; a problem with scale factors is measured. 3 red names:
+   aPortfolioNamesItsWinnersAnswer, theNameIsMeasuredOnTheModelTheSearchStandsFor,
+   theMeasureIsTheOneOfTheCheckAndAScaledProblemIsNotMeasured.
+After each: the files restored and compared, the lane built, the filter asked again: the finding's test alone is red.

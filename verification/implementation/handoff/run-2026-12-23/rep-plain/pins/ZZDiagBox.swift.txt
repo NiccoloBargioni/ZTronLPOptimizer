@@ -1,0 +1,70 @@
+// TEMPORARY diagnostic of the session (2026-12-24), for a scratch lane only: the bounds that mode
+// `.boundsOnly` hands on with the repair of finding C and that lie outside the box it handed on before,
+// one line each, beside the working bound of the run with the repair (switch ZZM3: nothing is handed on).
+
+import Foundation
+import Testing
+@testable import ZTronLPCore
+import ZTronLPTestSupport
+
+@Suite(.serialized) struct ZZDiagBox {
+    static func bounds(_ lp: CompiledLP, m2: Bool, m3: Bool, m4: Bool) -> (xl: [Double], xu: [Double]) {
+        PresolveWorkspace.zzM2 = m2
+        PresolveWorkspace.zzM3 = m3
+        PresolveWorkspace.zzM4 = m4
+        defer {
+            PresolveWorkspace.zzM2 = false
+            PresolveWorkspace.zzM3 = false
+            PresolveWorkspace.zzM4 = false
+        }
+        let pre = Presolve.run(lp, mode: .boundsOnly, options: .init(rules: .all))
+        return (pre.reduced.xl, pre.reduced.xu)
+    }
+
+    static func where_(_ working: Double, _ before: Double, lower: Bool) -> String {
+        if working == before { return "the bound of before" }
+        let outside = lower ? working < before : working > before
+        return outside ? "outside it too" : "inside it"
+    }
+
+    @Test func theBoundsOutsideTheBoxOfBefore() {
+        var outside = 0
+        var moved = 0
+        var workingMoved = 0
+        var workingOutside = 0
+        var worst = 0.0
+        for (name, lp) in ReviewMPR01Support.fingerprintFamilies(lps: 50, mixed: 300) {
+            let old = Self.bounds(lp, m2: true, m3: false, m4: true)
+            let working = Self.bounds(lp, m2: false, m3: true, m4: false)
+            let new = Self.bounds(lp, m2: false, m3: false, m4: false)
+            guard old.xl.count == lp.n, new.xl.count == lp.n, working.xl.count == lp.n else { continue }
+            let whole = Set(lp.integerColumns.map { Int($0) })
+            for j in 0..<lp.n {
+                for lower in [true, false] {
+                    let o = lower ? old.xl[j] : old.xu[j]
+                    let w = lower ? working.xl[j] : working.xu[j]
+                    let n = lower ? new.xl[j] : new.xu[j]
+                    let own = lower ? lp.xl[j] : lp.xu[j]
+                    if o != n { moved += 1 }
+                    if o != w {
+                        workingMoved += 1
+                        if lower ? w < o : w > o { workingOutside += 1 }
+                    }
+                    guard lower ? n < o : n > o else { continue }
+                    outside += 1
+                    let far = Swift.abs(n - o)
+                    let units = far / Swift.max(Swift.abs(o), Swift.abs(n)).ulp
+                    worst = Swift.max(worst, far / Swift.max(1, Swift.abs(o), Swift.abs(n)))
+                    var line = "ZZBOX \(name) column \(j) \(lower ? "lower" : "upper") integer=\(whole.contains(j)):"
+                    line += " own \(own), before \(o), working now \(w), handed on now \(n);"
+                    line += " outside by \(far) (\(units) units); the working bound now is "
+                    line += Self.where_(w, o, lower: lower)
+                    print(line)
+                }
+            }
+        }
+        var total = "ZZBOX total: bounds that moved \(moved), outside the box of before \(outside) (worst \(worst));"
+        total += " working bounds that moved \(workingMoved), outside the box of before \(workingOutside)"
+        print(total)
+    }
+}

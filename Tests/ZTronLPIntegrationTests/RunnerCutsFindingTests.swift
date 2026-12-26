@@ -49,10 +49,18 @@ enum PanelRunner {
         return (records, process.terminationStatus, (try? String(contentsOf: errorFile, encoding: .utf8)) ?? "")
     }
 
-    /// The fixed-charge model of row CUT-20.6 as an MPS file in a new directory of its own:
-    /// minimize `y₁ + y₂ + y₃` with `x₁ + x₂ + x₃ ≥ 5` and `x_i ≤ 2y_i`, y binary. Its
-    /// relaxation has the optimum 2.5; every integer point has three binaries at 1, which is
-    /// the mixed-integer rounding cut `y₁ + y₂ + y₃ ≥ 3`. The caller removes the directory.
+    /// A fixed-charge model as an MPS file in a new directory of its own: minimize
+    /// `y₁ + y₂ + y₃ + y₄` with `x₁ + x₂ + x₃ + x₄ ≥ 5` and `x_i ≤ 2y_i`, y binary. Its
+    /// relaxation has the optimum 2.5; every integer point has at least three binaries at 1,
+    /// which is the mixed-integer rounding cut `y₁ + y₂ + y₃ + y₄ ≥ 3`. The caller removes the
+    /// directory.
+    ///
+    /// Four pairs since 2026-12-20 (the owner: "Give it a new model"). With the three pairs
+    /// of row CUT-20.6 the demand row gives each x_i ≥ 1, so y_i ≥ ½, and bound tightening
+    /// by activity (rule M1, among the default presolve rules since PRE-21.6) rounds every
+    /// binary to 1 at the root: the search ends in one node, no round of cuts runs and no
+    /// root bound is recorded. With four pairs the row gives x_i ≥ −1, which is nothing, and
+    /// the cut loop has the model: the same 2.5 before, 3 after and optimum 3.
     static func fixedChargeFile() throws -> URL {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("runner-model-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -65,14 +73,17 @@ enum PanelRunner {
              L  VUB1
              L  VUB2
              L  VUB3
+             L  VUB4
             COLUMNS
                 X1        DEMAND    1.0   VUB1      1.0
                 X2        DEMAND    1.0   VUB2      1.0
                 X3        DEMAND    1.0   VUB3      1.0
+                X4        DEMAND    1.0   VUB4      1.0
                 MARKER    'MARKER'  'INTORG'
                 Y1        COST      1.0   VUB1      -2.0
                 Y2        COST      1.0   VUB2      -2.0
                 Y3        COST      1.0   VUB3      -2.0
+                Y4        COST      1.0   VUB4      -2.0
                 MARKER    'MARKER'  'INTEND'
             RHS
                 RHS       DEMAND    5.0
@@ -80,6 +91,7 @@ enum PanelRunner {
              UP BND       Y1        1.0
              UP BND       Y2        1.0
              UP BND       Y3        1.0
+             UP BND       Y4        1.0
             ENDATA
 
             """
@@ -139,7 +151,7 @@ struct RunnerCutsTests {
     /// Row CUT-22.4: a comma list of `gomory`, `cover` and `mir` is taken, and the record's
     /// `cuts` is the value as it was given, whatever the order of the names.
     @Test func aListOfFamiliesIsEchoed() throws {
-        for value in ["mir", "gomory,cover", "gomory,cover,mir", "mir,gomory", "off"] {
+        for value in ["mir", "gomory,cover", "gomory,cover,mir", "mir,gomory", "off", "clique", "clique,gomory"] {
             let run = try PanelRunner.run(["BranchAndBound(engine: Simplex(.dual))"], cuts: value)
             #expect(run.status == 0 && run.records.count == 1, "\(value): exit \(run.status), \(run.errors)")
             #expect(run.records.first?["cuts"] as? String == value, "\(value)")
@@ -147,11 +159,13 @@ struct RunnerCutsTests {
         }
     }
 
-    /// Row CUT-22.4: a name that is none of the three is an error that names it. The runner
+    /// Row CUT-22.4: a name that is none of the list's is an error that names it (four names
+    /// since row CUT-23.5 made `clique` one: the unknown name of the first case was `clique`
+    /// until then, and is `zerohalf` now). The runner
     /// ends with status 2 before it reads the file, and writes no record. `on` and `off` are
     /// whole values: in a list they are unknown names, and so is the empty name.
     @Test func anUnknownNameIsAnErrorThatNamesIt() throws {
-        for (value, name) in [("gomory,clique", "clique"), ("MIR", "MIR"), ("on,mir", "on"), ("gomory,", ""), ("", ""), ("gomory, mir", " mir")] {
+        for (value, name) in [("gomory,zerohalf", "zerohalf"), ("MIR", "MIR"), ("on,mir", "on"), ("gomory,", ""), ("", ""), ("gomory, mir", " mir")] {
             let run = try PanelRunner.run(["BranchAndBound()", "Simplex(.dual)"], cuts: value)
             #expect(run.status == 2 && run.records.isEmpty, "\(value): exit \(run.status), \(run.records.count) records")
             #expect(run.errors.contains("ZTRONLP_CUTS=\(value)") && run.errors.contains("\"\(name)\""), "\(value): \(run.errors)")
@@ -159,8 +173,9 @@ struct RunnerCutsTests {
     }
 
     /// Row CUT-22.4: a search that ran a round of cuts records the root's bound before the
-    /// first round and after the last. On the fixed-charge model with `mir`: 2.5, and 3 less
-    /// the relaxation of the cut (4e-9). With `off` there is no round and neither field. The
+    /// first round and after the last. On the fixed-charge model (four pairs, so that the
+    /// root presolve does not decide it) with `mir`: 2.5, and 3 less the relaxation of the
+    /// cut (4e-9). With `off` there is no round and neither field. The
     /// list `gomory,cover` is `on`: both records have the same two bounds, or neither has any.
     /// A strategy without cuts has neither.
     @Test func theRootBoundsAreRecorded() throws {
@@ -222,6 +237,60 @@ struct RunnerCutsTests {
         #expect(Set(bounds).count == lists.count, "the lists do not all differ here: \(bounds)")
         let on = try #require(try PanelRunner.run(["BranchAndBound()"], cuts: "on", model: model).records.first)
         #expect(on["rootBoundAfter"] as? Double == bounds[3], "on is gomory,cover: \(String(describing: on["rootBoundAfter"]))")
+    }
+}
+
+extension PanelRunner {
+    /// K5 as an MPS file in a new directory of its own: minimize `−(x0 + … + x4)` over five
+    /// binaries with the ten rows `x_i + x_j ≤ 1`. Its relaxation has the optimum −2.5 and
+    /// the clique cut `Σx ≤ 1` brings the root bound to −1. The caller removes the directory.
+    static func k5File() throws -> URL {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("runner-model-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appendingPathComponent("k5.mps")
+        var pairs: [(Int, Int)] = []
+        for i in 0..<5 {
+            for j in (i + 1)..<5 { pairs.append((i, j)) }
+        }
+        var text = "NAME          K5\nROWS\n N  COST\n"
+        for (i, j) in pairs { text += " L  E\(i)\(j)\n" }
+        text += "COLUMNS\n    MARKER    'MARKER'  'INTORG'\n"
+        for k in 0..<5 {
+            text += "    X\(k)        COST      -1.0\n"
+            for (i, j) in pairs where i == k || j == k { text += "    X\(k)        E\(i)\(j)       1.0\n" }
+        }
+        text += "    MARKER    'MARKER'  'INTEND'\nRHS\n"
+        for (i, j) in pairs { text += "    RHS       E\(i)\(j)       1.0\n" }
+        text += "BOUNDS\n"
+        for k in 0..<5 { text += " UP BND       X\(k)        1.0\n" }
+        text += "ENDATA\n"
+        try text.write(to: file, atomically: true, encoding: .utf8)
+        return file
+    }
+}
+
+extension RunnerCutsTests {
+    /// Row CUT-23.5: the runner accepts `clique`. On K5 the record of a run with `clique`
+    /// echoes the value and has the two root bounds of the library called with clique cuts
+    /// alone, −2.5 and −1; the name is not read as another family's: `gomory` alone leaves
+    /// the root on another bound.
+    @Test func cliqueIsANameOfTheList() async throws {
+        let model = try PanelRunner.k5File()
+        defer { try? FileManager.default.removeItem(at: model.deletingLastPathComponent()) }
+        let lp = try MPSFormat.read(contentsOf: model)
+        let only = Cuts(gomory: false, knapsackCover: false, mir: false, clique: true)
+        let here = try await BranchAndBound(cuts: only).solve(lp).cuts
+        #expect(here.applied[.clique] == 1 && abs((here.rootBoundBefore ?? .nan) + 2.5) <= 1e-9, "\(here.applied)")
+        #expect(abs((here.rootBoundAfter ?? .nan) + 1) <= 1e-9, "\(String(describing: here.rootBoundAfter))")
+        let run = try PanelRunner.run(["BranchAndBound()"], cuts: "clique", model: model)
+        #expect(run.status == 0 && run.records.count == 1, "exit \(run.status), \(run.errors)")
+        let record = run.records.first
+        #expect(record?["cuts"] as? String == "clique" && record?["status"] as? String == "optimal")
+        #expect(record?["rootBoundBefore"] as? Double == here.rootBoundBefore, "\(String(describing: record?["rootBoundBefore"]))")
+        #expect(record?["rootBoundAfter"] as? Double == here.rootBoundAfter, "\(String(describing: record?["rootBoundAfter"]))")
+        let gomory = try PanelRunner.run(["BranchAndBound()"], cuts: "gomory", model: model).records.first
+        let other = gomory?["rootBoundAfter"] as? Double
+        #expect(other != nil && other != here.rootBoundAfter, "gomory alone: \(String(describing: other))")
     }
 }
 

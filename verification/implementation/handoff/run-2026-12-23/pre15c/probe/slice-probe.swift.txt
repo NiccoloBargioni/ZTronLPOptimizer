@@ -1,0 +1,45 @@
+// A temporary probe of the session (2026-12-25); it does not stay in a lane or in the repository.
+
+import Testing
+import ZTronLPTestSupport
+@testable import ZTronLPCore
+@testable import ZTronLPSimplex
+
+@Suite struct ZZReachProbeTests {
+    /// The first slice of the wide planted LPs: what the measure of an answer found on the optima of the default
+    /// solve, and how the reduced costs that the review's reading counts stand against that measure's allowance.
+    @Test(arguments: [0, 2]) func probe(_ way: Int) async throws {
+        let strategy = way == 2 ? Simplex(.dual, presolve: false) : Simplex()
+        var beyond = 0, within = 0, largest = 0.0
+        for k in 0..<3334 where (k / 5) % 5 >= 2 && (k / 25) % 8 == 0 {
+            let lp = ReviewDEF01Group.healthy(k).lp
+            let answer = try await strategy.solve(lp, context: SolveContext())
+            guard answer.status == .optimal, let x = answer.primal, let given = answer.dual else { continue }
+            let y = given.map { lp.sense == .maximize ? -$0 : $0 }
+            var ratios: [Double] = []
+            for j in 0..<lp.n {
+                var cost = lp.c[j]
+                var terms = Swift.abs(cost)
+                for p in lp.a.range(ofColumn: j) {
+                    let part = lp.a.values[p] * y[Int(lp.a.rowIndex[p])]
+                    cost -= part
+                    terms += Swift.abs(part)
+                }
+                guard Swift.abs(cost) > Swift.max(1e-7, 64 * terms.ulp) else { continue }
+                let bound = cost > 0 ? lp.xl[j] : lp.xu[j]
+                if bound.isFinite && Swift.abs(x[j] - bound) <= 1e-9 * Swift.max(1, Swift.abs(bound)) { continue }
+                let ratio = Swift.abs(cost) / (1e-7 * Swift.max(1, terms))
+                ratios.append(ratio)
+                if ratio > 1 { beyond += 1 } else { within += 1 }
+                largest = Swift.max(largest, ratio)
+            }
+            if answer.postsolveViolation != nil || !ratios.isEmpty {
+                let found = answer.postsolveViolation.map { Simplex.described($0) } ?? "-"
+                print("ZZSLICE way \(way) model \(k): checks \(answer.postsolveChecks), repairs \(answer.postsolveRepairs), "
+                    + "warnings \(answer.warnings.count), found \(found); ratios \(ratios.map { String(format: "%.2g", $0) })")
+            }
+        }
+        print("ZZSLICE way \(way) in all: \(within) counted costs within the allowance of the measure of an answer, "
+            + "\(beyond) beyond it, the largest \(largest) of it")
+    }
+}

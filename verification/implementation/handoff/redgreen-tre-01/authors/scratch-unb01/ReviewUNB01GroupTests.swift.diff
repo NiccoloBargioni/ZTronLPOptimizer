@@ -1,0 +1,92 @@
+20a21,28
+> //
+> // Since PRE-23 (2026-12-22) the default root presolve has the rule M3 (`.integerRows`: a row
+> // of integer columns whose coefficients are g times whole numbers has its sides rounded to
+> // multiples of g), which decides `2x − 2y = 1` and the gcd rows of family B's kind 1 at the
+> // root. The tests that lost their models to it have them back (test only, no assertion
+> // changed but the ones named where they stand): a model behind a continuous column where a
+> // search that does not end is needed, the rule set without `.integerRows` where a number was
+> // recorded before the rule, and new floors where the test is about the default.
+229,230c237,244
+< /// point; no search for a point ends). Step 2's: five integer columns ≥ 0 in three equality
+< /// rows with the point (4, 8, 5, 5, 9), and z in no row.
+---
+> /// point; no search for a point ends), here behind a continuous column s in [0, ½]:
+> /// 2x − 2y + s = 1, the construction of
+> /// `UnboundedRelaxationTests.infeasibleBehindAContinuousColumn`. Since PRE-23 the default root
+> /// presolve decides the row of whole numbers itself (M3: 2x − 2y is even, 1 is odd;
+> /// `.infeasible` with no node); a row with a continuous column is not M3's, 2(x − y) would
+> /// have to lie in [½, 1], so there is still no point with x and y whole and still no search
+> /// ends. Until PRE-23 this was `c: [-1, 0], rows: [[2, -2]]` on two columns. Step 2's: five
+> /// integer columns ≥ 0 in three equality rows with the point (4, 8, 5, 5, 9), and z in no row.
+232c246
+<     c: [-1, 0], rows: [[2, -2]], rl: [1], ru: [1], xl: [0, 0], xu: [inf, inf], integer: [0, 1])
+---
+>     c: [-1, 0, 0], rows: [[2, -2, 1]], rl: [1], ru: [1], xl: [0, 0, 0], xu: [inf, inf, 0.5], integer: [0, 1])
+253c267,268
+< /// The search for a point as `feasibilitySearch` runs it, with the costs of `mode`.
+---
+> /// The search for a point as `feasibilitySearch` runs it, with the costs of `mode`; the root
+> /// presolve's rules are the default ones unless `presolveRules` says otherwise.
+255c270,271
+<     _ lp: CompiledLP, mode: Int, nodeLimit: Int, deterministic: Bool, threads: Int? = 1
+---
+>     _ lp: CompiledLP, mode: Int, nodeLimit: Int, deterministic: Bool, threads: Int? = 1,
+>     presolveRules: Presolve.Options.Rules = .all
+257c273
+<     var strategy = BranchAndBound(nodeLimit: nodeLimit, deterministic: deterministic)
+---
+>     var strategy = BranchAndBound(nodeLimit: nodeLimit, deterministic: deterministic, presolveRules: presolveRules)
+301a318,320
+> /// The root presolve's rules are those the hashes were recorded with: `.all` without
+> /// `.integerRows`, which joined `.all` after them (PRE-23.5; the hash covers the rule's work:
+> /// iterations, nodes, events).
+309c328,329
+<         presolve: configuration == 3 ? .reduce : .boundsOnly, nodeLimit: 1500, deterministic: true)
+---
+>         presolve: configuration == 3 ? .reduce : .boundsOnly, nodeLimit: 1500, deterministic: true,
+>         presolveRules: Presolve.Options.Rules.all.subtracting(.integerRows))
+433a454
+>     // Since PRE-23 the rule M3 decides this model at the root (`.infeasible`): the test is green and the defect is not repaired; its red twin is `ReviewPRE23SearchTwinFindingTests.aPointThatMissesARowByOneBehindAContinuousColumnDoesNotMakeAModelUnbounded` (2x − 2y + s = 1, s in [0, ½]).
+512c533,535
+<     /// review's `base/` files) and are the same with the group's files.
+---
+>     /// review's `base/` files) and are the same with the group's files. Since PRE-23 the runs
+>     /// are made without the rule `.integerRows` (see `groupFingerprint`): the hashes are those
+>     /// of before the rule and are not recorded again.
+587a611,619
+>     ///
+>     /// Since PRE-23 the default root presolve proves the gcd rows of kind 1 infeasible (rule
+>     /// M3) in every configuration. Measured since (2026-12-22, twice): 567 answers
+>     /// `.unbounded`, 280 `.infeasible` (the 40 models of kind 1 in all seven configurations),
+>     /// 126 undecided at the node limit, 147 behind a bounded relaxation, 7 rays not exact as
+>     /// doubles; none wrong. The test is about the default and keeps it; two floors moved with
+>     /// the counts, each a little below what was measured, as before (until PRE-23:
+>     /// infeasible ≥ 60 of 72 measured, undecided ≥ 250 of 334; now ≥ 240 of 280 and ≥ 95 of
+>     /// 126; unbounded ≥ 500 and other ≥ 100 stand, their counts are the same).
+660c692
+<             unbounded >= 500 && infeasible >= 60 && undecided >= 250 && other >= 100 && onlyWithinTheTolerance >= 1,
+---
+>             unbounded >= 500 && infeasible >= 240 && undecided >= 95 && other >= 100 && onlyWithinTheTolerance >= 1,
+677c709,710
+<     ///   2,000 nodes, the rest open).
+---
+>     ///   2,000 nodes, the rest open). Since PRE-23 this part runs without the rule
+>     ///   `.integerRows`, which proves all 25 at the root; the other parts keep the default.
+715c748,750
+<             let r = try await groupInnerSearch(lp, mode: 0, nodeLimit: 500, deterministic: true)
+---
+>             let r = try await groupInnerSearch(
+>                 lp, mode: 0, nodeLimit: 500, deterministic: true,
+>                 presolveRules: Presolve.Options.Rules.all.subtracting(.integerRows))
+729,732c764,768
+<     /// - Step 3's model (no integer point): no cost ends the search; only a budget does, and
+<     ///   then the answer is the one from before the group (1,000 nodes: 0.02 s in release,
+<     ///   0.13 s in debug; without a budget 4,155,092 nodes in 120 s with one node open, so the
+<     ///   memory budget does not end it either).
+---
+>     /// - Step 3's model (no integer point; since PRE-23 behind a continuous column, see
+>     ///   `groupStep3Model`): no cost ends the search; only a budget does, and then the answer
+>     ///   is the one from before the group (measured on the model of two columns: 1,000 nodes
+>     ///   in 0.02 s in release, 0.13 s in debug; without a budget 4,155,092 nodes in 120 s with
+>     ///   one node open, so the memory budget does not end it either).

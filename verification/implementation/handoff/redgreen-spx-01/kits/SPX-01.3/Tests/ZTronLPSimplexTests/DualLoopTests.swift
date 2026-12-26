@@ -1,0 +1,319 @@
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+
+/// The loops of the simplex methods without allocation or sorting (specification v0.2 §5.10,
+/// group SPX-01): what the group pins before it changes how the loops work, and what each of
+/// its steps adds.
+@Suite struct DualLoopTests {
+    /// The options of the group's runs. Everything that chooses a pivot is named, so that a
+    /// later default cannot move a sequence that is pinned: the pricing, the factorization, the
+    /// perturbation rule, the scaling and the conclusion (`.onKeptFactors`, the default since
+    /// SPX-04.7).
+    static func strategy(_ method: Simplex.Method, scaling: ScalingMode = .geometricEquilibration) -> Simplex {
+        Simplex(
+            method, pricing: .devex, factorization: .denseLU, perturbation: .onStall, scaling: scaling,
+            conclusion: .onKeptFactors)
+    }
+
+    /// One run of `method` from the all-logical basis on an engine of its own, as
+    /// `makeEngine(for:context:)` builds it (no presolve; the problem scaled by `scaling`), and
+    /// the engine's trace hash after it.
+    static func traced(
+        _ lp: CompiledLP, _ method: Simplex.Method, scaling: ScalingMode = .geometricEquilibration,
+        iterationLimit: Int? = nil
+    ) async throws -> (hash: UInt64, outcome: SimplexOutcome) {
+        var engine = strategy(method, scaling: scaling).makeEngine(for: lp, context: SolveContext())
+        var gate = WorkGate(deadline: .none)
+        let outcome = try await engine.run(
+            method: method, warmStart: .none, cutoff: nil, iterationLimit: iterationLimit, gate: &gate)
+        return (engine.pivotTraceHash, outcome)
+    }
+
+    // MARK: - SPX-01.1: the trace hash and the order of ties
+
+    /// Row SPX-01.1: two different LPs give different hashes and one LP solved twice gives the
+    /// same, with both methods. The LPs are relaxations of random knapsack models, feasible and
+    /// bounded; a run that pivots leaves a hash that is not 0.
+    @Test(arguments: [Simplex.Method.dual, .primal])
+    func theTraceHashChangesWithThePivots(_ method: Simplex.Method) async throws {
+        let one = InstanceGenerator.randomMILP(rows: 8, columns: 14, seed: 1, upper: 3)
+        let other = InstanceGenerator.randomMILP(rows: 9, columns: 15, seed: 2, upper: 3)
+        let first = try await Self.traced(one, method)
+        let again = try await Self.traced(one, method)
+        let second = try await Self.traced(other, method)
+        #expect(first.outcome.status == .optimal && second.outcome.status == .optimal)
+        #expect(first.hash == again.hash, "one LP solved twice: \(first.hash) and \(again.hash)")
+        #expect(first.hash != second.hash, "two LPs: \(first.hash) and \(second.hash)")
+        #expect(
+            first.hash != 0 && second.hash != 0,
+            "\(first.outcome.iterations) and \(second.outcome.iterations) iterations: \(first.hash), \(second.hash)")
+    }
+
+    /// The fold reads the order of the pivots and which column entered: the same two pivots in
+    /// the other order, and one pivot with its two columns exchanged, give other hashes. And
+    /// `exchange` folds (entering, leaving) into the engine's hash, run after run: minimize x
+    /// with x ≥ 1 is one pivot of the dual method, column 0 for the logical of row 0, which is
+    /// column 1. No run resets the hash; a caller's 0 does.
+    @Test func theTraceHashFoldsEachExchangeInItsOrder() async throws {
+        func fold(_ hash: UInt64, _ q: Int, _ p: Int) -> UInt64 { SimplexEngine.foldPivot(hash, entering: q, leaving: p) }
+        #expect(fold(fold(0, 3, 7), 5, 9) != fold(fold(0, 5, 9), 3, 7))
+        #expect(fold(0, 3, 7) != fold(0, 7, 3))
+        #expect(fold(0, 3, 7) != 0 && fold(fold(0, 3, 7), 3, 7) != fold(0, 3, 7))
+
+        let lp = CompiledLP(
+            a: SparseCSC.fromTriplets(rows: 1, cols: 1, [(0, 0, 1)]), c: [1], xl: [0], xu: [Double.infinity],
+            rl: [1], ru: [Double.infinity])
+        var engine = Self.strategy(.dual).makeEngine(for: lp, context: SolveContext())
+        var gate = WorkGate(deadline: .none)
+        let first = try await engine.run(method: .dual, warmStart: .none, cutoff: nil, iterationLimit: 100, gate: &gate)
+        #expect(first.status == .optimal && first.iterations == 1)
+        let once = engine.pivotTraceHash
+        #expect(once == fold(0, 0, 1) && once != 0, "\(once)")
+        let second = try await engine.run(method: .dual, warmStart: .none, cutoff: nil, iterationLimit: 100, gate: &gate)
+        #expect(second.iterations == 1)
+        let twice = engine.pivotTraceHash
+        #expect(twice == fold(once, 0, 1) && twice != once, "\(twice)")
+        engine.pivotTraceHash = 0
+        _ = try await engine.run(method: .dual, warmStart: .none, cutoff: nil, iterationLimit: 100, gate: &gate)
+        let afresh = engine.pivotTraceHash
+        #expect(afresh == once, "\(afresh)")
+    }
+
+    /// The order of the breakpoints of the dual ratio test (`breakpointPrecedes`): by ratio,
+    /// and at equal ratios by column. It is a total order: −0 is 0, +∞ is a ratio like another,
+    /// and a ratio that is not a number comes after every number, two of them by column. So a
+    /// list has one sorted order, however it arrives.
+    @Test func theBreakpointOrderIsRatioThenColumn() {
+        let precedes = SimplexEngine.breakpointPrecedes
+        #expect(precedes(1, 9, 2, 0) && !precedes(2, 0, 1, 9))
+        #expect(precedes(1, 3, 1, 4) && !precedes(1, 4, 1, 3))
+        #expect(!precedes(1, 3, 1, 3))
+        #expect(precedes(0, 2, -0.0, 5) && !precedes(-0.0, 5, 0, 2))
+        #expect(precedes(1e300, 7, .infinity, 0) && precedes(.infinity, 0, .infinity, 1))
+        #expect(precedes(.infinity, 9, .nan, 0) && !precedes(.nan, 0, .infinity, 9))
+        #expect(precedes(.nan, 1, .nan, 2) && !precedes(.nan, 2, .nan, 1))
+
+        // 600 breakpoints on six ratios, each ratio on a hundred columns.
+        let values: [Double] = [0, 0.25, 1, 3, .infinity, .nan]
+        var items = (0..<600).map { (ratio: values[$0 % 6], column: Int32($0)) }
+        let expected = (0..<6).flatMap { value in stride(from: value, to: 600, by: 6).map { Int32($0) } }
+        var state: UInt64 = 7
+        for shuffle in 0..<3 {
+            for i in stride(from: items.count - 1, to: 0, by: -1) {
+                state = SimplexEngine.mix(state)
+                items.swapAt(i, Int(state % UInt64(i + 1)))
+            }
+            let sorted = items.sorted { precedes($0.ratio, $0.column, $1.ratio, $1.column) }
+            let columns = sorted.map(\.column)
+            #expect(columns == expected, "shuffle \(shuffle)")
+        }
+    }
+
+    /// The tie rule of the Harris pass (`harrisPrefers`): the larger magnitude, then the
+    /// smaller ratio, then the lower column. A magnitude that is not a number is preferred to
+    /// nothing.
+    @Test func theHarrisPassPrefersMagnitudeThenRatioThenColumn() {
+        func prefers(_ a: (Double, Double, Int32), to b: (Double, Double, Int32)) -> Bool {
+            SimplexEngine.harrisPrefers(
+                magnitude: a.0, ratio: a.1, column: a.2, toMagnitude: b.0, heldRatio: b.1, heldColumn: b.2)
+        }
+        #expect(prefers((2, 5, 9), to: (1, 0, 0)) && !prefers((1, 0, 0), to: (2, 5, 9)))
+        #expect(prefers((2, 1, 9), to: (2, 3, 0)) && !prefers((2, 3, 0), to: (2, 1, 9)))
+        #expect(prefers((2, 1, 4), to: (2, 1, 6)) && !prefers((2, 1, 6), to: (2, 1, 4)))
+        #expect(!prefers((2, 1, 4), to: (2, 1, 4)))
+        #expect(!prefers((.nan, 0, 0), to: (1, 1, 1)))
+    }
+
+    /// The order in the loop itself, on a tie that the order of arrival decided before the
+    /// step. 24 rows, so that a pivot row from two rows is computed row-wise and its columns
+    /// arrive in the order of `rowTouched`. Columns v, x, u (0, 1, 2), each at least 0, costs
+    /// 1, 1, 3; row 0: x + u ≥ 4; row 1: v/2 + x/2 ≥ 3; every other row holds a column of its
+    /// own, at its bound. The first pivot brings x in for the logical of row 0. For row 1 the
+    /// candidates are then that logical and v, both with the entry 1/2 and the ratio 2; the
+    /// logical arrives first. The lower column, v, enters.
+    @Test func aTieOfRatioAndMagnitudeEntersTheLowerColumn() async throws {
+        let m = 24
+        let n = m + 1
+        var entries: [(row: Int, col: Int, value: Double)] = [(0, 1, 1), (0, 2, 1), (1, 0, 0.5), (1, 1, 0.5)]
+        for k in 2..<m { entries.append((k, k + 1, 1)) }
+        var c = [Double](repeating: 1, count: n)
+        c[2] = 3
+        var rl = [Double](repeating: 0, count: m)
+        rl[0] = 4
+        rl[1] = 3
+        let lp = CompiledLP(
+            a: SparseCSC.fromTriplets(rows: m, cols: n, entries), c: c, xl: [Double](repeating: 0, count: n),
+            xu: [Double](repeating: .infinity, count: n), rl: rl, ru: [Double](repeating: .infinity, count: m))
+        let run = try await Self.traced(lp, .dual, scaling: .none, iterationLimit: 2)
+        let first = SimplexEngine.foldPivot(0, entering: 1, leaving: n)
+        let lowerColumn = SimplexEngine.foldPivot(first, entering: 0, leaving: n + 1)
+        let logical = SimplexEngine.foldPivot(first, entering: n, leaving: n + 1)
+        #expect(run.outcome.iterations == 2 && lowerColumn != logical)
+        #expect(
+            run.hash == lowerColumn,
+            "\(run.hash == logical ? "the logical of row 0 entered, the first to arrive" : "another sequence: \(run.hash)")")
+    }
+
+    // MARK: - SPX-01.2: the pivot sequence on netlib is pinned
+
+    /// One pinned run: a netlib instance, the method, and the trace hash of the run.
+    struct Pin: Sendable, CustomTestStringConvertible {
+        let name: String
+        let method: Simplex.Method
+        let hash: UInt64
+        init(_ name: String, _ method: Simplex.Method, _ hash: UInt64) {
+            self.name = name
+            self.method = method
+            self.hash = hash
+        }
+        var testDescription: String { "\(name) \(method)" }
+    }
+
+    /// The trace hashes of the 13 netlib instances with both methods, read in step SPX-01.2
+    /// (2026-12-22, debug build, after SPX-01.1 made the order of the ratio test explicit; the
+    /// same 26 values as before it). What the engine sees: the file as read, relaxed, with no
+    /// presolve, scaled by `makeEngine(for:context:)` with the geometric equilibration, one
+    /// thread, started from the all-logical basis. What chooses the pivots is named in
+    /// `strategy`: Devex pricing, the dense LU, the perturbation `.onStall`, the conclusion
+    /// `.onKeptFactors`. The counts beside each value are the run's, for the reader: only the
+    /// hash is compared. On blend, sc105, sc50a and sc50b the two methods make the same pivots.
+    static let pins: [Pin] = [
+        Pin("adlittle", .dual, 0xbc32_af57_94f4_df7e),  // 71 iterations, 18 in phase 1, 2 factorizations
+        Pin("adlittle", .primal, 0xaa9c_1aa5_7be5_e7c2),  // 116 iterations, 21 in phase 1, 3 factorizations
+        Pin("afiro", .dual, 0x7b76_ce64_162f_e570),  // 20 iterations, 12 in phase 1, 2 factorizations
+        Pin("afiro", .primal, 0x1eb5_80b2_5470_3127),  // 16 iterations, 6 in phase 1, 2 factorizations
+        Pin("beaconfd", .dual, 0xa824_c32d_1551_41f0),  // 106 iterations, 0 in phase 1, 3 factorizations
+        Pin("beaconfd", .primal, 0x645e_7c3b_52e5_a0a9),  // 115 iterations, 94 in phase 1, 3 factorizations
+        Pin("blend", .dual, 0x8e3c_9080_0c39_e0dd),  // 88 iterations, 0 in phase 1, 2 factorizations
+        Pin("blend", .primal, 0x8e3c_9080_0c39_e0dd),  // 88 iterations, 0 in phase 1, 2 factorizations
+        Pin("degen2", .dual, 0x354a_8cab_11e0_f3b1),  // 609 iterations, 118 in phase 1, 8 factorizations
+        Pin("degen2", .primal, 0xa4dd_4ecc_6d4b_1414),  // 1011 iterations, 567 in phase 1, 12 factorizations
+        Pin("israel", .dual, 0xd632_3ec8_2b46_b7e6),  // 128 iterations, 12 in phase 1, 3 factorizations
+        Pin("israel", .primal, 0x34ba_27bf_b5c5_2d0a),  // 135 iterations, 7 in phase 1, 3 factorizations
+        Pin("kb2", .dual, 0x599c_996d_24e6_ffd9),  // 57 iterations, 0 in phase 1, 2 factorizations
+        Pin("kb2", .primal, 0xd61a_7ee8_dc6a_0a16),  // 58 iterations, 0 in phase 1, 3 factorizations
+        Pin("sc105", .dual, 0x2d98_7569_e68a_aee0),  // 99 iterations, 0 in phase 1, 2 factorizations
+        Pin("sc105", .primal, 0x2d98_7569_e68a_aee0),  // 99 iterations, 0 in phase 1, 2 factorizations
+        Pin("sc50a", .dual, 0xd2be_a918_e860_04f7),  // 49 iterations, 0 in phase 1, 2 factorizations
+        Pin("sc50a", .primal, 0xd2be_a918_e860_04f7),  // 49 iterations, 0 in phase 1, 2 factorizations
+        Pin("sc50b", .dual, 0x7461_cdcd_2eb4_8a46),  // 49 iterations, 0 in phase 1, 2 factorizations
+        Pin("sc50b", .primal, 0x7461_cdcd_2eb4_8a46),  // 49 iterations, 0 in phase 1, 2 factorizations
+        Pin("scagr7", .dual, 0x451b_3d25_dd74_59eb),  // 167 iterations, 44 in phase 1, 3 factorizations
+        Pin("scagr7", .primal, 0x819d_05b4_4b3f_6721),  // 161 iterations, 131 in phase 1, 3 factorizations
+        Pin("share2b", .dual, 0xbfeb_e182_7e1d_1391),  // 111 iterations, 22 in phase 1, 3 factorizations
+        Pin("share2b", .primal, 0x5dbe_c11d_ffbd_f0f5),  // 106 iterations, 59 in phase 1, 3 factorizations
+        Pin("stocfor1", .dual, 0x0709_8def_12eb_923c),  // 150 iterations, 130 in phase 1, 3 factorizations
+        Pin("stocfor1", .primal, 0xb819_9526_0ff9_f23d),  // 98 iterations, 73 in phase 1, 2 factorizations
+    ]
+
+    /// Row SPX-01.2: the pivots of the 26 runs, in their order, are the pinned ones. Every
+    /// later step of the group has to leave this test as it is. A run that ends anywhere but
+    /// at the published optimum is reported apart from its hash.
+    @Test(arguments: pins)
+    func thePivotSequenceOnNetlibIsPinned(_ pin: Pin) async throws {
+        let lp = try NetlibFixtures.load(pin.name)
+        let run = try await Self.traced(lp, pin.method)
+        let outcome = run.outcome
+        let read = "0x" + String(run.hash, radix: 16)
+        print(
+            "SPX-01 PIN \(pin.name) \(pin.method) \(read) iterations \(outcome.iterations) phase1 \(outcome.phase1Iterations) factorizations \(outcome.refactorizations)")
+        let published = ReferenceValues.netlib.first { $0.name == pin.name }?.optimalObjective
+        #expect(outcome.status == .optimal, "\(pin.name), \(pin.method): \(outcome.status)")
+        #expect(
+            published.map { abs(outcome.objective - $0) <= 1e-6 * max(1, abs($0)) } == true,
+            "\(pin.name), \(pin.method): objective \(outcome.objective), published \(String(describing: published))")
+        #expect(
+            run.hash == pin.hash,
+            "\(pin.name), \(pin.method): the run's hash is \(read), pinned 0x\(String(pin.hash, radix: 16)); \(outcome.iterations) iterations")
+    }
+
+    /// The table has one pin for each netlib instance and method.
+    @Test func thePinsCoverEveryNetlibInstanceWithBothMethods() {
+        let keys = Set(Self.pins.map { "\($0.name) \($0.method)" })
+        #expect(Self.pins.count == 2 * NetlibFixtures.names.count && keys.count == Self.pins.count)
+        for name in NetlibFixtures.names {
+            #expect(keys.contains("\(name) \(Simplex.Method.dual)") && keys.contains("\(name) \(Simplex.Method.primal)"), "\(name)")
+        }
+    }
+
+    // MARK: - SPX-01.3: the buffers of the dual loop belong to the engine
+
+    /// minimize Σ x_k with x_k ≥ 0 and row k: `entry`·x_k ≥ 1, for k < rows. From the
+    /// all-logical basis, which is dual feasible, the dual loop makes one pivot a row.
+    static func aColumnForEachRow(_ rows: Int, entry: Double = 1) -> CompiledLP {
+        CompiledLP(
+            a: SparseCSC.fromTriplets(rows: rows, cols: rows, (0..<rows).map { (row: $0, col: $0, value: entry) }),
+            c: [Double](repeating: 1, count: rows), xl: [Double](repeating: 0, count: rows),
+            xu: [Double](repeating: .infinity, count: rows), rl: [Double](repeating: 1, count: rows),
+            ru: [Double](repeating: .infinity, count: rows))
+    }
+
+    /// Row SPX-01.3, on degen2, the largest of the 13 netlib instances (444 rows, 534
+    /// columns; the dual method's run takes 609 iterations): the capacity of the engine's
+    /// candidate buffer does not change between iteration 100 and the end. The capacity at
+    /// iteration 100 is read on a second engine that its iteration limit stops there: the two
+    /// runs are the same pivot for pivot, and the loop has no hook for a test. A second run of
+    /// the engine, as a hot start makes one, finds the buffers as the first left them.
+    @Test func theCandidateBufferIsReused() async throws {
+        let lp = try NetlibFixtures.load("degen2")
+        var gate = WorkGate(deadline: .none)
+        var stopped = Self.strategy(.dual).makeEngine(for: lp, context: SolveContext())
+        let early = try await stopped.run(method: .dual, warmStart: .none, cutoff: nil, iterationLimit: 100, gate: &gate)
+        var whole = Self.strategy(.dual).makeEngine(for: lp, context: SolveContext())
+        let late = try await whole.run(method: .dual, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
+        let at100 = (candidates: stopped.candidateBuffer.capacity, flips: stopped.flipBuffer.capacity)
+        let atEnd = (candidates: whole.candidateBuffer.capacity, flips: whole.flipBuffer.capacity)
+        let record: Comment =
+            "degen2, dual: capacities \(at100) after \(early.iterations) iterations, \(atEnd) after \(late.iterations) (\(late.status))"
+        print("SPX-01.3 \(record)")
+        #expect(early.iterations == 100 && late.status == .optimal && late.iterations > 100, record)
+        #expect(at100.candidates > 0, record)
+        // Room for a breakpoint in each nonbasic column, from the first entry of the loop:
+        // grown on demand the capacity was 148 at iteration 100 and 596 at the end.
+        #expect(at100.candidates >= lp.n && at100.flips >= lp.n, record)
+        #expect(at100.candidates == atEnd.candidates && at100.flips == atEnd.flips, record)
+        _ = try await whole.run(method: .dual, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
+        let again = (candidates: whole.candidateBuffer.capacity, flips: whole.flipBuffer.capacity)
+        #expect(again == atEnd, "a second run: \(again), the first \(atEnd)")
+    }
+
+    /// The rows the dual loop sets aside are a flag for each row and the list of the flags
+    /// set: a row is listed once, and clearing walks the list and keeps its storage.
+    @Test func theRejectedRowsAreClearedByTheirList() {
+        var engine = Self.strategy(.dual).makeEngine(for: Self.aColumnForEachRow(8), context: SolveContext())
+        let atFirst = engine.rejectedRows
+        #expect(atFirst == [Bool](repeating: false, count: 8) && engine.rejectedList.isEmpty)
+        engine.rejectRow(5)
+        engine.rejectRow(2)
+        engine.rejectRow(5)
+        let listed = engine.rejectedList
+        let flagged = engine.rejectedRows
+        #expect(listed == [5, 2], "\(listed)")
+        #expect(flagged.indices.filter { flagged[$0] } == [2, 5], "\(flagged)")
+        let capacity = engine.rejectedList.capacity
+        engine.clearRejectedRows()
+        let cleared = engine.rejectedRows
+        #expect(!cleared.contains(true) && engine.rejectedList.isEmpty, "\(cleared), \(engine.rejectedList)")
+        #expect(engine.rejectedList.capacity == capacity && capacity > 0)
+    }
+
+    /// A run of the dual loop starts with no row set aside, whatever an earlier one left: the
+    /// flags are the engine's now and outlive a run. With every row set aside before it, the
+    /// run makes the pivots of a fresh engine and leaves no flag.
+    @Test func aRunOfTheDualLoopStartsWithNoRejectedRow() async throws {
+        let lp = Self.aColumnForEachRow(8)
+        let fresh = try await Self.traced(lp, .dual)
+        var engine = Self.strategy(.dual).makeEngine(for: lp, context: SolveContext())
+        for r in 0..<8 { engine.rejectRow(r) }
+        var gate = WorkGate(deadline: .none)
+        let outcome = try await engine.run(method: .dual, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
+        let hash = engine.pivotTraceHash
+        let flags = engine.rejectedRows
+        #expect(fresh.outcome.status == .optimal && fresh.outcome.iterations == 8)
+        #expect(outcome.status == .optimal && outcome.iterations == 8 && hash == fresh.hash, "\(outcome.status), \(outcome.iterations)")
+        #expect(!flags.contains(true) && engine.rejectedList.isEmpty, "\(flags)")
+    }
+}

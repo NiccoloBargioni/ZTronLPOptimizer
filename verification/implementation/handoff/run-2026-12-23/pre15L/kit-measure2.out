@@ -1,0 +1,55 @@
+start kit-measure2 04:58:02 UTC
+the lane against the checkout before this copy of the kit: 19 files differ or are new (the first copy of the kit is in it)
+kit files copied: 19
+built in 57 s [04:58:59]; warnings in the kit's files: 0
+filter: � Test run with 1 test in 1 suite passed after 0.838 seconds. | red names 6 [87 s, 05:00:26]
+   red: aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) noOptimumIsAboveAPointOfTheProblem() noOptimumIsAboveAPointOfTheProblem(_:) whatTheDefaultDoesNotMergeOnTheWidePlantedProblems() 
+NEARDEFAULT primal: by the default, inside range, without presolve: not optimal [72, 55, 72], optimal above the planted point [3, 19, 3]; P8 fired 0 by the default and 1786 inside range on 378 problems; apart from the answer without presolve: by the default 0 [], inside range 222, of them optima more than a hundredth apart 153; optimal inside range and not by the default 31 (2 of them above the planted point), the other way 14
+NEARDEFAULT dual: by the default, inside range, without presolve: not optimal [75, 53, 75], optimal above the planted point [3, 19, 3]; P8 fired 0 by the default and 1786 inside range on 378 problems; apart from the answer without presolve: by the default 0 [], inside range 224, of them optima more than a hundredth apart 151; optimal inside range and not by the default 36 (1 of them above the planted point), the other way 14
+NEARDEFAULT the wide planted problems: 4327 merges inside range, 4108 by the default, 219 not made: 208 by the test of the costs alone (58 of multiples as written, 149 of columns that became multiples), 10 with a column gone
+NEARDEFAULT interior point: by the default, inside range, without presolve: not optimal [21, 6, 21], optimal above the planted point [2, 18, 2]; apart from the answer without presolve: by the default 0 [], inside range 225, of them optima more than a hundredth apart 174; optimal inside range and not by the default 16 (0 of them above the planted point), the other way 1
+ReviewPRE14GroupMeasurementTests: verdicts 337, only with the rule 313, second solves of the dual simplex 313, interior point differs 13
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM → -10000.0 at ReviewPRE15GroupFindingTests.swift:152:9: Expectation failed: reducedCost >= -Tolerances.default.dualFeasibility
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM → -100000000.0 at ReviewPRE15GroupFindingTests.swift:152:9: Expectation failed: reducedCost >= -Tolerances.default.dualFeasibility
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM → -10000.0 at RepairPRE15FindingTests.swift:36:9: Expectation failed: x[1] > 0 || cost >= -Tolerances.default.dualFeasibility
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM → -100000000.0 at RepairPRE15FindingTests.swift:36:9: Expectation failed: x[1] > 0 || cost >= -Tolerances.default.dualFeasibility
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method → .dual at NearMultipleRepairSimplexTests.swift:139:9: Expectation failed: answer.status == .optimal
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method → .primal at NearMultipleRepairSimplexTests.swift:139:9: Expectation failed: answer.status == .optimal
+noOptimumIsAboveAPointOfTheProblem() recorded an issue at DefaultLeavesNearMultiplesInteriorPointTests.swift:146:9: Expectation failed: above.isEmpty
+noOptimumIsAboveAPointOfTheProblem(_:) recorded an issue with 1 argument method → .dual at DefaultLeavesNearMultiplesTests.swift:255:9: Expectation failed: above.isEmpty
+noOptimumIsAboveAPointOfTheProblem(_:) recorded an issue with 1 argument method → .primal at DefaultLeavesNearMultiplesTests.swift:255:9: Expectation failed: above.isEmpty
+whatTheDefaultDoesNotMergeOnTheWidePlantedProblems() recorded an issue at DefaultLeavesNearMultiplesTests.swift:233:9: Expectation failed: insideRange == 4326 && byDefault == 4107 && notMade == 219
+whatTheDefaultDoesNotMergeOnTheWidePlantedProblems() recorded an issue at DefaultLeavesNearMultiplesTests.swift:234:9: Expectation failed: byTheCosts == 207 && asWritten == 58 && afterRowsLeft == 149 && gone == 10
+↳     numericalFailure → "infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established"
+↳   -Tolerances.default.dualFeasibility → -1e-07
+↳   above → ["15: 1016.9961228258915 above 1016.9950834589885", "38: 39.520185792864766 above 39.5200238640136", "362: 35.6135039297058 above 35.613367298770925"]
+↳   above → ["38: 39.520185792864766 above 39.5200238640136", "362: 35.6135039297058 above 35.613367298770925"]
+↳   answer.status → .numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established")
+↳   byTheCosts == 207 && asWritten == 58 && afterRowsLeft == 149 → false
+↳   cost >= -Tolerances.default.dualFeasibility → false
+↳   gone == 10 → <not evaluated>
+↳   insideRange == 4326 && byDefault == 4107 → false
+↳   isEmpty → false
+↳   notMade == 219 → <not evaluated>
+↳   reducedCost → -0.009000003337860107
+↳   reducedCost → -8.990900823846459e-07
+↳   x[1] > 0 → false
+↳ .numericalFailure("infeasibility was concluded, but no dual ray proves it (CompiledLP.farkasCheck): the problem is ill-conditioned or badly scaled, and its status is not established")
+↳ 2 of 400: ["38: 39.520185792864766 above 39.5200238640136", "362: 35.6135039297058 above 35.613367298770925"]
+↳ 208, 58, 149, 10
+↳ 3 of 400: ["15: 1016.9961228258915 above 1016.9950834589885", "38: 39.520185792864766 above 39.5200238640136", "362: 35.6135039297058 above 35.613367298770925"]
+↳ 4327, 4108, 219
+↳ Target Platform: arm64e-apple-macos14.0
+↳ Testing Library Version: 2084
+↳ above.isEmpty → false
+↳ answer.status == .optimal → false
+↳ byTheCosts == 207 && asWritten == 58 && afterRowsLeft == 149 && gone == 10 → false
+↳ c_m -10000.0: the column fixed at its lower bound has reduced cost -8.990900823846459e-07
+↳ c_m -100000000.0: the column fixed at its lower bound has reduced cost -0.009000003337860107
+↳ insideRange == 4326 && byDefault == 4107 && notMade == 219 → false
+↳ reducedCost >= -Tolerances.default.dualFeasibility → false
+↳ x[1] > 0 || cost >= -Tolerances.default.dualFeasibility → false
+↳ x_1 = 0.0, reduced cost -0.009000003337860107
+↳ x_1 = 0.0, reduced cost -9.000905265565962e-07
+done kit-measure2 05:00:26 UTC
+exit 0

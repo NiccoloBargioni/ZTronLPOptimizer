@@ -1,0 +1,396 @@
+// Group IO-02 (specification §9.3, "Indicator constraints"): the MPS section INDICATORS, read
+// as big-M rows. The mathematics is proved in verification/lean/IndicatorRows.lean.
+
+import Foundation
+import Testing
+@testable import ZTronLPCore
+import ZTronLPTestSupport
+
+/// A model that uses what the reader has besides the section INDICATORS: a maximization, a
+/// second N row, markers, `$` comments, an objective constant, ranges on the three row types,
+/// a negative upper bound and an integer column without a bound.
+private let writtenModel = """
+    NAME t
+    OBJSENSE
+        MAX
+    ROWS
+     N obj
+     L c1
+     G c2
+     E c3
+     N free2
+    COLUMNS
+        x obj 1 c1 1
+        x c2 1 $ a comment
+        M1 'MARKER' 'INTORG'
+        y obj 2 c1 1
+        y c3 1 free2 4
+        w obj -1 c2 2
+        M2 'MARKER' 'INTEND'
+        v c3 1.5 c1 0.1
+    RHS
+        rhs c1 4 c2 1
+        rhs c3 2 obj -7
+    RANGES
+        rng c1 3 c2 2
+        rng c3 -1
+    BOUNDS
+     UP bnd x 10
+     UP bnd w 5
+     MI bnd v
+     UP bnd v -1
+    ENDATA
+
+    """
+
+/// A fixed-format model with a column name that holds a blank: free tokenization fails on it
+/// and the reader falls back to the column positions.
+private let fixedModel = [
+    "NAME          FIXED",
+    "ROWS",
+    " N  COST",
+    " L  LIM 1",
+    " G  LIM 2",
+    "COLUMNS",
+    "    X 1       COST                 1   LIM 1                1",
+    "    X 1       LIM 2                1",
+    "    Y         COST                 2   LIM 1                1",
+    "RHS",
+    "    RHS       LIM 1                4   LIM 2                1",
+    "BOUNDS",
+    " UP BND       X 1                  3",
+    " BV BND       Y",
+    "ENDATA",
+    "",
+].joined(separator: "\n")
+
+/// Everything a read problem holds, as one number (FNV-1a over a text of its fields, the
+/// doubles by their bits).
+private func fingerprint(_ lp: CompiledLP) -> UInt64 {
+    func bits(_ values: [Double]) -> String { values.map(\.bitPattern).description }
+    var text = "\(lp.m) \(lp.n) \(lp.sense) \(lp.c0.bitPattern)"
+    text += lp.a.colStart.description + lp.a.rowIndex.description + bits(lp.a.values)
+    text += bits(lp.c) + bits(lp.xl) + bits(lp.xu) + bits(lp.rl) + bits(lp.ru)
+    text += lp.integerColumns.description + lp.names.columns.description + lp.names.rows.description
+    var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+    for byte in text.utf8 { hash = (hash ^ UInt64(byte)) &* 0x100_0000_01b3 }
+    return hash
+}
+
+private func golden(_ name: String) throws -> String {
+    let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Golden/\(name)")
+    return try String(contentsOf: url, encoding: .utf8)
+}
+
+/// The head of the documents of this suite: three rows of the three types, a continuous
+/// column in [0, 10] and three integer columns without a bound (binary by the reader's
+/// default). The section INDICATORS follows on line 20, its first line is line 21.
+private let head = """
+    NAME t
+    ROWS
+     N obj
+     L c1
+     G c2
+     E c3
+    COLUMNS
+        x obj 1 c1 1
+        x c2 1 c3 1
+        M1 'MARKER' 'INTORG'
+        z1 obj 1
+        z2 obj 1
+        $z obj 1
+        M2 'MARKER' 'INTEND'
+    RHS
+        rhs c1 4 c2 1
+        rhs c3 2
+    BOUNDS
+     UP bnd x 10
+
+    """
+private let firstLine = 21
+
+/// `head`, the section INDICATORS with these lines, and ENDATA.
+private func document(_ lines: [String]) -> String {
+    head + (["INDICATORS"] + lines + ["ENDATA", ""]).joined(separator: "\n")
+}
+
+/// One line of fixed-format MPS: fields at columns 2–3, 5–12, 15–22, 25–36, 40–47.
+private func fixedLine(_ f1: String = "", _ f2: String = "", _ f3: String = "", _ f4: String = "", _ f5: String = "") -> String {
+    func pad(_ s: String, _ width: Int) -> String { s + String(repeating: " ", count: width - s.count) }
+    let line = " " + pad(f1, 2) + " " + pad(f2, 8) + "  " + pad(f3, 8) + "  " + pad(f4, 12) + "   " + pad(f5, 8)
+    var trimmed = Substring(line)
+    while trimmed.last == " " { trimmed = trimmed.dropLast() }
+    return String(trimmed)
+}
+
+/// The syntax error that reading the indicator lines of `document(lines)` gives.
+private func lineError(_ lines: [String]) -> (line: Int, message: String)? {
+    guard let diagnostic = invalidModelDiagnostic({ try MPSFormat.indicatorLines(in: document(lines)) }) else { return nil }
+    guard case .syntax(let line, let message) = diagnostic.kind else {
+        Issue.record("expected a syntax diagnostic, got \(diagnostic.kind)")
+        return nil
+    }
+    return (line, message)
+}
+
+private let refusal = "the MPS section INDICATORS is outside linear programming"
+
+/// `head`, the section INDICATORS with these lines, a second section BOUNDS after it with
+/// `bounds`, and ENDATA.
+private func document(_ lines: [String], boundsAfter bounds: [String]) -> String {
+    head + (["INDICATORS"] + lines + ["BOUNDS"] + bounds + ["ENDATA", ""]).joined(separator: "\n")
+}
+
+/// A model with a second N row, `other`, and an indicator on it.
+private let indicatorOnASecondFreeRow = """
+    NAME t
+    ROWS
+     N obj
+     N other
+     L c1
+    COLUMNS
+        M1 'MARKER' 'INTORG'
+        z obj 1 c1 1
+        z other 1
+        M2 'MARKER' 'INTEND'
+    INDICATORS
+     IF other z 1
+    ENDATA
+
+    """
+
+/// A document whose indicators must be refused, and the row the error has to name.
+struct InvalidIndicator: Sendable, CustomTestStringConvertible {
+    var what: String
+    var text: String
+    var row: String
+    var keepFreeRows = false
+    var testDescription: String { what }
+}
+
+private let invalidIndicators: [InvalidIndicator] = [
+    .init(what: "a row the model does not have", text: document([" IF nope z1 1"]), row: "nope"),
+    .init(what: "a column the model does not have", text: document([" IF c1 nope 1"]), row: "c1"),
+    .init(what: "a continuous column", text: document([" IF c2 x 1"]), row: "c2"),
+    .init(
+        what: "a continuous column with the bounds of a binary",
+        text: document([" IF c2 x 1"], boundsAfter: [" UP bnd x 1"]), row: "c2"),
+    .init(
+        what: "an integer column whose bounds, given after the section, are [0, 3]",
+        text: document([" IF c3 z1 0"], boundsAfter: [" UP bnd z1 3"]), row: "c3"),
+    .init(
+        what: "an integer column fixed at 1", text: document([" IF c3 z1 0"], boundsAfter: [" FX bnd z1 1"]),
+        row: "c3"),
+    .init(
+        what: "an integer column with bounds [-1, 1]",
+        text: document([" IF c3 z1 0"], boundsAfter: [" LO bnd z1 -1", " UP bnd z1 1"]), row: "c3"),
+    .init(what: "the objective", text: document([" IF obj z1 1"]), row: "obj"),
+    .init(what: "a second N row, dropped by the reader", text: indicatorOnASecondFreeRow, row: "other"),
+    .init(
+        what: "a second N row, kept as a free row", text: indicatorOnASecondFreeRow, row: "other",
+        keepFreeRows: true),
+    .init(what: "a second indicator on one row", text: document([" IF c1 z1 1", " IF c2 z1 1", " IF c1 z2 0"]), row: "c1"),
+]
+
+/// The activities of the one row with these coefficients over these column bounds.
+private func activity(_ coefficients: [Double], lower: [Double], upper: [Double]) -> RowActivity {
+    let n = coefficients.count
+    let a = SparseCSC.fromTriplets(
+        rows: 1, cols: n, coefficients.enumerated().map { (row: 0, col: $0.offset, value: $0.element) })
+    let lp = CompiledLP(
+        a: a, c: [Double](repeating: 0, count: n), xl: lower, xu: upper, rl: [-.infinity], ru: [.infinity])
+    return RowActivity(lp: lp, lower: lower, upper: upper)
+}
+
+/// 2⁻⁶⁰: far below the spacing of the doubles at 1, which is 2⁻⁵².
+private let tiny = Double(sign: .plus, exponent: -60, significand: 1)
+
+@Suite struct MPSIndicatorTests {
+    // MARK: A file without the section
+
+    /// The fingerprints were taken with the reader as it stood before step IO-02.1
+    /// (logs/IO-02.0-baseline.log): a file without the section INDICATORS reads as before.
+    @Test func aFileWithoutTheSectionReadsAsBefore() throws {
+        var kept = MPSFormat.ReadOptions()
+        kept.keepFreeRows = true
+        var byPosition = MPSFormat.ReadOptions()
+        byPosition.fixedColumns = true
+        let read: [UInt64] = [
+            fingerprint(try MPSFormat.read(writtenModel)),
+            fingerprint(try MPSFormat.read(writtenModel, options: kept)),
+            fingerprint(try MPSFormat.read(fixedModel)),
+            fingerprint(try MPSFormat.read(fixedModel, options: byPosition)),
+            fingerprint(try MPSFormat.read(try golden("facility-location.mps"))),
+            fingerprint(try LPFormat.read(try golden("facility-location.lp"))),
+        ]
+        let before: [UInt64] = [
+            4_947_300_339_714_718_339, 12_988_358_220_512_481_032, 13_174_159_478_642_688_809,
+            13_174_159_478_642_688_809, 5_902_167_383_598_594_204, 9_612_163_891_378_855_035,
+        ]
+        #expect(read == before)
+    }
+
+    // MARK: IO-02.1, the section's lines
+
+    @Test func indicatorLinesAreParsed() throws {
+        let lines = try MPSFormat.indicatorLines(in: document([" IF c1 z1 1", " IF c2 z2 0", " IF c3 z1 0"]))
+        #expect(lines.count == 3)
+        #expect(lines.map(\.row) == ["c1", "c2", "c3"])
+        #expect(lines.map(\.column) == ["z1", "z2", "z1"])
+        #expect(lines.map(\.value) == [1, 0, 0])
+        #expect(lines.map(\.line) == [firstLine, firstLine + 1, firstLine + 2])
+
+        let two = lineError([" IF c1 z1 1", " IF c2 z2 2"])
+        #expect(two?.line == firstLine + 1)
+        #expect(two?.message.contains("'2'") == true)
+    }
+
+    /// Another keyword, too few and too many fields, a value that is not 0 or 1.
+    @Test(arguments: [" OF c1 z1 1", " IF c1 z1", " IF c1 z1 1 7", " IF c1 z1 one", " IF c1 z1 0.5", " IF c1 z1 -1", " IF"])
+    func aMalformedIndicatorLineIsASyntaxErrorNamingItsLine(_ malformed: String) {
+        #expect(lineError([" IF c1 z1 1", malformed, " IF c2 z2 0"])?.line == firstLine + 1)
+    }
+
+    /// The lines are split as in the other data sections: the keyword in any case, blank
+    /// lines and `*` lines skipped, a `$` field after a complete line or in field 3 a comment,
+    /// but a declared column whose name starts with `$` is that column (§9.3).
+    @Test func indicatorLinesAreSplitAsInTheOtherSections() throws {
+        let lines = try MPSFormat.indicatorLines(
+            in: document([" if c1 z1 1 $ on", "* a note", "", " IF c2 $z 0", " IF c3 z2 1   $"]))
+        #expect(lines.map(\.row) == ["c1", "c2", "c3"])
+        #expect(lines.map(\.column) == ["z1", "$z", "z2"])
+        #expect(lines.map(\.value) == [1, 0, 1])
+        #expect(lines.map(\.line) == [firstLine, firstLine + 3, firstLine + 4])
+        // An undeclared `$` name in field 3 is a comment: the line left is incomplete.
+        #expect(lineError([" IF c1 $w 1"])?.line == firstLine)
+    }
+
+    /// In fixed format the fields stand at their columns, so a name may hold a blank.
+    @Test func indicatorLinesAreReadByColumnPosition() throws {
+        let text = [
+            "NAME          FIXED", "ROWS", " N  COST", " L  LIM 1", "COLUMNS",
+            fixedLine("", "X 1", "COST", "1", "LIM 1") + "       1",
+            fixedLine("", "MARKER", "'MARKER'", "", "'INTORG'"),
+            fixedLine("", "Z 1", "COST", "1"),
+            fixedLine("", "MARKER", "'MARKER'", "", "'INTEND'"),
+            "INDICATORS",
+            fixedLine("IF", "LIM 1", "Z 1", "1"),
+            "ENDATA", "",
+        ].joined(separator: "\n")
+        let lines = try MPSFormat.indicatorLines(in: text, fixed: true)
+        #expect(lines.count == 1)
+        #expect(lines.first?.row == "LIM 1")
+        #expect(lines.first?.column == "Z 1")
+        #expect(lines.first?.value == 1)
+        #expect(lines.first?.line == 11)
+    }
+
+    /// Through step IO-02.5 the section is refused with the words of before, also when it
+    /// is empty.
+    @Test func theSectionIsStillRefusedWordForWord() {
+        #expect(unsupportedMessage { try MPSFormat.read(document([" IF c1 z1 1"])) } == refusal)
+        #expect(unsupportedMessage { try MPSFormat.read(document([])) } == refusal)
+    }
+
+    /// A malformed line is refused as what it is before the section is refused.
+    @Test func aMalformedLineIsRefusedBeforeTheSection() {
+        let diagnostic = invalidModelDiagnostic { try MPSFormat.read(document([" IF c1 z1 2"])) }
+        guard case .syntax(let line, _)? = diagnostic?.kind else {
+            Issue.record("expected a syntax diagnostic, got \(String(describing: diagnostic?.kind))")
+            return
+        }
+        #expect(line == firstLine)
+    }
+
+    // MARK: IO-02.2, validation
+
+    @Test(arguments: invalidIndicators)
+    func indicatorsAreValidated(_ invalid: InvalidIndicator) {
+        var options = MPSFormat.ReadOptions()
+        options.keepFreeRows = invalid.keepFreeRows
+        let diagnostic = invalidModelDiagnostic { try MPSFormat.read(invalid.text, options: options) }
+        #expect(diagnostic?.message.contains("'\(invalid.row)'") == true, "\(String(describing: diagnostic?.message))")
+    }
+
+    /// The error of a second indicator names the line of the second.
+    @Test func theSecondIndicatorOfARowIsNamedByItsLine() {
+        let diagnostic = invalidModelDiagnostic { try MPSFormat.read(document([" IF c1 z1 1", " IF c2 z1 1", " IF c1 z2 0"])) }
+        guard case .syntax(let line, _)? = diagnostic?.kind else {
+            Issue.record("expected a syntax diagnostic, got \(String(describing: diagnostic?.kind))")
+            return
+        }
+        #expect(line == firstLine + 2)
+    }
+
+    /// Indicators that are in order pass the validation: a binary by the reader's default
+    /// (an integer column without a bound), one with the bounds [0, 1] given after the
+    /// section, one declared by BV, one binary on two rows. What is thrown, if anything, is
+    /// not an invalid model.
+    @Test func indicatorsInOrderPassTheValidation() {
+        let text = document(
+            [" IF c1 z1 1", " IF c2 z1 0", " IF c3 $z 1"], boundsAfter: [" UP bnd z1 1", " BV bnd $z"])
+        do {
+            _ = try MPSFormat.read(text)
+        } catch SolverError.unsupported(_) {
+            // Refused as a section until step IO-02.6.
+        } catch {
+            Issue.record("expected no invalid model, got \(error)")
+        }
+    }
+
+    // MARK: IO-02.3, the M
+
+    @Test func bigMFromActivity() {
+        let box = activity([1, 1], lower: [0, 0], upper: [10, 10])
+        #expect(IndicatorRows.bigM(activity: box, row: 0, side: .atMost, bound: 4) == 16)
+        #expect(IndicatorRows.bigM(activity: box, row: 0, side: .atLeast, bound: 4) == 4)
+        // 0 when M would be negative: the row holds on the whole box.
+        #expect(IndicatorRows.bigM(activity: box, row: 0, side: .atMost, bound: 30) == 0)
+        #expect(IndicatorRows.bigM(activity: box, row: 0, side: .atLeast, bound: -1) == 0)
+        // An unbounded column: no M on the side that needs its bound, the M on the other.
+        let open = activity([1, 1], lower: [0, 0], upper: [10, .infinity])
+        #expect(IndicatorRows.bigM(activity: open, row: 0, side: .atMost, bound: 4) == nil)
+        #expect(IndicatorRows.bigM(activity: open, row: 0, side: .atLeast, bound: 4) == 4)
+        let mixed = activity([1, -1], lower: [0, 0], upper: [10, .infinity])
+        #expect(IndicatorRows.bigM(activity: mixed, row: 0, side: .atLeast, bound: 4) == nil)
+        #expect(IndicatorRows.bigM(activity: mixed, row: 0, side: .atMost, bound: 4) == 6)
+    }
+
+    /// A double M below the exact one cuts off a vertex of the box (IndicatorRows.lean, I6),
+    /// so the M is rounded upward: on rows whose sum, or whose difference with b, is no
+    /// double, it is the next double above, where rounding to nearest gives one below.
+    @Test func bigMIsNeverBelowTheExactValue() {
+        // x + y with x ≤ 1 and y ≤ 2⁻⁶⁰ is at most 1 + 2⁻⁶⁰, which is no double (the nearest
+        // is 1). With b = 0.5 the exact M is 0.5 + 2⁻⁶⁰; 1 − 0.5 = 0.5 is below it.
+        let inexactSum = activity([1, 1], lower: [0, 0], upper: [1, tiny])
+        let fromSum = IndicatorRows.bigM(activity: inexactSum, row: 0, side: .atMost, bound: 0.5)
+        #expect(fromSum == 0.5 + 1.0.ulp)
+        // x ≤ 1 and b = −2⁻⁶⁰: the sum is exact, the exact M is 1 + 2⁻⁶⁰ and the difference
+        // rounds to 1.
+        let one = activity([1], lower: [0], upper: [1])
+        #expect(IndicatorRows.bigM(activity: one, row: 0, side: .atMost, bound: -tiny) == 1.0.nextUp)
+        // The mirror: x ≥ 1 with x ≥ −2⁻⁶⁰, exact M 1 + 2⁻⁶⁰.
+        let below = activity([1], lower: [-tiny], upper: [1])
+        #expect(IndicatorRows.bigM(activity: below, row: 0, side: .atLeast, bound: 1) == 1.0.nextUp)
+        // x + y ≥ −0.5 with x ≥ −1 and y ≥ −2⁻⁶⁰: exact M 0.5 + 2⁻⁶⁰.
+        let inexactMinimum = activity([1, 1], lower: [-1, -tiny], upper: [0, 0])
+        #expect(IndicatorRows.bigM(activity: inexactMinimum, row: 0, side: .atLeast, bound: -0.5) == 0.5 + 1.0.ulp)
+    }
+
+    /// The binary in its own row (IndicatorRows.lean, I8 as corrected): the M is the one of
+    /// the activity with the binary at the value that switches the indicator off. For value 0
+    /// that is z = 1, so the binary's coefficient counts.
+    @Test func theBinaryInItsOwnRowGetsTheProvedM() {
+        // x + z ≤ 4 with x in [0, 10]. Value 0: the M over the row without the binary, 6,
+        // cuts off (x, z) = (10, 1); the proved M is 10 + 1 − 4.
+        let less = activity([1, 1], lower: [0, 0], upper: [10, 1])
+        #expect(IndicatorRows.bigM(activity: less, row: 0, side: .atMost, bound: 4, binaryCoefficient: 1, value: 1) == 6)
+        #expect(IndicatorRows.bigM(activity: less, row: 0, side: .atMost, bound: 4, binaryCoefficient: 1, value: 0) == 7)
+        // x − z ≥ 4: value 0 needs 4 − 0 + 1; 4 cuts off (0, 1).
+        let greater = activity([1, -1], lower: [0, 0], upper: [10, 1])
+        #expect(IndicatorRows.bigM(activity: greater, row: 0, side: .atLeast, bound: 4, binaryCoefficient: -1, value: 1) == 4)
+        #expect(IndicatorRows.bigM(activity: greater, row: 0, side: .atLeast, bound: 4, binaryCoefficient: -1, value: 0) == 5)
+        // x − z ≤ 4, value 0: 10 − 1 − 4.
+        #expect(IndicatorRows.bigM(activity: greater, row: 0, side: .atMost, bound: 4, binaryCoefficient: -1, value: 0) == 5)
+    }
+}

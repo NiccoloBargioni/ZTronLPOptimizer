@@ -81,13 +81,34 @@ enum ReviewPRE14GroupFamilies {
 @Suite struct ReviewPRE14GroupMeasurementTests {
     typealias Families = ReviewPRE14GroupFamilies
 
-    /// Of the first 1,500 families: on 339 the default presolve ends with rule P7's verdict,
-    /// and on 279 of those the default rules without rule P7 give no verdict of their own.
-    /// On each of the 279 the simplex now warns and solves a second time without presolve
+    /// Of the first 1,500 families: on 338 the default presolve ends with rule P7's verdict,
+    /// and on 313 of those the default rules without rule P7 give no verdict of their own.
+    /// On each of the 313 the simplex now warns and solves a second time without presolve
     /// (its answer is that solve's); the interior point takes the verdict as its answer,
-    /// and on 15 of the 279 it answers something else without presolve (of the 14 read:
-    /// optimal 12 times, at points 1.05e-6 to 9.1e-4 outside a row; unbounded once; a
-    /// numerical failure once).
+    /// and on 13 of the 313 it answers something else without presolve (of the 14 read
+    /// before 2026-12-23: optimal 12 times, at points 1.05e-6 to 9.1e-4 outside a row;
+    /// unbounded once; a numerical failure once).
+    ///
+    /// Re-read on 2026-12-24, 17 until then: on 235, 335, 395 and 769 the interior point was
+    /// optimal without presolve, at a point beyond what the checker allows, and is
+    /// "infeasible" now as with it: no point of theirs is one that the checker accepts, and
+    /// the certificate proves it (`Simplex.proofThatNonePasses`).
+    ///
+    /// Until 2026-12-23 the four counts were 339, 279, 279 and 15. The presolve says
+    /// "infeasible" on ends it has computed only where that is proved or comes out again
+    /// (`PresolveVerdict.swift`), and hands the problem on otherwise. What moved is who says
+    /// it: without rule P7 the presolve leaves 34 more to the engine, and with it one, seed
+    /// 811 (every point misses a row by 9.9e-7 at least), which both engines call infeasible
+    /// themselves. No answer to the 339 moved: the simplex's is that of the solve without
+    /// presolve either way, and the interior point's is "infeasible" on each, as before.
+    ///
+    /// Read again on 2026-12-25 (§13.17 item 106), 338 verdicts until then: rule P8 leaves a near
+    /// multiple of a column to the engine by default. On seed 617 the two rows were multiples of
+    /// one another only after rule P8 had fixed such a column at 0; the problem is handed on
+    /// now, and both engines call it infeasible themselves, as they do without presolve. Among
+    /// the 313 its place is taken by seed 23, on which rule P7 gives its verdict as before and
+    /// the rules without P7 gave one of their own only behind a near multiple that rule P8 had
+    /// taken. The other counts are what they were.
     @Test func theVerdictsOfTheRuleOnTheFamilies() async throws {
         var verdicts = 0
         var onlyWithTheRule = 0
@@ -107,9 +128,9 @@ enum ReviewPRE14GroupFamilies {
             if "\(interiorOff.status)" != "infeasible" { interiorDiffers += 1 }
         }
         print("ReviewPRE14GroupMeasurementTests: verdicts \(verdicts), only with the rule \(onlyWithTheRule), second solves of the dual simplex \(secondSolves), interior point differs \(interiorDiffers)")
-        #expect(verdicts == 339 && onlyWithTheRule == 279, "\(verdicts), \(onlyWithTheRule)")
-        #expect(secondSolves == 279, "\(secondSolves)")
-        #expect(interiorDiffers == 15, "\(interiorDiffers)")
+        #expect(verdicts == 337 && onlyWithTheRule == 313, "\(verdicts), \(onlyWithTheRule)")
+        #expect(secondSolves == 313, "\(secondSolves)")
+        #expect(interiorDiffers == 13, "\(interiorDiffers)")
     }
 
     /// Mode `.boundsOnly` on the same 1,500 families: the rule removes no row and gives no

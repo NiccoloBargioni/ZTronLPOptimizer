@@ -1,0 +1,18 @@
+NAME empty9
+OBJSENSE
+    MIN
+ROWS
+ N  COST
+ G  R0
+COLUMNS
+    X0  COST  1.0
+    X0  R0  1.0
+    X1  R0  1.0
+    X2  COST  -1e-09
+RHS
+    RHS  R0  1.0
+BOUNDS
+ PL BND  X0
+ PL BND  X1
+ PL BND  X2
+ENDATA

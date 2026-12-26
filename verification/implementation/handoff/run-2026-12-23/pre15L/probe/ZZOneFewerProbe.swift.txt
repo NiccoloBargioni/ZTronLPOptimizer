@@ -1,0 +1,35 @@
+// A probe of the session (2026-12-25), not a test of the package: on which of the wide planted
+// problems the whole presolve run hands on another number of merges than its first passes make.
+import Testing
+import ZTronLPNumerics
+import ZTronLPTestSupport
+@testable import ZTronLPCore
+@testable import ZTronLPSimplex
+
+@Suite struct ZZOneFewerProbe {
+    @Test func oneFewer() {
+        func merges(_ steps: [Presolve.Step]) -> Int {
+            steps.filter { step in
+                if case .mergedColumn = step { return true }
+                return false
+            }.count
+        }
+        for reading in [Presolve.Options.NearDuplicateColumns.acceptedInsideRange, .left] {
+            var differ: [String] = []
+            for k in 0..<3334 where (k / 5) % 5 >= 2 {
+                let lp = ReviewDEF01Group.healthy(k).lp
+                let options = Presolve.Options(nearDuplicateColumns: reading)
+                var workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: options)
+                let halt = workspace.runPasses(stop: { false })
+                let whole = Presolve.run(lp, options: options)
+                if k == 1522 { print("ONEFEWER|\(reading)|model 1522: the passes end with \(String(describing: halt)); the whole run: \(whole.outcome), \(whole.steps.count) steps, \(whole.statistics.fired(.duplicateColumns)) firings of P8") }
+                let a = merges(workspace.steps), b = merges(whole.steps)
+                if a != b {
+                    let holds = workspace.impliedFreePromisesHold()
+                    differ.append("model \(k): passes \(a), whole run \(b), the promises of the implied free columns hold \(holds)")
+                }
+            }
+            print("ONEFEWER|\(reading)|\(differ.count)|\(differ)")
+        }
+    }
+}

@@ -1,0 +1,76 @@
+// Scratch probe of the review of MPR-04.2 (not handed back): what the engine's own pair looks like after expandDual.
+import Testing
+@testable import ZTronLPCore
+import ZTronLPTestSupport
+import ZTronLPSimplex
+
+@Suite struct ReviewMPR04Step2Probe {
+    static func worst(_ lp: CompiledLP, _ x: [Double], _ y: [Double]) -> Double {
+        let d = lp.reducedCosts(forDuals: y)
+        var w = 0.0
+        for j in 0..<lp.n {
+            if d[j] > 0 && abs(x[j] - lp.xl[j]) > 1e-9 { w = max(w, d[j]) }
+            if d[j] < 0 && abs(x[j] - lp.xu[j]) > 1e-9 { w = max(w, -d[j]) }
+        }
+        return w
+    }
+    static func reduced(_ lp: CompiledLP) -> Presolve? {
+        var ws = PresolveWorkspace(lp, tolerances: .default, mode: .reduceMILP, options: .init(rules: [.doubletonEquations]))
+        guard ws.doubletonEquations() == nil else { return nil }
+        return ws.assemble()
+    }
+    @Test func engine() async throws {
+        for q in [0.1, 0.01, 0.001] {
+            for method in [Simplex.Method.dual, .primal] {
+                let lp = CompiledLP(
+                    a: SparseCSC.fromTriplets(rows: 3, cols: 3, [(0, 0, 1), (0, 1, q), (1, 0, 1), (1, 1, 1), (1, 2, 1), (2, 1, 1), (2, 2, -1)]),
+                    c: [0, -5e-8, 1], c0: 0, sense: .minimize, xl: [0, 0, 0], xu: [2, 1e6, .infinity],
+                    rl: [1, -.infinity, -3], ru: [1, 1e6, .infinity], integerColumns: [], names: nil)
+                guard let pre = Self.reduced(lp) else { continue }
+                let r = try await Simplex(method, presolve: false).solve(pre.reduced)
+                let direct = try await Simplex(method, presolve: false).solve(lp)
+                guard let x = r.primal, let y = r.dual, let dx = direct.primal, let dy = direct.dual else { continue }
+                let fx = pre.expandPrimal(x), fy = pre.expandDual(y)
+                print("probe q \(q) \(method): \(r.status), reduced pair wrong by \(Self.worst(pre.reduced, x, y)), expanded by \(Self.worst(lp, fx, fy)), direct solve \(direct.status) \(Self.worst(lp, dx, dy)); x \(fx) d \(lp.reducedCosts(forDuals: fy))")
+            }
+        }
+    }
+    /// What wrong sign the engines leave, by the size of the cost.
+    @Test func sizes() async throws {
+        for q in [0.01, 0.001] { for (delta, other) in [(9e-10, 1.0), (5e-10, 1), (5e-8, 1.0), (5e-8, 100), (5e-8, 1e4), (9e-8, 1), (1e-8, 1), (1e-8, 100), (1e-9, 1), (1e-9, 100), (1e-9, 1e4), (1e-10, 1), (1e-10, 1e4)] {
+            for method in [Simplex.Method.dual, .primal] {
+                let lp = CompiledLP(
+                    a: SparseCSC.fromTriplets(rows: 3, cols: 3, [(0, 0, 1), (0, 1, q), (1, 0, 1), (1, 1, 1), (1, 2, 1), (2, 1, 1), (2, 2, -1)]),
+                    c: [0, -delta, other], c0: 0, sense: .minimize, xl: [0, 0, 0], xu: [2, 1e6, .infinity],
+                    rl: [1, -.infinity, -3], ru: [1, 1e6, .infinity], integerColumns: [], names: nil)
+                guard let pre = Self.reduced(lp) else { continue }
+                let r = try await Simplex(method, presolve: false).solve(pre.reduced)
+                guard let x = r.primal, let y = r.dual else { continue }
+                let fy = pre.expandDual(y)
+                print("probe size q \(q) \(delta) beside \(other) \(method): reduced pair wrong by \(Self.worst(pre.reduced, x, y)), expanded by \(Self.worst(lp, pre.expandPrimal(x), fy)), x1 \(x[0])")
+            }
+        } }
+    }
+    /// Constructed optima, the doubleton rule alone, both methods: the worst wrong sign.
+    @Test func constructed() async throws {
+        var worstReduced = 0.0, worstFull = 0.0, steps = 0, models = 0, blown = 0
+        for seed in 0..<100 as Range<UInt64> {
+            var options = ConstructedOptions()
+            options.degenerate = seed % 2 == 1
+            let base = InstanceGenerator.constructedOptimum(rows: 8 + Int(seed % 9), columns: 20 + Int(seed % 13), seed: 9_000 + seed, options: options)
+            let lp = InstanceGenerator.planted(base, columns: 4, seed: seed, kinds: [.doubleton]).lp
+            guard let pre = Self.reduced(lp) else { continue }
+            for method in [Simplex.Method.dual, .primal] {
+                let r = try await Simplex(method, presolve: false).solve(pre.reduced)
+                guard let x = r.primal, let y = r.dual else { continue }
+                models += 1
+                steps += lp.n - pre.reduced.n
+                let a = Self.worst(pre.reduced, x, y), b = Self.worst(lp, pre.expandPrimal(x), pre.expandDual(y))
+                worstReduced = max(worstReduced, a)
+                worstFull = max(worstFull, b)
+                if b > 1e-9 { blown += 1 }
+            }
+        }
+        print("probe constructed: \(models) solves, \(steps) steps, worst reduced \(worstReduced), expanded \(worstFull), above 1e-9: \(blown)")
+    }
+}

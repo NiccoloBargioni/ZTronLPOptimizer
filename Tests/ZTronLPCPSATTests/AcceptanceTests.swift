@@ -86,12 +86,17 @@ import ZTronLPTestSupport
     }
 
     @Test func largeButRepresentableDataIsAccepted() async throws {
-        // A row side near 2⁶⁰ under a coefficient above 2⁴⁰ is taken exactly (A5-03):
-        // (2⁴⁰ + 1)·x ≤ 989560464999299968 is x ≤ 899999; 900000 exceeds the side by 32.
-        let top = singleRow([1_099_511_627_777], upper: 989_560_464_999_299_968, xu: [1_000_000], cost: [-1])
-        let exact = try await CPSAT(deterministic: true).solve(top)
-        #expect(exact.status == .optimal)
-        #expect(exact.objectiveValue == -899_999)
+        // A row side near 2⁶⁰ under a coefficient above 2⁴⁰ (A5-03): (2⁴⁰ + 1)·x ≤ 989560464999299968.
+        // 900000 exceeds the side by 32, a quarter of the distance between two doubles there: the side is
+        // the double nearest to 900000 steps, and is read as them. (Until 2026-12-24 the side was
+        // taken as stored, and the answer was −899999. HiGHS 1.16.1 has 900000, with its presolve and
+        // without. A side 1,024 units further in, eight units in its last place, is x ≤ 899999.)
+        for (upper, most) in [(989_560_464_999_299_968.0, 900_000.0), (989_560_464_999_298_944, 899_999)] {
+            let top = singleRow([1_099_511_627_777], upper: upper, xu: [1_000_000], cost: [-1])
+            let exact = try await CPSAT(deterministic: true).solve(top)
+            #expect(exact.status == .optimal)
+            #expect(exact.objectiveValue == -most, "\(upper)")
+        }
         // 1e9 · 1e6 = 1e15 is far inside Int64.
         let lp = singleRow([1e9, 1], lower: 2e9, xu: [1_000_000, 1], cost: [1, 0])
         let analysis = try await CPSAT(deterministic: true).solve(lp)

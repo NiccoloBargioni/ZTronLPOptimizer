@@ -195,7 +195,12 @@ enum Slow {
         var context = SolveContext()
         context.timeLimit = Self.generousLimit
         let analysis = try await BranchAndBound(engine: engine, cuts: .default).solve(lp, context: context)
-        #expect(analysis.status == .optimal, "\(instance.name), \(name): \(analysis.status)")
+        // The message carries the answer's numbers and warnings since 2026-12-24: one run of 20 on
+        // stein27 with dual nodes ended `.feasible(stoppedBy: .searchExhausted)` on a crowded
+        // machine and left nothing to say why (specification v0.2 §13.17 item 88 (c)).
+        #expect(
+            analysis.status == .optimal,
+            "\(instance.name), \(name): \(analysis.status), objective \(String(describing: analysis.objectiveValue)), bound \(String(describing: analysis.bound)), \(analysis.nodesProcessed) nodes, warnings \(analysis.warnings)")
         guard let objective = analysis.objectiveValue, let x = analysis.primal else { return }
         let error = ReferenceValues.relativeError(objective, reference: instance.optimalObjective)
         #expect(error <= 1e-4, "\(instance.name), \(name): \(objective) vs \(instance.optimalObjective)")
@@ -232,6 +237,54 @@ enum Slow {
     @Test(.enabled(if: Slow.enabled, Slow.reason), arguments: MIPLIBCorpusTests.branchAndBoundCases.slowOnly)
     func miplib3WithCutsDualNodesOnTheSlowInstances(_ instance: ReferenceInstance) async throws {
         try await checkWithCuts(instance, engine: Simplex(.dual), name: "Simplex(.dual), cuts")
+    }
+
+    // MARK: On the reduced problem (specification v0.2 §7.7; row MPR-02.8)
+
+    /// The search with `presolve: .reduce` reaches the published optimum with the given node
+    /// engine: the answer's point has the model's columns, is integral, holds the model's
+    /// rows and bounds, and the root of the presolved relaxation is no worse than it. One
+    /// line says what the presolve removed and what the search took.
+    func checkOnTheReducedProblem<Engine: NodeLPStrategy>(
+        _ instance: ReferenceInstance, engine: Engine, name: String
+    ) async throws where Engine.Analysis: SolutionAnalysis {
+        guard let lp = try Self.load(instance) else { return }
+        var context = SolveContext()
+        context.timeLimit = Self.generousLimit
+        let strategy = BranchAndBound(engine: engine, presolve: .reduce)
+        let pre = strategy.rootPresolve(lp, tolerances: engine.searchTolerances)
+        let analysis = try await strategy.solve(lp, context: context)
+        let seconds = (analysis.seconds * 1000).rounded() / 1000
+        print(
+            "MPR-02.8 \(instance.name), \(name), .reduce: presolve removed \(pre.removedRows) of \(lp.m) rows and",
+            "\(pre.removedColumns) of \(lp.n) columns; \(analysis.status), objective",
+            "\(analysis.objectiveValue.map { "\($0)" } ?? "none") (published \(instance.optimalObjective)),",
+            "\(analysis.nodesProcessed) nodes, \(seconds) s, warnings \(analysis.warnings)")
+        #expect(analysis.status == .optimal, "\(instance.name), \(name): \(analysis.status)")
+        guard let objective = analysis.objectiveValue, let x = analysis.primal else { return }
+        let error = ReferenceValues.relativeError(objective, reference: instance.optimalObjective)
+        #expect(error <= 1e-4, "\(instance.name), \(name): \(objective) vs \(instance.optimalObjective)")
+        #expect(x.count == lp.n, "\(instance.name), \(name): the point has \(x.count) values, the model \(lp.n) columns")
+        guard x.count == lp.n else { return }
+        for column in lp.integerColumns { #expect(abs(x[Int(column)] - x[Int(column)].rounded()) <= 1e-6) }
+        let violation = lp.maxViolation(at: x)
+        #expect(violation.bounds <= 1e-6 && violation.rows <= 1e-5, "\(instance.name), \(name): \(violation)")
+        #expect(abs(objective - lp.objective(at: x)) <= 1e-9 * max(1, abs(objective)), "\(instance.name), \(name): reported \(objective), the model's objective at the point is \(lp.objective(at: x))")
+        #expect(analysis.root.status == .optimal && analysis.root.objectiveValue! <= objective + 1e-6 * max(1, abs(objective)))
+    }
+
+    /// Row MPR-02.8: the ten instances reach their published optima on the reduced problem,
+    /// with both node engines; the instances of the debug subset in every build.
+    @Test(arguments: MIPLIBCorpusTests.branchAndBoundCases.everyBuild)
+    func miplib3OptimaHoldOnTheReducedProblem(_ instance: ReferenceInstance) async throws {
+        try await checkOnTheReducedProblem(instance, engine: Simplex(.primal), name: "Simplex(.primal)")
+        try await checkOnTheReducedProblem(instance, engine: Simplex(.dual), name: "Simplex(.dual)")
+    }
+
+    @Test(.enabled(if: Slow.enabled, Slow.reason), arguments: MIPLIBCorpusTests.branchAndBoundCases.slowOnly)
+    func miplib3OptimaHoldOnTheReducedProblemOnTheSlowInstances(_ instance: ReferenceInstance) async throws {
+        try await checkOnTheReducedProblem(instance, engine: Simplex(.primal), name: "Simplex(.primal)")
+        try await checkOnTheReducedProblem(instance, engine: Simplex(.dual), name: "Simplex(.dual)")
     }
 
     // MARK: The cuts at the root (rows CUT-17.3 and CUT-17.4)

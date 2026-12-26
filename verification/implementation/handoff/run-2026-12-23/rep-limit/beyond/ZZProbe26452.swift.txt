@@ -1,0 +1,38 @@
+// TEMPORARY probe of the session (2026-12-24), for a scratch lane only: what the searches say on model 26452.
+import Foundation
+import Testing
+@testable import ZTronLPBranchAndBound
+@testable import ZTronLPCore
+import ZTronLPOptimizer
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+
+@Suite struct ZZProbe26452 {
+    typealias Support = ReviewMPR03Group
+    @Test func whatTheSearchesSay() async throws {
+        let model = Support.model(26_452)
+        var lines: [String] = ["ZZQ n=\(model.n) m=\(model.m) integer=\(model.integer)"]
+        for (key, presolve, primal) in [("soff", MILPPresolve.boundsOnly, false), ("son", .reduce, false), ("soffp", .boundsOnly, true)] {
+            let answer = try await BranchAndBound(
+                engine: primal ? Simplex(.primal) : Simplex(.dual), presolve: presolve, gap: Gap(relative: 1e-9, absolute: 1e-9),
+                deterministic: true
+            ).solve(model.lp, context: Support.context())
+            let miss = answer.primal.map { PlainJudgeFindingTests.miss($0, model) } ?? .nan
+            lines.append(
+                "ZZQ \(key): \(answer.status) objective \(answer.objectiveValue ?? .nan) bound \(answer.bound ?? .nan) gap \(String(describing: answer.gap)) nodes \(answer.nodesProcessed) open \(answer.nodesOpen) miss \(miss)")
+            if let x = answer.primal { lines.append("ZZQ \(key) point: \(x)") }
+            for w in answer.warnings { lines.append("ZZQ \(key) warning: \(w)") }
+        }
+        for threads in [1, 4] {
+            var context = Support.context()
+            context.threads = threads
+            let answer = try await BranchAndBound().solve(model.lp, context: context)
+            let miss = answer.primal.map { PlainJudgeFindingTests.miss($0, model) } ?? .nan
+            lines.append("ZZQ BranchAndBound() threads \(threads): \(answer.status) objective \(answer.objectiveValue ?? .nan) bound \(answer.bound ?? .nan) miss \(miss)")
+        }
+        let facade = try await Automatic().solve(model.lp, context: Support.context())
+        lines.append("ZZQ Automatic(): \(facade.status) objective \(facade.objectiveValue ?? .nan) bound \(facade.bound ?? .nan)")
+        for w in facade.warnings { lines.append("ZZQ Automatic() warning: \(w)") }
+        print(lines.joined(separator: "\n"))
+    }
+}

@@ -1,0 +1,74 @@
+// A probe of the session (2026-12-25), not a test of the package: why reading `.left` does not make
+// a merge of two columns that are multiples as written, on the wide planted problems.
+import Testing
+import ZTronLPNumerics
+import ZTronLPTestSupport
+@testable import ZTronLPCore
+@testable import ZTronLPSimplex
+
+@Suite struct ZZLeftWhyProbe {
+    typealias Reading = Presolve.Options.NearDuplicateColumns
+
+    static func passes(_ lp: CompiledLP, _ reading: Reading) -> PresolveWorkspace {
+        var w = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: Presolve.Options(nearDuplicateColumns: reading))
+        _ = w.runPasses(stop: { false })
+        return w
+    }
+
+    static func merges(_ w: PresolveWorkspace) -> [(kept: Int, removed: Int, ratio: Double)] {
+        w.steps.compactMap { step -> (kept: Int, removed: Int, ratio: Double)? in
+            if case .mergedColumn(let kept, let gone, let ratio, _, _, _, _) = step { return (kept, gone, ratio) }
+            return nil
+        }
+    }
+
+    static func why(_ name: String, _ models: [(Int, CompiledLP)]) {
+        var tally: [String: Int] = [:]
+        var examples: [String: String] = [:]
+        var lost = 0
+        for (k, lp) in models {
+            let inside = passes(lp, .acceptedInsideRange)
+            let left = passes(lp, .left)
+            let made = Set(merges(left).map { "\($0.kept) \($0.removed) \($0.ratio.bitPattern)" })
+            let fresh = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: Presolve.Options(nearDuplicateColumns: .left))
+            for pair in merges(inside) where !made.contains("\(pair.kept) \(pair.removed) \(pair.ratio.bitPattern)") {
+                lost += 1
+                let written = fresh.dominationResiduals(kept: pair.kept, removed: pair.removed, ratio: pair.ratio)
+                let columns = written == nil ? "not multiples over all rows" : (written!.rounded ? "rounded or exact as written" : "near as written")
+                var key = "columns \(columns)"
+                if !(left.columnActive[pair.kept] && left.columnActive[pair.removed]) {
+                    key += " | a column of the pair is gone at the end of the run under left"
+                } else {
+                    let costs = left.mergeCostsTest(kept: pair.kept, removed: pair.removed, ratio: pair.ratio)
+                    let now = left.mergeColumnsTest(kept: pair.kept, removed: pair.removed, ratio: pair.ratio)
+                    let bounds = left.mergedBounds(pair.kept, pair.removed, ratio: pair.ratio) != nil
+                    let moved = left.c[pair.kept] != fresh.c[pair.kept] || left.c[pair.removed] != fresh.c[pair.removed]
+                    let freshCosts = fresh.mergeCostsTest(kept: pair.kept, removed: pair.removed, ratio: pair.ratio)
+                    key += " | at the end under left: costs \(costs == nil ? "refused" : "pass"), columns \(now == nil ? "refused" : "pass"), merged bounds \(bounds ? "pass" : "refused")"
+                        + " | working costs \(moved ? "moved by the run" : "as written") | costs as written \(freshCosts == nil ? "refused" : "pass")"
+                    if examples[key] == nil {
+                        let product = pair.ratio * left.c[pair.kept]
+                        examples[key] = "model \(k), pair (\(pair.kept), \(pair.removed)), ratio \(pair.ratio): working costs \(left.c[pair.kept]) and \(left.c[pair.removed]) (as written \(fresh.c[pair.kept]) and \(fresh.c[pair.removed])), gap \(Swift.abs(left.c[pair.removed] - product)) of \(Swift.max(Swift.abs(left.c[pair.removed]), Swift.abs(product)))"
+                    }
+                }
+                tally[key, default: 0] += 1
+            }
+        }
+        print("WHY|\(name)|merges made under inside range and not under left: \(lost)")
+        for (key, count) in tally.sorted(by: { $0.value > $1.value }) {
+            print("WHY|\(name)|\(count)|\(key)|\(examples[key] ?? "")")
+        }
+    }
+
+    @Test func theWidePlantedProblems() {
+        var models: [(Int, CompiledLP)] = []
+        for k in 0..<3334 where (k / 5) % 5 >= 2 { models.append((k, ReviewDEF01Group.healthy(k).lp)) }
+        Self.why("W", models)
+    }
+
+    @Test func thePlantedCopiesAsPlanted() {
+        var models: [(Int, CompiledLP)] = []
+        for seed in UInt64(0)..<1000 where seed % 3 == 0 { models.append((Int(seed), NearMultipleRepairSimplexTests.family(seed).lp)) }
+        Self.why("P-as-planted", models)
+    }
+}

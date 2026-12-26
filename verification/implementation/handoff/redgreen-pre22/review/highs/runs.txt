@@ -1,0 +1,92 @@
+== presolve on
+Presolve: Infeasible
+        Nodes      |    B&B Tree     |            Objective Bounds              |  Dynamic Constraints |       Work      
+  Status            Infeasible
+  Primal bound      inf
+                    0.00 (Presolve)
+  Max sub-MIP depth 0
+== presolve off
+Presolve is switched off
+        Nodes      |    B&B Tree     |            Objective Bounds              |  Dynamic Constraints |       Work      
+  Status            Optimal
+  Primal bound      0.54999999993
+                    0.00 (Presolve)
+  Max sub-MIP depth 2
+# Columns 4
+x1 0.9500000000698
+x2 0
+x3 1.5
+x0 1.00000005
+# Rows 3
+r0 1000001
+r1 1000.00005
+== p3-integer-room presolve on
+Presolve reductions: rows 0(-1); columns 0(-2); nonzeros 0(-2) - Reduced to empty
+Presolve: Optimal
+  Status            Optimal
+  Primal bound      -39999800003
+  Dual bound        -39999800003
+                    0.00 (Presolve)
+# Columns 2
+x 20000000003
+y 100000
+# Rows 1
+== p3-integer-room presolve off
+Presolve is switched off
+  Status            Optimal
+  Primal bound      -39999800003
+  Dual bound        -39999800003
+                    0.00 (Presolve)
+# Columns 2
+x 20000000003
+y 100000
+# Rows 1
+== p3-integer-room (constant fixed) presolve on
+Presolve: Optimal
+  Status            Optimal
+  Primal bound      -3
+# Columns 2
+x 20000000003
+y 100000
+== p3-integer-room (constant fixed) presolve off
+  Status            Optimal
+  Primal bound      -3
+# Columns 2
+x 20000000003
+y 100000
+== p3-integer-room-default presolve on
+Presolve: Optimal
+  Status            Optimal
+  Primal bound      -1
+# Columns 2
+x 20000000001
+y 100000
+== p3-integer-room-default presolve off
+  Status            Optimal
+  Primal bound      -1
+# Columns 2
+x 20000000001
+y 100000
+== merge-5e-8-lp presolve on
+Model status        : Infeasible
+Objective value     :  1.0000000500e+00
+# Columns 4 x0 0 x1 1.00000005 x3 0 x2 -0.0004999999992 # Rows 4 r0 1.00000005 
+== merge-5e-8-lp presolve off
+Model status        : Optimal
+Objective value     :  1.0000000500e+00
+# Columns 4 x0 0 x1 1.00000005 x3 0 x2 0 # Rows 4 r0 1.00000005 
+== misses-by-5e-8 presolve on
+Presolve: Optimal
+  Status            Optimal
+  Primal bound      2.5
+# Columns 6 x0 0 x1 1 x3 0 x4 0 x5 1.5 x2 0 
+== misses-by-5e-8 presolve off
+  Status            Optimal
+  Primal bound      2.5
+# Columns 6 x0 0 x1 1 x3 0 x4 0 x5 1.5 x2 0 
+== h-20234 presolve on
+  Status            Optimal
+  Primal bound      -4980588008.54
+== h-20234 presolve off
+  Status            Optimal
+  Primal bound      -4980587998.4

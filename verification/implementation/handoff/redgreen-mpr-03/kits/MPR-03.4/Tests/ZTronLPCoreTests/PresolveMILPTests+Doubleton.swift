@@ -1,0 +1,1073 @@
+// Group MPR-03 (specification v0.2 §7.8): doubleton equations. First the column overlay of
+// the presolve workspace and the row view over it (steps 1 and 2), then the rule (3 to 5),
+// its primal postsolve (6) and the generator's plant (7).
+//
+// This file continues `PresolveMILPTests.swift` (3,180 lines), the file the rows of the
+// specification name, as an extension of the same suite.
+
+import Testing
+@testable import ZTronLPCore          // `PresolveWorkspace` is internal
+import ZTronLPTestSupport
+
+// MARK: - MPR-03.1: the column overlay
+
+extension PresolveMILPTests {
+    /// Three rows over three columns, every row a `≤` row:
+    ///
+    ///     x0 + 2·x1        ≤ 10
+    ///          3·x1 + 4·x2 ≤ 20
+    ///     5·x0        + 6·x2 ≤ 30        x0 in [0, 4], x1 in [lower1, upper1], x2 in [0, 6]
+    ///
+    /// with the costs (1, 1, 0).
+    static func overlayModel(lower1: Double = 0, upper1: Double = 5, integer: Bool = false) -> CompiledLP {
+        denseLP(
+            rows: [[1, 2, 0], [0, 3, 4], [5, 0, 6]], rl: [-inf, -inf, -inf], ru: [10, 20, 30],
+            c: [1, 1, 0], xl: [0, lower1, 0], xu: [integer ? 1 : 4, upper1, integer ? 1 : 6],
+            integer: integer ? [0, 1, 2] : [])
+    }
+
+    /// A workspace over `lp` that has done nothing yet.
+    static func overlayWorkspace(_ lp: CompiledLP, mode: Presolve.Mode = .full, rules: Rules = []) -> PresolveWorkspace {
+        PresolveWorkspace(lp, tolerances: .default, mode: mode, options: .init(rules: rules))
+    }
+
+    /// The three kinds of edit, on column 1 of `overlayModel`: a changed value (row 0: 2
+    /// becomes `row0`), a dropped entry (row 1) and a new entry (row 2: 9). Column 1 is then
+    /// (row 0: `row0`, row 2: 9).
+    static func editColumnOne(_ ws: inout PresolveWorkspace, row0: Double = 7) {
+        ws.setEntry(row: 0, column: 1, to: row0)
+        ws.setEntry(row: 1, column: 1, to: nil)
+        ws.setEntry(row: 2, column: 1, to: 9)
+    }
+
+    /// The entries of a column view as a list of [row, value].
+    static func list(_ entries: PresolveWorkspace.ColumnEntries) -> [[Double]] {
+        entries.map { [Double($0.row), $0.value] }
+    }
+
+    /// The row of the specification: with each column's own entries in the overlay the
+    /// reduced problem of the 13 netlib instances is identical. Here: the steps, the removed
+    /// values, the activity and the assembled presolve, bit for bit, in the three modes.
+    /// By its nature a confirmation against a stub that ignores the overlay.
+    @Test func anIdentityOverlayChangesNothing() throws {
+        var removed = 0
+        for name in NetlibFixtures.names {
+            let lp = try NetlibFixtures.load(name)
+            for mode in [Presolve.Mode.full, .reduceMILP, .boundsOnly] {
+                var plain = Self.overlayWorkspace(lp, mode: mode, rules: mode == .full ? .all : .milp)
+                var overlaid = plain
+                for j in 0..<lp.n { overlaid.overlay(column: j) }
+                #expect(overlaid.columnOverlay.count == lp.n, "\(name)")
+                #expect(plain.columnOverlay.isEmpty, "\(name)")
+                let plainHalt = plain.runPasses(stop: { false })
+                let overlaidHalt = overlaid.runPasses(stop: { false })
+                #expect(String(describing: plainHalt) == String(describing: overlaidHalt), "\(name), \(mode)")
+                #expect("\(plain.steps)" == "\(overlaid.steps)", "\(name), \(mode): the steps")
+                #expect(Self.bits(plain.removedValue) == Self.bits(overlaid.removedValue), "\(name), \(mode)")
+                #expect(plain.activity == overlaid.activity, "\(name), \(mode): the activity")
+                #expect(plain.rowCount == overlaid.rowCount && plain.columnCount == overlaid.columnCount, "\(name), \(mode)")
+                let a = plain.assemble()
+                let b = overlaid.assemble()
+                #expect(Self.sameBits(a, b), "\(name), \(mode): the reduced problem")
+                #expect(a.reduced.aT == b.reduced.aT, "\(name), \(mode): the transpose")
+                if mode == .full { removed += a.removedRows + a.removedColumns }
+            }
+        }
+        print("MPR-03.1 anIdentityOverlayChangesNothing: 13 netlib instances, 3 modes, \(removed) rows and columns removed in mode .full")
+        #expect(removed > 0)
+    }
+
+    /// The column view reads the overlay: a changed value, a dropped entry, a new entry in
+    /// its place by row; a column nobody edited is not in the overlay and reads as compiled.
+    @Test func theColumnViewReadsTheOverlay() {
+        var ws = Self.overlayWorkspace(Self.overlayModel())
+        #expect(Self.list(ws.entries(ofColumn: 1)) == [[0, 2], [1, 3]])
+        Self.editColumnOne(&ws)
+        #expect(Self.list(ws.entries(ofColumn: 1)) == [[0, 7], [2, 9]])
+        #expect(ws.entries(ofColumn: 1).count == 2)
+        #expect(Self.list(ws.entries(ofColumn: 0)) == [[0, 1], [2, 5]])
+        #expect(Self.list(ws.entries(ofColumn: 2)) == [[1, 4], [2, 6]])
+        #expect(ws.columnOverlay.keys.sorted() == [1])
+        // A new entry between two rows stands between them.
+        ws.setEntry(row: 1, column: 0, to: 8)
+        #expect(Self.list(ws.entries(ofColumn: 0)) == [[0, 1], [1, 8], [2, 5]])
+        // A stored zero is an entry.
+        ws.setEntry(row: 1, column: 0, to: 0)
+        #expect(Self.list(ws.entries(ofColumn: 0)) == [[0, 1], [1, 0], [2, 5]])
+        #expect(ws.rowCount == [2, 2, 3] && ws.columnCount == [3, 2, 2])
+    }
+
+    /// What changes nothing leaves the column out of the overlay: an entry set to the bits
+    /// it has, an entry dropped that is not there; and `overlay(column:)` twice is once.
+    @Test func anEditThatChangesNothingIsNothing() {
+        var ws = Self.overlayWorkspace(Self.overlayModel())
+        let before = ws
+        ws.setEntry(row: 0, column: 1, to: 2)
+        ws.setEntry(row: 2, column: 1, to: nil)
+        #expect(ws.columnOverlay.isEmpty)
+        #expect(ws.activity == before.activity && ws.rowCount == before.rowCount && ws.columnCount == before.columnCount)
+        ws.overlay(column: 1)
+        ws.overlay(column: 1)
+        #expect(ws.columnOverlay.keys.sorted() == [1])
+        #expect(Self.list(ws.entries(ofColumn: 1)) == [[0, 2], [1, 3]])
+        #expect(Self.sameBits(ws.assemble(), before.assemble()))
+    }
+
+    /// `assemble()` writes an overlaid column from the overlay, in every mode.
+    @Test func assembleWritesAnOverlaidColumnFromTheOverlay() {
+        for mode in [Presolve.Mode.full, .reduceMILP, .boundsOnly] {
+            var ws = Self.overlayWorkspace(Self.overlayModel(), mode: mode)
+            Self.editColumnOne(&ws)
+            let reduced = ws.assemble().reduced
+            #expect(reduced.a.colStart == [0, 2, 4, 6], "\(mode)")
+            #expect(reduced.a.rowIndex == [0, 2, 0, 2, 1, 2], "\(mode)")
+            #expect(reduced.a.values == [1, 5, 7, 9, 4, 6], "\(mode)")
+            #expect(reduced.aT == reduced.a.transposed(), "\(mode): the transpose is the matrix's")
+        }
+    }
+
+    /// The overlay is told to the activity and to the counts when it is edited, and the
+    /// column then moves through its overlaid entries (`setBounds`, `deactivate`).
+    @Test func anOverlayEditTellsTheActivityAndTheCounts() {
+        var ws = Self.overlayWorkspace(Self.overlayModel())
+        Self.editColumnOne(&ws)
+        #expect((0..<3).map { ws.activity.maxActivity($0) } == [39, 24, 101])
+        #expect((0..<3).map { ws.activity.minActivity($0) } == [0, 0, 0])
+        #expect(ws.rowCount == [2, 1, 3])
+        #expect(ws.columnCount == [2, 2, 2])
+        ws.setBounds(column: 1, lower: 1, upper: 2)
+        #expect((0..<3).map { ws.activity.maxActivity($0) } == [18, 24, 74])
+        #expect((0..<3).map { ws.activity.minActivity($0) } == [7, 0, 9])
+        ws.deactivate(column: 1)
+        #expect((0..<3).map { ws.activity.maxActivity($0) } == [4, 24, 56])
+        #expect((0..<3).map { ws.activity.minActivity($0) } == [0, 0, 0])
+        // The activity is the one a workspace computes from the assembled matrix.
+        var edited = Self.overlayWorkspace(Self.overlayModel())
+        Self.editColumnOne(&edited)
+        let fresh = RowActivity(lp: edited.assemble().reduced, lower: edited.xl, upper: edited.xu)
+        #expect(edited.activity.minFinite == fresh.minFinite && edited.activity.maxFinite == fresh.maxFinite)
+        #expect(edited.activity.minInfinite == fresh.minInfinite && edited.activity.maxInfinite == fresh.maxInfinite)
+    }
+
+    /// An entry of a column with an infinite bound is counted, not summed: an edit moves
+    /// the count with the entry.
+    @Test func anOverlayEditMovesACountedContribution() {
+        let lp = denseLP(rows: [[1, 2], [3, 0]], rl: [-inf, -inf], ru: [10, 10], c: [0, 0], xl: [0, 0], xu: [4, inf])
+        var ws = Self.overlayWorkspace(lp)
+        #expect(ws.activity.maxInfinite == [1, 0])
+        ws.setEntry(row: 0, column: 1, to: nil)
+        ws.setEntry(row: 1, column: 1, to: -5)
+        #expect(ws.activity.maxInfinite == [0, 0])
+        #expect(ws.activity.minInfinite == [0, 1])
+        #expect(ws.activity.maxActivity(0) == 4 && ws.activity.maxActivity(1) == 12)
+        ws.setBounds(column: 1, lower: 0, upper: 2)
+        #expect(ws.activity.minInfinite == [0, 0])
+        #expect(ws.activity.minActivity(1) == -10)
+    }
+
+    /// Rule 1 substitutes a fixed column through its overlaid entries.
+    @Test func aFixedColumnIsSubstitutedThroughTheOverlay() {
+        var ws = Self.overlayWorkspace(Self.overlayModel(lower1: 2, upper1: 2), rules: [.fixedColumns])
+        Self.editColumnOne(&ws)
+        #expect(ws.fixedColumns() == nil)
+        #expect(ws.ru == [-4, 20, 12])
+        #expect(ws.rowCount == [1, 1, 2])
+        #expect(ws.c0 == 2)
+        #expect(ws.columnActive == [true, false, true])
+    }
+
+    /// The lookups of a coefficient in a column (`impliedBounds(column:row:)`,
+    /// `tighten(row:column:)`, `isImpliedFree(column:row:)`) find the overlaid one.
+    @Test func theCoefficientLookupsReadTheOverlay() {
+        var ws = Self.overlayWorkspace(Self.overlayModel(), mode: .boundsOnly, rules: [.boundTightening])
+        Self.editColumnOne(&ws)
+        #expect(ws.impliedBounds(column: 1, row: 0).upper == 10.0 / 7.0)
+        #expect(ws.impliedBounds(column: 1, row: 1).upper == nil)
+        #expect(ws.impliedBounds(column: 1, row: 2).upper == 30.0 / 9.0)
+        #expect(ws.tighten(row: 1, column: 1) == 0)
+        #expect(ws.tighten(row: 2, column: 1) == 1)
+        #expect(ws.xu[1] == 30.0 / 9.0)
+        #expect(ws.tighten(row: 0, column: 1) == 1)
+        #expect(ws.xu[1] == 10.0 / 7.0)
+
+        // x0 + a·x1 = 4 over [0, 4]²: x1 is implied free for a = 1, not for a = 1/2 (the
+        // row then lets it reach 8), and a column without an entry is not.
+        let equation = denseLP(rows: [[1, 1]], rl: [4], ru: [4], c: [0, 0], xl: [0, 0], xu: [4, 4])
+        var free = Self.overlayWorkspace(equation)
+        #expect(free.isImpliedFree(column: 1, row: 0))
+        free.setEntry(row: 0, column: 1, to: 0.5)
+        #expect(!free.isImpliedFree(column: 1, row: 0))
+        free.setEntry(row: 0, column: 1, to: 1)
+        #expect(free.isImpliedFree(column: 1, row: 0))
+        free.setEntry(row: 0, column: 1, to: nil)
+        #expect(!free.isImpliedFree(column: 1, row: 0))
+    }
+
+    /// P4 counts its locks on the overlaid entries and substitutes the column through them.
+    @Test func dominatedColumnsReadTheOverlay() {
+        var ws = Self.overlayWorkspace(Self.overlayModel())
+        #expect(ws.upLocks(column: 1) == 2 && ws.downLocks(column: 1) == 0)
+        Self.editColumnOne(&ws, row0: -7)
+        #expect(ws.upLocks(column: 1) == 1)
+        #expect(ws.downLocks(column: 1) == 1)
+
+        var removing = Self.overlayWorkspace(Self.overlayModel(lower1: 1), rules: [.dominatedColumns])
+        Self.editColumnOne(&removing)
+        #expect(removing.dominatedColumns() == nil)
+        #expect(removing.columnActive == [false, false, false])
+        #expect(removing.removedValue == [0, 1, 0])
+        #expect(removing.ru == [3, 20, 21])
+    }
+
+    /// P3 substitutes the columns a forcing row fixes through their overlaid entries:
+    /// `x0 + x1 ≥ 9` over x0 ≤ 4, x1 ≤ 5 fixes both, and the other row loses 6·5, not 3·5.
+    @Test func forcingRowsSubstituteThroughTheOverlay() {
+        let lp = denseLP(
+            rows: [[1, 1, 0], [0, 3, 4]], rl: [9, -inf], ru: [inf, 40], c: [1, 1, 1], xl: [0, 0, 0], xu: [4, 5, 6])
+        var ws = Self.overlayWorkspace(lp, rules: [.forcingRows])
+        ws.setEntry(row: 1, column: 1, to: 6)
+        ws.forcingRows()
+        #expect(ws.statistics.fired(.forcingRows) == 1)
+        #expect(ws.columnActive == [false, false, true])
+        #expect(ws.ru[1] == 10)
+    }
+
+    /// P8 reads its columns through the overlay: column 1 becomes twice column 0 by an edit,
+    /// and is then merged (costs in the ratio) or fixed at its bound (a dearer column), with
+    /// its overlaid entries leaving the rows' counts or going into their bounds.
+    @Test func duplicateColumnsReadTheOverlay() {
+        for costs in [[1.0, 2.0], [1.0, 3.0]] {
+            let lp = denseLP(rows: [[1, 2], [2, 5]], rl: [-inf, -inf], ru: [10, 10], c: costs, xl: [1, 1], xu: [inf, inf])
+            var ws = Self.overlayWorkspace(lp, rules: [.duplicateColumns])
+            #expect(ws.duplicateColumnPairs().isEmpty)
+            ws.setEntry(row: 1, column: 1, to: 4)
+            #expect(ws.normalizedColumn(column: 1).values == [1, 2])
+            #expect(ws.activeEntries(column: 1).map { $0.value } == [2, 4])
+            #expect(ws.duplicateColumns() == nil)
+            #expect(ws.statistics.fired(.duplicateColumns) == 1, "costs \(costs)")
+            #expect(ws.columnActive == [true, false], "costs \(costs)")
+            #expect(ws.rowCount == [1, 1], "costs \(costs)")
+            // The merge moves nothing into a row; the fixing at 1 moves 2 and the overlaid 4.
+            #expect(ws.ru == (costs[1] == 2 ? [10, 10] : [8, 6]), "costs \(costs)")
+        }
+    }
+
+    /// P5 finds a slack by its overlaid entries and widens its row by the overlaid one.
+    @Test func slackColumnsReadTheOverlay() {
+        var ws = Self.overlayWorkspace(Self.overlayModel(), rules: [.slackColumns])
+        #expect(ws.slackEntry(column: 2) == nil)
+        ws.setEntry(row: 2, column: 2, to: nil)
+        #expect(ws.slackEntry(column: 2)?.row == 1)
+        #expect(ws.slackEntry(column: 2)?.coefficient == 4)
+        ws.setEntry(row: 1, column: 2, to: -8)
+        #expect(ws.slackEntry(column: 2)?.coefficient == -8)
+        #expect(ws.slackColumns() == nil)
+        #expect(ws.statistics.fired(.slackColumns) == 1)
+        #expect(ws.columnActive == [true, true, false])
+        #expect(ws.ru == [10, 68, 30])
+        #expect(ws.rowCount == [2, 1, 1])
+    }
+
+    /// P6 finds a free column singleton by its overlaid entries, takes the overlaid
+    /// coefficient, and takes a stored zero of the overlay out of its row's count.
+    @Test func freeColumnSingletonsReadTheOverlay() {
+        let lp = denseLP(rows: [[1, 1], [0, 2]], rl: [4, -inf], ru: [4, 10], c: [1, 1], xl: [0, -inf], xu: [4, inf])
+        var ws = Self.overlayWorkspace(lp, rules: [.freeColumnSingletons])
+        #expect(ws.freeSingletonEntry(column: 1) == nil)
+        ws.setEntry(row: 1, column: 1, to: 0)
+        ws.setEntry(row: 0, column: 1, to: 3)
+        #expect(ws.freeSingletonEntry(column: 1)?.row == 0)
+        #expect(ws.freeSingletonEntry(column: 1)?.coefficient == 3)
+        ws.freeColumnSingletons()
+        #expect(ws.statistics.fired(.freeColumnSingletons) == 1)
+        #expect(ws.columnActive == [true, false])
+        #expect(ws.rowActive == [false, true])
+        #expect(ws.c[0] == 1 - (1.0 / 3.0) * 1)
+        #expect(ws.rowCount[1] == 0)
+    }
+
+    /// Probing orders its columns by their overlaid length.
+    @Test func theProbingOrderReadsTheOverlay() {
+        var ws = Self.overlayWorkspace(Self.overlayModel(upper1: 1, integer: true), mode: .reduceMILP, rules: .milp)
+        #expect(ws.probingOrder() == [0, 1, 2])
+        ws.setEntry(row: 2, column: 1, to: 9)
+        #expect(ws.probingOrder() == [1, 0, 2])
+    }
+
+    /// The same edits made in another order of the columns give the same workspace and the
+    /// same reduced problem: the overlay is read by column, never walked.
+    @Test func theOrderOfEditsAcrossColumnsReachesNoResult() {
+        var forward = Self.overlayWorkspace(Self.overlayModel())
+        var backward = forward
+        let edits: [(row: Int, column: Int, value: Double?)] = [(1, 0, 8), (0, 1, 7), (2, 1, 9), (1, 1, nil), (0, 2, 3), (2, 2, nil)]
+        for edit in edits { forward.setEntry(row: edit.row, column: edit.column, to: edit.value) }
+        for edit in edits.reversed() { backward.setEntry(row: edit.row, column: edit.column, to: edit.value) }
+        let expected: [[[Double]]] = [[[0, 1], [1, 8], [2, 5]], [[0, 7], [2, 9]], [[0, 3], [1, 4]]]
+        for j in 0..<3 {
+            #expect(Self.list(forward.entries(ofColumn: j)) == expected[j], "column \(j)")
+            #expect(Self.list(backward.entries(ofColumn: j)) == expected[j], "column \(j), the edits reversed")
+        }
+        #expect(forward.activity == backward.activity)
+        #expect(forward.rowCount == backward.rowCount && forward.columnCount == backward.columnCount)
+        #expect(Self.sameBits(forward.assemble(), backward.assemble()))
+    }
+}
+
+// MARK: - MPR-03.2: the row view
+
+extension PresolveMILPTests {
+    /// The entries of a row view as a list of [column, value].
+    static func list(_ entries: PresolveWorkspace.RowEntries) -> [[Double]] {
+        entries.map { [Double($0.column), $0.value] }
+    }
+
+    /// One edit of the overlay.
+    typealias OverlayEdit = (row: Int, column: Int, value: Double?)
+
+    /// One working matrix reached in two ways: `rows` compiled and then edited through
+    /// `setEntry` (`overlaid`), and the edited rows compiled as they are (`compiled`);
+    /// `before` is the workspace without the edits. Everything else is the same.
+    static func overlaidAndCompiled(
+        rows: [[Double]], edits: [OverlayEdit], rl: [Double], ru: [Double], c: [Double], xl: [Double],
+        xu: [Double], integer: [Int32] = [], mode: Presolve.Mode = .full, rules: Rules = []
+    ) -> (overlaid: PresolveWorkspace, compiled: PresolveWorkspace, before: PresolveWorkspace) {
+        var edited = rows
+        for edit in edits { edited[edit.row][edit.column] = edit.value ?? 0 }
+        let before = overlayWorkspace(
+            denseLP(rows: rows, rl: rl, ru: ru, c: c, xl: xl, xu: xu, integer: integer), mode: mode, rules: rules)
+        var overlaid = before
+        for edit in edits { overlaid.setEntry(row: edit.row, column: edit.column, to: edit.value) }
+        let compiled = overlayWorkspace(
+            denseLP(rows: edited, rl: rl, ru: ru, c: c, xl: xl, xu: xu, integer: integer), mode: mode, rules: rules)
+        return (overlaid, compiled, before)
+    }
+
+    /// What a rule leaves behind in a workspace, as text: bounds, row bounds, costs, what is
+    /// still in the problem, the counts, the removed values and the statistics.
+    static func state(_ ws: PresolveWorkspace) -> String {
+        "xl \(ws.xl) xu \(ws.xu) rl \(ws.rl) ru \(ws.ru) c \(ws.c) c0 \(ws.c0) rows \(ws.rowActive) "
+            + "columns \(ws.columnActive) counts \(ws.rowCount) \(ws.columnCount) removed \(ws.removedValue) "
+            + "statistics \(ws.statistics)"
+    }
+
+    /// The row view reads the overlay: a changed value at its place, a dropped entry gone,
+    /// fill after the compiled row's entries in ascending columns; a dropped entry that
+    /// comes back returns at its place and is not fill; fill that is dropped leaves the
+    /// list; a row nobody edited is not looked up.
+    @Test func theRowViewReadsTheOverlay() {
+        // One row over five columns: 3·x1 + 4·x3 ≤ 20, and a second row that stays as it is.
+        let lp = denseLP(
+            rows: [[0, 3, 0, 4, 0], [1, 1, 1, 1, 1]], rl: [-inf, -inf], ru: [20, 30], c: [1, 1, 1, 1, 1],
+            xl: [0, 0, 0, 0, 0], xu: [4, 4, 4, 4, 4])
+        var ws = Self.overlayWorkspace(lp)
+        #expect(Self.list(ws.entries(ofRow: 0)) == [[1, 3], [3, 4]])
+        ws.setEntry(row: 0, column: 3, to: 7)
+        #expect(Self.list(ws.entries(ofRow: 0)) == [[1, 3], [3, 7]])
+        #expect(ws.rowFill.isEmpty)
+        ws.setEntry(row: 0, column: 4, to: 9)
+        ws.setEntry(row: 0, column: 0, to: 8)
+        ws.setEntry(row: 0, column: 2, to: 6)
+        #expect(Self.list(ws.entries(ofRow: 0)) == [[1, 3], [3, 7], [0, 8], [2, 6], [4, 9]])
+        #expect(ws.rowFill[0] == [0, 2, 4])
+        #expect(ws.entries(ofRow: 0).count == 5)
+        ws.setEntry(row: 0, column: 1, to: nil)
+        #expect(Self.list(ws.entries(ofRow: 0)) == [[3, 7], [0, 8], [2, 6], [4, 9]])
+        ws.setEntry(row: 0, column: 1, to: 5)
+        #expect(Self.list(ws.entries(ofRow: 0)) == [[1, 5], [3, 7], [0, 8], [2, 6], [4, 9]])
+        #expect(ws.rowFill[0] == [0, 2, 4])
+        ws.setEntry(row: 0, column: 2, to: nil)
+        #expect(Self.list(ws.entries(ofRow: 0)) == [[1, 5], [3, 7], [0, 8], [4, 9]])
+        #expect(ws.rowFill[0] == [0, 4])
+        ws.setEntry(row: 0, column: 0, to: nil)
+        ws.setEntry(row: 0, column: 4, to: nil)
+        #expect(ws.rowFill.isEmpty)
+        #expect(Self.list(ws.entries(ofRow: 0)) == [[1, 5], [3, 7]])
+        // The other row was never edited: it reads as compiled and is not in the set.
+        #expect(Self.list(ws.entries(ofRow: 1)) == [[0, 1], [1, 1], [2, 1], [3, 1], [4, 1]])
+        #expect(ws.editedRows == [0])
+        // A column put into the overlay unchanged edits no row.
+        var identity = Self.overlayWorkspace(lp)
+        identity.overlay(column: 1)
+        #expect(identity.editedRows.isEmpty && identity.rowFill.isEmpty)
+        #expect(Self.list(identity.entries(ofRow: 0)) == [[1, 3], [3, 4]])
+    }
+
+    /// A matrix that stores a row twice in one column (`SparseCSC.init` does not refuse it):
+    /// both entries stay two entries in both views, the first is the one an edit means, and
+    /// when it is dropped the other is what the row has there.
+    @Test func aRowStoredTwiceInAColumnStaysTwoEntriesInBothViews() {
+        let stored = SparseCSC(rows: 2, cols: 2, colStart: [0, 3, 4], rowIndex: [0, 0, 1, 0], values: [1, 2, 3, 4])
+        var ws = Self.overlayWorkspace(
+            CompiledLP(a: stored, c: [0, 0], xl: [0, 0], xu: [1, 1], rl: [-inf, -inf], ru: [10, 10]))
+        #expect(Self.list(ws.entries(ofRow: 0)) == [[0, 1], [0, 2], [1, 4]])
+        ws.setEntry(row: 0, column: 0, to: 7)
+        #expect(Self.list(ws.entries(ofColumn: 0)) == [[0, 7], [0, 2], [1, 3]])
+        #expect(Self.list(ws.entries(ofRow: 0)) == [[0, 7], [0, 2], [1, 4]])
+        #expect(ws.activity.maxActivity(0) == 13)
+        ws.setEntry(row: 0, column: 0, to: nil)
+        #expect(Self.list(ws.entries(ofColumn: 0)) == [[0, 2], [1, 3]])
+        #expect(Self.list(ws.entries(ofRow: 0)) == [[0, 2], [1, 4]])
+        #expect(ws.rowCount == [2, 1] && ws.columnCount == [2, 1])
+        #expect(ws.activity.maxActivity(0) == 6)
+    }
+
+    /// The row of the specification: after 50 random overlay edits (changed, dropped and
+    /// new entries, stored zeros among them) both views describe the same matrix, entry for
+    /// entry. Here after every one of the 50, on 20 matrices, against the test's own table
+    /// of what the matrix holds; and the caches with them: `rowCount`, `columnCount`, and
+    /// at the end the activity against one computed from the assembled matrix.
+    @Test func rowAndColumnViewsAgree() {
+        var kinds = (changed: 0, dropped: 0, new: 0, nothing: 0)
+        for seed in 0..<20 {
+            var rng = SeededGenerator(seed: UInt64(seed) &+ 0x5EED_0302)
+            let m = 6
+            let n = 7
+            func nonzero(_ rng: inout SeededGenerator) -> Double {
+                Double(Int.random(in: 1...9, using: &rng)) * (Bool.random(using: &rng) ? 1 : -1)
+            }
+            let rows: [[Double]] = (0..<m).map { _ in
+                (0..<n).map { _ in Int.random(in: 0..<5, using: &rng) < 2 ? nonzero(&rng) : 0 }
+            }
+            let lower: [Double] = (0..<n).map { _ in
+                Int.random(in: 0..<6, using: &rng) == 0 ? -inf : Double(Int.random(in: -3...0, using: &rng))
+            }
+            let upper: [Double] = (0..<n).map { _ in
+                Int.random(in: 0..<6, using: &rng) == 0 ? inf : Double(Int.random(in: 1...4, using: &rng))
+            }
+            let lp = denseLP(
+                rows: rows, rl: [Double](repeating: -inf, count: m), ru: [Double](repeating: 50, count: m),
+                c: [Double](repeating: 1, count: n), xl: lower, xu: upper)
+            var ws = Self.overlayWorkspace(lp)
+            // The test's own table: the value of each entry the matrix holds.
+            var table: [[Double?]] = rows.map { row in row.map { $0 == 0 ? nil : $0 } }
+            var columnViewWrong = 0
+            var rowViewWrong = 0
+            var countsWrong = 0
+            for edit in 0..<50 {
+                let i = Int.random(in: 0..<m, using: &rng)
+                let j = Int.random(in: 0..<n, using: &rng)
+                let value: Double?
+                if let old = table[i][j] {
+                    switch Int.random(in: 0..<6, using: &rng) {
+                    case 0, 1:
+                        value = nil
+                        kinds.dropped += 1
+                    case 2:
+                        value = old
+                        kinds.nothing += 1
+                    case 3:
+                        value = old == 0 ? nonzero(&rng) : 0
+                        kinds.changed += 1
+                    default:
+                        value = old + 1 == 0 ? 2 : old + 1
+                        kinds.changed += 1
+                    }
+                } else if Int.random(in: 0..<8, using: &rng) == 0 {
+                    value = nil
+                    kinds.nothing += 1
+                } else {
+                    value = nonzero(&rng)
+                    kinds.new += 1
+                }
+                ws.setEntry(row: i, column: j, to: value)
+                table[i][j] = value
+                if edit == 20 { ws.setBounds(column: 2, lower: -1, upper: 2) }
+
+                var expected: [[Double]] = []
+                for row in 0..<m {
+                    for column in 0..<n {
+                        if let held = table[row][column] { expected.append([Double(row), Double(column), held]) }
+                    }
+                }
+                var byColumn: [[Double]] = []
+                for column in 0..<n {
+                    for entry in ws.entries(ofColumn: column) {
+                        byColumn.append([Double(entry.row), Double(column), entry.value])
+                    }
+                }
+                var byRow: [[Double]] = []
+                for row in 0..<m {
+                    for entry in ws.entries(ofRow: row) { byRow.append([Double(row), Double(entry.column), entry.value]) }
+                }
+                let inOrder: ([Double], [Double]) -> Bool = { $0[0] != $1[0] ? $0[0] < $1[0] : $0[1] < $1[1] }
+                if byColumn.sorted(by: inOrder) != expected { columnViewWrong += 1 }
+                if byRow.sorted(by: inOrder) != expected { rowViewWrong += 1 }
+                let rowCount = table.map { row in row.filter { $0 != nil }.count }
+                let columnCount = (0..<n).map { column in (0..<m).filter { table[$0][column] != nil }.count }
+                if ws.rowCount != rowCount || ws.columnCount != columnCount { countsWrong += 1 }
+            }
+            #expect(columnViewWrong == 0, "seed \(seed): the column view, wrong after \(columnViewWrong) of 50 edits")
+            #expect(rowViewWrong == 0, "seed \(seed): the row view, wrong after \(rowViewWrong) of 50 edits")
+            #expect(countsWrong == 0, "seed \(seed): the counts, wrong after \(countsWrong) of 50 edits")
+            let fresh = RowActivity(lp: ws.assemble().reduced, lower: ws.xl, upper: ws.xu)
+            #expect(ws.activity.minFinite == fresh.minFinite && ws.activity.maxFinite == fresh.maxFinite, "seed \(seed)")
+            #expect(ws.activity.minInfinite == fresh.minInfinite && ws.activity.maxInfinite == fresh.maxInfinite, "seed \(seed)")
+        }
+        print("MPR-03.2 rowAndColumnViewsAgree: 20 matrices, 1,000 edits: \(kinds.changed) changed, \(kinds.dropped) dropped, \(kinds.new) new, \(kinds.nothing) that change nothing")
+        #expect(kinds.changed > 100 && kinds.dropped > 100 && kinds.new > 100)
+    }
+
+    /// Rule 2 finds the one column of a singleton row in the row view: a row whose compiled
+    /// entries were dropped and whose one entry is fill.
+    @Test func singletonRowsReadTheRowView() {
+        var (overlaid, compiled, _) = Self.overlaidAndCompiled(
+            rows: [[3, 0, 1], [1, 1, 1]], edits: [(0, 0, nil), (0, 2, nil), (0, 1, 4)], rl: [-inf, -inf],
+            ru: [12, 100], c: [1, 1, 1], xl: [0, 0, 0], xu: [10, 10, 10], rules: [.singletonRows])
+        #expect(overlaid.singletonRows() == nil)
+        #expect(compiled.singletonRows() == nil)
+        #expect(overlaid.statistics.fired(.singletonRows) == 1)
+        #expect(overlaid.xu == [10, 3, 10])
+        #expect(Self.state(overlaid) == Self.state(compiled))
+    }
+
+    /// The functions of a row (the tolerances of the activity tests and of the forcing
+    /// rule, the forced columns, M3's scale and divisor, the duplicate rows' normalized row
+    /// and key) answer for an edited row what they answer for the same row compiled.
+    @Test func theFunctionsOfARowReadTheRowView() {
+        // Row 0 becomes 2·x0 + 4·x1 + 6·x2 ≤ 7 (changed, and fill); row 1 loses its x1.
+        let (overlaid, compiled, before) = Self.overlaidAndCompiled(
+            rows: [[2, 3, 0], [0, 1, 1]], edits: [(0, 1, 4), (0, 2, 6), (1, 1, nil)], rl: [-inf, -inf],
+            ru: [7, 20], c: [1, 1, 1], xl: [0, 0, 0], xu: [3, 3, 3], integer: [0, 1, 2], mode: .reduceMILP,
+            rules: .milp)
+        for row in 0..<2 {
+            #expect(overlaid.removalTolerance(row: row) == compiled.removalTolerance(row: row), "row \(row)")
+            for atMinimum in [true, false] {
+                #expect(
+                    overlaid.activityVerdictTolerance(row: row, atMinimum: atMinimum)
+                        == compiled.activityVerdictTolerance(row: row, atMinimum: atMinimum), "row \(row)")
+                let allowed = overlaid.forcingAllowances(row: row, atMinimum: atMinimum)
+                let allowedCompiled = compiled.forcingAllowances(row: row, atMinimum: atMinimum)
+                #expect(allowed.rounding == allowedCompiled.rounding && allowed.range == allowedCompiled.range, "row \(row)")
+                #expect(
+                    "\(String(describing: overlaid.forcedColumns(row: row, atUpper: atMinimum)))"
+                        == "\(String(describing: compiled.forcedColumns(row: row, atUpper: atMinimum)))", "row \(row)")
+            }
+            #expect(overlaid.integerScale(row: row) == compiled.integerScale(row: row), "row \(row)")
+            #expect(overlaid.rowDivisor(row: row, scale: 1) == compiled.rowDivisor(row: row, scale: 1), "row \(row)")
+            #expect(overlaid.normalizedRow(row: row).columns == compiled.normalizedRow(row: row).columns, "row \(row)")
+            #expect(overlaid.normalizedRow(row: row).values == compiled.normalizedRow(row: row).values, "row \(row)")
+            #expect(overlaid.rowKey(row: row) == compiled.rowKey(row: row), "row \(row)")
+            #expect(overlaid.activeEntries(row: row).map { $0.column } == compiled.activeEntries(row: row).map { $0.column })
+            #expect(overlaid.activeEntries(row: row).map { $0.value } == compiled.activeEntries(row: row).map { $0.value })
+        }
+        // And the answers are those of the edited row, not of the row as compiled.
+        #expect(overlaid.rowDivisor(row: 0, scale: 1) == 2)
+        #expect(before.rowDivisor(row: 0, scale: 1) == 1)
+        #expect(overlaid.normalizedRow(row: 0).values == [1, 2, 3])
+        #expect(overlaid.forcedColumns(row: 0, atUpper: true)?.map { $0.column } == [0, 1, 2])
+        #expect(overlaid.activeEntries(row: 1).map { $0.column } == [2])
+        #expect(overlaid.removalTolerance(row: 1) == compiled.removalTolerance(row: 1))
+    }
+
+    /// The tolerance of a removal reads the largest entry of the row in the row view.
+    @Test func theRemovalToleranceReadsTheRowView() {
+        let (overlaid, compiled, before) = Self.overlaidAndCompiled(
+            rows: [[0.5, 0.25, 0]], edits: [(0, 0, 0.125), (0, 2, 0.0625), (0, 1, nil)], rl: [-inf], ru: [7],
+            c: [1, 1, 1], xl: [0, 0, 0], xu: [3, 3, 3])
+        #expect(overlaid.removalTolerance(row: 0) == compiled.removalTolerance(row: 0))
+        #expect(overlaid.removalTolerance(row: 0) == before.removalTolerance(row: 0) / 4)
+    }
+
+    /// P3 takes its columns from the row view (a changed coefficient, a column that is
+    /// fill) and takes the row out of the count of each: x0 + x1 + x2 ≥ 15 over [0, 4],
+    /// [0, 5], [0, 6] fixes all three.
+    @Test func forcingRowsReadTheRowView() {
+        var (overlaid, compiled, _) = Self.overlaidAndCompiled(
+            rows: [[1, 2, 0], [0, 3, 4]], edits: [(0, 1, 1), (0, 2, 1)], rl: [15, -inf], ru: [inf, 40],
+            c: [1, 1, 1], xl: [0, 0, 0], xu: [4, 5, 6], rules: [.forcingRows])
+        overlaid.forcingRows()
+        compiled.forcingRows()
+        #expect(overlaid.statistics.fired(.forcingRows) == 1)
+        #expect(overlaid.columnActive == [false, false, false])
+        #expect(overlaid.ru[1] == 1)
+        #expect(Self.state(overlaid) == Self.state(compiled))
+        #expect("\(overlaid.steps)" == "\(compiled.steps)")
+    }
+
+    /// The same row in mode `.boundsOnly` (M2): the three columns are fixed through their
+    /// bounds.
+    @Test func forcingRowsAsBoundsReadTheRowView() {
+        var (overlaid, compiled, _) = Self.overlaidAndCompiled(
+            rows: [[1, 2, 0], [0, 3, 4]], edits: [(0, 1, 1), (0, 2, 1)], rl: [15, -inf], ru: [inf, 40],
+            c: [1, 1, 1], xl: [0, 0, 0], xu: [4, 5, 6], mode: .boundsOnly, rules: [.forcingRows])
+        overlaid.forcingRowsAsBounds()
+        compiled.forcingRowsAsBounds()
+        #expect(overlaid.xl == [4, 5, 6])
+        #expect(Self.state(overlaid) == Self.state(compiled))
+    }
+
+    /// P2 takes a removed row out of the count of each of its columns in the row view: of
+    /// the column that is fill, and not of the column whose entry was dropped.
+    @Test func redundantRowsReadTheRowView() {
+        var (overlaid, compiled, _) = Self.overlaidAndCompiled(
+            rows: [[1, 1, 0], [1, 0, 1]], edits: [(0, 2, 1), (0, 1, nil)], rl: [-inf, -inf], ru: [100, 5],
+            c: [1, 1, 1], xl: [0, 0, 0], xu: [4, 5, 6], rules: [.redundantRows])
+        overlaid.redundantRows()
+        compiled.redundantRows()
+        #expect(overlaid.statistics.fired(.redundantRows) == 1)
+        #expect(overlaid.rowActive == [false, true])
+        #expect(overlaid.columnCount == [1, 0, 1])
+        #expect(Self.state(overlaid) == Self.state(compiled))
+    }
+
+    /// P7 hashes and compares rows in the row view: (1, 5, ·) becomes (1, 2, 3) by a
+    /// changed entry and one of fill, and is then half of (2, 4, 6).
+    @Test func duplicateRowsReadTheRowView() {
+        let made = Self.overlaidAndCompiled(
+            rows: [[1, 5, 0], [2, 4, 6]], edits: [(0, 1, 2), (0, 2, 3)], rl: [-inf, -inf], ru: [10, 30],
+            c: [1, 1, 1], xl: [0, 0, 0], xu: [4, 5, 6], rules: [.duplicateRows])
+        var overlaid = made.overlaid
+        var compiled = made.compiled
+        #expect(made.before.duplicateRowPairs().isEmpty)
+        #expect(overlaid.duplicateRowPairs().count == 1)
+        #expect(overlaid.duplicateRows() == nil)
+        #expect(compiled.duplicateRows() == nil)
+        #expect(overlaid.statistics.fired(.duplicateRows) == 1)
+        #expect(overlaid.rowActive.filter { $0 }.count == 1)
+        #expect(Self.state(overlaid) == Self.state(compiled))
+        #expect("\(overlaid.steps)" == "\(compiled.steps)")
+    }
+
+    /// P6 moves the cost of the freed column onto the other columns of its row in the row
+    /// view: with q = 3, c0 = 1 − 3·2 for the changed entry and c2 = 1 − 3·2 for the fill.
+    @Test func freeColumnSingletonsMoveTheCostThroughTheRowView() {
+        var (overlaid, compiled, _) = Self.overlaidAndCompiled(
+            rows: [[1, 1, 0], [0, 0, 1]], edits: [(0, 0, 2), (0, 2, 2)], rl: [4, -inf], ru: [4, 6], c: [1, 3, 1],
+            xl: [0, -inf, 0], xu: [4, inf, 6], rules: [.freeColumnSingletons])
+        overlaid.freeColumnSingletons()
+        compiled.freeColumnSingletons()
+        #expect(overlaid.statistics.fired(.freeColumnSingletons) == 1)
+        #expect(overlaid.c[0] == -5 && overlaid.c[2] == -5)
+        #expect(overlaid.c0 == 12)
+        #expect(overlaid.columnCount[2] == 1)
+        #expect(Self.state(overlaid) == Self.state(compiled))
+    }
+
+    /// M1 walks a row in the row view: x0 + 5·x1 + 2·x2 ≤ 10 gives x1 ≤ 2 (the changed
+    /// entry) and x2 ≤ 5 (the fill), and the second row no longer bounds x1.
+    @Test func boundTighteningReadsTheRowView() {
+        var (overlaid, compiled, _) = Self.overlaidAndCompiled(
+            rows: [[1, 2, 0], [0, 1, 1]], edits: [(0, 1, 5), (0, 2, 2), (1, 1, nil)], rl: [-inf, -inf],
+            ru: [10, 20], c: [1, 1, 1], xl: [0, 0, 0], xu: [100, 100, 100], integer: [0, 1, 2],
+            mode: .reduceMILP, rules: [.boundTightening])
+        #expect(overlaid.boundTightening() == nil)
+        #expect(compiled.boundTightening() == nil)
+        #expect(overlaid.xu == [10, 2, 5])
+        #expect(Self.state(overlaid) == Self.state(compiled))
+    }
+
+    /// M3 reads its row in the row view: 2·x0 + 4·x1 + 6·x2 ≤ 7 over integers is ≤ 6.
+    @Test func integerRowsReadTheRowView() {
+        var (overlaid, compiled, _) = Self.overlaidAndCompiled(
+            rows: [[2, 3, 0], [0, 1, 1]], edits: [(0, 1, 4), (0, 2, 6)], rl: [-inf, -inf], ru: [7, 20],
+            c: [1, 1, 1], xl: [0, 0, 0], xu: [3, 3, 3], integer: [0, 1, 2], mode: .reduceMILP,
+            rules: [.integerRows])
+        #expect(overlaid.integerRows() == nil)
+        #expect(compiled.integerRows() == nil)
+        #expect(overlaid.statistics.fired(.integerRows) == 1)
+        #expect(overlaid.ru[0] == 6)
+        #expect(Self.state(overlaid) == Self.state(compiled))
+    }
+}
+
+// MARK: - MPR-03.3: a doubleton equation and the column that leaves
+
+extension PresolveMILPTests {
+    /// A workspace of mode `.reduceMILP` under the rules of that mode, as the rule meets it.
+    static func doubletonWorkspace(_ lp: CompiledLP) -> PresolveWorkspace {
+        overlayWorkspace(lp, mode: .reduceMILP, rules: .milp)
+    }
+
+    /// One equation `a0·x0 + a1·x1 = b` over two columns with the boxes given, and `others`
+    /// further rows `x0 ≤ 100` and `others1` rows `x1 ≤ 100`, so that the two columns have
+    /// that many entries in other rows.
+    static func pairModel(
+        _ a0: Double, _ a1: Double, _ b: Double, integer: [Int32] = [], others0: Int = 0, others1: Int = 0,
+        box0: (Double, Double) = (0, 10), box1: (Double, Double) = (0, 10)
+    ) -> CompiledLP {
+        var rows: [[Double]] = [[a0, a1]]
+        for _ in 0..<others0 { rows.append([1, 0]) }
+        for _ in 0..<others1 { rows.append([0, 1]) }
+        let m = rows.count
+        return denseLP(
+            rows: rows, rl: [b] + [Double](repeating: -inf, count: m - 1),
+            ru: [b] + [Double](repeating: 100, count: m - 1), c: [1, 1], xl: [box0.0, box1.0],
+            xu: [box0.1, box1.1], integer: integer)
+    }
+
+    /// The row of the specification, on six hand-built rows of one model: a continuous
+    /// pair, a mixed pair, an integral integer pair, an integer pair that is not integral
+    /// (`nil`), three columns (`nil`), a column with 5 other entries (`nil`).
+    ///
+    ///     row 0:  x0 + 2·x1 = 4            x0 in 1 other row, x1 in 3
+    ///     row 1:  3·y2 + 2·x3 = 6          y2 integer in no other row, x3 in 2
+    ///     row 2:  y4 + 2·y5 = 4            y4 in 2 other rows, y5 in none
+    ///     row 3:  2·y6 + 3·y7 = 5
+    ///     row 4:  x0 + x1 + x8 = 3
+    ///     row 5:  x8 + y9 = 2              x8 in 5 other rows
+    ///     rows 6 to 9: inequalities that give the columns their other entries
+    @Test func doubletonsAreRecognised() {
+        let lp = denseLP(
+            rows: [
+                [1, 2, 0, 0, 0, 0, 0, 0, 0, 0],
+                [0, 0, 3, 2, 0, 0, 0, 0, 0, 0],
+                [0, 0, 0, 0, 1, 2, 0, 0, 0, 0],
+                [0, 0, 0, 0, 0, 0, 2, 3, 0, 0],
+                [1, 1, 0, 0, 0, 0, 0, 0, 1, 0],
+                [0, 0, 0, 0, 0, 0, 0, 0, 1, 1],
+                [0, 1, 0, 1, 0, 0, 0, 0, 1, 0],
+                [0, 2, 0, 1, 0, 0, 0, 0, 3, 0],
+                [0, 0, 0, 0, 1, 0, 0, 0, 1, 0],
+                [0, 0, 0, 0, 1, 0, 0, 0, 2, 0],
+            ],
+            rl: [4, 6, 4, 5, 3, 2, -inf, -inf, -inf, -inf], ru: [4, 6, 4, 5, 3, 2, 50, 60, 70, 80],
+            c: [Double](repeating: 1, count: 10), xl: [Double](repeating: 0, count: 10),
+            xu: [Double](repeating: 10, count: 10), integer: [2, 4, 5, 6, 7, 9])
+        let ws = Self.doubletonWorkspace(lp)
+        #expect(ws.columnCount == [2, 4, 1, 3, 3, 1, 1, 1, 6, 1])
+
+        // A continuous pair: the column with fewer other entries leaves.
+        let continuous = ws.doubleton(row: 0)
+        #expect(continuous?.removed == 0 && continuous?.kept == 1)
+        #expect(continuous?.removedCoefficient == 1 && continuous?.keptCoefficient == 2 && continuous?.rhs == 4)
+        #expect(continuous?.constant == 4 && continuous?.ratio == 2)
+        #expect(continuous?.integral == false)
+        // A mixed pair: the continuous column leaves, though the integer one has fewer
+        // other entries and the lower index.
+        let mixed = ws.doubleton(row: 1)
+        #expect(mixed?.removed == 3 && mixed?.kept == 2)
+        #expect(mixed?.constant == 3 && mixed?.ratio == 1.5)
+        #expect(mixed?.integral == false)
+        // An integral integer pair: y4 = 4 − 2·y5; y5 = 2 − y4/2 is not whole, so y4 leaves
+        // though it has more other entries.
+        let integral = ws.doubleton(row: 2)
+        #expect(integral?.removed == 4 && integral?.kept == 5)
+        #expect(integral?.constant == 4 && integral?.ratio == 2)
+        #expect(integral?.integral == true)
+        // An integer pair without a whole ratio in either role, three columns, and a
+        // continuous column with 5 other entries beside an integer column.
+        #expect(ws.doubleton(row: 3) == nil)
+        #expect(ws.doubleton(row: 4) == nil)
+        #expect(ws.doubleton(row: 5) == nil)
+        // A row that is no equation.
+        #expect(ws.doubleton(row: 6) == nil)
+    }
+
+    /// What a doubleton equation is: an active equation with exactly two stored entries in
+    /// two columns that are in the problem and not fixed. Each row that is none stands
+    /// beside the same row as one.
+    @Test func aDoubletonIsAnEquationOfTwoColumnsThatCanMove() {
+        let found = Self.doubletonWorkspace(Self.pairModel(1, 2, 4)).doubleton(row: 0)
+        #expect(found?.removed == 0 && found?.kept == 1)
+
+        // An inequality and a range (D9 (f)).
+        for (lower, upper) in [(-inf, 4.0), (4.0, inf), (3.0, 4.0)] {
+            let lp = denseLP(rows: [[1, 2]], rl: [lower], ru: [upper], c: [1, 1], xl: [0, 0], xu: [10, 10])
+            #expect(Self.doubletonWorkspace(lp).doubleton(row: 0) == nil, "\(lower) to \(upper)")
+        }
+        // A fixed column: the row is a singleton row for rules 1 and 2.
+        #expect(Self.doubletonWorkspace(Self.pairModel(1, 2, 4, box0: (3, 3))).doubleton(row: 0) == nil)
+        #expect(Self.doubletonWorkspace(Self.pairModel(1, 2, 4, box1: (3, 3))).doubleton(row: 0) == nil)
+        // A row that has left.
+        var gone = Self.doubletonWorkspace(Self.pairModel(1, 2, 4))
+        gone.rowActive[0] = false
+        #expect(gone.doubleton(row: 0) == nil)
+        // A column with an infinite box is none of this: it can move.
+        let free = Self.doubletonWorkspace(Self.pairModel(1, 2, 4, box0: (-inf, inf), box1: (-inf, inf)))
+        #expect(free.doubleton(row: 0)?.removed == 0)
+
+        // Three columns, of which one leaves the row through the overlay: a doubleton
+        // then, with the entries the overlay holds.
+        let three = denseLP(rows: [[1, 2, 3], [0, 0, 1]], rl: [4, -inf], ru: [4, 9], c: [1, 1, 1], xl: [0, 0, 0], xu: [10, 10, 10])
+        var ws = Self.doubletonWorkspace(three)
+        #expect(ws.doubleton(row: 0) == nil)
+        ws.setEntry(row: 0, column: 2, to: nil)
+        ws.setEntry(row: 0, column: 1, to: 8)
+        let overlaid = ws.doubleton(row: 0)
+        #expect(overlaid?.removed == 0 && overlaid?.kept == 1 && overlaid?.keptCoefficient == 8)
+        #expect(overlaid?.ratio == 8 && overlaid?.constant == 4)
+        // Two columns and a stored zero: not taken.
+        ws.setEntry(row: 0, column: 2, to: 0)
+        #expect(ws.doubleton(row: 0) == nil)
+
+        // The same column stored twice is one column: no doubleton.
+        let stored = SparseCSC(rows: 1, cols: 2, colStart: [0, 2, 2], rowIndex: [0, 0], values: [1, 2])
+        let twice = Self.doubletonWorkspace(
+            CompiledLP(a: stored, c: [0, 0], xl: [0, 0], xu: [10, 10], rl: [4], ru: [4]))
+        #expect(twice.rowCount == [2])
+        #expect(twice.doubleton(row: 0) == nil)
+    }
+
+    /// Of two continuous columns the one with fewer other entries leaves, then the one
+    /// with the lower index; and a column leaves only with at most 4 other entries.
+    @Test func theColumnThatLeavesHasTheFewerOtherEntriesAndAtMostFour() {
+        func removed(_ others0: Int, _ others1: Int, integer: [Int32] = []) -> Int? {
+            Self.doubletonWorkspace(Self.pairModel(1, 2, 4, integer: integer, others0: others0, others1: others1))
+                .doubleton(row: 0)?.removed
+        }
+        #expect(removed(2, 1) == 1)
+        #expect(removed(1, 2) == 0)
+        #expect(removed(2, 2) == 0)
+        #expect(removed(0, 0) == 0)
+        // 4 other entries are allowed, 5 are not: the other column leaves, or none.
+        #expect(removed(4, 5) == 0)
+        #expect(removed(5, 4) == 1)
+        #expect(removed(5, 5) == nil)
+        #expect(PresolveWorkspace.doubletonMaxColumn == 4)
+        // A mixed pair: the continuous column or none, whatever the counts.
+        #expect(removed(3, 0, integer: [1]) == 0)
+        #expect(removed(4, 0, integer: [1]) == 0)
+        #expect(removed(5, 0, integer: [1]) == nil)
+        #expect(removed(0, 5, integer: [0]) == nil)
+        #expect(removed(0, 3, integer: [0]) == 1)
+    }
+
+    /// Two integer columns: the column that leaves is one whose role keeps integrality
+    /// (D6 (b), (d)); without such a role there is no doubleton and no verdict; a row
+    /// without an integer point is left to M3, which finds it.
+    @Test func twoIntegerColumnsNeedWholeRatiosInTheRoleTaken() {
+        func found(_ a0: Double, _ a1: Double, _ b: Double, others0: Int = 0, others1: Int = 0) -> PresolveWorkspace.Doubleton? {
+            Self.doubletonWorkspace(Self.pairModel(a0, a1, b, integer: [0, 1], others0: others0, others1: others1))
+                .doubleton(row: 0)
+        }
+        // x0 + 2·x1 = 3: x0 = 3 − 2·x1 may leave, x1 may not.
+        #expect(found(1, 2, 3)?.removed == 0)
+        #expect(found(1, 2, 3, others0: 3)?.removed == 0)
+        // 2·x0 + x1 = 3: x0 must not leave (x0 = 3/2 − x1/2), x1 may.
+        let second = found(2, 1, 3)
+        #expect(second?.removed == 1 && second?.kept == 0)
+        #expect(second?.ratio == 2 && second?.constant == 3 && second?.integral == true)
+        // 3·x0 + 3·x1 = 6: both roles keep integrality; fewer other entries, then the index.
+        #expect(found(3, 3, 6)?.removed == 0)
+        #expect(found(3, 3, 6, others0: 2, others1: 1)?.removed == 1)
+        #expect(found(3, 3, 6)?.ratio == 1 && found(3, 3, 6)?.constant == 2)
+        // A negative ratio: x0 − 2·x1 = −2.
+        #expect(found(1, -2, -2)?.ratio == -2 && found(1, -2, -2)?.constant == -2)
+        // 2·x0 + 3·x1 = 5: no role, and the row holds at (1, 1): no doubleton, no verdict.
+        var neither = Self.doubletonWorkspace(Self.pairModel(2, 3, 5, integer: [0, 1]))
+        #expect(neither.doubleton(row: 0) == nil)
+        #expect(neither.integerRows() == nil)
+        // 2·x0 + 4·x1 = 7 and 3·x0 + 3·x1 = 7: q whole and p not, no integer point (D6
+        // (c)). No doubleton; M3 says that the row cannot hold.
+        for (a0, a1, b) in [(2.0, 4.0, 7.0), (3.0, 3.0, 7.0)] {
+            var none = Self.doubletonWorkspace(Self.pairModel(a0, a1, b, integer: [0, 1]))
+            #expect(none.doubleton(row: 0) == nil, "\(a0), \(a1), \(b)")
+            #expect(none.integerRows() != nil, "\(a0), \(a1), \(b): M3 finds the row")
+        }
+        // The control: the same rows over continuous columns are doubletons.
+        #expect(Self.doubletonWorkspace(Self.pairModel(2, 3, 5)).doubleton(row: 0)?.removed == 0)
+    }
+
+    /// A ratio that is whole only within 1e-9 passes the row's test and is taken only
+    /// where what it misses the row by, over the box of the column that stays, is within
+    /// the feasibility tolerance (D8): `x0 + 2.0000000004·x1 = 4`.
+    @Test func aRatioWholeWithinTheToleranceIsTakenOnlyWhereItsMissIsTolerated() {
+        let near = 2.0000000004
+        func test(_ upper: Double) -> PresolveWorkspace.DoubletonIntegrality {
+            Self.doubletonWorkspace(Self.pairModel(1, near, 4, integer: [0, 1], box1: (0, upper)))
+                .doubletonIntegrality(removedCoefficient: 1, keptCoefficient: near, rhs: 4, kept: 1)
+        }
+        func found(_ a1: Double, _ upper: Double) -> PresolveWorkspace.Doubleton? {
+            Self.doubletonWorkspace(Self.pairModel(1, a1, 4, integer: [0, 1], box1: (0, upper))).doubleton(row: 0)
+        }
+        // The row's test passes whatever the box: |q − 2| = 4e-10.
+        #expect(test(100).ratiosAreWhole && test(1000).ratiosAreWhole && test(inf).ratiosAreWhole)
+        #expect(test(100).ratio == 2 && test(100).constant == 4)
+        #expect(abs(test(100).ratioMiss - 4e-10) < 1e-15)
+        #expect(test(100).constantMiss == 0)
+        // Over [0, 100] the miss is 4e-8, within 1e-7: taken, with the whole ratio.
+        #expect(test(100).missIsTolerated)
+        #expect(found(near, 100)?.removed == 0 && found(near, 100)?.ratio == 2)
+        // Over [0, 1000] it is 4e-7, and over an unbounded box it has no bound: refused.
+        #expect(!test(1000).missIsTolerated)
+        #expect(found(near, 1000) == nil)
+        #expect(!test(inf).missIsTolerated)
+        #expect(found(near, inf) == nil)
+        // An exact ratio is taken over any box.
+        #expect(found(2, 1000)?.removed == 0 && found(2, inf)?.removed == 0)
+        // A ratio beyond 1e-9 fails the row's test.
+        #expect(found(2.000000002, 1) == nil)
+        // A ratio that rounds to 0 is none.
+        #expect(found(0.0000000001, 1)?.removed != 0)
+    }
+
+    /// The cost of the second test in numbers (the owner's rule: a defense must not refuse
+    /// a healthy case). Over 3,000 integer pairs: no pair of whole data is refused by
+    /// either test; of the pairs of decimal data (tenths, whole ratios in exact
+    /// arithmetic) the second test refuses only pairs with an unbounded box; and of the
+    /// pairs whose ratio is off a whole number by a relative 1e-13 to 2e-10, it refuses
+    /// some that the first test accepts.
+    @Test func theMissTestRefusesNoPairOfWholeData() {
+        var rng = SeededGenerator(seed: 0x5EED_0303)
+        var whole = (pairs: 0, refusedByRatios: 0, refusedByMiss: 0)
+        var decimal = (pairs: 0, refusedByRatios: 0, refusedByMiss: 0, refusedInABoundedBox: 0)
+        var near = (pairs: 0, acceptedByRatios: 0, refusedByMiss: 0)
+        for index in 0..<3000 {
+            let t = Double(Int.random(in: 1...9, using: &rng)) * (Bool.random(using: &rng) ? 1 : -1)
+            let q = Double(Int.random(in: 1...9, using: &rng)) * (Bool.random(using: &rng) ? 1 : -1)
+            let p = Double(Int.random(in: -20...20, using: &rng))
+            let bounded = Int.random(in: 0..<4, using: &rng) > 0
+            let reach = bounded ? Double(Int.random(in: 1...1_000_000, using: &rng)) : inf
+            let box = (-reach, reach)
+            func test(_ a: Double, _ w: Double, _ b: Double) -> PresolveWorkspace.DoubletonIntegrality {
+                Self.doubletonWorkspace(Self.pairModel(a, w, b, integer: [0, 1], box1: box))
+                    .doubletonIntegrality(removedCoefficient: a, keptCoefficient: w, rhs: b, kept: 1)
+            }
+            switch index % 3 {
+            case 0:
+                let result = test(t, t * q, t * p)
+                whole.pairs += 1
+                if !result.ratiosAreWhole { whole.refusedByRatios += 1 }
+                if !result.missIsTolerated { whole.refusedByMiss += 1 }
+            case 1:
+                let result = test(t / 10, (t * q) / 10, (t * p) / 10)
+                decimal.pairs += 1
+                if !result.ratiosAreWhole { decimal.refusedByRatios += 1 }
+                if !result.missIsTolerated {
+                    decimal.refusedByMiss += 1
+                    if bounded { decimal.refusedInABoundedBox += 1 }
+                }
+            default:
+                let off = [1e-13, 1e-11, 2e-10][Int.random(in: 0..<3, using: &rng)]
+                let result = test(t, t * q * (1 + off), t * p)
+                near.pairs += 1
+                if result.ratiosAreWhole {
+                    near.acceptedByRatios += 1
+                    if !result.missIsTolerated { near.refusedByMiss += 1 }
+                }
+            }
+        }
+        print("MPR-03.3 theMissTestRefusesNoPairOfWholeData: whole data \(whole), tenths \(decimal), near-whole ratios \(near)")
+        #expect(whole.pairs == 1000 && whole.refusedByRatios == 0 && whole.refusedByMiss == 0)
+        #expect(decimal.refusedByRatios == 0)
+        #expect(decimal.refusedInABoundedBox == 0)
+        #expect(near.acceptedByRatios > 0 && near.refusedByMiss > 0)
+    }
+}
+
+// MARK: - MPR-03.4: the bounds of the column that leaves
+
+extension PresolveMILPTests {
+    /// The doubleton of row 0 of `lp` and the bounds its kept column gets.
+    static func transferred(_ lp: CompiledLP) -> (doubleton: PresolveWorkspace.Doubleton, bounds: PresolveWorkspace.DoubletonBounds)? {
+        let ws = doubletonWorkspace(lp)
+        guard let found = ws.doubleton(row: 0), let bounds = ws.doubletonBounds(found) else { return nil }
+        return (found, bounds)
+    }
+
+    /// The row of the specification, worded by which bound of the removed column supplies
+    /// which end (D4): with `a_k/a_j > 0` the UPPER bound of x gives the lower end of y
+    /// and its lower bound the upper end; with `a_k/a_j < 0` lower gives lower and upper
+    /// gives upper.
+    @Test func theRemovedColumnsBoundsMoveToItsPartner() {
+        // x + 2·y = 4, x in [0, 2], y in [0, 5]: y in [1, 2], both ends supplied by x.
+        let positive = Self.transferred(Self.pairModel(1, 2, 4, box0: (0, 2), box1: (0, 5)))
+        #expect(positive?.doubleton.removed == 0)
+        #expect(positive?.bounds.lower == 1 && positive?.bounds.upper == 2)
+        #expect(positive?.bounds.lowerFromRemoved == true && positive?.bounds.upperFromRemoved == true)
+        // The lower end follows x's upper bound, and only it; the upper end x's lower bound.
+        let upperMoved = Self.transferred(Self.pairModel(1, 2, 4, box0: (0, 3), box1: (0, 5)))
+        #expect(upperMoved?.bounds.lower == 0.5 && upperMoved?.bounds.upper == 2)
+        let lowerMoved = Self.transferred(Self.pairModel(1, 2, 4, box0: (1, 2), box1: (0, 5)))
+        #expect(lowerMoved?.bounds.lower == 1 && lowerMoved?.bounds.upper == 1.5)
+
+        // x − 2·y = −2, x in [0, 2]: y in [1, 2], the lower end from x's lower bound, the
+        // upper end from its upper bound.
+        let negative = Self.transferred(Self.pairModel(1, -2, -2, box0: (0, 2), box1: (0, 5)))
+        #expect(negative?.bounds.lower == 1 && negative?.bounds.upper == 2)
+        #expect(negative?.bounds.lowerFromRemoved == true && negative?.bounds.upperFromRemoved == true)
+        let upperMovedNegative = Self.transferred(Self.pairModel(1, -2, -2, box0: (0, 3), box1: (0, 5)))
+        #expect(upperMovedNegative?.bounds.lower == 1 && upperMovedNegative?.bounds.upper == 2.5)
+        let lowerMovedNegative = Self.transferred(Self.pairModel(1, -2, -2, box0: (1, 2), box1: (0, 5)))
+        #expect(lowerMovedNegative?.bounds.lower == 1.5 && lowerMovedNegative?.bounds.upper == 2)
+
+        // A negative a_j with a positive a_k is a negative ratio too: −x + 2·y = 2.
+        let negated = Self.transferred(Self.pairModel(-1, 2, 2, box0: (0, 3), box1: (0, 5)))
+        #expect(negated?.bounds.lower == 1 && negated?.bounds.upper == 2.5)
+    }
+
+    /// An infinite bound of the removed column gives no end, and an end is taken only
+    /// where it is strictly tighter than the kept column's own bound: the step is told
+    /// which column supplied each end.
+    @Test func anEndIsTheRemovedColumnsOnlyWhereItIsTighter() {
+        // x in [0, ∞): no lower end for y; the upper end 2 from x's lower bound.
+        let halfOpen = Self.transferred(Self.pairModel(1, 2, 4, box0: (0, inf), box1: (0, 5)))
+        #expect(halfOpen?.bounds.lower == 0 && halfOpen?.bounds.upper == 2)
+        #expect(halfOpen?.bounds.lowerFromRemoved == false && halfOpen?.bounds.upperFromRemoved == true)
+        // x free: y keeps its box.
+        let free = Self.transferred(Self.pairModel(1, 2, 4, box0: (-inf, inf), box1: (0, 5)))
+        #expect(free?.bounds.lower == 0 && free?.bounds.upper == 5)
+        #expect(free?.bounds.lowerFromRemoved == false && free?.bounds.upperFromRemoved == false)
+        // y's own box inside [1, 2], and equal to it: its own bounds, not x's.
+        let inside = Self.transferred(Self.pairModel(1, 2, 4, box0: (0, 2), box1: (1.5, 1.75)))
+        #expect(inside?.bounds.lower == 1.5 && inside?.bounds.upper == 1.75)
+        #expect(inside?.bounds.lowerFromRemoved == false && inside?.bounds.upperFromRemoved == false)
+        let equal = Self.transferred(Self.pairModel(1, 2, 4, box0: (0, 2), box1: (1, 2)))
+        #expect(equal?.bounds.lower == 1 && equal?.bounds.upper == 2)
+        #expect(equal?.bounds.lowerFromRemoved == false && equal?.bounds.upperFromRemoved == false)
+        // One end each.
+        let mixed = Self.transferred(Self.pairModel(1, 2, 4, box0: (0, 2), box1: (1.5, 5)))
+        #expect(mixed?.bounds.lower == 1.5 && mixed?.bounds.upper == 2)
+        #expect(mixed?.bounds.lowerFromRemoved == false && mixed?.bounds.upperFromRemoved == true)
+        // An unbounded y takes both ends.
+        let open = Self.transferred(Self.pairModel(1, 2, 4, box0: (0, 2), box1: (-inf, inf)))
+        #expect(open?.bounds.lower == 1 && open?.bounds.upper == 2)
+    }
+
+    /// An integer column that stays has its ends rounded inward, after the workspace's
+    /// snap: an end an ulp above a whole number is that number (D9 (e): rounded up to the
+    /// next one it loses the row's only point).
+    @Test func theEndsOfAnIntegerPartnerAreRoundedInwardAfterTheSnap() {
+        // x + 2·y = 4, x in [0, 3] continuous, y integer: y ≥ 1/2 is y ≥ 1.
+        let rounded = Self.transferred(Self.pairModel(1, 2, 4, integer: [1], box0: (0, 3), box1: (0, 5)))
+        #expect(rounded?.doubleton.removed == 0)
+        #expect(rounded?.bounds.lower == 1 && rounded?.bounds.upper == 2)
+        // x in [0.5, 3.5]: y in [1/4, 7/4] is y = 1.
+        let both = Self.transferred(Self.pairModel(1, 2, 4, integer: [1], box0: (0.5, 3.5), box1: (0, 5)))
+        #expect(both?.bounds.lower == 1 && both?.bounds.upper == 1)
+        // 0.1·x + 0.7·y = 2.5, x in [0, 4]: the lower end (2.5 − 0.4)/0.7 is 3 and comes out
+        // as 3.0000000000000004; the upper end is 25/7. y = 3, not the crossed [4, 3].
+        let lp = Self.pairModel(0.1, 0.7, 2.5, integer: [1], box0: (0, 4), box1: (0, 10))
+        #expect((2.5 - 0.1 * 4) / 0.7 > 3)
+        let snapped = Self.transferred(lp)
+        #expect(snapped?.bounds.lower == 3 && snapped?.bounds.upper == 3)
+        #expect(snapped?.bounds.lowerFromRemoved == true && snapped?.bounds.upperFromRemoved == true)
+        // Two integer columns: y0 + 2·y1 = 4, y0 in [0, 3]: y1 in [1, 2] (the ends of
+        // y0 = 4 − 2·y1).
+        let integral = Self.transferred(Self.pairModel(1, 2, 4, integer: [0, 1], box0: (0, 3), box1: (0, 5)))
+        #expect(integral?.doubleton.integral == true)
+        #expect(integral?.bounds.lower == 1 && integral?.bounds.upper == 2)
+    }
+
+    /// `moveBounds` writes the box through `setBounds` (the activity follows), and bounds
+    /// that cross end the run by the workspace's own rule.
+    @Test func theMovedBoundsAreWrittenAndCrossedBoundsEndTheRun() {
+        // x + 2·y = 4 with a second row y ≤ 100 that sees y's bounds in its activity.
+        var ws = Self.doubletonWorkspace(Self.pairModel(1, 2, 4, others1: 1, box0: (0, 2), box1: (0, 5)))
+        let found = ws.doubleton(row: 0)
+        let bounds = found.flatMap { ws.doubletonBounds($0) }
+        #expect(found != nil && bounds != nil)
+        if let found, let bounds {
+            #expect(ws.moveBounds(found, to: bounds) == nil)
+            #expect(ws.xl[1] == 1 && ws.xu[1] == 2)
+            #expect(ws.activity.minActivity(1) == 1 && ws.activity.maxActivity(1) == 2)
+            #expect(ws.xl[0] == 0 && ws.xu[0] == 2)
+        }
+
+        // y in [3, 5] and x in [0, 2]: y would be in [3, 2].
+        var crossed = Self.doubletonWorkspace(Self.pairModel(1, 2, 4, box0: (0, 2), box1: (3, 5)))
+        let crossing = crossed.doubleton(row: 0)
+        let crossedBounds = crossing.flatMap { crossed.doubletonBounds($0) }
+        #expect(crossedBounds?.lower == 3 && crossedBounds?.upper == 2)
+        if let crossing, let crossedBounds {
+            let reason = crossed.moveBounds(crossing, to: crossedBounds)
+            #expect(reason?.contains("lower bound 3.0 above upper bound 2.0") == true)
+        }
+
+        // An end that overflows is none to write: no bounds, the row is not taken.
+        let huge = Self.doubletonWorkspace(Self.pairModel(1e200, 1, 4, box0: (0, 1e200), box1: (0, 5)))
+        let overflowing = huge.doubleton(row: 0)
+        #expect(overflowing != nil)
+        #expect(overflowing.flatMap { huge.doubletonBounds($0) } == nil)
+    }
+}

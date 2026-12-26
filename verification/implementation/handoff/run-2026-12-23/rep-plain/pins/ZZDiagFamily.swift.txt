@@ -1,0 +1,89 @@
+// TEMPORARY diagnostic of the session (2026-12-24), for a scratch lane only: the searches of the family of
+// `ReviewMPR03GroupTests` (122,400 models), each answer judged by the checker's rule with compensated sums
+// (`Simplex.missByTheCheck`, which agreed with exact fractions to twelve digits on the models probed) and
+// whole values, and not by the plain sums of the family's own judge: on rows with terms of 1e13 that
+// judge says 0.0 where the exact miss is 38.9 times the limit, and 15.26 where it is 9.99.
+// Run once with ZZM2=1 ZZM4=1 (the code of before the repair of finding C) and once without; and, in its second
+// form with the three LP solves, once on the checkout's sources with that repair and once with all three kits.
+
+import Foundation
+import Testing
+@testable import ZTronLPBranchAndBound
+@testable import ZTronLPCore
+import ZTronLPOptimizer
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+
+@Suite struct ZZDiagFamily {
+    typealias Support = ReviewMPR03Group
+
+    static func miss(_ x: [Double], _ model: Support.Model) -> Double {
+        guard x.count == model.n else { return .infinity }
+        var worst = Simplex.missByTheCheck(x, on: model.lp)
+        for j in model.integer {
+            let value = x[Int(j)]
+            worst = Swift.max(worst, Swift.abs(value - value.rounded()) / 1e-6)
+        }
+        return worst
+    }
+
+    static func text(_ status: SolveStatus, _ objective: Double?, _ point: [Double]?, _ model: Support.Model) -> String {
+        let word = Support.word(status)
+        let value = objective ?? .nan
+        let missed = point.map { miss($0, model) } ?? .nan
+        return "\(word),\(value),\(missed)"
+    }
+
+    static func search(_ model: Support.Model, _ presolve: MILPPresolve, primal: Bool) async -> String {
+        do {
+            let answer = try await BranchAndBound(
+                engine: primal ? Simplex(.primal) : Simplex(.dual), presolve: presolve,
+                gap: Gap(relative: 1e-9, absolute: 1e-9), deterministic: true
+            ).solve(model.lp, context: Support.context())
+            return text(answer.status, answer.objectiveValue, answer.primal, model)
+        } catch {
+            return "threw,nan,nan"
+        }
+    }
+
+    /// The relaxation through `Simplex(.dual)`, as `ReviewMPR03Group.linear` solves it.
+    static func linear(_ model: Support.Model, presolve: Bool, rules: Presolve.Options.Rules?) async -> String {
+        var engine = Simplex(.dual, presolve: presolve)
+        if let rules { engine.presolveOptions = Presolve.Options(rules: rules) }
+        do {
+            let answer = try await engine.solve(model.lp.relaxed(), context: Support.context())
+            return text(answer.status, answer.objectiveValue, answer.primal, model.relaxed)
+        } catch {
+            return "threw,nan,nan"
+        }
+    }
+
+    @Test(arguments: 0..<24) func theSearchesOfTheFamily(_ part: Int) async {
+        let per = 5100
+        let first = UInt64(part * per)
+        var lines: [String] = []
+        for seed in first..<(first + UInt64(per)) {
+            let model = Support.model(seed)
+            var line = "ZZF seed=\(seed) fam=\(model.family)"
+            line += " soff=" + (await Self.search(model, .boundsOnly, primal: false))
+            line += " son=" + (await Self.search(model, .reduce, primal: false))
+            line += " xon=" + (await Self.linear(model, presolve: true, rules: .milp))
+            line += " xdef=" + (await Self.linear(model, presolve: true, rules: nil))
+            line += " xno=" + (await Self.linear(model, presolve: false, rules: nil))
+            if (seed / 12) % 3 == 1 {
+                line += " soffp=" + (await Self.search(model, .boundsOnly, primal: true))
+                line += " sonp=" + (await Self.search(model, .reduce, primal: true))
+            }
+            if (seed / 12) % 6 == 0 {
+                do {
+                    let answer = try await Automatic().solve(model.lp, context: Support.context())
+                    line += " aut=" + Self.text(answer.status, answer.objectiveValue, answer.primal, model)
+                } catch {
+                    line += " aut=threw,nan,nan"
+                }
+            }
+            lines.append(line)
+        }
+        print(lines.joined(separator: "\n"))
+    }
+}

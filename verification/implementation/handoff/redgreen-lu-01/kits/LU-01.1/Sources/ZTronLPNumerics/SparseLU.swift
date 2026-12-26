@@ -1,0 +1,37 @@
+// Specification v0.2 §5.2: the sparse LU factorization of a simplex basis. Group LU-01 builds
+// only the workspace the elimination will run on: the basis matrix B (the columns `basic` of
+// [A −I]) copied into rows of (position, value) with, for each basis position, the rows that
+// hold an entry in it. No engine uses the type yet.
+
+import ZTronLPCore
+
+/// The sparse LU factorization of an m × m basis matrix (§5.2). For now it only knows its order.
+struct SparseLU: Sendable {
+    /// The order of the basis matrix: the rows of the problem.
+    let m: Int
+
+    /// The active matrix of the elimination (§5.2, "Active matrix"): row i is a list of
+    /// (basis position, value), and each basis position has the list of the rows that hold an
+    /// entry in it (the pattern only).
+    struct Workspace: Sendable {
+        /// One entry of a row: the basis position it stands in and its value.
+        struct Entry: Sendable {
+            var position: Int32
+            var value: Double
+        }
+
+        /// The order of the matrix.
+        let m: Int
+        /// `rows[i]`: the entries of row i.
+        var rows: [[Entry]]
+        /// `positionRows[p]`: the rows that hold an entry in basis position p.
+        var positionRows: [[Int32]]
+
+        /// An m × m workspace with no entry.
+        init(m: Int) {
+            self.m = m
+            rows = [[Entry]](repeating: [], count: m)
+            positionRows = [[Int32]](repeating: [], count: m)
+        }
+    }
+}

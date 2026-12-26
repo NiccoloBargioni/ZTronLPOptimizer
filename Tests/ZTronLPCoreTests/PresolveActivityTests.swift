@@ -661,4 +661,81 @@ struct PresolveActivityTests {
         #expect(tightened >= 10 && removedColumns >= 10)
         #expect(endedByActivity >= 10 && endedByActivity <= 90)
     }
+
+    // The two claims of `activitiesStayCurrentThroughThePasses()` again, each with what it
+    // needs since `.doubletonEquations` has a rule behind it in mode `.full` (MPR-04.4). That
+    // test is left as it is and is red: it opens the gate of P1's test with that member, so
+    // the two runs it compares are of different rules; and its reference (`RowActivity` built
+    // from `lp`, `direct(_:row:)`) reads the columns as the model gives them, which a
+    // substitution has rewritten.
+
+    /// However the passes end, in every mode and also where substitutions rewrote rows, the
+    /// activity of every active row is the one of the working bounds over the *working*
+    /// matrix, read by the rows and by the columns, and so are the counts.
+    @Test func activitiesStayCurrentInTheWorkingMatrix() {
+        var substituted = 0
+        for seed in 0..<50 {
+            let lp = RandomProblems.everyShape(rows: 3 + seed % 7, columns: 4 + seed % 9, seed: UInt64(seed) &* 31 &+ 5)
+            for mode in [Presolve.Mode.full, .boundsOnly, .reduceMILP] {
+                for rules in [Presolve.Options.Rules.v01.union(.doubletonEquations), .milp] {
+                    var workspace = PresolveWorkspace(lp, tolerances: .default, mode: mode, options: .init(rules: rules))
+                    _ = workspace.runPasses(stop: { false })
+                    let misses = ReviewMPR04Step4ConfirmationTests.misses(workspace)
+                    #expect(misses.isEmpty, "seed \(seed) \(mode): \(misses)")
+                    if !workspace.columnOverlay.isEmpty { substituted += 1 }
+                }
+            }
+        }
+        #expect(substituted >= 5, "\(substituted) runs in which a substitution rewrote the matrix")
+    }
+
+    /// The activity test of P1 changes nothing but the end of a run: where it did not end
+    /// one, the workspace is the one the rules of v0.1 leave. The gate is opened with a
+    /// member that has no rule behind it (`.coefficientTightening`, a reserved bit;
+    /// `.probing` does not open the gate, `activityTestRuns`).
+    @Test func theActivityTestChangesNothingButTheEndOfARun() {
+        let gate = Presolve.Options(rules: Presolve.Options.Rules.v01.union(.coefficientTightening))
+        var endedByActivity = 0
+        for seed in 0..<50 {
+            let lp = RandomProblems.everyShape(rows: 3 + seed % 7, columns: 4 + seed % 9, seed: UInt64(seed) &* 31 &+ 5)
+            for mode in [Presolve.Mode.full, .boundsOnly] {
+                var plain = PresolveWorkspace(lp, tolerances: .default, mode: mode, options: Self.onlyV01)
+                var gated = PresolveWorkspace(lp, tolerances: .default, mode: mode, options: gate)
+                let plainHalt = plain.runPasses(stop: { false })
+                let gatedHalt = gated.runPasses(stop: { false })
+                var gatedReason: String?
+                if case .infeasible(let reason)? = gatedHalt { gatedReason = reason }
+                var plainReason: String?
+                if case .infeasible(let reason)? = plainHalt { plainReason = reason }
+                if let gatedReason, gatedReason.contains("cannot hold") {
+                    endedByActivity += 1
+                    let violated = (0..<lp.m).contains { i in
+                        guard gated.rowActive[i], gated.rowCount[i] >= 2 else { return false }
+                        let expected = Self.direct(gated, row: i)
+                        return expected.min > gated.ru[i] || expected.max < gated.rl[i]
+                    }
+                    #expect(violated, "seed \(seed) \(mode): \(gatedReason)")
+                    continue
+                }
+                #expect(gatedReason == plainReason, "seed \(seed) \(mode)")
+                #expect(gated.xl == plain.xl && gated.xu == plain.xu, "seed \(seed) \(mode)")
+                #expect(gated.rl == plain.rl && gated.ru == plain.ru, "seed \(seed) \(mode)")
+                #expect(
+                    gated.columnActive == plain.columnActive && gated.rowActive == plain.rowActive, "seed \(seed) \(mode)")
+                #expect(gated.statistics == plain.statistics && !gated.usedRulesBeyondV01, "seed \(seed) \(mode)")
+                #expect(
+                    gated.steps.map { String(describing: $0) } == plain.steps.map { String(describing: $0) },
+                    "seed \(seed) \(mode)")
+                #expect(gated.c == plain.c && gated.c0 == plain.c0, "seed \(seed) \(mode)")
+                #expect(
+                    gated.removedValue == plain.removedValue && gated.rowShift == plain.rowShift, "seed \(seed) \(mode)")
+                #expect(
+                    gated.rowCount == plain.rowCount && gated.columnCount == plain.columnCount, "seed \(seed) \(mode)")
+                #expect(
+                    gated.unboundedColumn == plain.unboundedColumn
+                        && gated.unboundedDirection == plain.unboundedDirection, "seed \(seed) \(mode)")
+            }
+        }
+        #expect(endedByActivity >= 10 && endedByActivity <= 90)
+    }
 }

@@ -39,10 +39,14 @@ private let inf = Double.infinity
         var models: [(String, CompiledLP)] = [300, 301, 302].map {
             ("seed \($0)", InstanceGenerator.randomMILP(rows: 5, columns: 12, seed: UInt64($0)))
         }
-        // 2·(x₁ + x₂ + x₃ + x₄) = 7 has no integer point.
+        // 3·(x₁ + x₃) + 5·(x₂ + x₄) = 7 has no integer point (3a + 5b = 7 has none with
+        // a, b ≥ 0). Until PRE-23.5 (2026-12-22) the model was 2·(x₁ + x₂ + x₃ + x₄) = 7,
+        // which the default root presolve now decides without a node (rule M3, integer rows:
+        // the left side is even); these coefficients have no common divisor, so the tree
+        // has to prove it, which is what this test needs.
         models.append((
             "infeasible",
-            denseMIP(c: [1, 1, 1, 1], rows: [[2, 2, 2, 2]], rl: [7], ru: [7], xu: [10, 10, 10, 10], integer: [0, 1, 2, 3])
+            denseMIP(c: [1, 1, 1, 1], rows: [[3, 5, 3, 5]], rl: [7], ru: [7], xu: [10, 10, 10, 10], integer: [0, 1, 2, 3])
         ))
         var pairs: [Pair] = []
         for (label, lp) in models {

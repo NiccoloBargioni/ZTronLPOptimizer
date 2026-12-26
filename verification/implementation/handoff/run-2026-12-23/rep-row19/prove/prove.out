@@ -1,0 +1,307 @@
+prove-kit rep-row19/REP-19 starts 14:05:52 UTC; load averages: 2.01 2.90 4.61
+the kit: 11 files (4 sources), 0 deleted
+the mutant A is the kit with these files changed: Sources/ZTronLPSimplex/Simplex+UnboundedPoint.swift 
+built mutant-A in 20 s, warnings in the kit's files: 0 [14:06:12]
+mutant-A-filter: � Test run with 24 tests in 10 suites failed after 13.215 seconds with 267 issues. | red names 22 [28 s, 14:06:40; 8.63]
+   red under the mutant-A (22): aClaimOfPresolvesThatIsNotProvedSaysSo(_:) aClaimThatIsNotProvedSaysSo(_:) aModelLeftByTheStepIsNotCalledInfeasible(_:) aModelWithAnOptimumIsNotCalledUnbounded(_:) aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) anAnswerOfTheInteriorPointThatIsNotProvedIsNotCalledUnbounded(_:) anAnswerThatIsNotProvedIsNotCalledUnbounded(_:) anOptimumOfANearlyParallelModelIsBeyondTheLimitOnlyWhereEveryPointIs() everyOptimumOfTheInteriorPointIsWithinTheLimit() modelsTypedInDecimalsAreProvedUnbounded(_:_:) noModelThatTheStepReachesIsCalledInfeasible(_:) noUnboundedAnswerHasAPointThatTheCheckerRefuses(_:_:) noUnboundedAnswerIsWithoutAProofAndWithoutAWord(_:_:) noUnboundedAnswerOfTheInteriorPointHasAPointThatTheCheckerRefuses(_:) noUnboundedAnswerOfTheInteriorPointIsWithoutAProofAndWithoutAWord(_:) theClaimStandsWhereTheStepCannotRun() theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) theOptimumBehindTheRayIsTheAnswer(_:_:) theOptimumBehindTheRayIsTheAnswerOfTheInteriorPointToo(_:_:) theRayOfALaterRunIsGivenWithPresolvesPoint(_:) theRayOfALaterRunIsGivenWithTheFirstPoint(_:) theSearchFindsTheOptimumThatTheSimplexFinds(_:) 
+   of the names that have to be red under the mutant-A, GREEN: (end)
+aClaimOfPresolvesThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument engine → InteriorPoint(crossover: ZTronLPInteriorPoint.InteriorPoint.Crossover.lite, maxIterations: 200, regularization: ZTronLPInteriorPoint.InteriorPoint.Regularization(primal: 1e-08, dual: 1e-10), presolve: true, scali
+aClaimOfPresolvesThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument engine → InteriorPoint(crossover: ZTronLPInteriorPoint.InteriorPoint.Crossover.none, maxIterations: 200, regularization: ZTronLPInteriorPoint.InteriorPoint.Regularization(primal: 1e-08, dual: 1e-10), presolve: true, scali
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 1101 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 1101 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 1169 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 1169 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 1263 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 1263 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 1277 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 1277 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 1291 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 1291 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 1298 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 1298 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 1305 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 1305 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 147 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 147 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 166 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 166 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 318 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 318 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 504 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 504 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 559 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 559 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 685 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 685 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 739 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 739 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 889 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 889 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 895 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 895 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 914 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 914 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 918 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 918 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 981 at UnboundedByAToleranceRayTests.swift:103:13: Expectation failed: answer.status == .unbounded && Self.ways(answer) == [.left]
+aClaimThatIsNotProvedSaysSo(_:) recorded an issue with 1 argument seed → 981 at UnboundedByAToleranceRayTests.swift:109:13: Expectation failed: Self.isSame(again, answer) && Self.ways(again) == [.left, .left]
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1073 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1211 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1218 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1287 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1300 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1414 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 146 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 157 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 176 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 388 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 474 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 60 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 614 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 730 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 846 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 923 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 941 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1089 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1101 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1169 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+the mutant B is the kit with these files changed: Sources/ZTronLPSimplex/Simplex+UnboundedPoint.swift 
+built mutant-B in 26 s, warnings in the kit's files: 0 [14:07:06]
+mutant-B-filter: � Test run with 24 tests in 10 suites failed after 11.277 seconds with 3071 issues. | red names 18 [28 s, 14:07:34; 13.04]
+   red under the mutant-B (18): aHealthyClaimIsNotSolvedAgain() aHealthyUnboundedAnswerIsNotSolvedAgain(_:) aModelLeftByTheStepIsNotCalledInfeasible(_:) aModelWithAnOptimumIsNotCalledUnbounded(_:) aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) aRayTypedInDecimalsIsProvedWithNothingSolvedAgain(_:) aRowThatIsTheSumOfTwoThatAreHeldIsNotKnownToBeHeld() aSideThatIsMetByTheLastPlaceOfAnEntryIsMet() anAnswerOfTheInteriorPointThatIsNotProvedIsNotCalledUnbounded(_:) anAnswerThatIsNotProvedIsNotCalledUnbounded(_:) largerModelsTypedInDecimalsAreProvedUnboundedToo(_:_:) modelsTypedInDecimalsAreProvedUnbounded(_:_:) noUnboundedAnswerIsWithoutAProofAndWithoutAWord(_:_:) noUnboundedAnswerOfTheInteriorPointIsWithoutAProofAndWithoutAWord(_:) theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) theRayOfALaterRunIsGivenWithPresolvesPoint(_:) theSearchFindsTheOptimumThatTheSimplexFinds(_:) whatIsOutsideTheBasisIsHeldOrHasNoBoundThere() 
+   of the names that have to be red under the mutant-B, GREEN: (end)
+aHealthyClaimIsNotSolvedAgain() recorded an issue at UnboundedByAToleranceRayInteriorTests.swift:104:17: Expectation failed: Self.said(answer).isEmpty
+aHealthyUnboundedAnswerIsNotSolvedAgain(_:) recorded an issue with 1 argument method → .dual at UnboundedPointTests.swift:298:17: Expectation failed: same.seconds == answer.seconds && same.iterations == answer.iterations
+aHealthyUnboundedAnswerIsNotSolvedAgain(_:) recorded an issue with 1 argument method → .dual at UnboundedPointTests.swift:299:17: Expectation failed: same.status == answer.status && same.warnings == answer.warnings
+aHealthyUnboundedAnswerIsNotSolvedAgain(_:) recorded an issue with 1 argument method → .primal at UnboundedPointTests.swift:298:17: Expectation failed: same.seconds == answer.seconds && same.iterations == answer.iterations
+aHealthyUnboundedAnswerIsNotSolvedAgain(_:) recorded an issue with 1 argument method → .primal at UnboundedPointTests.swift:299:17: Expectation failed: same.status == answer.status && same.warnings == answer.warnings
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1073 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1211 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1218 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1287 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1300 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1414 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 146 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 157 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 176 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 388 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 474 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 60 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 614 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 730 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 846 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 923 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 941 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1101 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1169 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1263 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1277 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1291 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1298 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1305 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 147 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 318 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 504 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 559 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 685 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 739 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 889 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 895 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 914 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 918 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 981 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1101, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1169, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1263, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1277, highs: "Infeasible") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1291, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1298, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1305, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 147, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 318, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 504, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 559, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 685, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 739, highs: "Infeasible") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 889, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 895, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 914, highs: "Infeasible") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 918, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 981, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aRayTypedInDecimalsIsProvedWithNothingSolvedAgain(_:) recorded an issue with 1 argument method → .dual at UnboundedByAToleranceRayTests.swift:129:17: Expectation failed: answer.status == .unbounded && Self.ways(answer).isEmpty
+aRayTypedInDecimalsIsProvedWithNothingSolvedAgain(_:) recorded an issue with 1 argument method → .dual at UnboundedByAToleranceRayTests.swift:131:17: Expectation failed: lp.wholeRay(near: ray) == nil && strategy.hasRayWithNoTolerance(beside: ray, from: answer.basis, on: lp)
+the mutant C is the kit with these files changed: Sources/ZTronLPSimplex/Simplex+UnboundedPoint.swift 
+built mutant-C in 23 s, warnings in the kit's files: 0 [14:07:57]
+mutant-C-filter: � Test run with 24 tests in 10 suites failed after 9.717 seconds with 47 issues. | red names 10 [21 s, 14:08:18; 11.93]
+   red under the mutant-C (10): aModelLeftByTheStepIsNotCalledInfeasible(_:) aModelWithAnOptimumIsNotCalledUnbounded(_:) aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) aRowThatIsTheSumOfTwoThatAreHeldIsNotKnownToBeHeld() anAnswerOfTheInteriorPointThatIsNotProvedIsNotCalledUnbounded(_:) anAnswerThatIsNotProvedIsNotCalledUnbounded(_:) modelsTypedInDecimalsAreProvedUnbounded(_:_:) theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) theRayOfALaterRunIsGivenWithPresolvesPoint(_:) theSearchFindsTheOptimumThatTheSimplexFinds(_:) 
+   of the names that have to be red under the mutant-C, GREEN: aClaimThatIsNotProvedSaysSo(_:) aSideThatIsMetByTheLastPlaceOfAnEntryIsMet() noUnboundedAnswerIsWithoutAProofAndWithoutAWord(_:_:) (end)
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1073 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1211 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1218 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1287 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1300 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1414 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 146 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 157 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 176 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 388 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 474 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 60 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 614 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 730 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 846 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 923 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 941 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1101 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1169 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1263 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1277 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1291 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1298 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1305 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 147 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 318 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 504 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 559 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 685 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 739 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 889 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 895 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 914 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 918 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 981 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1101, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1169, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1263, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1277, highs: "Infeasible") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1291, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1298, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1305, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 147, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 318, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 504, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 559, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 685, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 739, highs: "Infeasible") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 889, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 895, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 914, highs: "Infeasible") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 918, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 981, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aRowThatIsTheSumOfTwoThatAreHeldIsNotKnownToBeHeld() recorded an issue at UnboundedByAToleranceRayTests.swift:213:13: Expectation failed: Simplex().hasRayWithNoTolerance(beside: [1, 0.3, 3], from: basis, on: lp) == isFound
+anAnswerOfTheInteriorPointThatIsNotProvedIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 2238 at UnboundedNotProvedFindingTests.swift:55:9: Expectation failed: answer.status != .unbounded
+anAnswerOfTheInteriorPointThatIsNotProvedIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 2996 at UnboundedNotProvedFindingTests.swift:55:9: Expectation failed: answer.status != .unbounded
+anAnswerOfTheInteriorPointThatIsNotProvedIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 9417 at UnboundedNotProvedFindingTests.swift:55:9: Expectation failed: answer.status != .unbounded
+anAnswerOfTheInteriorPointThatIsNotProvedIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 9804 at UnboundedNotProvedFindingTests.swift:55:9: Expectation failed: answer.status != .unbounded
+anAnswerThatIsNotProvedIsNotCalledUnbounded(_:) recorded an issue with 1 argument model → (10431, ZTronLPSimplex.Simplex.Method.primal, false) at UnboundedNotProvedFindingTests.swift:41:9: Expectation failed: answer.status != .unbounded
+anAnswerThatIsNotProvedIsNotCalledUnbounded(_:) recorded an issue with 1 argument model → (13004, ZTronLPSimplex.Simplex.Method.primal, true) at UnboundedNotProvedFindingTests.swift:41:9: Expectation failed: answer.status != .unbounded
+the lane differs from the checkout in the kit's files and in no other
+built kit in 13 s, warnings in the kit's files: 0 [14:08:32]
+kit-filter: � Test run with 24 tests in 10 suites failed after 9.014 seconds with 45 issues. | red names 7 [19 s, 14:08:51; 8.49]
+   red with the kit (7): aModelLeftByTheStepIsNotCalledInfeasible(_:) aModelWithAnOptimumIsNotCalledUnbounded(_:) aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) anAnswerOfTheInteriorPointThatIsNotProvedIsNotCalledUnbounded(_:) anAnswerThatIsNotProvedIsNotCalledUnbounded(_:) theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) theSearchFindsTheOptimumThatTheSimplexFinds(_:) 
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1073 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1211 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1218 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1287 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1300 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 1414 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 146 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 157 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 176 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 388 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 474 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 60 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 614 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 730 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 846 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 923 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelLeftByTheStepIsNotCalledInfeasible(_:) recorded an issue with 1 argument seed → 941 at StillCalledInfeasibleFindingTests.swift:41:9: Expectation failed: answer.status != .infeasible
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1101 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1169 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1263 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1277 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1291 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1298 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 1305 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 147 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 318 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 504 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 559 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 685 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 739 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 889 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 895 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 914 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 918 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnbounded(_:) recorded an issue with 1 argument seed → 981 at UnboundedByAToleranceRayFindingTests.swift:30:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1101, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1169, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1263, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1277, highs: "Infeasible") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) recorded an issue with 1 argument model → (seed: 1291, highs: "Unbounded") at UnboundedByAToleranceRayLeftFindingTests.swift:44:9: Expectation failed: answer.status != .unbounded
+   red under mutant-A and not with the kit: aClaimOfPresolvesThatIsNotProvedSaysSo(_:) aClaimThatIsNotProvedSaysSo(_:) anOptimumOfANearlyParallelModelIsBeyondTheLimitOnlyWhereEveryPointIs() everyOptimumOfTheInteriorPointIsWithinTheLimit() modelsTypedInDecimalsAreProvedUnbounded(_:_:) noModelThatTheStepReachesIsCalledInfeasible(_:) noUnboundedAnswerHasAPointThatTheCheckerRefuses(_:_:) noUnboundedAnswerIsWithoutAProofAndWithoutAWord(_:_:) noUnboundedAnswerOfTheInteriorPointHasAPointThatTheCheckerRefuses(_:) noUnboundedAnswerOfTheInteriorPointIsWithoutAProofAndWithoutAWord(_:) theClaimStandsWhereTheStepCannotRun() theOptimumBehindTheRayIsTheAnswer(_:_:) theOptimumBehindTheRayIsTheAnswerOfTheInteriorPointToo(_:_:) theRayOfALaterRunIsGivenWithPresolvesPoint(_:) theRayOfALaterRunIsGivenWithTheFirstPoint(_:) 
+   red with the kit and not under mutant-A: 
+   red under mutant-B and not with the kit: aHealthyClaimIsNotSolvedAgain() aHealthyUnboundedAnswerIsNotSolvedAgain(_:) aRayTypedInDecimalsIsProvedWithNothingSolvedAgain(_:) aRowThatIsTheSumOfTwoThatAreHeldIsNotKnownToBeHeld() aSideThatIsMetByTheLastPlaceOfAnEntryIsMet() largerModelsTypedInDecimalsAreProvedUnboundedToo(_:_:) modelsTypedInDecimalsAreProvedUnbounded(_:_:) noUnboundedAnswerIsWithoutAProofAndWithoutAWord(_:_:) noUnboundedAnswerOfTheInteriorPointIsWithoutAProofAndWithoutAWord(_:) theRayOfALaterRunIsGivenWithPresolvesPoint(_:) whatIsOutsideTheBasisIsHeldOrHasNoBoundThere() 
+   red with the kit and not under mutant-B: 
+   red under mutant-C and not with the kit: aRowThatIsTheSumOfTwoThatAreHeldIsNotKnownToBeHeld() modelsTypedInDecimalsAreProvedUnbounded(_:_:) theRayOfALaterRunIsGivenWithPresolvesPoint(_:) 
+   red with the kit and not under mutant-C: 
+   red with the kit beyond the names that are red on purpose: none; of those, green: none
+whole-Simplex: � Test run with 1021 tests in 174 suites failed after 216.427 seconds with 329 issues (including 3 | red names 93 [219 s, 14:12:40; 7.12]
+whole-Core: � Test run with 1632 tests in 171 suites failed after 76.389 seconds with 201 issues (including 18 | red names 121 [79 s, 14:14:14; 8.79]
+whole-InteriorPoint: � Test run with 186 tests in 66 suites failed after 35.208 seconds with 31 issues. | red names 15 [37 s, 14:15:06; 8.94]
+whole-bb1: � Test run with 760 tests in 55 suites failed after 103.270 seconds with 160 issues. | red names 119 [106 s, 14:17:08; 15.04]
+whole-bb2: � Test run with 442 tests in 47 suites failed after 194.726 seconds with 131 issues. | red names 71 [198 s, 14:20:41; 12.24]
+whole-bb3: � Test run with 292 tests in 47 suites failed after 47.479 seconds with 211 issues (including 16 k | red names 30 [50 s, 14:21:46; 14.77]
+whole-bb4: � Test run with 107 tests in 25 suites failed after 81.424 seconds with 38 issues. | red names 31 [84 s, 14:23:25; 8.83]
+whole-bb5: � Test run with 306 tests in 65 suites failed after 80.851 seconds with 79 issues. | red names 54 [84 s, 14:25:04; 8.65]
+whole-bb6: � Test run with 36 tests in 11 suites failed after 0.851 seconds with 18 issues. | red names 5 [3 s, 14:25:22; 7.18]
+whole-Optimizer: � Test run with 200 tests in 52 suites failed after 123.190 seconds with 28 issues. | red names 14 [126 s, 14:27:43; 3.23]
+whole-CPSAT: � Test run with 139 tests in 22 suites failed after 24.159 seconds with 4 issues. | red names 3 [27 s, 14:28:25; 4.11]
+whole-Integration: � Test run with 50 tests in 12 suites failed after 217.221 seconds with 5 issues (including 2 know | red names 2 [220 s, 14:32:20; 12.40]
+whole-pins: � Test run with 17 tests in 2 suites failed after 126.857 seconds with 2 issues. | red names 1 [129 s, 14:34:44; 5.35]
+whole-Conditioning: � Test run with 37 tests in 3 suites passed after 1.703 seconds. | red names 0 [5 s, 14:35:04; 4.40]
+whole-Liveness: � Test run with 27 tests in 12 suites passed after 130.542 seconds. | red names 0 [133 s, 14:37:32; 8.99]
+whole-Numerics: � Test run with 357 tests in 40 suites failed after 23.324 seconds with 29 issues. | red names 27 [26 s, 14:38:13; 7.83]
+whole-TestSupport: � Test run with 43 tests in 5 suites passed after 9.789 seconds. | red names 0 [12 s, 14:38:40; 7.01]
+LISTS DONE 14:38:55
+The lane with the kit rep-row19/REP-19 (lists of 2026-12-25, prove-kit.sh) against the lists of before (/Users/admin/Documents/ZTronLPOptimizer/verification/implementation/handoff/run-2026-12-23/rep-limit3f/prove).
+Simplex: before (92 names) -> with the kit (93)
+   GONE since before (0): 
+   NEW since before (1): aModelWithAnOptimumIsNotCalledUnboundedWithAWarning(_:) 
+Core: before (121 names) -> with the kit (121)
+   GONE since before (0): 
+   NEW since before (0): 
+InteriorPoint: before (15 names) -> with the kit (15)
+   GONE since before (0): 
+   NEW since before (0): 
+bb: before (309 names) -> with the kit (310)
+   GONE since before (1): theSearchForAPointFindsThePointOfParityModels() 
+   NEW since before (2): aDeadlineEndsTheRun() searchesWithAnUnresolvedLeafAgree() 
+Optimizer: before (14 names) -> with the kit (14)
+   GONE since before (0): 
+   NEW since before (0): 
+CPSAT: before (3 names) -> with the kit (3)
+   GONE since before (0): 
+   NEW since before (0): 
+Integration: before (6 names) -> with the kit (2)
+   GONE since before (4): branchAndBoundWithBothStrategies(_:) keptCutsHoldAtTheKnownOptimum(_:) keptDualRootCutsHoldAtTheKnownOptimum(_:) miplib3OptimaHoldOnTheReducedProblem(_:) 
+   NEW since before (0): 
+pins: before (1 names) -> with the kit (1)
+   GONE since before (0): 
+   NEW since before (0): 
+Conditioning: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+Liveness: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+Numerics: before (27 names) -> with the kit (27)
+   GONE since before (0): 
+   NEW since before (0): 
+TestSupport: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+alone-new: � Test run with 2 tests in 2 suites failed after 6.616 seconds with 25 issues. | red names 2 [9 s, 14:39:04; 5.39]
+   the names that are new in a list, asked alone, red: aDeadlineEndsTheRun() searchesWithAnUnresolvedLeafAgree() (end)
+the lane keeps the kit; done prove-kit 14:39:04 UTC; load averages: 5.39 7.77 8.73
+exit 0

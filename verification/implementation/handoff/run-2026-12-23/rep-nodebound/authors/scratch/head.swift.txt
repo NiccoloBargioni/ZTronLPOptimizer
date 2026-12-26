@@ -1,0 +1,325 @@
+// The bound a node engine hands to the search (specification v0.2 §4.4, "The bound of a node"),
+// judged without rounding.
+//
+// Why this file is here. The group review of DEF-01 (2026-12-24, finding N1, later graded high)
+// found nodes whose bound was above the node's LP "alone", by 1e-3 relative, and its test
+// `ReviewDEF01GroupFindingTests.noBoundOfAnOptimalNodeIsAboveTheNodesOptimum` is red on one of
+// them. The bounds are right and the references were not. The rows of those models come in pairs
+// that are parallel to 1e-9, so the multipliers at the optimum reach 3e8 and more, and a miss of
+// 1e-9 on one row moves the optimum by tenths:
+// - A solve in doubles ends on a vertex that misses a row by less than its tolerance. On the
+//   node of `hard_parallel_35` HiGHS 1.16.1 and both solves of the package without presolve say
+//   185.32784. Their bases are dual feasible exactly and primal feasible only within the
+//   tolerance: each misses one row of the pair c21, c22 by 1.4e-9. The optimum is 185.50860766,
+//   on the basis that the node engine had ended on.
+// - `glpsol --exact` (GLPK 5.0) says 185.32784 too, and it is exact on other numbers than those of
+//   the file: on the two rows x + y = 1 and (1 + 1e-11)·x + y = 1 + 5e-12, whose one solution is
+//   x = 1/2, it finds x = 0.
+//
+// So nothing here compares a bound with another solve. By weak duality any row multipliers y
+// prove a lower bound of the problem (`verification/lean/DualBound.lean`, `weak_duality`), and
+// `NodeBoundProof` works that bound out of the engine's own multipliers with no rounding at
+// all: a bound handed over that is no larger is at or below the optimum.
+
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+// MARK: - Sums without rounding
+
+/// A sum of products of up to three doubles with no rounding: a fixed-point number over the whole
+/// range of such a product, in limbs of 32 bits that take up to 2^31 additions.
+struct NodeBoundExactSum {
+    /// The lowest limb counts 2^-offset: a product of three doubles has no place below 2^-3222.
+    private static let offset = 3232
+    private static let mask: UInt64 = 0xFFFF_FFFF
+    private var limbs = [Int64](repeating: 0, count: 206)
+    /// The limbs that were added to are among these.
+    private var first = 206, last = -1
+
+    private static func split(_ d: Double) -> (digits: UInt64, exponent: Int) {
+        let raw = Int(d.exponentBitPattern)
+        return raw == 0 ? (d.significandBitPattern, -1074) : (d.significandBitPattern | (1 << 52), raw - 1075)
+    }
+
+    /// Adds a·b·c.
+    mutating func add(_ a: Double, _ b: Double = 1, _ c: Double = 1) {
+        precondition(a.isFinite && b.isFinite && c.isFinite)
+        if a == 0 || b == 0 || c == 0 { return }
+        let (ma, ea) = Self.split(a), (mb, eb) = Self.split(b), (mc, ec) = Self.split(c)
+        let negative = ((a < 0) != (b < 0)) != (c < 0)
+        // 53 + 53 + 53 bits: the product fills three words, the highest with 31 bits.
+        let two = ma.multipliedFullWidth(by: mb)
+        let low = two.low.multipliedFullWidth(by: mc)
+        let high = two.high.multipliedFullWidth(by: mc)
+        let (middle, carried) = low.high.addingReportingOverflow(high.low)
+        let top = high.high + (carried ? 1 : 0)
+        let position = ea + eb + ec + Self.offset
+        let shift = UInt64(position % 32)
+        var k = position / 32
+        var carry: UInt64 = 0
+        first = Swift.min(first, k)
+        for word in [low.low & Self.mask, low.low >> 32, middle & Self.mask, middle >> 32, top, 0] {
+            let shifted = (word << shift) | carry
+            carry = shifted >> 32
+            let digit = Int64(shifted & Self.mask)
+            limbs[k] += negative ? -digit : digit
+            last = Swift.max(last, k)
+            k += 1
+        }
+    }
+
+    /// The sum times `sign` in digits from 0 to 2^32 − 1, the lowest first, and what is carried
+    /// beyond the highest: negative exactly where that product is.
+    private func digits(times sign: Int64) -> (digits: [Int64], carry: Int64) {
+        var digits: [Int64] = []
+        var carry: Int64 = 0
+        guard first <= last else { return (digits, 0) }
+        digits.reserveCapacity(last - first + 2)
+        for k in first...last {
+            let value = sign * limbs[k] + carry
+            let digit = value & 0xFFFF_FFFF
+            digits.append(digit)
+            carry = (value - digit) >> 32
+        }
+        return (digits, carry)
+    }
+
+    /// −1, 0 or 1: the sign of the sum.
+    var sign: Int {
+        let (digits, carry) = digits(times: 1)
+        if carry != 0 { return carry < 0 ? -1 : 1 }
+        return digits.contains { $0 != 0 } ? 1 : 0
+    }
+
+    /// The sum as a double, to within a few units in its last place.
+    var rounded: Double {
+        let sign = self.sign
+        var (digits, carry) = digits(times: Int64(sign))
+        digits.append(carry)
+        guard sign != 0, let top = digits.lastIndex(where: { $0 != 0 }) else { return 0 }
+        var total = 0.0
+        for k in Swift.max(0, top - 3)...top { total += scalbn(Double(digits[k]), 32 * (first + k) - Self.offset) }
+        return Double(sign) * total
+    }
+}
+
+// MARK: - What multipliers prove
+
+/// What row multipliers prove of a problem (in its minimization form), without rounding.
+enum NodeBoundProof {
+    /// Column bounds that hold at every point of `lp` that costs less than `target`. The bounds
+    /// of `lp` stay as they are; one it has not is made from the objective, read as a row: the
+    /// other columns cost at least the least their bounds allow, so what a column of positive cost
+    /// may add below `target` limits it above, and one of negative cost below
+    /// (`verification/lean/NodePropagation.lean`, `implied_upper_pos`). The doubles are moved outward
+    /// by 1e-9 of everything summed, far more than they are rounded by. Where some column can lower
+    /// the objective without end, or has no cost, its bound stays missing.
+    static func box(of lp: CompiledLP, below target: Double) -> (lower: [Double], upper: [Double]) {
+        var (lower, upper) = (lp.xl, lp.xu)
+        var least = 0.0
+        var size = 1 + abs(target) + abs(lp.c0)
+        for j in 0..<lp.n where lp.c[j] != 0 {
+            let term = lp.c[j] * (lp.c[j] > 0 ? lp.xl[j] : lp.xu[j])
+            guard term.isFinite else { return (lower, upper) }
+            least += term
+            size += abs(term)
+        }
+        let room = Swift.max(0, target - lp.c0 - least) + 1e-9 * size
+        for j in 0..<lp.n {
+            if lp.c[j] > 0, upper[j] == .infinity { upper[j] = lower[j] + room / lp.c[j] * (1 + 1e-9) }
+            if lp.c[j] < 0, lower[j] == -.infinity { lower[j] = upper[j] + room / lp.c[j] * (1 + 1e-9) }
+        }
+        return (lower, upper)
+    }
+
+    /// How far `bound` is above what the multipliers `y` prove of `lp` by weak duality. At most 0:
+    /// it is proved that no point of `lp` costs less than `bound`. One that did would lie in
+    /// `box(of:below:)` (`N1a_points_below_kept`), and over that box the multipliers prove `bound`
+    /// (`weak_duality`). Above 0: these multipliers do not prove it, and none do where `bound` is
+    /// above the optimum. `nil` where a multiplier leans on a bound that not even the objective
+    /// gives.
+    ///
+    /// A multiplier that leans on a side its row does not have is read as 0, as the engine's bound
+    /// reads it: any multipliers prove a bound.
+    static func excess(of bound: Double, on lp: CompiledLP, y given: [Double]) -> Double? {
+        guard bound.isFinite, given.count == lp.m, given.allSatisfy(\.isFinite) else { return nil }
+        var y = given
+        for i in 0..<lp.m where (y[i] > 0 && !lp.rl[i].isFinite) || (y[i] < 0 && !lp.ru[i].isFinite) { y[i] = 0 }
+        let (lower, upper) = box(of: lp, below: bound)
+        var left = NodeBoundExactSum()  // `bound` less what is proved
+        left.add(bound)
+        left.add(-lp.c0)
+        for i in 0..<lp.m where y[i] != 0 { left.add(-y[i], y[i] > 0 ? lp.rl[i] : lp.ru[i]) }
+        for j in 0..<lp.n {
+            let entries = lp.a.colStart[j]..<lp.a.colStart[j + 1]
+            var reducedCost = NodeBoundExactSum()
+            reducedCost.add(lp.c[j])
+            for p in entries { reducedCost.add(-lp.a.values[p], y[Int(lp.a.rowIndex[p])]) }
+            let sign = reducedCost.sign
+            if sign == 0 { continue }
+            let side = sign > 0 ? lower[j] : upper[j]
+            guard side.isFinite else { return nil }
+            left.add(-lp.c[j], side)
+            for p in entries { left.add(lp.a.values[p], y[Int(lp.a.rowIndex[p])], side) }
+        }
+        return left.rounded
+    }
+
+    /// By how much `x` misses the row or the column bound of `lp` it misses most, without
+    /// rounding, and which one: 0 only for a point of `lp`.
+    static func miss(of x: [Double], on lp: CompiledLP) -> (by: Double, at: String) {
+        var worst = (by: 0.0, at: "nothing")
+        func look(_ by: Double, _ name: String) { if by > worst.by { worst = (by, name) } }
+        var rows = [NodeBoundExactSum](repeating: NodeBoundExactSum(), count: lp.m)
+        for j in 0..<lp.n {
+            for p in lp.a.colStart[j]..<lp.a.colStart[j + 1] { rows[Int(lp.a.rowIndex[p])].add(lp.a.values[p], x[j]) }
+            look(lp.xl[j] - x[j], "column x\(j + 1)")
+            look(x[j] - lp.xu[j], "column x\(j + 1)")
+        }
+        for i in 0..<lp.m {
+            for (side, below) in [(lp.rl[i], true), (lp.ru[i], false)] where side.isFinite {
+                var over = rows[i]
+                over.add(-side)
+                look(below ? -over.rounded : over.rounded, "row c\(i + 1)")
+            }
+        }
+        return worst
+    }
+}
+
+// MARK: - The judged engine
+
+/// What the judge of `NodeBoundJudgedSimplex` saw; shared by the workers of one search.
+final class NodeBoundRecord: @unchecked Sendable {
+    /// One LP that handed over a bound, with the multipliers the engine held.
+    struct Judged: Sendable {
+        let end: String
+        let lp: CompiledLP
+        let bound: Double
+        let objective: Double?
+        let y: [Double]
+        /// `NodeBoundProof.excess(of: bound, on: lp, y: y)`.
+        let excess: Double?
+        /// Above what the multipliers prove by more than `CompiledLP.dualBound` says it may be: it
+        /// is the double nearest to its sum, and that sum is off by second order in the rounding
+        /// unit. One unit in the last place is twice the first and room for the second.
+        var isAbove: Bool { excess.map { $0 > Swift.max(1, abs(bound)).ulp } ?? false }
+        var line: String {
+            "\(end): bound \(bound), above what its multipliers prove by \(excess.map { "\($0)" } ?? "?"), objective \(objective.map { "\($0)" } ?? "-")"
+        }
+    }
+
+    private let lock = NSLock()
+    /// How many LPs were judged, by how they ended.
+    private(set) var counts: [String: Int] = [:]
+    private(set) var above: [Judged] = []
+    private(set) var unjudged: [Judged] = []
+    /// The largest excess, relative to max(1, |its bound|).
+    private(set) var largest = -Double.infinity
+    /// Every judged LP, where the test asks for them.
+    private(set) var kept: [Judged] = []
+    let keeps: Bool
+
+    init(keeps: Bool = false) { self.keeps = keeps }
+
+    var total: Int { counts.values.reduce(0, +) }
+
+    func take(_ judged: Judged) {
+        lock.lock()
+        defer { lock.unlock() }
+        counts[judged.end, default: 0] += 1
+        if keeps { kept.append(judged) }
+        guard let excess = judged.excess else { return unjudged.append(judged) }
+        largest = Swift.max(largest, excess / Swift.max(1, abs(judged.bound)))
+        if judged.isAbove { above.append(judged) }
+    }
+}
+
+struct NodeBoundJudgeWorker: ~Copyable {
+    var engine: SimplexEngine
+    let lp: CompiledLP
+}
+
+/// `Simplex` as the node engine of a search, every answer handed on unchanged. The bound of every
+/// LP is judged on the way: the root's, a node's, a branching probe's, and the one the tree makes
+/// of a node it solves whole (`TreeSearch.solveWhole`, whose lines `solve` repeats). As in the
+/// review's audit, whose searches these are, the engine's rays and duals are not handed on: the
+/// switches that read them are off in every search here.
+struct NodeBoundJudgedSimplex: NodeLPStrategy {
+    typealias State = Basis
+    typealias Worker = NodeBoundJudgeWorker
+
+    let inner: Simplex
+    let record: NodeBoundRecord
+
+    private func judge(_ end: String, _ bound: Double?, objective: Double?, y: [Double]?, on lp: CompiledLP) {
+        guard let bound, bound.isFinite, let y else { return }
+        record.take(
+            .init(end: end, lp: lp, bound: bound, objective: objective, y: y, excess: NodeBoundProof.excess(of: bound, on: lp, y: y)))
+    }
+
+    private func judge(_ result: NodeLPResult<Basis>, _ what: String, y: [Double]?, on lp: CompiledLP) {
+        switch result.outcome {
+        case .optimal(let objective, _, _): judge(what + " optimal", result.dualBound, objective: objective, y: y, on: lp)
+        case .cutoff: judge(what + " cutoff", result.dualBound, objective: nil, y: y, on: lp)
+        case .limit: judge(what + " limit", result.dualBound, objective: nil, y: y, on: lp)
+        case .infeasible, .unbounded: break
+        }
+    }
+
+    func solve(_ problem: CompiledLP, context: SolveContext) async throws -> SimplexAnalysis {
+        let analysis = try await inner.solve(problem, context: context)
+        if analysis.status == .optimal, let x = analysis.primal, let reported = analysis.reducedCosts {
+            let reducedCosts = problem.sense == .maximize ? reported.map { -$0 } : reported
+            let objective = problem.internalObjective(at: x)
+            let checked = problem.checkedReducedCosts(
+                reducedCosts, objective: objective, near: x, missing: problem.missingBoundsInSearch)
+            judge("whole", checked?.bound, objective: objective, y: Array(reducedCosts.dropFirst(problem.n)), on: problem)
+        }
+        return analysis
+    }
+
+    func makeWorker(lp: CompiledLP, context: SolveContext) -> NodeBoundJudgeWorker {
+        NodeBoundJudgeWorker(engine: inner.makeWorker(lp: lp, context: context), lp: lp)
+    }
+
+    func solveRoot(_ w: inout NodeBoundJudgeWorker, gate: inout WorkGate) async throws -> NodeLPResult<Basis> {
+        let result = try await inner.solveRoot(&w.engine, gate: &gate)
+        judge(result, "root", y: w.engine.lastOutcome?.y, on: w.lp)
+        return result
+    }
+
+    func solveNode(
+        _ w: inout NodeBoundJudgeWorker, changes: [BoundChange], parent: Basis, cutoff: Double?, iterationLimit: Int,
+        gate: inout WorkGate
+    ) async throws -> NodeLPResult<Basis> {
+        let result = try await inner.solveNode(
+            &w.engine, changes: changes, parent: parent, cutoff: cutoff, iterationLimit: iterationLimit, gate: &gate)
+        judge(result, "node", y: w.engine.lastOutcome?.y, on: w.lp.applying(changes))
+        return result
+    }
+
+    func probe(
+        _ w: inout NodeBoundJudgeWorker, changes: [BoundChange], parent: Basis, iterationLimit: Int, gate: inout WorkGate
+    ) async throws -> Double? {
+        try await countedProbe(&w, changes: changes, parent: parent, iterationLimit: iterationLimit, gate: &gate).bound
+    }
+
+    func countedProbe(
+        _ w: inout NodeBoundJudgeWorker, changes: [BoundChange], parent: Basis, iterationLimit: Int, gate: inout WorkGate
+    ) async throws -> ProbeResult {
+        let result = try await inner.countedProbe(
+            &w.engine, changes: changes, parent: parent, iterationLimit: iterationLimit, gate: &gate)
+        judge("probe", result.bound, objective: result.objective, y: w.engine.lastOutcome?.y, on: w.lp.applying(changes))
+        return result
+    }
+
+    func rootAnalysis(_ result: NodeLPResult<Basis>, worker: borrowing NodeBoundJudgeWorker) -> SimplexAnalysis {
+        inner.rootAnalysis(result, worker: worker.engine)
+    }
+}

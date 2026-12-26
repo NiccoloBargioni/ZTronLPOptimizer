@@ -416,11 +416,29 @@ struct PresolveTests {
         #expect(pre.reduced.n == 3 && pre.reduced.m == 2)
         #expect(pre.isIdentityMapping && pre.removedRows == 0 && pre.removedColumns == 0)
         #expect(pre.reduced.a == lp.a && pre.reduced.c == lp.c && pre.reduced.c0 == lp.c0)
-        #expect(pre.reduced.rl == lp.rl && pre.reduced.ru == lp.ru)        // rows are untouched
+        // Since PRE-22.5 the rules P2, P3 and P4 change bounds in this mode (M2 of §7.3). The
+        // second row, `x0 + x1 + x2 ≥ 2`, reaches 0 + 1 + 4 = 5 at least: it cannot bind and
+        // is freed (P2). x1, cost 1, is then held down by no row and is fixed at its lower
+        // bound, the rounded 1 (P4). x0 stays: the singleton row `2·x0 ≥ 3` keeps its bounds
+        // in this mode and still holds it down. x2 was fixed already.
+        #expect(pre.reduced.rl == [3, -inf] && pre.reduced.ru == lp.ru)
         #expect(pre.reduced.xl == [1.5, 1, 4])                              // singleton row, rounding
-        #expect(pre.reduced.xu == [inf, 2, 4])
+        #expect(pre.reduced.xu == [inf, 1, 4])
+        #expect(pre.statistics.fired(.redundantRows) == 1 && pre.statistics.fired(.dominatedColumns) == 1)
+        #expect(pre.statistics.fired(.forcingRows) == 0)
         #expect(pre.expandPrimal([1.5, 1, 4]) == [1.5, 1, 4])
         #expect(pre.columnOrigin == [0, 1, 2] && pre.rowOrigin == [0, 1])
+
+        // Without the three members: what the mode did before M2.
+        let m2: Presolve.Options.Rules = [.redundantRows, .forcingRows, .dominatedColumns]
+        let before = Presolve.run(lp, mode: .boundsOnly, options: .init(rules: Presolve.Options.Rules.all.subtracting(m2)))
+        #expect(before.outcome == .reduced && before.reduced.n == 3 && before.reduced.m == 2)
+        #expect(before.isIdentityMapping && before.removedRows == 0 && before.removedColumns == 0)
+        #expect(before.reduced.a == lp.a && before.reduced.c == lp.c && before.reduced.c0 == lp.c0)
+        #expect(before.reduced.rl == lp.rl && before.reduced.ru == lp.ru)    // rows are untouched
+        #expect(before.reduced.xl == [1.5, 1, 4])                            // singleton row, rounding
+        #expect(before.reduced.xu == [inf, 2, 4])
+        #expect(before.expandPrimal([1.5, 1, 4]) == [1.5, 1, 4])
 
         let infeasible = denseLP(
             rows: [[1, 0], [1, 1]], rl: [5, 0], ru: [inf, inf], c: [1, 1], xl: [0, 0], xu: [3, inf])
@@ -1027,10 +1045,26 @@ struct PresolveTests {
             firings += pre.statistics.fired(.redundantRows)
             #expect(pre.usedRulesBeyondV01 == (pre.statistics.fired(.redundantRows) > 0), "seed \(seed)")
             #expect(pre.statistics.rowsRemoved == pre.removedRows, "seed \(seed)")
-            // Rows are never removed in `.boundsOnly`: the rule does nothing there.
+            // Rows are never removed in `.boundsOnly`. Since PRE-22.5 the rule frees them there
+            // (M2 of §7.3): every planted redundant row ends with both sides infinite, and no
+            // side of any row changes but to its infinity.
             let boundsOnly = Presolve.run(planted.lp, mode: .boundsOnly, options: Self.withRedundantRows)
-            #expect(boundsOnly.isIdentityMapping && boundsOnly.statistics.fired(.redundantRows) == 0, "seed \(seed)")
-            #expect(boundsOnly.reduced.rl == planted.lp.rl && boundsOnly.reduced.ru == planted.lp.ru, "seed \(seed)")
+            #expect(boundsOnly.isIdentityMapping && boundsOnly.reduced.m == planted.lp.m, "seed \(seed)")
+            #expect(boundsOnly.statistics.rowsRemoved == 0, "seed \(seed)")
+            for row in planted.plantedRows where row.kind == .redundant {
+                #expect(
+                    boundsOnly.reduced.rl[row.index] == -inf && boundsOnly.reduced.ru[row.index] == inf,
+                    "seed \(seed), row \(row.index)")
+            }
+            #expect(
+                (boundsOnly.statistics.fired(.redundantRows) > 0)
+                    == (boundsOnly.reduced.rl != planted.lp.rl || boundsOnly.reduced.ru != planted.lp.ru),
+                "seed \(seed)")
+            for i in 0..<planted.lp.m {
+                let lower = boundsOnly.reduced.rl[i], upper = boundsOnly.reduced.ru[i]
+                #expect(lower == planted.lp.rl[i] || lower == -inf, "seed \(seed), row \(i)")
+                #expect(upper == planted.lp.ru[i] || upper == inf, "seed \(seed), row \(i)")
+            }
         }
         #expect(plantedRows >= 400 && firings >= plantedRows * 3 / 4)
     }
@@ -1090,7 +1124,8 @@ struct PresolveTests {
         let basis = Basis(status: [.basic, .atLower, .atLower], basic: [0])
         #expect(pre.expandBasis(basis) == basis && pre.reduceBasis(basis) == basis)
         // The mirror image loses its lower side; a row with no finite side left is removed
-        // in the same pass; in `.boundsOnly` the row keeps both sides.
+        // in the same pass; in `.boundsOnly` the row stays and loses the same side (since
+        // PRE-22.5, M2 of §7.3; before, it kept both sides).
         let mirror = denseLP(rows: [[1, 1]], rl: [-5], ru: [1], c: [-1, -2], xl: [0, 0], xu: [1, 1])
         let mirrored = Presolve.run(mirror, options: Self.withRedundantRows)
         #expect(mirrored.reduced.rl == [-inf] && mirrored.reduced.ru == [1] && mirrored.statistics.rowsRemoved == 0)
@@ -1098,7 +1133,8 @@ struct PresolveTests {
         let gone = Presolve.run(oneSided, options: .init(rules: Self.withRedundantRows.rules, maxPasses: 1))
         #expect(gone.rowOrigin.isEmpty && gone.statistics.fired(.redundantRows) == 1 && gone.statistics.rowsRemoved == 1)
         let boundsOnly = Presolve.run(lp, mode: .boundsOnly, options: Self.withRedundantRows)
-        #expect(boundsOnly.isIdentityMapping && boundsOnly.reduced.ru == [5] && boundsOnly.statistics.fired(.redundantRows) == 0)
+        #expect(boundsOnly.isIdentityMapping && boundsOnly.reduced.rl == [1] && boundsOnly.reduced.ru == [inf])
+        #expect(boundsOnly.statistics.fired(.redundantRows) == 1 && boundsOnly.statistics.rowsRemoved == 0)
     }
 
     /// x + y = 2 with x, y in [0, 1] reaches 2 at most: the reduced row is x + y ≥ 2. Its
@@ -1525,7 +1561,10 @@ struct PresolveTests {
         typealias Rules = Presolve.Options.Rules
         // (The set as PRE-14.6 leaves it: P4 joined it in PRE-09.6, P5 in PRE-10.6, P6 in PRE-11.6,
         // P8 in PRE-16.6, and P7, the duplicate rows, in PRE-14.6, which was built after PRE-16.6.)
-        #expect(Rules.all.contains(.forcingRows) && Rules.all == Rules.v01.union([.redundantRows, .forcingRows, .dominatedColumns, .slackColumns, .freeColumnSingletons, .duplicateRows, .duplicateColumns]))
+        // Since PRE-21.6 (2026-12-14) the set also holds M1, bound tightening by activity, which runs in
+        // mode `.boundsOnly` only.
+        // Since PRE-23.5 (2026-12-22) the set also holds M3, integer rows.
+        #expect(Rules.all.contains(.forcingRows) && Rules.all == Rules.v01.union([.redundantRows, .forcingRows, .dominatedColumns, .slackColumns, .freeColumnSingletons, .duplicateRows, .duplicateColumns, .boundTightening, .integerRows]))
         #expect(Presolve.Options().rules == .all)
         // By default the forcing row of `aForcingRowFixesItsColumnsAndGoes` goes.
         let lp = denseLP(
@@ -1638,12 +1677,28 @@ struct PresolveTests {
             #expect(fired >= 1 && pre.usedRulesBeyondV01, "seed \(seed)")
             #expect(pre.statistics.rowsRemoved == pre.removedRows, "seed \(seed)")
             #expect(pre.statistics.columnsRemoved == pre.removedColumns, "seed \(seed)")
-            // In `.boundsOnly` nothing is removed or fixed: the rule does nothing, and the
-            // bounds are those the rules of v0.1 leave (a singleton row of the base tightens).
+            // In `.boundsOnly` nothing is removed. Since PRE-22.5 the rule fixes there through
+            // the bounds (M2 of §7.3): every column of a planted row ends with equal bounds,
+            // and every column either has the bounds the rules of v0.1 leave (a singleton row
+            // of the base tightens) or is fixed within them.
             let boundsOnly = Presolve.run(lp, mode: .boundsOnly, options: Self.withForcingRows)
             let v01Only = Presolve.run(lp, mode: .boundsOnly, options: .init(rules: .v01))
-            #expect(boundsOnly.isIdentityMapping && boundsOnly.statistics.fired(.forcingRows) == 0, "seed \(seed)")
-            #expect(boundsOnly.reduced.xl == v01Only.reduced.xl && boundsOnly.reduced.xu == v01Only.reduced.xu, "seed \(seed)")
+            #expect(boundsOnly.isIdentityMapping && boundsOnly.statistics.fired(.forcingRows) >= 1, "seed \(seed)")
+            #expect(boundsOnly.statistics.rowsRemoved == 0 && boundsOnly.statistics.columnsRemoved == 0, "seed \(seed)")
+            #expect(boundsOnly.reduced.rl == lp.rl && boundsOnly.reduced.ru == lp.ru, "seed \(seed)")
+            for row in planted.plantedRows {
+                for column in Self.columns(ofRow: row.index, in: lp) {
+                    #expect(
+                        boundsOnly.reduced.xl[column] == boundsOnly.reduced.xu[column],
+                        "seed \(seed), row \(row.index), column \(column)")
+                }
+            }
+            for j in 0..<lp.n {
+                let lower = boundsOnly.reduced.xl[j], upper = boundsOnly.reduced.xu[j]
+                let same = lower == v01Only.reduced.xl[j] && upper == v01Only.reduced.xu[j]
+                let fixedWithin = lower == upper && lower >= v01Only.reduced.xl[j] && upper <= v01Only.reduced.xu[j]
+                #expect(same || fixedWithin, "seed \(seed), column \(j)")
+            }
         }
         // Nothing passes by judging nothing: every planted row is judged forcing, and the rule
         // fires about once per planted row (a row can lose its columns to an earlier one).
@@ -1673,9 +1728,16 @@ struct PresolveTests {
         let mirrored = Presolve.run(lower, options: .init(rules: [.forcingRows]))
         #expect(mirrored.rowOrigin == [1] && mirrored.columnOrigin == [2])
         #expect(mirrored.reduced.ru == [3] && mirrored.reduced.c0 == 1)
-        // Not without the rule, not in `.boundsOnly`, and not the row of the review of PRE-06.
+        // Not without the rule, and not the row of the review of PRE-06. In `.boundsOnly`
+        // nothing goes: since PRE-22.5 x and y are fixed through their bounds there (M2 of
+        // §7.3) and both rows stay as they are (this rule set has no P2 to free the first).
         #expect(Presolve.run(lp, options: .init(rules: .v01)).rowOrigin == [0, 1])
-        #expect(Presolve.run(lp, mode: .boundsOnly, options: Self.withForcingRows).isIdentityMapping)
+        let boundsOnly = Presolve.run(lp, mode: .boundsOnly, options: Self.withForcingRows)
+        #expect(boundsOnly.isIdentityMapping && boundsOnly.reduced.n == 3 && boundsOnly.reduced.m == 2)
+        #expect(boundsOnly.reduced.xl == [1, 2, 0] && boundsOnly.reduced.xu == [1, 2, 10])
+        #expect(boundsOnly.reduced.rl == lp.rl && boundsOnly.reduced.ru == lp.ru && boundsOnly.reduced.c0 == 0)
+        #expect(boundsOnly.statistics.fired(.forcingRows) == 1 && boundsOnly.statistics.boundsTightened == 2)
+        #expect(boundsOnly.statistics.rowsRemoved == 0 && boundsOnly.statistics.columnsRemoved == 0)
         let far = denseLP(rows: [[1, 1]], rl: [-1e9], ru: [50], c: [1, 1], xl: [0, 0], xu: [100, 100])
         let kept = Presolve.run(far, options: Self.withForcingRows)
         #expect(kept.rowOrigin == [0] && kept.columnOrigin == [0, 1] && kept.statistics.fired(.forcingRows) == 0)
@@ -1782,6 +1844,9 @@ struct PresolveTests {
             // Rule P8, the merge (PRE-16.2): no run that asks for this helper names the
             // rule; the case is here because the switch is exhaustive.
             case .mergedColumn: break
+            // Doubleton equations (MPR-03.5): no run that asks for this helper names the
+            // rule; the case is here because the switch is exhaustive.
+            case .doubleton: break
             }
         }
         var ratios: [Double] = []
@@ -3928,11 +3993,13 @@ struct PresolveTests {
         // The rule off: the column stays (v0.1 has nothing to say about this model).
         let off = Presolve.run(lp, options: .init(rules: .v01))
         #expect(off.isIdentityMapping && off.statistics.fired(.dominatedColumns) == 0)
-        // Mode `.boundsOnly`: the rule does nothing there (M2 is a later group's).
+        // Mode `.boundsOnly`: since PRE-22.5 the rule fixes x through its bounds there (M2 of
+        // §7.3) and keeps the column; the rows keep their bounds and c0 stays 0.
         let boundsOnly = Presolve.run(lp, mode: .boundsOnly, options: Self.onlyDominatedColumns)
-        #expect(boundsOnly.isIdentityMapping && boundsOnly.statistics.fired(.dominatedColumns) == 0)
-        #expect(boundsOnly.reduced.xl == lp.xl && boundsOnly.reduced.xu == lp.xu && !boundsOnly.usedRulesBeyondV01)
-        #expect(boundsOnly.reduced.rl == lp.rl && boundsOnly.reduced.ru == lp.ru)
+        #expect(boundsOnly.isIdentityMapping && boundsOnly.statistics.fired(.dominatedColumns) == 1)
+        #expect(boundsOnly.reduced.xl == [3, 0, 0] && boundsOnly.reduced.xu == [3, 10, 10] && boundsOnly.usedRulesBeyondV01)
+        #expect(boundsOnly.reduced.rl == lp.rl && boundsOnly.reduced.ru == lp.ru && boundsOnly.reduced.c0 == 0)
+        #expect(boundsOnly.statistics.columnsRemoved == 0 && boundsOnly.statistics.boundsTightened == 1)
     }
 
     /// A column without a cost. `w + y ≤ 10`, w in [2, +∞), y in [0, 20] with cost −1 (locked
@@ -4038,9 +4105,13 @@ struct PresolveTests {
         #expect(halt == nil && asked == 1 && workspace.steps.isEmpty && !workspace.changed)
         #expect(workspace.unboundedColumn == 0 && workspace.columnActive == [true, true])
 
-        // Rule off, and mode `.boundsOnly`: nothing is recorded.
+        // Rule off: nothing is recorded. Mode `.boundsOnly`: since PRE-22.5 the rule runs there
+        // (M2 of §7.3) and records the column as mode `.full` does; nothing fires.
         #expect(Presolve.run(down, options: .init(rules: .v01)).unboundedColumn == nil)
-        #expect(Presolve.run(down, mode: .boundsOnly, options: Self.onlyDominatedColumns).unboundedColumn == nil)
+        let boundsOnly = Presolve.run(down, mode: .boundsOnly, options: Self.onlyDominatedColumns)
+        #expect(boundsOnly.unboundedColumn == 0 && boundsOnly.unboundedDirection == -1)
+        #expect(boundsOnly.isIdentityMapping && boundsOnly.statistics == Presolve.Statistics())
+        #expect(boundsOnly.reduced.xl == down.xl && boundsOnly.reduced.xu == down.xu)
     }
 
     /// The first column recorded wins, whichever rule recorded it.
@@ -5106,7 +5177,16 @@ struct PresolveTests {
                     slacks += 1
                     let j = Int(step[0])
                     let i = Int(step[1])
-                    #expect(d[j] == -(step[2] * y[i]), "\(label), column \(j)")
+                    // Read again on 2026-12-24 (finding C of the closing review of PRE-15, repaired):
+                    // the product was asked of every slack. On seed 29, beside the default rules, P5
+                    // now takes column 0 as well, which was recorded as improving forever before. It
+                    // has a cost, −1.8, that rule P6 pays back but for the rounding of its numbers,
+                    // and its reduced cost is that rounding: one unit in the last place of the cost.
+                    if seed == 29, options == Self.allAndSlackColumns, j == 0 {
+                        #expect(lp.c[j] < -1.8 && abs(d[j] + step[2] * y[i]) <= lp.c[j].ulp, "\(label), column \(j): \(d[j])")
+                    } else {
+                        #expect(d[j] == -(step[2] * y[i]), "\(label), column \(j)")
+                    }
                     if d[j] > 1e-9 {
                         withADual += 1
                         #expect(d[j] * (x[j] - lp.xl[j]) <= 1e-9, "\(label), column \(j): d = \(d[j]), x = \(x[j])")
@@ -8952,12 +9032,18 @@ struct PresolveTests {
     /// And the whole problem of part 3 (`x_j + x_k = 1`, `x_j + (1 + 9e-11)·x_k ≥ 1 + 5e-5`,
     /// x_k in [0, 1e6]), which has the point x_k = 555,555.5…: presolved with P8 alone and
     /// with the rules of v0.1 and P8 it is not answered infeasible and keeps both columns.
+    ///
+    /// (The range test is the reading `.acceptedInsideRange` of
+    /// `Presolve.Options.nearDuplicateColumns`, which this test names since 2026-12-25; until
+    /// then options that name no reading were that reading. They are `.left` now, §13.17 item
+    /// 106, and leave the pair whatever its range: the lines after "The default".)
     @Test func aNearMultipleColumnIsFixedOnlyInsideItsRange() {
         func near(upper: Double, lower: Double) -> CompiledLP {
             denseLP(
                 rows: [[1, 1], [1, 1 + 9e-11]], rl: [1, lower], ru: [1, inf], c: [0, 1], xl: [-inf, 0], xu: [inf, upper])
         }
-        let fresh = PresolveWorkspace(near(upper: 1e6, lower: 1), tolerances: .default, mode: .full, options: Self.onlyDuplicateColumns)
+        let insideRange = Self.duplicateColumnOptions(.acceptedInsideRange)
+        let fresh = PresolveWorkspace(near(upper: 1e6, lower: 1), tolerances: .default, mode: .full, options: insideRange)
         let pairs = fresh.duplicateColumnPairs()
         #expect(pairs.count == 1 && pairs.first?.kept == 0 && pairs.first?.removed == 1 && pairs.first?.ratio == 1, "\(pairs)")
         #expect(fresh.classify(pair: (kept: 0, removed: 1, ratio: 1)) == .dominated(cheaper: 0))
@@ -8968,14 +9054,14 @@ struct PresolveTests {
         #expect(abs(residual - 9e-11) <= 1e-16 && tolerance == 1e-7, "residual \(residual), removal tolerance \(tolerance)")
 
         // The range decides.
-        if let (pre, workspace) = Self.duplicateRun(near(upper: 1e6, lower: 1), options: Self.onlyDuplicateColumns) {
+        if let (pre, workspace) = Self.duplicateRun(near(upper: 1e6, lower: 1), options: insideRange) {
             #expect(
                 pre.columnOrigin == [0, 1] && workspace.steps.isEmpty,
                 "x_k in [0, 1e6], residual times range \(residual * 1e6) against \(tolerance): columns \(pre.columnOrigin)")
         } else {
             Issue.record("x_k in [0, 1e6]: declared infeasible")
         }
-        if let (pre, workspace) = Self.duplicateRun(near(upper: 100, lower: 1), options: Self.onlyDuplicateColumns) {
+        if let (pre, workspace) = Self.duplicateRun(near(upper: 100, lower: 1), options: insideRange) {
             let steps = Self.dominations(workspace.steps)
             #expect(
                 steps.count == 1 && steps.first?.column == 1 && steps.first?.value == 0 && steps.first?.atUpper == false
@@ -8985,9 +9071,26 @@ struct PresolveTests {
             Issue.record("x_k in [0, 100]: declared infeasible")
         }
 
-        // The whole problem of part 3: feasible, and not answered infeasible.
+        // The default: the pair is left whatever its range.
+        for upper in [100.0, 1e6] {
+            if let (pre, workspace) = Self.duplicateRun(near(upper: upper, lower: 1), options: Self.onlyDuplicateColumns) {
+                #expect(
+                    pre.columnOrigin == [0, 1] && workspace.steps.isEmpty,
+                    "the default, x_k in [0, \(upper)]: steps \(workspace.steps), columns \(pre.columnOrigin)")
+            } else {
+                Issue.record("the default, x_k in [0, \(upper)]: declared infeasible")
+            }
+        }
+
+        // The whole problem of part 3: feasible, and not answered infeasible, by the default and
+        // behind the reading with the range test.
         let whole = near(upper: 1e6, lower: 1 + 5e-5)
-        for (name, options) in [("P8", Self.onlyDuplicateColumns), ("v01+P8", Self.withDuplicateColumns)] {
+        var withInsideRange = Self.withDuplicateColumns
+        withInsideRange.nearDuplicateColumns = .acceptedInsideRange
+        for (name, options) in [
+            ("P8", Self.onlyDuplicateColumns), ("v01+P8", Self.withDuplicateColumns), ("P8, inside the range", insideRange),
+            ("v01+P8, inside the range", withInsideRange),
+        ] {
             let pre = Presolve.run(whole, options: options)
             if case .infeasible(let reason) = pre.outcome {
                 Issue.record("\(name): a feasible problem was declared infeasible: \(reason)")
@@ -9517,9 +9620,13 @@ struct PresolveTests {
             }
         }
 
-        // Which test it was, on a fresh workspace under the default reading.
-        func tests(_ lp: CompiledLP, _ ratio: Double) -> (columns: PresolveWorkspace.MergeColumnsPass?, costs: PresolveWorkspace.MergeCostsPass?, bounds: Bool, free: Bool) {
-            let w = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: Self.onlyDuplicateColumns)
+        // Which test it was, on a fresh workspace under the reading `.acceptedInsideRange` (until
+        // 2026-12-25 these lines ran on options that name no reading, which were that reading;
+        // what those options do now is asked after them: §13.17 item 106).
+        func tests(
+            _ lp: CompiledLP, _ ratio: Double, _ reading: Presolve.Options.NearDuplicateColumns = .acceptedInsideRange
+        ) -> (columns: PresolveWorkspace.MergeColumnsPass?, costs: PresolveWorkspace.MergeCostsPass?, bounds: Bool, free: Bool) {
+            let w = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: Self.duplicateColumnOptions(reading))
             return (
                 w.mergeColumnsTest(kept: 0, removed: 1, ratio: ratio), w.mergeCostsTest(kept: 0, removed: 1, ratio: ratio),
                 w.mergedBounds(0, 1, ratio: ratio) != nil, w.freeMergeSplitsOntoBounds(kept: 0, removed: 1, ratio: ratio)
@@ -9537,6 +9644,13 @@ struct PresolveTests {
         #expect(over.columns == .exact && over.costs == .roundedProduct && !over.bounds, "\(over)")
         let asGiven = PresolveWorkspace(near(1e6), tolerances: .default, mode: .full, options: Self.duplicateColumnOptions(.accepted))
         #expect(asGiven.mergeColumnsTest(kept: 0, removed: 1, ratio: 1) == .notAsked && asGiven.mergeCostsTest(kept: 0, removed: 1, ratio: 1) == .notAsked)
+        // The default, `.left`: near columns and near costs are refused whatever the bounds, and a
+        // multiple with a rounded product passes both tests as it does above.
+        #expect(PresolveWorkspace(near(100), tolerances: .default, mode: .full, options: Self.onlyDuplicateColumns).nearDuplicateColumns == .left)
+        #expect(tests(near(100), 1, .left).columns == nil && tests(near(100), 1, .left).costs == .roundedProduct)
+        #expect(tests(costs([1, 1 - 9e-11]), 1, .left).columns == .exact && tests(costs([1, 1 - 9e-11]), 1, .left).costs == nil)
+        let whole = tests(costs([3, 6], ratio: 2), 2, .left)
+        #expect(whole.columns == .exact && whole.costs == .roundedProduct && whole.bounds, "\(whole)")
 
         // The merged pair, in full.
         let lp = costs([3, 6], ratio: 2)

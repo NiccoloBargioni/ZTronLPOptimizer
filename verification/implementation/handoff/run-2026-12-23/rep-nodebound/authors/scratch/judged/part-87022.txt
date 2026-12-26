@@ -1,0 +1,9 @@
+hard_bigM_30_primal	lps 22	ends {'root optimal': 1, 'node optimal': 4, 'probe': 17}	ABOVE 0	largest (bound-optimum)/scale -1.271e-15	exactly infeasible 0	objective above 0 (worst 1.58e-16)	objective below 0 (worst -2.93e-17)	judge checked 2 mismatch 0	0.4 s
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/149215044765/scratchpad/rep-nodebound/authors/scratch/judge_dump.py", line 60, in <module>
+    s = time.time(); r = judge(path)
+  File "/private/tmp/claude-501/s/149215044765/scratchpad/rep-nodebound/authors/scratch/judge_dump.py", line 22, in judge
+    if t is None: t = Tableau(lp, ['#' + q for q in rows])
+  File "/private/tmp/claude-501/s/149215044765/scratchpad/rep-nodebound/authors/scratch/exactlp.py", line 106, in __init__
+    for r, a in A[j].items(): self.T[ri[r]][k] = -a
+KeyError: 'COST'

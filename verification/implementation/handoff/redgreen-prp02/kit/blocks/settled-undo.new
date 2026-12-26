@@ -1,0 +1,5 @@
+    /// gone. When `mark()` saved a queue at this height, its rows are queued again, in their
+    /// order: the rows that nobody had looked at with these bounds when the first mark of
+    /// this height was taken. A later mark of the same height may have had fewer rows
+    /// queued; the others are then looked at once more, which finds nothing and costs their
+    /// length (the review of the group, 2026-12-19, finding 5). A crossing row that

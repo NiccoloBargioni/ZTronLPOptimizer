@@ -1,0 +1,198 @@
+// Specification v0.2 §5.2, group LU-01: the active matrix of the sparse LU factorization, built
+// from a basis. `Workspace` and `Entry` are internal, so this file reaches them with a testable
+// import (the other suites of the target use the public interface only).
+
+import Testing
+import ZTronLPCore
+@testable import ZTronLPNumerics
+import ZTronLPTestSupport
+
+private typealias Workspace = SparseLU.Workspace
+
+@Suite struct SparseLUTests {
+    // MARK: LU-01.1
+
+    @Test func aFreshWorkspaceIsEmpty() {
+        let workspace = Workspace(m: 4)
+        #expect(workspace.m == 4)
+        #expect(workspace.rows.count == 4)
+        #expect(workspace.positionRows.count == 4)
+        #expect(workspace.rows.allSatisfy { $0.isEmpty })
+        #expect(workspace.positionRows.allSatisfy { $0.isEmpty })
+        #expect(SparseLU(m: 4).m == 4)
+    }
+
+    // MARK: LU-01.2
+
+    @Test func structuralColumnsFillTheWorkspace() {
+        let cases = mixedBasisCases().filter { $0.structural == 1 }
+        #expect(cases.count == 9)
+        for (label, _, lp, basic) in cases {
+            #expect(basic.allSatisfy { Int($0) < lp.n }, "\(label): the basis is all structural")
+            let workspace = Workspace(basic: basic, lp: lp)
+            expectReproducesBasisMatrix(workspace, basic: basic, lp: lp, label)
+            let stored = basic.reduce(0) { $0 + lp.a.count(inColumn: Int($1)) }
+            #expect(workspace.rows.reduce(0) { $0 + $1.count } == stored, "\(label): entries in the rows")
+            #expect(workspace.positionRows.reduce(0) { $0 + $1.count } == stored, "\(label): entries by position")
+        }
+    }
+
+    /// An open point of the rows: a basis that names a column twice is the caller's error; the
+    /// workspace copies the column into both positions and does not crash.
+    @Test func aStructuralColumnNamedTwiceIsCopiedTwice() {
+        let lp = matrixLP(rows: 6, density: 0.5, seed: 2)
+        let basic: [Int32] = [0, 1, 2, 3, 4, 0]
+        let workspace = Workspace(basic: basic, lp: lp)
+        expectReproducesBasisMatrix(workspace, basic: basic, lp: lp, "column 0 twice")
+        #expect(workspace.positionRows[0] == workspace.positionRows[5])
+        #expect(!workspace.positionRows[5].isEmpty)
+    }
+
+    /// An open point of the rows: a zero that `lp.a` stores (either sign) is not an entry.
+    @Test func aStoredZeroIsNotAnEntry() {
+        let a = SparseCSC(rows: 2, cols: 2, colStart: [0, 2, 4], rowIndex: [0, 1, 0, 1], values: [3, 0, -0.0, 5])
+        let lp = CompiledLP(a: a, c: [0, 0], xl: [0, 0], xu: [inf, inf], rl: [0, 0], ru: [1, 1])
+        let workspace = Workspace(basic: [0, 1], lp: lp)
+        expectReproducesBasisMatrix(workspace, basic: [0, 1], lp: lp, "stored zeros")
+        #expect(workspace.rows.map { $0.map(\.position) } == [[0], [1]])
+        #expect(workspace.rows.map { $0.map(\.value) } == [[3], [5]])
+        #expect(workspace.positionRows == [[0], [1]])
+    }
+
+    // MARK: LU-01.3
+
+    @Test func logicalColumnsAreMinusUnit() {
+        // The all-logical basis, in order and reversed: m rows of one entry −1.
+        let lp = matrixLP(rows: 25, density: 0.3, seed: 1)
+        let m = lp.m
+        let inOrder = (0..<m).map { Int32(lp.n + $0) }
+        for (label, basic) in [("all logical", inOrder), ("all logical, reversed", Array(inOrder.reversed()))] {
+            let workspace = Workspace(basic: basic, lp: lp)
+            #expect(workspace.rows.count == m, "\(label)")
+            #expect(workspace.rows.allSatisfy { $0.count == 1 && $0[0].value == -1 }, "\(label): one entry −1 per row")
+            let positions = workspace.rows.map { $0.first.map { Int($0.position) } }
+            let expected: [Int?] = (0..<m).map { row in basic.firstIndex(of: Int32(lp.n + row)) }
+            #expect(positions == expected, "\(label): the position of each row's entry")
+            #expect(workspace.positionRows == basic.map { [$0 - Int32(lp.n)] }, "\(label): one row per position")
+            expectReproducesBasisMatrix(workspace, basic: basic, lp: lp, label)
+        }
+        // Every basis of the family.
+        let cases = mixedBasisCases()
+        #expect(cases.count == 36)
+        #expect(cases.contains { c in c.basic.contains { Int($0) >= c.lp.n } && c.basic.contains { Int($0) < c.lp.n } })
+        for (label, _, lp, basic) in cases {
+            expectReproducesBasisMatrix(Workspace(basic: basic, lp: lp), basic: basic, lp: lp, label)
+        }
+    }
+
+    /// The same open point as for a structural column: a logical column named twice is copied
+    /// into both positions.
+    @Test func aLogicalColumnNamedTwiceIsCopiedTwice() {
+        let lp = matrixLP(rows: 4, density: 0.5, seed: 3)
+        let logical = Int32(lp.n + 2)
+        let basic: [Int32] = [logical, 1, logical, 3]
+        let workspace = Workspace(basic: basic, lp: lp)
+        expectReproducesBasisMatrix(workspace, basic: basic, lp: lp, "logical column of row 2 twice")
+        #expect(workspace.positionRows[0] == [2])
+        #expect(workspace.positionRows[2] == [2])
+    }
+
+    // MARK: LU-01.4
+
+    @Test func countsMatchTheBasisMatrix() {
+        for (label, _, lp, basic) in mixedBasisCases() {
+            let workspace = Workspace(basic: basic, lp: lp)
+            let b = basisMatrix(basic, lp)
+            let m = lp.m
+            let rowNonzeros = (0..<m).map { i in (0..<m).count { b[i, $0] != 0 } }
+            let columnNonzeros = (0..<m).map { p in (0..<m).count { b[$0, p] != 0 } }
+            #expect(workspace.rowCount == rowNonzeros, "\(label): rowCount")
+            #expect(workspace.colCount == columnNonzeros, "\(label): colCount")
+            #expect(workspace.rowCount == workspace.rows.map(\.count), "\(label): rowCount against the rows")
+            #expect(workspace.colCount == workspace.positionRows.map(\.count), "\(label): colCount against the lists")
+            let largest = b.storage.reduce(0) { max($0, abs($1)) }
+            #expect(largest > 0, "\(label): the basis matrix has an entry")
+            #expect(workspace.largest == largest, "\(label): largest")
+        }
+    }
+
+    @Test func aFreshWorkspaceCountsNothing() {
+        let workspace = Workspace(m: 4)
+        #expect(workspace.rowCount == [0, 0, 0, 0])
+        #expect(workspace.colCount == [0, 0, 0, 0])
+        #expect(workspace.largest == 0)
+    }
+
+    /// An open point of the rows: a stored zero is not counted, so the counts are the nonzeros
+    /// of `basisMatrix` and the lengths of the lists at the same time.
+    @Test func theCountsLeaveOutAStoredZero() {
+        let a = SparseCSC(rows: 2, cols: 2, colStart: [0, 2, 4], rowIndex: [0, 1, 0, 1], values: [3, 0, -0.0, -5])
+        let lp = CompiledLP(a: a, c: [0, 0], xl: [0, 0], xu: [inf, inf], rl: [0, 0], ru: [1, 1])
+        let workspace = Workspace(basic: [0, 1], lp: lp)
+        #expect(workspace.rowCount == [1, 1])
+        #expect(workspace.colCount == [1, 1])
+        #expect(workspace.largest == 5)
+    }
+
+    /// An open point of the rows: `largest` is the largest magnitude as it is, however small;
+    /// a logical column brings its 1.
+    @Test func largestOfATinyBasisIsItsLargestMagnitude() {
+        let a = SparseCSC(rows: 2, cols: 2, colStart: [0, 1, 2], rowIndex: [0, 1], values: [1e-300, -3e-300])
+        let lp = CompiledLP(a: a, c: [0, 0], xl: [0, 0], xu: [inf, inf], rl: [0, 0], ru: [1, 1])
+        #expect(Workspace(basic: [0, 1], lp: lp).largest == 3e-300)
+        #expect(Workspace(basic: [0, 3], lp: lp).largest == 1)
+        #expect(Workspace(basic: [0, 3], lp: lp).rowCount == [1, 1])
+    }
+}
+
+// MARK: - The family and the comparison
+
+/// The bases `randomBasesMatchDenseSolve` of `BasisFactorizationTests` factors: nine sizes and
+/// densities, each with the structural shares 1.0, 0.7, 0.4 and 0.1, and the same seeds.
+private func mixedBasisCases() -> [(label: String, structural: Double, lp: CompiledLP, basic: [Int32])] {
+    let sizes: [(Int, Double)] = [
+        (4, 0.5), (12, 0.05), (12, 0.9), (40, 0.1), (40, 0.6), (90, 0.03), (90, 0.3), (160, 0.02), (160, 0.15),
+    ]
+    var cases: [(label: String, structural: Double, lp: CompiledLP, basic: [Int32])] = []
+    for (m, density) in sizes {
+        for trial in 0..<4 {
+            let seed = UInt64(m * 1000 + trial)
+            let lp = matrixLP(rows: m, density: density, seed: seed)
+            let share = [1.0, 0.7, 0.4, 0.1][trial]
+            let basic = mixedBasis(lp, structural: share, seed: seed &+ 7)
+            cases.append(("m=\(m) density=\(density) structural=\(share)", share, lp, basic))
+        }
+    }
+    return cases
+}
+
+/// The workspace against `basisMatrix`, entry for entry: row i holds the nonzeros of row i of
+/// B by ascending position, with their values exactly, and position p lists the rows of the
+/// nonzeros of column p, ascending. One expectation per kind, naming the rows or positions
+/// that differ.
+private func expectReproducesBasisMatrix(
+    _ workspace: Workspace, basic: [Int32], lp: CompiledLP, _ label: String,
+    sourceLocation: SourceLocation = #_sourceLocation
+) {
+    let b = basisMatrix(basic, lp)
+    let m = lp.m
+    #expect(workspace.m == m, "\(label): m", sourceLocation: sourceLocation)
+    guard workspace.rows.count == m, workspace.positionRows.count == m else {
+        Issue.record("\(label): \(workspace.rows.count) rows and \(workspace.positionRows.count) position lists for m = \(m)", sourceLocation: sourceLocation)
+        return
+    }
+    var wrongRows: [Int] = []
+    var wrongPositions: [Int] = []
+    for i in 0..<m {
+        let expected = (0..<m).filter { b[i, $0] != 0 }
+        let positions = workspace.rows[i].map { Int($0.position) }
+        let values = workspace.rows[i].map(\.value)
+        if positions != expected || values != expected.map({ b[i, $0] }) { wrongRows.append(i) }
+    }
+    for p in 0..<m {
+        let expected = (0..<m).filter { b[$0, p] != 0 }
+        if workspace.positionRows[p].map({ Int($0) }) != expected { wrongPositions.append(p) }
+    }
+    #expect(wrongRows == [], "\(label): rows that differ from the basis matrix", sourceLocation: sourceLocation)
+    #expect(wrongPositions == [], "\(label): positions whose row list differs", sourceLocation: sourceLocation)
+}

@@ -25,6 +25,17 @@ private let inf = Double.infinity
 
     static func applied(_ summary: CutSummary) -> Int { summary.applied.values.reduce(0, +) }
 
+    /// The root presolve without bound tightening by activity (rule M1, among the default
+    /// rules since PRE-21.6, 2026-12-20), for the tests whose premise M1 changes: on their
+    /// models M1 tightens bounds at the root, so the loop finds nothing to cut, the tree has
+    /// one node, or the recorded counts of a search move. Their models and assertions are
+    /// unchanged. Since PRE-23.5 (2026-12-22) also without integer rows (rule M3, a default
+    /// rule since then), for the same reason: M3 decides the equations with even
+    /// coefficients and an odd right-hand side at the root, before the loop and the tree
+    /// these tests are about, and moves the recorded counts of models 14 and 21. The set
+    /// is the one the tests were written and recorded with.
+    static let withoutM1 = Presolve.Options.Rules.all.subtracting([.boundTightening, .integerRows])
+
     // MARK: CUT-14.1: the loop runs at the root
 
     /// Row CUT-14.1. With a family switched on the loop runs after the root LP of a model with
@@ -194,13 +205,13 @@ private let inf = Double.infinity
             #expect(bruteForce(lp) == nil)
             for engine in Self.engines {
                 let label = "model \(k), \(engine.method)"
-                let on = try await BranchAndBound(engine: engine, cuts: .default).solve(lp)
+                let on = try await BranchAndBound(engine: engine, cuts: .default, presolveRules: Self.withoutM1).solve(lp)
                 #expect(on.status == .infeasible && on.primal == nil && on.bound == nil, "\(label): \(on.status)")
                 #expect(on.nodesProcessed == 0 && on.nodesOpen == 0 && on.lpIterations == 0, "\(label): \(on.nodesProcessed) nodes")
                 #expect(on.cuts.rounds > 0 && on.cuts.kept == Self.applied(on.cuts), "\(label): \(on.cuts)")
                 // The root analysis is of the relaxation as given, which has a point.
                 #expect(on.root.status == .optimal && on.root.basis.basic.count == lp.m, "\(label)")
-                let off = try await BranchAndBound(engine: engine, cuts: .none).solve(lp)
+                let off = try await BranchAndBound(engine: engine, cuts: .none, presolveRules: Self.withoutM1).solve(lp)
                 #expect(off.status == .infeasible && off.nodesProcessed > 1, "\(label): \(off.nodesProcessed) nodes without cuts")
             }
         }
@@ -227,27 +238,64 @@ private let inf = Double.infinity
 
     enum WiringTestError: Error { case rootNotOptimal }
 
+    /// The models of `cutRoundsReportBoundImprovements`.
+    static func roundModels() -> [(String, CompiledLP)] {
+        [("knapsack", Self.knapsack()), ("knapsack as a minimization", Self.knapsack(minimize: true))]
+            + [0, 3, 7, 8, 11, 12, 27].map { ("model \($0)", Self.model($0)) }
+    }
+
+    /// By how much of max(1, |bound|) a bound must be above the last one reported for the
+    /// search to report it. The search has no named constant for it: it is the literal `1e-9`
+    /// in `SearchTree.boundEvent` (`Sources/ZTronLPBranchAndBound/SearchTree.swift`), which a
+    /// test cannot read.
+    static let reportedImprovement = 1e-9
+
+    /// The rounds of `bounds` that the search reports, by its own rule (`BranchAndBound.search`
+    /// hands `SearchTree.boundEvent` each round that is above the root's bound and the rounds
+    /// before it, and `boundEvent` reports one that is above the last one reported by more
+    /// than `reportedImprovement` of it, with a floor of 1; before the rounds none is
+    /// reported), and the others, each with the round before it (`start` before the first).
+    static func roundsTheSearchReports(
+        _ bounds: [Double], from start: Double
+    ) -> (reported: [Double], quiet: [(before: Double, bound: Double)]) {
+        var (reported, quiet) = ([Double](), [(before: Double, bound: Double)]())
+        var (highest, lastReported, before) = (start, -Double.infinity, start)
+        for bound in bounds {
+            if bound > highest, bound > lastReported + reportedImprovement * max(1, abs(bound)) {
+                reported.append(bound)
+                lastReported = bound
+            } else {
+                quiet.append((before, bound))
+            }
+            highest = max(highest, bound)
+            before = bound
+        }
+        return (reported, quiet)
+    }
+
     /// Row CUT-14.4. The listener gets one `.boundImproved` for each round of the loop that
     /// raised the bound, with that round's bound to the last bit, in the order of the rounds,
     /// before any event of a node (a node count or an incumbent). The tree's own bound events
     /// go on from the last of them: no bound is reported twice, and none goes back.
+    ///
+    /// "Raised the bound" is read by the search's own rule (`roundsTheSearchReports`), since
+    /// step SPX-04.8. Until then the test took every round whose bound was above the round
+    /// before in any bit and asserted that it was so by more than 1e-9, which held while a
+    /// round that did not improve returned the bits of the round before. With the conclusion
+    /// on kept factors, the default, two solves of one vertex differ in their last bits:
+    /// on model 7 a round returns −127.00000011075007 after −127.00000011075024 (primal) and
+    /// −127.00000011075008 after −127.00000011075053 (dual), which the old reading counted as
+    /// a fifth improvement and the search, rightly, does not report
+    /// (`aRoundTheSearchDoesNotReportMovesTheBoundInItsLastBitsOnly`).
     @Test func cutRoundsReportBoundImprovements() async throws {
         var (severalImprovements, events) = (0, 0)
-        let models: [(String, CompiledLP)] =
-            [("knapsack", Self.knapsack()), ("knapsack as a minimization", Self.knapsack(minimize: true))]
-            + [0, 3, 7, 8, 11, 12, 27].map { ("model \($0)", Self.model($0)) }
-        for (name, lp) in models {
+        for (name, lp) in Self.roundModels() {
             for engine in Self.engines {
                 let label = "\(name), \(engine.method)"
                 let (start, loop) = try await Self.loopOfTheSearch(lp, engine: engine)
                 let flip: Double = lp.sense == .maximize ? -1 : 1
-                // The rounds that raised the bound, each by more than the 1e-9 of the tree's rule.
-                var (expected, last) = ([Double](), start)
-                for bound in loop.roundBounds where bound > last {
-                    #expect(bound > last + 1e-9 * max(1, abs(bound)), "\(label): a round raised \(last) to \(bound) only")
-                    expected.append(flip * bound)
-                    last = bound
-                }
+                // The rounds that raised the bound by the search's rule.
+                let expected = Self.roundsTheSearchReports(loop.roundBounds, from: start).reported.map { flip * $0 }
                 #expect(!expected.isEmpty, "\(label): no round raised the bound")
                 if expected.count >= 2 { severalImprovements += 1 }
 
@@ -285,6 +333,32 @@ private let inf = Double.infinity
         #expect(severalImprovements >= 8 && events >= 40, "\(severalImprovements) loops with two improving rounds, \(events) events")
     }
 
+    /// What `cutRoundsReportBoundImprovements` rests on since the conclusion on kept factors
+    /// is the default: on its models, under both methods, a round that the search does not
+    /// report differs from the round before by rounding only. Measured 2026-12-22 (debug), as
+    /// a part of max(1, |bound|): two such rounds move at all, both on model 7, by 3.6e-15
+    /// (dual: −127.00000011075008 after −127.00000011075053) and by 1.3e-15 (primal:
+    /// −127.00000011075007 after −127.00000011075024); every other one returns the bits of
+    /// the round before. The bound asserted, 4e-14, is ten times the largest difference
+    /// measured and far below 1e-12. The test prints what it measures.
+    @Test func aRoundTheSearchDoesNotReportMovesTheBoundInItsLastBitsOnly() async throws {
+        var (quiet, moved, largest) = (0, 0, 0.0)
+        for (name, lp) in Self.roundModels() {
+            for engine in Self.engines {
+                let (start, loop) = try await Self.loopOfTheSearch(lp, engine: engine)
+                for (before, bound) in Self.roundsTheSearchReports(loop.roundBounds, from: start).quiet {
+                    let step = abs(bound - before) / max(1, abs(bound))
+                    #expect(step <= 4e-14, "\(name), \(engine.method): \(before) and then \(bound)")
+                    quiet += 1
+                    if step > 0 { moved += 1 }
+                    largest = max(largest, step)
+                }
+            }
+        }
+        print("SPX-04.9 | rounds the search does not report: \(quiet), moved: \(moved), largest step: \(largest)")
+        #expect(moved >= 2, "\(quiet) rounds that the search does not report, \(moved) of them moved, by \(largest) at most")
+    }
+
     /// Without cuts nothing is reported before the root is expanded, and with cuts whose loop
     /// makes no round the events are those of the search without cuts.
     @Test func noRoundReportsNoBound() async throws {
@@ -316,8 +390,12 @@ private let inf = Double.infinity
         for (name, lp) in models {
             for engine in Self.engines {
                 let label = "\(name), \(engine.method)"
-                let off = try await BranchAndBound(engine: engine, cuts: .none, deterministic: true).solve(lp)
-                let on = try await BranchAndBound(engine: engine, cuts: .default, deterministic: true).solve(lp)
+                let off = try await BranchAndBound(
+                    engine: engine, cuts: .none, deterministic: true, presolveRules: Self.withoutM1
+                ).solve(lp)
+                let on = try await BranchAndBound(
+                    engine: engine, cuts: .default, deterministic: true, presolveRules: Self.withoutM1
+                ).solve(lp)
                 #expect(on.root.status == off.root.status && on.root.objectiveValue == off.root.objectiveValue, "\(label)")
                 #expect(on.root.primal == off.root.primal && on.root.basis == off.root.basis, "\(label)")
                 #expect(on.root.iterations == off.root.iterations && on.finalBasis == off.finalBasis, "\(label)")
@@ -362,12 +440,19 @@ private let inf = Double.infinity
     /// the root LP in their place the first two take 3 nodes and the others 58 and 54
     /// iterations; with its objective, 3 nodes and 60 and 56 iterations.
     ///
+    /// The primal row of seed 7003 was recorded anew on 2026-12-20 (56 → 54 LP iterations): since
+    /// SPX-04.3 a node's LP that starts on the basic set the engine holds begins its primal
+    /// pricing weights afresh, as a cold start does (§13.17 item 55 (h); with the weights kept
+    /// the number is 56 again). Status, objective and nodes did not move. The numbers of the two
+    /// wrong variants named above are the same after that change (both were built again by
+    /// the closing review of group SPX-04, and each fails this test).
+    ///
     /// These are records, not laws: a change to the loop, to a separator or to the tree moves
     /// them. Check the optimum (`cutsDoNotChangeTheOptimum` and the first two columns here)
     /// before recording them again.
     @Test func theTreeStartsFromTheNumbersOfTheLoopsLastReSolve() async throws {
         let recorded: [(seed: UInt64, method: Simplex.Method, optimum: Double, nodes: Int, lpIterations: Int)] = [
-            (7003, .primal, 690.3613576892424, 2, 56), (7003, .dual, 690.3613576892424, 2, 43),
+            (7003, .primal, 690.3613576892424, 2, 54), (7003, .dual, 690.3613576892424, 2, 43),
             (7001, .primal, 603.4202940304388, 4, 61), (7001, .dual, 603.4202940304388, 4, 57),
         ]
         for row in recorded {
@@ -412,7 +497,12 @@ private let inf = Double.infinity
     /// recorded on 2026-12-18 on the code before group CUT-14, with `deterministic: true`,
     /// `seed: 7` and one thread; a deliberate change to the search without cuts has to record
     /// them again. Each search runs twice, with the `cuts` parameter left out and with
-    /// `cuts: .none` written out.
+    /// `cuts: .none` written out. (Since PRE-21.6, 2026-12-20, the default root presolve
+    /// tightens bounds by rule M1, a deliberate change to the search without cuts: the table
+    /// is compared with the search whose root presolve leaves M1 out, which is the search the
+    /// numbers were recorded on. Since SPX-04.7, 2026-12-22, the simplex concludes on kept
+    /// factors by default, a deliberate change too: the table is compared with the search
+    /// whose node engine concludes after a factorization built afresh, `.afterRefactoring`.)
     @Test func aSearchWithoutCutsIsWhatItWasBeforeTheLoop() async throws {
         struct Recorded {
             let name: String
@@ -430,7 +520,9 @@ private let inf = Double.infinity
         let mixed = InstanceGenerator.randomMILP(
             rows: 6, columns: 24, seed: 503, integerFraction: 0.5, upper: 2, integralData: false)
         let table: [Recorded] = [
-            Recorded(name: "random 10x40", lp: random, method: "primal", status: .optimal, objective: 413, nodes: 426, lpIterations: 3190, incumbents: 10, boundEvents: 6, events: 22),
+            // lpIterations of this row recorded anew on 2026-12-20 (3190 → 3241), for the same reason as in
+            // `theTreeStartsFromTheNumbersOfTheLoopsLastReSolve`: SPX-04.3, not the cut loop (§13.17 item 55 (h)).
+            Recorded(name: "random 10x40", lp: random, method: "primal", status: .optimal, objective: 413, nodes: 426, lpIterations: 3241, incumbents: 10, boundEvents: 6, events: 22),
             Recorded(name: "random 10x40", lp: random, method: "dual", status: .optimal, objective: 413, nodes: 489, lpIterations: 2609, incumbents: 10, boundEvents: 7, events: 23),
             Recorded(name: "knapsack", lp: Self.knapsack(), method: "primal", status: .optimal, objective: 21, nodes: 7, lpIterations: 28, incumbents: 2, boundEvents: 3, events: 7),
             Recorded(name: "knapsack", lp: Self.knapsack(), method: "dual", status: .optimal, objective: 21, nodes: 7, lpIterations: 19, incumbents: 2, boundEvents: 3, events: 7),
@@ -442,7 +534,7 @@ private let inf = Double.infinity
             Recorded(name: "mixed 6x24", lp: mixed, method: "dual", status: .optimal, objective: 425.20215067985106, nodes: 2, lpIterations: 17, incumbents: 3, boundEvents: 1, events: 6),
         ]
         for row in table {
-            let engine = Simplex(row.method == "primal" ? .primal : .dual)
+            let engine = Simplex(row.method == "primal" ? .primal : .dual, conclusion: .afterRefactoring)
             for written in [false, true] {
                 let label = "\(row.name), \(row.method), cuts \(written ? "written out" : "left out")"
                 let tap = EventTap()
@@ -451,8 +543,8 @@ private let inf = Double.infinity
                 context.progress = tap.callback
                 let search =
                     written
-                    ? BranchAndBound(engine: engine, cuts: .none, deterministic: true, seed: 7)
-                    : BranchAndBound(engine: engine, deterministic: true, seed: 7)
+                    ? BranchAndBound(engine: engine, cuts: .none, deterministic: true, seed: 7, presolveRules: Self.withoutM1)
+                    : BranchAndBound(engine: engine, deterministic: true, seed: 7, presolveRules: Self.withoutM1)
                 let analysis = try await search.solve(row.lp, context: context)
                 let events = await tap.finish()
                 #expect(analysis.status == row.status, "\(label): \(analysis.status)")

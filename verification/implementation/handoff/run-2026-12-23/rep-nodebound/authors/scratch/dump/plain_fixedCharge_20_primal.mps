@@ -1,0 +1,161 @@
+NAME          ZTRONLP
+ROWS
+ N COST
+ G c1
+ G c2
+ G c3
+ G c4
+ G c5
+ L c6
+ L c7
+ L c8
+ L c9
+ L c10
+ L c11
+COLUMNS
+    x1 COST 16.0
+    x1 c6 -13.0
+    x2 COST 20.0
+    x2 c7 -15.0
+    x3 COST 21.0
+    x3 c8 -20.0
+    x4 COST 9.0
+    x4 c9 -12.0
+    x5 COST 20.0
+    x5 c10 -12.0
+    x6 COST 5.0
+    x6 c11 -10.0
+    x7 COST 3.7751179685788325
+    x7 c1 1.0
+    x7 c6 1.0
+    x8 COST 3.072459535869247
+    x8 c2 1.0
+    x8 c6 1.0
+    x9 COST 2.8322461187539574
+    x9 c3 1.0
+    x9 c6 1.0
+    x10 COST 5.207292030906052
+    x10 c4 1.0
+    x10 c6 1.0
+    x11 COST 3.9041098392852156
+    x11 c5 1.0
+    x11 c6 1.0
+    x12 COST 5.004816539923054
+    x12 c1 1.0
+    x12 c7 1.0
+    x13 COST 5.511061292499006
+    x13 c2 1.0
+    x13 c7 1.0
+    x14 COST 2.992996874662973
+    x14 c3 1.0
+    x14 c7 1.0
+    x15 COST 5.388743447294171
+    x15 c4 1.0
+    x15 c7 1.0
+    x16 COST 5.18849808174289
+    x16 c5 1.0
+    x16 c7 1.0
+    x17 COST 3.8881542621648695
+    x17 c1 1.0
+    x17 c8 1.0
+    x18 COST 4.095013210745252
+    x18 c2 1.0
+    x18 c8 1.0
+    x19 COST 1.6790626456509818
+    x19 c3 1.0
+    x19 c8 1.0
+    x20 COST 4.153789309326646
+    x20 c4 1.0
+    x20 c8 1.0
+    x21 COST 1.8862535823960682
+    x21 c5 1.0
+    x21 c8 1.0
+    x22 COST 5.029159122438772
+    x22 c1 1.0
+    x22 c9 1.0
+    x23 COST 1.6956812021586485
+    x23 c2 1.0
+    x23 c9 1.0
+    x24 COST 2.366936853001766
+    x24 c3 1.0
+    x24 c9 1.0
+    x25 COST 5.925467376220086
+    x25 c4 1.0
+    x25 c9 1.0
+    x26 COST 3.6740839965781853
+    x26 c5 1.0
+    x26 c9 1.0
+    x27 COST 2.9818869525144
+    x27 c1 1.0
+    x27 c10 1.0
+    x28 COST 3.730910478582869
+    x28 c2 1.0
+    x28 c10 1.0
+    x29 COST 3.2670753311492624
+    x29 c3 1.0
+    x29 c10 1.0
+    x30 COST 2.0318185153386175
+    x30 c4 1.0
+    x30 c10 1.0
+    x31 COST 2.587656885235158
+    x31 c5 1.0
+    x31 c10 1.0
+    x32 COST 1.961371880509958
+    x32 c1 1.0
+    x32 c11 1.0
+    x33 COST 3.37463152987731
+    x33 c2 1.0
+    x33 c11 1.0
+    x34 COST 3.0181855888270546
+    x34 c3 1.0
+    x34 c11 1.0
+    x35 COST 2.9745220440921596
+    x35 c4 1.0
+    x35 c11 1.0
+    x36 COST 3.961182763407491
+    x36 c5 1.0
+    x36 c11 1.0
+RHS
+    RHS c1 8.0
+    RHS c2 7.0
+    RHS c3 4.0
+    RHS c4 7.0
+    RHS c5 4.0
+BOUNDS
+ UP BND x1 1.0
+ UP BND x2 1.0
+ UP BND x3 1.0
+ UP BND x4 1.0
+ UP BND x5 1.0
+ UP BND x6 1.0
+ UP BND x7 13.0
+ UP BND x8 13.0
+ UP BND x9 13.0
+ UP BND x10 13.0
+ UP BND x11 13.0
+ UP BND x12 15.0
+ UP BND x13 15.0
+ UP BND x14 15.0
+ UP BND x15 15.0
+ UP BND x16 15.0
+ UP BND x17 20.0
+ UP BND x18 20.0
+ UP BND x19 20.0
+ UP BND x20 20.0
+ UP BND x21 20.0
+ UP BND x22 12.0
+ UP BND x23 12.0
+ UP BND x24 12.0
+ UP BND x25 12.0
+ UP BND x26 12.0
+ UP BND x27 12.0
+ UP BND x28 12.0
+ UP BND x29 12.0
+ UP BND x30 12.0
+ UP BND x31 12.0
+ UP BND x32 10.0
+ UP BND x33 10.0
+ UP BND x34 10.0
+ UP BND x35 10.0
+ UP BND x36 10.0
+ENDATA

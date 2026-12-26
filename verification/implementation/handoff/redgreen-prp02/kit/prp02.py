@@ -9,6 +9,7 @@ its red run is step 2's source; step 4 is a test alone, by the row's agent, and 
 step 3's). `--tests k` writes the tests of steps 1..k (default: the
 step's own number). The script refuses unless each file under the root is one of the states it
 can produce itself, so it never writes over a file that someone else has changed.
+`4 --settled` writes the source of step 4 with two doc comments reworded after the review.
 """
 import os
 import sys
@@ -32,6 +33,12 @@ def once(text, old, new, what):
     if count != 1:
         raise SystemExit(f"{what}: {count} occurrences of {old[:60]!r}")
     return text.replace(old, new)
+
+
+def settled(text):
+    """Two doc comments reworded after the group's review (findings 3 and 5): comment lines only."""
+    text = once(text, block("settled-mark.old"), block("settled-mark.new"), "comment of mark()")
+    return once(text, block("settled-undo.old"), block("settled-undo.new"), "comment of undo(to:)")
 
 
 def source(step, stub):
@@ -97,6 +104,7 @@ def states():
                 continue
             out[SOURCE].add(source(step, stub))
             out[ACTIVITY].add(activity(step, stub))
+    out[SOURCE].add(settled(source(4, False)))
     for upto in range(0, 5):
         out[TESTS].add(tests(upto))
     return out
@@ -115,10 +123,14 @@ def main() -> int:
         upto = int(sys.argv[sys.argv.index("--tests") + 1])
         args.remove(str(upto)) if str(upto) in args[2:] else None
     wanted = {SOURCE: source(step, stub), ACTIVITY: activity(step, stub), TESTS: tests(upto)}
+    if "--settled" in sys.argv:  # step 4 with the two comments of the review; the tests are settle.py's
+        if step != 4 or stub:
+            raise SystemExit("--settled goes with step 4")
+        wanted = {SOURCE: settled(source(4, False))}
     known = states()
     for path, text in wanted.items():
         now = open(os.path.join(root, path), encoding="utf-8").read()
-        if now not in known[path]:
+        if now not in known[path] and now != text:
             print(f"refused: {path} under {root} is in none of the group's states")
             return 1
     if check:
@@ -129,7 +141,7 @@ def main() -> int:
         if open(full, encoding="utf-8").read() != text:
             open(full, "w", encoding="utf-8").write(text)
             print("written:", path)
-    print(f"state: step {step}{' (stub)' if stub else ''}, tests of steps 1..{upto}")
+    print(f"state: step {step}{' (stub)' if stub else ''}{' with the comments of the review' if '--settled' in sys.argv else f', tests of steps 1..{upto}'}")
     return 0
 
 

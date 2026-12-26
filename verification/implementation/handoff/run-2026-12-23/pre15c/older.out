@@ -1,0 +1,32 @@
+start 00:15:30 UTC
+parity-alone-1: ” Test run with 1 test in 1 suite passed after 0.019 seconds. | red names 0:  [2 s, 00:15:33]
+parity-alone-2: ” Test run with 1 test in 1 suite passed after 0.008 seconds. | red names 0:  [3 s, 00:15:39]
+parity-alone-3: ” Test run with 1 test in 1 suite passed after 0.018 seconds. | red names 0:  [4 s, 00:15:46]
+parity-alone-4: ” Test run with 1 test in 1 suite passed after 0.013 seconds. | red names 0:  [4 s, 00:15:53]
+parity-alone-5: ” Test run with 1 test in 1 suite passed after 0.010 seconds. | red names 0:  [4 s, 00:16:00]
+clock-alone: ˜ Test run with 1 test in 1 suite failed after 7.266 seconds with 3 issues. | red names 2: aDeadlineEndsTheRun() theCertificateSolveKeepsTheTimeLimitOfTheFirst()  [12 s, 00:16:15]
+   moved aside for the build without the kit's sources: Tests/ZTronLPCoreTests/RepairPRE15UnitTests.swift
+built older-1 in 119 s [00:18:15]
+older: ˜ Test run with 1 test in 1 suite failed after 0.001 seconds with 2 issues. | red names 4: aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:)  [5 s, 00:18:20]
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at RepairPRE15FindingTests.swift:30:9: Expectation failed: x[1] > 0 || cost >= -Tolerances.default.dualFeasibility
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at RepairPRE15FindingTests.swift:30:9: Expectation failed: x[1] > 0 || cost >= -Tolerances.default.dualFeasibility
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method â†’ .dual at NearMultipleRepairSimplexTests.swift:127:9: Expectation failed: answer.status == .optimal
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method â†’ .primal at NearMultipleRepairSimplexTests.swift:127:9: Expectation failed: answer.status == .optimal
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -10000.0, method â†’ .dual at NearMultipleRepairSimplexTests.swift:112:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -10000.0, method â†’ .primal at NearMultipleRepairSimplexTests.swift:112:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -100000000.0, method â†’ .dual at NearMultipleRepairSimplexTests.swift:112:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) recorded an issue with 2 arguments costOfM â†’ -100000000.0, method â†’ .primal at NearMultipleRepairSimplexTests.swift:112:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at NearMultipleRepairInteriorPointTests.swift:93:9: Expectation failed: named == 0
+noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at NearMultipleRepairInteriorPointTests.swift:93:9: Expectation failed: named == 0
+   the four names are red without the kit's sources: none of them is the kit's own
+built again in 28 s [00:18:48]
+c-again: ˜ Test run with 68 tests in 16 suites failed after 15.176 seconds with 40 issues. | red names 34: aFreeSingletonValueThatOverflowsIsNotReturnedAsAPoint() aLargeRightHandSideCostsNoIterationInTheRestart() aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) aRangeRowRoundedToAnEquationIsNotFixedInTheExpandedBasis() aRecognisedSingletonHasFiniteQuotient [36 s, 00:19:24]
+   the filter of the finding: the same red names as after the kit
+== apply-c.sh [00:19:24 UTC]
+applied 20 files; Sources and Tests of the checkout are those of the lane, file for file [00:19:25 UTC]
+checkout built in 96 s [00:21:02]
+release runner built in 59 s [00:22:01]
+checkout, the filter: ˜ Test run with 68 tests in 16 suites failed after 7.235 seconds with 40 issues. | red names 34 [20 s, 00:22:31]
+   the same red names as in the lane
+done-apply-c 00:22:31 UTC
+done-older 00:22:31 UTC

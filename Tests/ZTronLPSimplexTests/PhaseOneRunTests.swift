@@ -989,7 +989,10 @@ extension PhaseOneRunTests {
     /// of `StallRuleTests` that alone kept it from firing there). Through the
     /// driver, with the hook in place of the budget: at 1,000 phase 1 ends before the
     /// perturbation and the run falls back; at 1,100 right after it, and the run falls back;
-    /// at 1,400 the perturbed subproblem ends on its own after 1,325 pivots, as with no limit.
+    /// at 1,400 the perturbed subproblem ends on its own after 1,238 pivots, as with no limit
+    /// (1,325 until step SPX-01.1 made the ratio test's order of equal ratios explicit: the
+    /// pivots of this run move, its status and its objective, −896,644.8218630463, do not;
+    /// the whole run took 1,475 iterations and 16 factorizations, and takes 1,346 and 15).
     @Test func demonstration_onIsraelTheStallPerturbationComesAfterPivot1100() async throws {
         let (lp, _) = try Self.israel()
         let strategy = Simplex(.dual, perturbation: .onStall, presolve: false, scaling: .none)
@@ -1012,7 +1015,8 @@ extension PhaseOneRunTests {
             #expect(run.analysis.status == .optimal, "hook \(hook): \(run.analysis.status)")
             ends.append((run.analysis.phase1Iterations, run.installs))
         }
-        #expect(ends[0] == (1_000, 1) && ends[1] == (1_100, 1) && ends[2] == (1_325, 0), "\(ends)")
+        // Read again in step SPX-01.1 (2026-12-22): it was `ends[2] == (1_325, 0)`.
+        #expect(ends[0] == (1_000, 1) && ends[1] == (1_100, 1) && ends[2] == (1_238, 0), "\(ends)")
     }
 
     /// Finding 7 of the group's closing review: a run's phase-1 iterations and the absence of

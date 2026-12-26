@@ -17,6 +17,13 @@ private let inf = Double.infinity
 @Suite struct UnverifiedRootClaimTests {
     static let unverified = "an unbounded ray could not be verified"
 
+    /// The root presolve without bound tightening by activity (rule M1, among the default
+    /// rules since PRE-21.6, 2026-12-20). M1 bounds the columns of `bounded` from its row, the
+    /// root LP then answers optimal, and the situation these tests are about (a root LP that
+    /// claims "unbounded" on a bounded problem) no longer arises. The model and the assertions
+    /// are unchanged.
+    static let withoutM1 = Presolve.Options.Rules.all.subtracting(.boundTightening)
+
     /// P2 of section K of `verification/lean/RayCheck.lean`: min −y with x, y, w ≥ 0,
     /// x + y/1000 + 2⁴⁰·w = 1 and y ≥ −5. Bounded: the optimum is −1000 (`k2a_bounded`).
     static let bounded = denseMIP(
@@ -28,7 +35,9 @@ private let inf = Double.infinity
     /// Until STB-01.4 the answer of the search was `.unbounded`.
     @Test(arguments: [Simplex.Method.primal, .dual])
     func aBoundedProblemIsNotAnsweredUnbounded(_ method: Simplex.Method) async throws {
-        let analysis = try await BranchAndBound(engine: Simplex(method, scaling: .equilibration)).solve(Self.bounded)
+        let analysis = try await BranchAndBound(
+            engine: Simplex(method, scaling: .equilibration), presolveRules: Self.withoutM1
+        ).solve(Self.bounded)
         #expect(analysis.status != .unbounded, "\(analysis.status)")
         #expect(analysis.root.status == .numericalFailure(Self.unverified), "\(analysis.root.status)")
         #expect(analysis.primal == nil && analysis.objectiveValue == nil)
@@ -52,7 +61,9 @@ private let inf = Double.infinity
     /// happened; the answer of the search does not, and carries no warning of it.
     @Test(arguments: [Simplex.Method.primal, .dual])
     func findingTheReasonOfTheRootsFailureIsLost(_ method: Simplex.Method) async throws {
-        let analysis = try await BranchAndBound(engine: Simplex(method, scaling: .equilibration)).solve(Self.bounded)
+        let analysis = try await BranchAndBound(
+            engine: Simplex(method, scaling: .equilibration), presolveRules: Self.withoutM1
+        ).solve(Self.bounded)
         #expect(analysis.root.status == .numericalFailure(Self.unverified), "\(analysis.root.status)")
         withKnownIssue("a root LP's numerical failure is reported as an iteration limit, whatever its reason") {
             Self.theReasonIsTheRoots(analysis.status, "\(method)")
@@ -101,8 +112,10 @@ private let inf = Double.infinity
     /// Step STB-01.5, at the search: a true claim of the root LP stands. On the 20 models every
     /// node engine's search answers `.unbounded`, and the simplex engines' root analysis has
     /// the ray, which passes `rayCheck` on the problem as given. With the appended column
-    /// integer, along which every model is unbounded, the answer is `.infeasibleOrUnbounded`,
-    /// as it is for any unbounded relaxation.
+    /// integer, along which every model is unbounded, the answer is `.unbounded` too: since
+    /// group UNB-01 (specification v0.2 §9.5) the search looks for a feasible point behind a
+    /// root ray that passes, and finds one on each model. Until then the answer was
+    /// `.infeasibleOrUnbounded`, as it was for any unbounded relaxation.
     @Test func aTrueClaimOfTheRootStands() async throws {
         #expect(Self.family.count == 20)
         for (k, member) in Self.family.enumerated() {
@@ -131,7 +144,7 @@ private let inf = Double.infinity
                 ("interior point", try await BranchAndBound(engine: InteriorPoint()).solve(mixed).status),
             ]
             for (name, status) in answers {
-                #expect(status == .infeasibleOrUnbounded, "model \(k), \(name), integer column: \(status)")
+                #expect(status == .unbounded, "model \(k), \(name), integer column: \(status)")
             }
         }
     }

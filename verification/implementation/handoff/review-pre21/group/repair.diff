@@ -1,0 +1,307 @@
+diff --git a/Sources/ZTronLPCore/Constants.swift b/Sources/ZTronLPCore/Constants.swift
+index 0d0b73ff..759a2386 100644
+--- a/Sources/ZTronLPCore/Constants.swift
++++ b/Sources/ZTronLPCore/Constants.swift
+@@ -144,16 +144,6 @@ enum CoreConstants {
+     /// place), while a surcharge of 0.2 or more stays a domination (0 of 40,000 missed).
+     static let duplicateColumnCostTolerance = 1e-10
+ 
+-    /// `PresolveWorkspace.boundTighteningIntegerSnap`: how close to an integer the bound
+-    /// that a row implies on an integer column must be computed to be read as that integer
+-    /// when rule M1 rounds it inward: upper `floor(v + snap)`, lower `ceil(v − snap)` (§7.3).
+-    /// An absolute number.
+-    /// Protects: an integer point at the implied bound from being cut off for the rounding
+-    /// of the difference and the quotient the bound was computed with, where the computed
+-    /// value is within the snap of the exact one (not so for values of about 1e7 and more,
+-    /// whose own rounding is larger).
+-    static let boundTighteningIntegerSnap = 1e-9
+-
+     /// `PresolveWorkspace.boundTighteningImprovement`: the smallest improvement of a column's
+     /// bound that rule M1 takes, as a fraction of max(1, range) of the column's working
+     /// bounds; a bound that becomes finite is taken whatever the fraction (§7.3).
+diff --git a/Sources/ZTronLPCore/Model/PresolveRules+MILP.swift b/Sources/ZTronLPCore/Model/PresolveRules+MILP.swift
+index ecfed74c..8e3a75e6 100644
+--- a/Sources/ZTronLPCore/Model/PresolveRules+MILP.swift
++++ b/Sources/ZTronLPCore/Model/PresolveRules+MILP.swift
+@@ -7,10 +7,33 @@
+ // `tighten(row:column:coefficient:)` on one entry, `boundTightening()` over the problem.
+ 
+ extension PresolveWorkspace {
+-    /// The snap of M1's inward rounding of an integer column's implied bound: upper
+-    /// `floor(v + snap)`, lower `ceil(v − snap)` (§7.3). An absolute number, not the
+-    /// relative `integerSnap(_:)` of rule 6.
+-    static let boundTighteningIntegerSnap = CoreConstants.boundTighteningIntegerSnap
++    /// The snap of M1's inward rounding of an integer column's implied bound `value`: upper
++    /// `floor(v + snap)`, lower `ceil(v − snap)` (§7.3). The largest of three terms:
++    ///
++    /// - the feasibility tolerance of the run, the pick of HiGHS (`floor(value + feastol)`
++    ///   in its presolve and in its search): an integer point that lies within the tolerance
++    ///   of the implied bound, which the search admits, is kept
++    ///   (`verification/lean/BoundTightening.lean`: `snap_keeps_point_within_tolerance`);
++    /// - `integerSnap(value)`, the relative term of rule 6 (1e-9 of the value, at most the
++    ///   integrality tolerance);
++    /// - two units in the last place of the value, which is more than the rounding of the
++    ///   difference and of the quotient the value was computed with where the activity of
++    ///   the row's other columns is exact: an integer point at the exact bound is kept at
++    ///   any magnitude (`snap_keeps_exact_point_under_rounding`).
++    ///
++    /// The terms do not add up: a point within the tolerance of a bound that is also off by
++    /// its rounding can be cut off (`snap_fails_when_tolerance_and_error_add_up`). The
++    /// tolerance is read in the column's units, as HiGHS reads it: behind a coefficient
++    /// below 1 in magnitude a point that misses the row by less than the tolerance in the
++    /// row's units can lie more than the snap above the implied bound, and is cut off
++    /// (specification §13.17 item 42; HiGHS answers such a model otherwise with its presolve
++    /// than without). The rounded bound admits no point more than the snap beyond the value
++    /// (`floor_round_at_most_snap_above`, `ceil_round_at_most_snap_below`). O(1).
++    ///
++    /// - Precondition: `value` is finite.
++    func boundTighteningSnap(_ value: Double) -> Double {
++        Swift.max(feasibility, integerSnap(value), 2 * value.ulp)
++    }
+ 
+     /// M1's improvement threshold, as a fraction of max(1, range) of the column's working
+     /// bounds: a bound is replaced only when it improves by more than this, or becomes
+@@ -49,17 +72,18 @@ extension PresolveWorkspace {
+     ///   says nothing about (`nil` there: an infinite row bound, an infinite activity of the
+     ///   other columns, a quotient that is not finite) is left alone, so a bound is written
+     ///   only when the activities involved are finite.
+-    /// - An integer column rounds inward, with M1's own snap
+-    ///   (`boundTighteningIntegerSnap`): the upper value `v` becomes `floor(v + snap)`, the
+-    ///   lower one `ceil(v − snap)`. Not gated by `.integerRounding`, which is rule 6. The
+-    ///   rounding keeps every integer point of the column where the computed `v` is within
+-    ///   the snap of the exact implied bound (`verification/lean/BoundTightening.lean`:
+-    ///   `floor_round_valid`, `ceil_round_valid`), and not beyond
+-    ///   (`floor_round_invalid_beyond_eps`, `ceil_round_invalid_beyond_eps`). The snap is
+-    ///   an absolute number: where the rounding of the difference and the quotient behind
+-    ///   `v` exceeds it (integer values of about 1e7 and above), an integer point at the
+-    ///   bound can be cut off. A value just below an integer by rounding stays that integer
+-    ///   (`tolerance_keeps_one_unit_more`: 3 − 1e-12 stays 3).
++    /// - An integer column rounds inward, with M1's own snap (`boundTighteningSnap(_:)` of
++    ///   the value: the run's feasibility tolerance, or more for a large value): the upper
++    ///   value `v` becomes `floor(v + snap)`, the lower one `ceil(v − snap)`. Not gated by
++    ///   `.integerRounding`, which is rule 6. The rounding keeps every integer point of the
++    ///   column where the computed `v` is within the snap of the exact implied bound
++    ///   (`verification/lean/BoundTightening.lean`: `floor_round_valid`,
++    ///   `ceil_round_valid`), and not beyond (`floor_round_invalid_beyond_eps`,
++    ///   `ceil_round_invalid_beyond_eps`). A value just below an integer by rounding stays
++    ///   that integer (`tolerance_keeps_one_unit_more`: 3 − 1e-12 stays 3). Until the repair
++    ///   of 2026-12-20 the snap was an absolute 1e-9 (row PRE-21.2 as written): tighter than
++    ///   the tolerance the search admits points at, and smaller than the rounding of `v`
++    ///   from about 1e7 on.
+     /// - An end is replaced only when it becomes finite or improves by more than
+     ///   `boundTighteningImprovement · max(1, range)`, to keep the passes finite: the upper
+     ///   bound when `xu` is `+∞` or `xu − new > threshold`, the lower bound when `xl` is
+@@ -87,9 +111,8 @@ extension PresolveWorkspace {
+         guard rules.contains(.boundTightening) else { return 0 }
+         var implied = impliedBounds(column: column, row: row, coefficient: coefficient)
+         if isInteger[column] {
+-            let snap = Self.boundTighteningIntegerSnap
+-            implied.upper = implied.upper.map { ($0 + snap).rounded(.down) }
+-            implied.lower = implied.lower.map { ($0 - snap).rounded(.up) }
++            implied.upper = implied.upper.map { ($0 + boundTighteningSnap($0)).rounded(.down) }
++            implied.lower = implied.lower.map { ($0 - boundTighteningSnap($0)).rounded(.up) }
+         }
+         var lower = xl[column]
+         var upper = xu[column]
+@@ -118,6 +141,13 @@ extension PresolveWorkspace {
+     ///   run keeps its rows and columns (`removing` is false: mode `.boundsOnly`). In mode
+     ///   `.full` the rule does nothing: rows, duals and bases are postsolved there, and a
+     ///   tightened bound has no postsolve step.
++    /// - A row of one active column is left to the singleton-row rule where `rules` holds
++    ///   `.singletonRows` (it runs later in the same pass): that rule judges a row against
++    ///   the bounds of its column in its own way (the pick of 2026-12-14, as HiGHS: within
++    ///   the tolerance the column takes the row's value), and M1 taking the row first wrote
++    ///   the crossing, had it collapsed to the midpoint and made the row miss it
++    ///   (specification §13.17 item 42 (3); repaired 2026-12-20). Without that rule M1 takes
++    ///   the row, since nothing else reads it.
+     /// - One firing is one entry at which at least one bound of the column was replaced:
+     ///   `record(nil, rule: .boundTightening, boundsTightened:)` with the number of bounds
+     ///   replaced there (1 or 2), no step, and `changed` is set, so another pass follows. The
+@@ -136,7 +166,9 @@ extension PresolveWorkspace {
+     mutating func boundTightening() -> String? {
+         guard rules.contains(.boundTightening), !removing else { return nil }
+         let aT = lp.aT
++        let singletonRowsRun = rules.contains(.singletonRows)
+         for i in 0..<lp.m where rowActive[i] {
++            if singletonRowsRun && rowCount[i] == 1 { continue }
+             for p in aT.range(ofColumn: i) {
+                 let j = Int(aT.rowIndex[p])
+                 guard columnActive[j] else { continue }
+diff --git a/Tests/ZTronLPCoreTests/BoundTighteningRepairTests.swift b/Tests/ZTronLPCoreTests/BoundTighteningRepairTests.swift
+new file mode 100644
+index 00000000..911cd794
+--- /dev/null
++++ b/Tests/ZTronLPCoreTests/BoundTighteningRepairTests.swift
+@@ -0,0 +1,137 @@
++// The repair of rule M1 (bound tightening by activity, specification v0.2 §7.3, group PRE-21)
++// of 2026-12-20, on the owner's word ("There were 4 problems from MIPS failing. If that can be
++// fixed now … it should be"): specification §13.17 item 42 (a) and (b).
++//
++// (a) An integer column's implied bound is rounded inward with the run's feasibility tolerance
++//     as the snap, as HiGHS does (`floor(value + feastol)` in `HPresolve.cpp` and
++//     `HighsDomain.cpp`), together with the relative term of rule 6 and two units in the last
++//     place of the value: `boundTighteningSnap(_:)`. The row's absolute 1e-9 was tighter than
++//     the tolerance the search admits points at, and smaller than the rounding of the quotient
++//     from about 1e7 on.
++// (b) The pass of M1 leaves a row of one column to the singleton-row rule where that rule
++//     runs, so that the pick of 2026-12-14 for a row against a bound stands.
++//
++// Written before the code and seen red against the rule as rows 21.2 and 21.4 had it
++// (`handoff/redgreen-pre21/repair-2026-12-20/`). The statements:
++// `verification/lean/BoundTightening.lean`, section 8.
++
++import Testing
++@testable import ZTronLPCore          // `PresolveWorkspace` is internal
++import ZTronLPTestSupport
++
++@Suite("Presolve: bound tightening by activity (M1), the repair of 2026-12-20")
++struct BoundTighteningRepairTests {
++    typealias Rules = Presolve.Options.Rules
++    static let withM1 = Rules.all.union(.boundTightening)
++    static let withoutM1 = Rules.all.subtracting(.boundTightening)
++
++    /// One integer column x in [0, 10] under `x ≤ ru` or `x ≥ rl`, after one call of M1 on the
++    /// entry, at the tolerances given.
++    static func oneRow(rl: Double = -inf, ru: Double = inf, tolerances: Tolerances = .default) -> (lower: Double, upper: Double) {
++        let lp = denseLP(rows: [[1]], rl: [rl], ru: [ru], c: [0], xl: [0], xu: [10], integer: [0])
++        var ws = PresolveWorkspace(lp, tolerances: tolerances, mode: .boundsOnly, options: .init(rules: withM1))
++        ws.tighten(row: 0, column: 0)
++        return (ws.xl[0], ws.xu[0])
++    }
++
++    // MARK: - (a) the snap
++
++    /// The snap is the feasibility tolerance of the run (1e-7 by default): a value within it
++    /// of an integer is read as that integer, one beyond it is rounded inward.
++    /// (`BoundTightening.lean`: `snap_keeps_point_within_tolerance`,
++    /// `floor_round_at_most_snap_above`.)
++    @Test func theSnapIsTheFeasibilityToleranceOfTheRun() {
++        #expect(Tolerances.default.primalFeasibility == 1e-7)
++        #expect(Self.oneRow(ru: 3 - 5e-8) == (0, 3))
++        #expect(Self.oneRow(ru: 3 - 2e-7) == (0, 2))
++        #expect(Self.oneRow(rl: 2 + 5e-8) == (2, 10))
++        #expect(Self.oneRow(rl: 2 + 2e-7) == (3, 10))
++        // It follows the run's tolerances: ten times them, ten times the snap.
++        let scaled = Tolerances().scaled(by: 10)
++        #expect(scaled.primalFeasibility == 1e-6)
++        #expect(Self.oneRow(ru: 3 - 5e-7, tolerances: scaled) == (0, 3))
++        #expect(Self.oneRow(ru: 3 - 2e-6, tolerances: scaled) == (0, 2))
++        #expect(Self.oneRow(rl: 2 + 5e-7, tolerances: scaled) == (2, 10))
++        #expect(Self.oneRow(rl: 2 + 2e-6, tolerances: scaled) == (3, 10))
++    }
++
++    /// The three terms of the snap, each where it is the largest: the tolerance for small
++    /// values, the relative term of rule 6 (1e-9 of the value, at most the integrality
++    /// tolerance) from 100 to about 2.3e9, two units in the last place beyond.
++    @Test func theSnapHasThreeTerms() {
++        let lp = denseLP(rows: [[1]], rl: [-inf], ru: [1], c: [0], xl: [0], xu: [10], integer: [0])
++        let ws = PresolveWorkspace(lp, tolerances: .default, mode: .boundsOnly, options: .init(rules: Self.withM1))
++        #expect(ws.boundTighteningSnap(0) == 1e-7)
++        #expect(ws.boundTighteningSnap(-50) == 1e-7)
++        #expect(ws.boundTighteningSnap(500) == 1e-9 * 500)
++        #expect(ws.boundTighteningSnap(-1e6) == Tolerances.default.integrality)
++        #expect(ws.boundTighteningSnap(6e10) == 2 * (6e10).ulp)
++        #expect(ws.boundTighteningSnap(-6e10) == 2 * (6e10).ulp)
++        // Never below the tolerance, the relative term or the rounding of the value itself.
++        for value in [0, 1, 99, 1e3, 1e5, 1e8, 1e9, 1e10, 1e12, 1e15] {
++            let snap = ws.boundTighteningSnap(value)
++            #expect(snap >= 1e-7 && snap >= ws.integerSnap(value) && snap >= 2 * value.ulp, "\(value)")
++        }
++    }
++
++    /// An integer point at the implied bound, at a magnitude where the quotient's own rounding
++    /// is larger than the tolerance and than the integrality tolerance. Maximize x subject to
++    /// `a·x + y ≤ ru`, x integer, y ≥ yl: in exact arithmetic `a·K + yl ≤ ru` with
++    /// K = 59 599 268 380, and the quotient in doubles is 59599268379.99999, one unit in the
++    /// last place (7.6e-6) below. Found by `handoff/redgreen-pre21/repair-2026-12-20/snap-probe.py`
++    /// (fractions): with the tolerance and rule 6's term alone 41 of 20 000 such models in
++    /// [1e10, 1e11) lose the point, with the third term none.
++    /// (`BoundTightening.lean`: `snap_keeps_exact_point_under_rounding`.)
++    @Test func anIntegerPointAtALargeMagnitudeIsKept() {
++        let (k, a, yl, ru) = (59_599_268_380.0, 2.3099226869211105, 0.9582384366638186, 137669702155.82022)
++        let lp = CompiledLP(
++            a: SparseCSC.fromTriplets(rows: 1, cols: 2, [(0, 0, a), (0, 1, 1.0)]), c: [-1, 0],
++            sense: .maximize, xl: [0, yl], xu: [1e12, 10], rl: [-inf], ru: [ru], integerColumns: [0])
++        #expect((ru - yl) / a < k, "the quotient in doubles is below K: the premise of the test")
++        let pre = Presolve.run(lp, mode: .boundsOnly, options: .init(rules: Self.withM1))
++        #expect(pre.outcome == .reduced)
++        #expect(pre.reduced.xu[0] >= k, "the presolve leaves x ≤ \(pre.reduced.xu[0]), which cuts off x = \(k)")
++        #expect(pre.reduced.xu[0] <= k + 1, "the bound is still a bound: \(pre.reduced.xu[0])")
++    }
++
++    // MARK: - (b) a row of one column
++
++    /// Where the singleton-row rule runs, the pass of M1 does not take a row of one column:
++    /// `2x ≤ 7` over an integer x is turned into x ≤ 3 by that rule (and rule 6), and M1
++    /// fires on nothing. The answer is the one without M1.
++    @Test func thePassLeavesARowOfOneColumnToTheSingletonRowRule() {
++        let lp = denseLP(rows: [[2]], rl: [-inf], ru: [7], c: [0], xl: [0], xu: [10], integer: [0])
++        let with = Presolve.run(lp, mode: .boundsOnly, options: .init(rules: Self.withM1))
++        let without = Presolve.run(lp, mode: .boundsOnly, options: .init(rules: Self.withoutM1))
++        #expect(with.outcome == .reduced && without.outcome == .reduced)
++        #expect(with.reduced.xu == [3] && with.reduced == without.reduced)
++        #expect(with.statistics.fired(.boundTightening) == 0, "M1 fired \(with.statistics.fired(.boundTightening)) times")
++    }
++
++    /// Where the singleton-row rule does not run, nobody else reads the row: M1 takes it.
++    @Test func withoutTheSingletonRowRuleM1TakesTheRow() {
++        let lp = denseLP(rows: [[2]], rl: [-inf], ru: [7], c: [0], xl: [0], xu: [10], integer: [0])
++        let pre = Presolve.run(lp, mode: .boundsOnly, options: .init(rules: [.boundTightening]))
++        #expect(pre.outcome == .reduced)
++        #expect(pre.reduced.xu == [3])
++        #expect(pre.statistics.fired(.boundTightening) == 1)
++    }
++
++    /// The models of `RowAgainstABoundEngineTests` at the level of the presolve: a row of one
++    /// column that asks for a value outside the column's bound by less than the tolerance.
++    /// With M1 named the run is what it is without it: the column takes the row's value (the
++    /// pick of 2026-12-14).
++    @Test(arguments: [
++        (1000.0, 1000.000001, 1.0), (1.0, 1 + 5e-8, 1.0), (0.7, 7e11, 1e12), (250.0, 250.00001, 1.0),
++    ])
++    func aRowOfOneColumnAgainstABoundIsJudgedAsWithoutM1(_ model: (a: Double, rl: Double, xu: Double)) {
++        let lp = CompiledLP(
++            a: SparseCSC.fromTriplets(rows: 1, cols: 1, [(0, 0, model.a)]), c: [1],
++            xl: [0], xu: [model.xu], rl: [model.rl], ru: [inf])
++        let with = Presolve.run(lp, mode: .boundsOnly, options: .init(rules: Self.withM1))
++        let without = Presolve.run(lp, mode: .boundsOnly, options: .init(rules: Self.withoutM1))
++        #expect(with.outcome == without.outcome, "with M1 \(with.outcome), without \(without.outcome)")
++        #expect(with.reduced == without.reduced)
++        #expect(with.statistics.fired(.boundTightening) == 0)
++    }
++}
+diff --git a/Tests/ZTronLPCoreTests/PresolveMILPTests.swift b/Tests/ZTronLPCoreTests/PresolveMILPTests.swift
+index 626be4b0..cfbdb800 100644
+--- a/Tests/ZTronLPCoreTests/PresolveMILPTests.swift
++++ b/Tests/ZTronLPCoreTests/PresolveMILPTests.swift
+@@ -128,19 +128,24 @@ struct PresolveMILPTests {
+     }
+ 
+     /// `2x ≤ 7` over an integer x gives x ≤ floor(3.5) = 3; a value of 3 − 1e-12, which is 3
+-    /// computed with rounding, stays 3 (upper `floor(v + 1e-9)`). The lower side mirrored:
+-    /// `2x ≥ 5` gives x ≥ 3, and a value of 2 + 1e-12 stays 2 (lower `ceil(v − 1e-9)`).
++    /// computed with rounding, stays 3 (upper `floor(v + snap)`). The lower side mirrored:
++    /// `2x ≥ 5` gives x ≥ 3, and a value of 2 + 1e-12 stays 2 (lower `ceil(v − snap)`).
++    /// The snap is the run's feasibility tolerance (1e-7) since the repair of 2026-12-20;
++    /// row 21.2 as written had an absolute 1e-9, and this test then expected 3 − 2e-9 to
++    /// give 2 and 2 + 2e-9 to give 3 (`BoundTighteningRepairTests` has the snap's own tests).
+     @Test func integerBoundsRoundInward() {
+         #expect(Self.oneRow(2, ru: 7) == (1, 0, 3))
+         #expect(Self.oneRow(1, ru: 3 - 1e-12) == (1, 0, 3))
+         #expect(Self.oneRow(2, rl: 5) == (1, 3, 10))
+         #expect(Self.oneRow(1, rl: 2 + 1e-12) == (1, 2, 10))
+-        // The snap is 1e-9, an absolute number: inside it the integer is kept, beyond it
+-        // the value is rounded inward.
++        // The snap is the feasibility tolerance, 1e-7: inside it the integer is kept, beyond
++        // it the value is rounded inward.
+         #expect(Self.oneRow(1, ru: 3 - 5e-10) == (1, 0, 3))
+-        #expect(Self.oneRow(1, ru: 3 - 2e-9) == (1, 0, 2))
++        #expect(Self.oneRow(1, ru: 3 - 2e-9) == (1, 0, 3))
++        #expect(Self.oneRow(1, ru: 3 - 2e-7) == (1, 0, 2))
+         #expect(Self.oneRow(1, rl: 2 + 5e-10) == (1, 2, 10))
+-        #expect(Self.oneRow(1, rl: 2 + 2e-9) == (1, 3, 10))
++        #expect(Self.oneRow(1, rl: 2 + 2e-9) == (1, 2, 10))
++        #expect(Self.oneRow(1, rl: 2 + 2e-7) == (1, 3, 10))
+         // A negative coefficient: `−2x ≥ −7` is x ≤ 3.5, `−2x ≤ −5` is x ≥ 2.5.
+         #expect(Self.oneRow(-2, rl: -7) == (1, 0, 3))
+         #expect(Self.oneRow(-2, ru: -5) == (1, 3, 10))

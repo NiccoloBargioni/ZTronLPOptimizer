@@ -1,0 +1,46 @@
+@unchecked Sendable occurrences (rule C3):
+  Sources/ZTronLPNumerics/Sparse.swift:329
+  Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:283
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:283: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:346
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:346: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewMPR02Step1Tests.swift:45
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewMPR02Step1Tests.swift:45: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/CutSearchReviewFindingTests.swift:90
+lint: Tests/ZTronLPBranchAndBoundTests/CutSearchReviewFindingTests.swift:90: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:150
+lint: Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:150: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:178
+lint: Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:178: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/NodeHotStartReviewTests.swift:681
+lint: Tests/ZTronLPBranchAndBoundTests/NodeHotStartReviewTests.swift:681: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewMPR02GroupTests.swift:146
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewMPR02GroupTests.swift:146: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1632
+lint: Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1632: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPOptimizerTests/ReviewAUT01Tests.swift:84
+lint: Tests/ZTronLPOptimizerTests/ReviewAUT01Tests.swift:84: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  11 in total
+lint: blocking primitive matching /NS(Recursive)?Lock|os_unfair_lock|OSAllocatedUnfairLock|pthread_(mutex|rwlock|cond)_/ (rule C6):
+Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:284:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:347:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/ReviewMPR02Step1Tests.swift:46:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/CutSearchReviewFindingTests.swift:91:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:151:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:179:        private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/NodeHotStartReviewTests.swift:682:        private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/ReviewMPR02GroupTests.swift:147:    private let lock = NSLock()
+Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1633:        private let lock = NSLock()
+Tests/ZTronLPOptimizerTests/ReviewAUT01Tests.swift:85:    private let lock = NSLock()
+lint: raw tolerance literal 1e-3 in Sources/ZTronLPBenchmarks/main.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPBenchmarks/main.swift:245
+lint: SPECIFICATION-v0.2.md does not pass Scripts/spec-lint.py (DEF-12):
+spec-lint: 5 problems
+spec-lint: /private/tmp/claude-501/s/894850763072/scratchpad/pre22/pkg/SPECIFICATION-v0.2.md:3552: SPX-04: the overview says 5 steps, there are 9
+spec-lint: /private/tmp/claude-501/s/894850763072/scratchpad/pre22/pkg/SPECIFICATION-v0.2.md:4715: row PRE-22.2: a raw `|` inside a code span splits the cell in GitHub markdown; write `\|`
+spec-lint: /private/tmp/claude-501/s/894850763072/scratchpad/pre22/pkg/SPECIFICATION-v0.2.md:4715: row PRE-22.2: a raw `|` inside a code span splits the cell in GitHub markdown; write `\|`
+spec-lint: /private/tmp/claude-501/s/894850763072/scratchpad/pre22/pkg/SPECIFICATION-v0.2.md:4715: row PRE-22.2: a raw `|` inside a code span splits the cell in GitHub markdown; write `\|`
+spec-lint: /private/tmp/claude-501/s/894850763072/scratchpad/pre22/pkg/SPECIFICATION-v0.2.md:4715: row PRE-22.2: a raw `|` inside a code span splits the cell in GitHub markdown; write `\|`
+read 160 groups and 13 gates, 956 steps
+needs: acyclic
+references: 4313 resolved

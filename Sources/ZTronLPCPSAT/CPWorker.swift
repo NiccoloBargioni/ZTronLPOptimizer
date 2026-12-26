@@ -310,6 +310,9 @@ struct CPWorker: ~Copyable {
     var decisions = 0
     var propagations = 0
     var restarts = 0
+    /// The totals of `propagations` and of `relaxation.iterations` at which this worker ends a
+    /// search whose incumbent is within the relative gap (`closeTheGapIfDue`); `nil` before.
+    var closingLimits: (propagations: Int, iterations: Int)? = nil
     var learnedTotal = 0
     /// How many times the clause database was reduced, and how many of those reductions
     /// freed and renumbered bound literals.

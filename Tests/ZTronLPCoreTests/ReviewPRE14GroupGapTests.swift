@@ -16,7 +16,17 @@ import Testing
         let moves = denseLP(rows: [[1, 2], [1, 2]], rl: [-inf, 1 + 5e-8], ru: [1, inf], c: [1, 1], xl: [0, 0], xu: [9, 9])
         let disjoint = denseLP(rows: [[1, 2], [1, 2]], rl: [5, -inf], ru: [inf, 4], c: [1, 1], xl: [0, 0], xu: [9, 9])
         for (name, lp) in [("merges", merges), ("moves", moves), ("disjoint", disjoint)] {
-            for options in [Presolve.Options(), Self.alone] {
+            // (Brought up to date in PRE-21.6, 2026-12-14: the default rules hold M1 since then, and
+            // M1 with P1's test decides the disjoint pair in this mode. The claim on the
+            // duplicate-rows rule is tested with the default rules without M1; what the default
+            // run does now is asserted after the loop.)
+            // (Brought up to date in PRE-22.5, 2026-12-20: since then the rules P2, P3 and P4
+            // change bounds in this mode, M2 of §7.3, and P2 frees a side of a row of the pair
+            // that merges. The claim on the duplicate-rows rule is tested with the default
+            // rules without M1 and without those three; the default run is after the loop.)
+            let m2: Presolve.Options.Rules = [.redundantRows, .forcingRows, .dominatedColumns]
+            let withoutM1AndM2 = Presolve.Options.Rules.all.subtracting(.boundTightening).subtracting(m2)
+            for options in [Presolve.Options(rules: withoutM1AndM2), Self.alone] {
                 let pre = Presolve.run(lp, mode: .boundsOnly, options: options)
                 #expect(pre.statistics.fired(.duplicateRows) == 0 && pre.reduced.m == 2 && pre.reduced.n == 2, "\(name)")
                 #expect(pre.reduced.rl == lp.rl && pre.reduced.ru == lp.ru, "\(name): \(pre.reduced.rl), \(pre.reduced.ru)")
@@ -24,6 +34,23 @@ import Testing
             }
             var workspace = PresolveWorkspace(lp, tolerances: .default, mode: .boundsOnly, options: Self.alone)
             #expect(workspace.duplicateRows() == nil && workspace.rowActive == [true, true], "\(name)")
+        }
+        // The default rules as they stand since PRE-21.6: the pairs that merge or move are left as
+        // before, and the pair whose ranges do not meet (x + 2y ≥ 5 against x + 2y ≤ 4, a model
+        // without a feasible point) is decided, by M1 and P1's test, not by the duplicate-rows rule.
+        // Since PRE-22.5 the default run frees the sides that cannot bind (P2 in this mode). The
+        // pair that merges: `0 ≤ x + 2y ≤ 10` and `3 ≤ 3x + 6y ≤ 60` over [0, 9]²; M1 takes
+        // y ≤ 5 from the first row; the first row reaches 0 at least, so its lower side goes,
+        // and the second reaches 3·9 + 6·5 = 57 at most, so its upper side goes. The pair with
+        // an end to move keeps its rows as they are. Neither is merged, and both rows stay.
+        for (name, lp, rl, ru) in [("merges", merges, [-inf, 3], [10, inf]), ("moves", moves, moves.rl, moves.ru)] {
+            let pre = Presolve.run(lp, mode: .boundsOnly)
+            #expect(pre.outcome == .reduced && pre.statistics.fired(.duplicateRows) == 0, "\(name)")
+            #expect(pre.reduced.m == 2 && pre.reduced.n == 2 && pre.isIdentityMapping, "\(name)")
+            #expect(pre.reduced.rl == rl && pre.reduced.ru == ru, "\(name): \(pre.reduced.rl), \(pre.reduced.ru)")
+        }
+        if case .infeasible = Presolve.run(disjoint, mode: .boundsOnly).outcome {} else {
+            Issue.record("disjoint: the default rules in bounds only do not decide a model without a feasible point")
         }
         var full = PresolveWorkspace(merges, tolerances: .default, mode: .full, options: Self.alone)
         #expect(full.duplicateRows() == nil && full.rowActive == [true, false] && full.rl[0] == 1 && full.ru[0] == 10)

@@ -1,0 +1,12 @@
+1613:    bound = static_cast<double>(floor(boundVal + feastol()));
+1643:    bound = static_cast<double>(ceil(boundVal - feastol()));
+2280:      boundchg.boundval = std::ceil(boundchg.boundval - feastol());
+2304:      boundchg.boundval = std::floor(boundchg.boundval + feastol());
+1520:    newUpper = std::floor(newUpper + primal_feastol);
+1560:    newLower = std::ceil(newLower - primal_feastol);
+2239:      changeRowUpper(row, std::floor(model->row_upper_[row] + primal_feastol));
+2241:      changeRowLower(row, std::ceil(model->row_lower_[row] - primal_feastol));
+3149:          roundedRhs = direction * floor(direction * rhs + primal_feastol);
+3373:            roundedRhs = ceil(rhs * scalar - primal_feastol);
+4003:          std::ceil(model->col_lower_[iCol] - primal_feastol);
+4005:          std::floor(model->col_upper_[iCol] + primal_feastol);

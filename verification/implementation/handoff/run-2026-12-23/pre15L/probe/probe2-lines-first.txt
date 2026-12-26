@@ -1,0 +1,29 @@
+KINDS|P|models 1000, with other merges or another number of steps 667
+KINDS|P|P8 fired: inside range 6470, left 2842 | columns removed 9701, 6095 | merged steps 3193, 1346 | dominated-column steps (P4 and P8) 5291, 3537 | forcing rows 156, 155
+KINDS|P|merges under inside range, by the columns as written: rounded or exact 1278, near 1847, not judged 68
+KINDS|P|of them not merged under left: rounded or exact columns 1 (of which the costs as written are a rounded product: 1; largest relative gap of the costs as written 0.0), near columns 1842, not judged 5 | merges under left that inside range does not make: 1
+KINDS|P|forcing rows differ on: ["812: 1 -> 0"]
+KINDS|P-moved|models 666, with other merges or another number of steps 666
+KINDS|P-moved|P8 fired: inside range 4125, left 498 | columns removed 6136, 2531 | merged steps 2044, 198 | dominated-column steps (P4 and P8) 3316, 1562 | forcing rows 106, 105
+KINDS|P-moved|merges under inside range, by the columns as written: rounded or exact 159, near 1844, not judged 41
+KINDS|P-moved|of them not merged under left: rounded or exact columns 0 (of which the costs as written are a rounded product: 0; largest relative gap of the costs as written 0.0), near columns 1842, not judged 5 | merges under left that inside range does not make: 1
+KINDS|P-moved|forcing rows differ on: ["812: 1 -> 0"]
+KINDS|P-as-planted|models 334, with other merges or another number of steps 1
+KINDS|P-as-planted|P8 fired: inside range 2345, left 2344 | columns removed 3565, 3564 | merged steps 1149, 1148 | dominated-column steps (P4 and P8) 1975, 1975 | forcing rows 50, 50
+KINDS|P-as-planted|merges under inside range, by the columns as written: rounded or exact 1119, near 3, not judged 27
+KINDS|P-as-planted|of them not merged under left: rounded or exact columns 1 (of which the costs as written are a rounded product: 1; largest relative gap of the costs as written 0.0), near columns 0, not judged 0 | merges under left that inside range does not make: 0
+KINDS|P-as-planted|forcing rows differ on: []
+KINDS|W|models 1995, with other merges or another number of steps 178
+KINDS|W|P8 fired: inside range 8258, left 8036 | columns removed 41671, 41436 | merged steps 4326, 4107 | dominated-column steps (P4 and P8) 11051, 11043 | forcing rows 4331, 4332
+KINDS|W|merges under inside range, by the columns as written: rounded or exact 3879, near 4, not judged 443
+KINDS|W|of them not merged under left: rounded or exact columns 62 (of which the costs as written are a rounded product: 62; largest relative gap of the costs as written 1.8473530539432783e-16), near columns 1, not judged 156 | merges under left that inside range does not make: 0
+KINDS|W|forcing rows differ on: ["2999: 2 -> 3"]
+VERDICT|seed 617|m 3 n 3|acceptedInsideRange: infeasible("rows c1 and c2 are multiples of one another (factor -1.0) and their ranges do not meet: 1.00000015 to 1.00000025 and -inf to -1.001, a gap of 0.000999749999999855 in the units of c1") | without P7: reduced | P8 fired 0, steps 0, columns 3 of 3, rows 3 of 3 || left: reduced | without P7: reduced | P8 fired 0, steps 0, columns 3 of 3, rows 3 of 3
+VERDICT|seed 617|acceptedInsideRange|dual simplex infeasible nil warnings 1|interior point infeasible nil
+VERDICT|seed 617|left|dual simplex infeasible nil warnings 0|interior point infeasible nil
+VERDICT|seed 617|without presolve|dual simplex infeasible nil|interior point infeasible nil
+VERDICT|seed 617|xl [0.0, 0.0, -10000.0] xu [10.0, inf, 10000.0] rl [1.00000015, -inf, -0.500000025] ru [1.00000025, -1.001, -0.500000025] c [0.5, 0.0, 0.0]
+VERDICT|seed 617|column 0: 0:0.500000000025 1:-0.5 2:-0.25
+VERDICT|seed 617|column 1: 0:3.0 1:-3.0 2:-1.5
+VERDICT|seed 617|column 2: 0:1.0 1:-1.0 2:-0.5
+VERDICT|seeds whose verdict of the rule moves: 1

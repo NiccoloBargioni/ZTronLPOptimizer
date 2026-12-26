@@ -1,7 +1,7 @@
 // MPS reader and writer (specification §3, §4.5, §14.2).
 //
 // The reader accepts free and fixed MPS (sections NAME, OBJSENSE, OBJSENSE MAX, ROWS, COLUMNS
-// with integer markers, RHS, RANGES, BOUNDS, ENDATA). The writer emits free MPS by default
+// with integer markers, RHS, RANGES, BOUNDS, INDICATORS, ENDATA). The writer emits free MPS by default
 // with shortest round-trip number formatting, so `read(write(lp)) == lp` for every number
 // but one bound of a range row that MPS cannot hold exactly (see `write`).
 
@@ -38,10 +38,24 @@ public enum MPSFormat {
     /// section given twice adds to what was read. A row has at most one value in RHS and one in
     /// RANGES; a BOUNDS line has at most four fields.
     ///
+    /// A line that starts in its first character is a section line, and a section line is its
+    /// keyword alone: NAME keeps the model's name, OBJSENSE may carry MIN or MAX, and what
+    /// follows ENDATA is not read. Any other section line with a further field is refused: it
+    /// is a data line that is not indented (`RHS g 5` of a set named RHS), and taking it for
+    /// the section line would drop its row and value without a word.
+    ///
+    /// The section INDICATORS (lines `IF row column value`: the row must hold when the binary
+    /// column has the value, 0 or 1) may stand anywhere after the rows and columns it names.
+    /// Each of its rows is rewritten as a big-M row over the bounds of the whole file
+    /// (`IndicatorRows`, §9.3); an equality or a ranged row becomes two rows, the second
+    /// appended after the file's rows as `<name>_ge`. The column must be integer with the
+    /// bounds 0 and 1 (or fixed at 0 or at 1), the row a constraint with at most one indicator; a row whose M would
+    /// need the bound of an unbounded column is refused as unsupported.
+    ///
     /// Throws `SolverError.invalidModel` with a `.syntax` diagnostic for malformed input, with
     /// `.nonFiniteValue` or `.nonFiniteCoefficient` for a value no linear program has, and
     /// `SolverError.unsupported` for sections outside linear programming (quadratic terms,
-    /// SOS, indicators, semi-continuous bounds).
+    /// SOS, semi-continuous bounds) and for an indicator row without a finite activity bound.
     public static func read(_ text: String, options: ReadOptions = .init()) throws -> CompiledLP {
         if options.fixedColumns {
             return try parse(text, fixed: true, options: options)
@@ -68,7 +82,7 @@ public enum MPSFormat {
     }
 
     private enum Section {
-        case none, name, objsense, objsect, rows, columns, rhs, ranges, bounds, end
+        case none, name, objsense, objsect, rows, columns, rhs, ranges, bounds, indicators, end
     }
 
     private static func syntax(_ line: Int, _ message: String) -> SolverError {
@@ -134,8 +148,9 @@ public enum MPSFormat {
     /// the search goes on after it. Where no name belongs (ROWS 2, COLUMNS 5, RHS and RANGES 4
     /// and 5, BOUNDS 3 and 4) a declared name starts a comment like any other `$` field. The cost
     /// is a comment whose first word is a declared name: read as that name (`x c1 1 $r 2`, or
-    /// `FR x $y`, which frees `$y`), or refused (`x c1 1 $r note`). Other sections are returned
-    /// as they are.
+    /// `FR x $y`, which frees `$y`), or refused (`x c1 1 $r note`). INDICATORS (`IF row column
+    /// value`, group IO-02): a comment may start at 2, field 3, where a declared column name is
+    /// kept, and at 4, after a complete line. Other sections are returned as they are.
     private static func droppingComment(
         _ tokens: [Substring], section: Section, isDeclared: (Substring) -> Bool
     ) -> [Substring] {
@@ -160,6 +175,9 @@ public enum MPSFormat {
             case .bounds:
                 ends = k >= 2 && k <= 4
                 nameMayStand = k == 2
+            case .indicators:
+                ends = k == 2 || k == 4
+                nameMayStand = k == 2
             case .none, .name, .objsense, .objsect, .end:
                 ends = false
                 nameMayStand = false
@@ -177,7 +195,33 @@ public enum MPSFormat {
         return tokens
     }
 
+    /// One line `IF row column value` of the section INDICATORS (§9.3): the row must hold when
+    /// the binary column has the value, 0 or 1. `line` is the line's number in the document.
+    typealias IndicatorLine = (row: String, column: String, value: Int, line: Int)
+
+    /// The lines of the section INDICATORS of a document, in the order of the file, as they
+    /// are read and before anything is asked of the rows and columns they name. Throws the
+    /// syntax errors of the document, those of the section's lines included.
+    static func indicatorLines(in text: String, fixed: Bool = false) throws -> [IndicatorLine] {
+        var lines: [IndicatorLine] = []
+        _ = try parse(text, fixed: fixed, options: .init(), indicatorLines: &lines, linesOnly: true)
+        return lines
+    }
+
     private static func parse(_ text: String, fixed: Bool, options: ReadOptions) throws -> CompiledLP {
+        var lines: [IndicatorLine] = []
+        guard let lp = try parse(text, fixed: fixed, options: options, indicatorLines: &lines, linesOnly: false) else {
+            throw SolverError.internalInconsistency("the MPS reader returned no problem")
+        }
+        return lp
+    }
+
+    /// Reads a document. With `linesOnly` it stops when the whole text is read and returns
+    /// `nil`: `indicators` then holds the lines of the section INDICATORS.
+    private static func parse(
+        _ text: String, fixed: Bool, options: ReadOptions, indicatorLines indicators: inout [IndicatorLine],
+        linesOnly: Bool
+    ) throws -> CompiledLP? {
         var section = Section.none
         var sense = ObjectiveSense.minimize
 
@@ -231,7 +275,15 @@ public enum MPSFormat {
                     section = .objsense
                     if tokens.count > 1 {
                         let value = tokens[1].uppercased()
-                        if value.hasPrefix("MAX") { sense = .maximize } else if value.hasPrefix("MIN") { sense = .minimize }
+                        if value.hasPrefix("MAX") {
+                            sense = .maximize
+                        } else if value.hasPrefix("MIN") {
+                            sense = .minimize
+                        } else {
+                            // The same word on a line of its own is refused below: ignored
+                            // here, it would leave the problem minimised without a word.
+                            throw syntax(lineNumber, "OBJSENSE must be MIN or MAX, found '\(tokens[1])'")
+                        }
                     }
                 case "OBJSECT":
                     section = .objsect
@@ -247,18 +299,31 @@ public enum MPSFormat {
                     section = .bounds
                 case "ENDATA":
                     section = .end
-                case "QUADOBJ", "QMATRIX", "QSECTION", "QCMATRIX", "SOS", "INDICATORS", "PWLOBJ", "GENCONS", "CSECTION", "LAZYCONS", "USERCUTS":
+                case "INDICATORS":
+                    section = .indicators
+                case "QUADOBJ", "QMATRIX", "QSECTION", "QCMATRIX", "SOS", "PWLOBJ", "GENCONS", "CSECTION", "LAZYCONS", "USERCUTS":
                     throw SolverError.unsupported("the MPS section \(keyword) is outside linear programming")
                 default:
                     throw syntax(lineNumber, "unknown section '\(tokens[0])'")
                 }
                 if section == .end { break }
+                // A section line is its keyword and nothing else (NAME keeps the model's name,
+                // OBJSENSE its sense). A line that starts in its first character and carries
+                // further fields is a data line that is not indented, such as `RHS g 5` of a
+                // set named RHS: read as the section line, its row and value would be dropped
+                // without a word and the problem read would not be the file's (specification
+                // v0.2 §13.17 item 80). It is refused.
+                if tokens.count > 1 && keyword != "NAME" && keyword != "OBJSENSE" {
+                    throw syntax(
+                        lineNumber,
+                        "the section line \(keyword) carries further fields ('\(tokens[1])'): a data line starts with a blank")
+                }
                 continue
             }
 
             let tokens = droppingComment(fields(of: line, fixed: fixed), section: section) { name in
                 let name = String(name)
-                if section == .bounds { return columnIndex[name] != nil }
+                if section == .bounds || section == .indicators { return columnIndex[name] != nil }
                 return rowIndex[name] != nil || name == objectiveRow || ignoredRows.contains(name)
             }
             if tokens.isEmpty { continue }
@@ -452,6 +517,20 @@ public enum MPSFormat {
                     break
                 }
                 boundSeen[j] = true
+
+            case .indicators:
+                // IF row column value
+                guard tokens.count == 4 else {
+                    throw syntax(lineNumber, "an INDICATORS line needs IF, a row, a column and a value, found \(tokens.count) fields")
+                }
+                guard tokens[0].uppercased() == "IF" else {
+                    throw syntax(lineNumber, "unknown indicator type '\(tokens[0])'")
+                }
+                let value = try number(tokens[3], line: lineNumber)
+                guard value == 0 || value == 1 else {
+                    throw syntax(lineNumber, "the value of an indicator is 0 or 1, found '\(tokens[3])'")
+                }
+                indicators.append((String(tokens[1]), String(tokens[2]), value == 1 ? 1 : 0, lineNumber))
             }
         }
 
@@ -461,6 +540,7 @@ public enum MPSFormat {
         // A document that stops before ENDATA is cut short: reading it would return a smaller
         // problem than the one that was written.
         guard section == .end else { throw syntax(lineNumber, "the document ends without ENDATA") }
+        if linesOnly { return nil }
 
         let m = rowNames.count
         let n = columnNames.count
@@ -514,10 +594,51 @@ public enum MPSFormat {
             throw SolverError.invalidModel(.error(.sizeLimitExceeded(what: "rows, columns or nonzeros", count: Swift.max(n, m, entries.count))))
         }
 
-        let a = SparseCSC.fromTriplets(rows: m, cols: n, entries)
+        // The indicators are checked here, when the whole file is read: the section may stand
+        // before the BOUNDS that make its column a binary or not, and the bounds are now the
+        // final ones (row IO-02.2). The column must be integer with the bounds 0 and 1, or
+        // fixed at one of them: for a column that can be anything but 0 or 1 the rewritten
+        // row is not the indicator (IndicatorRows.lean, I9). A row of type N constrains
+        // nothing, whether the reader keeps it or drops it.
+        var indicatorOfRow: [Int: Int] = [:]
+        var switched: [(row: Int, column: Int, value: Int)] = []
+        for (k, indicator) in indicators.enumerated() {
+            func invalid(_ what: String) -> SolverError {
+                syntax(indicator.line, "the indicator on row '\(indicator.row)' \(what)")
+            }
+            guard indicator.row != objectiveRow else { throw invalid("names the objective") }
+            guard !ignoredRows.contains(indicator.row) else { throw invalid("names a free row (type N)") }
+            guard let i = rowIndex[indicator.row] else { throw invalid("names a row the model does not have") }
+            guard rowType[i] != "N" else { throw invalid("names a free row (type N)") }
+            guard let j = columnIndex[indicator.column] else {
+                throw invalid("names a column the model does not have, '\(indicator.column)'")
+            }
+            // Bounds of 0 and 1, or both 0 or both 1: a binary that BOUNDS fix is still 0 or 1.
+            guard isInteger[j], lower[j] == 0 || lower[j] == 1, upper[j] == 0 || upper[j] == 1 else {
+                let kind = isInteger[j] ? "integer" : "continuous"
+                throw invalid(
+                    "needs an integer column with bounds of 0 or 1: '\(indicator.column)' is \(kind) with the bounds \(lower[j]) and \(upper[j])")
+            }
+            if let first = indicatorOfRow[i] {
+                throw invalid("is the row's second: the first is on line \(indicators[first].line)")
+            }
+            indicatorOfRow[i] = k
+            switched.append((i, j, indicator.value))
+        }
+
+        var a = SparseCSC.fromTriplets(rows: m, cols: n, entries)
         try refuseUnusableReadValues(
             a: a, cost: cost, constant: objectiveConstant, xl: lower, xu: upper, rl: rl, ru: ru,
             columnNames: columnNames, rowNames: rowNames)
+        // The rows under an indicator become big-M rows over the file's final bounds (row
+        // IO-02.6). A file without indicators does not come here.
+        if !switched.isEmpty {
+            var otherNames = ignoredRows
+            if let objectiveRow { otherNames.insert(objectiveRow) }
+            a = try convertingIndicators(
+                switched, in: a, lower: lower, upper: upper, rl: &rl, ru: &ru, rowNames: &rowNames,
+                otherNames: otherNames)
+        }
         let flip = sense == .maximize
         let c = flip ? cost.map { $0 == 0 ? 0 : -$0 } : cost
         let c0 = flip ? (objectiveConstant == 0 ? 0 : -objectiveConstant) : objectiveConstant
@@ -526,6 +647,91 @@ public enum MPSFormat {
         return CompiledLP(
             a: a, c: c, c0: c0, sense: sense, xl: lower, xu: upper, rl: rl, ru: ru,
             integerColumns: integerColumns, names: LPNames(columns: columnNames, rows: rowNames))
+    }
+
+    /// The matrix of a read problem with every row under an indicator rewritten as a big-M
+    /// row (`IndicatorRows`, §9.3), and the rows' sides and names brought along.
+    ///
+    /// `indicators` holds, per indicator, the indices of its row and its binary column and
+    /// its value: validated, so one indicator per row and a column that is integer with
+    /// bounds of 0 or 1. `a`, `lower`, `upper`, `rl`, `ru` are the problem as read, the bounds
+    /// final. The M of a row is taken over its coefficients and the bounds as read, so no
+    /// rewrite depends on another.
+    ///
+    /// A row with one finite side is rewritten in place: only the binary's entry and that
+    /// side change. A row with two finite sides (an equality or a range) keeps its `≤` half in
+    /// place, and its `≥` half is appended after the last row of the problem, in the order of
+    /// the indicators, as a row of its own with the same entries in the other columns. Its
+    /// name is `<name>_ge`, with underscores added while that is the name of a row of the
+    /// file (`otherNames`: the objective and the dropped N rows) or of a row appended before.
+    /// No index of an existing row or column moves.
+    ///
+    /// Throws `SolverError.unsupported` for a row whose needed activity is not finite.
+    private static func convertingIndicators(
+        _ indicators: [(row: Int, column: Int, value: Int)], in a: SparseCSC, lower: [Double], upper: [Double],
+        rl: inout [Double], ru: inout [Double], rowNames: inout [String], otherNames: Set<String>
+    ) throws -> SparseCSC {
+        let n = Int(a.cols)
+        // The problem as read, for the activities of its rows and for its rows' entries.
+        let read = CompiledLP(a: a, c: [Double](repeating: 0, count: n), xl: lower, xu: upper, rl: rl, ru: ru)
+        let activity = RowActivity(lp: read, lower: lower, upper: upper)
+        var taken = Set(rowNames).union(otherNames)
+        // Per rewritten row, the binary's new coefficient; and the entries of the new rows.
+        var binaryEntry: [Int: (column: Int, value: Double)] = [:]
+        var appended: [(row: Int, col: Int, value: Double)] = []
+        for indicator in indicators {
+            let i = indicator.row
+            let entries = read.aT.range(ofColumn: i)
+            var binaryCoefficient = 0.0
+            for p in entries where Int(read.aT.rowIndex[p]) == indicator.column {
+                binaryCoefficient = read.aT.values[p]
+            }
+            guard
+                let rows = IndicatorRows.rows(
+                    name: rowNames[i], lower: rl[i], upper: ru[i], binaryCoefficient: binaryCoefficient,
+                    binaryBounds: (lower[indicator.column], upper[indicator.column]), value: indicator.value,
+                    activity: activity, row: i),
+                let inPlace = rows.first
+            else {
+                throw SolverError.unsupported("indicator row \(rowNames[i]) needs a finite activity bound")
+            }
+            binaryEntry[i] = (indicator.column, inPlace.binaryCoefficient)
+            rl[i] = inPlace.lower
+            ru[i] = inPlace.upper
+            for new in rows.dropFirst() {
+                var name = new.name
+                while taken.contains(name) { name += "_" }
+                taken.insert(name)
+                let index = rowNames.count
+                rowNames.append(name)
+                rl.append(new.lower)
+                ru.append(new.upper)
+                for p in entries where Int(read.aT.rowIndex[p]) != indicator.column {
+                    appended.append((index, Int(read.aT.rowIndex[p]), read.aT.values[p]))
+                }
+                appended.append((index, indicator.column, new.binaryCoefficient))
+            }
+        }
+        guard rowNames.count <= Int(Int32.max), a.nnz + indicators.count + appended.count <= Int(Int32.max) else {
+            throw SolverError.invalidModel(
+                .error(.sizeLimitExceeded(what: "rows or nonzeros", count: Swift.max(rowNames.count, a.nnz + appended.count))))
+        }
+        // Every entry as read but the binaries' in their rows, then those, then the new rows:
+        // no position twice, so nothing is summed.
+        var entries: [(row: Int, col: Int, value: Double)] = []
+        entries.reserveCapacity(a.nnz + indicators.count + appended.count)
+        for j in 0..<n {
+            for p in a.range(ofColumn: j) {
+                let i = Int(a.rowIndex[p])
+                if let binary = binaryEntry[i], binary.column == j { continue }
+                entries.append((i, j, a.values[p]))
+            }
+        }
+        for indicator in indicators {
+            if let binary = binaryEntry[indicator.row] { entries.append((indicator.row, binary.column, binary.value)) }
+        }
+        entries.append(contentsOf: appended)
+        return SparseCSC.fromTriplets(rows: rowNames.count, cols: n, entries)
     }
 
     // MARK: - Writing

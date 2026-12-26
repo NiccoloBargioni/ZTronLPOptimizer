@@ -1,0 +1,10 @@
+hard_both8Parallel_35_dual	lps 170	ends {'root optimal': 1, 'node optimal': 53, 'probe': 94, 'whole': 1, 'node cutoff': 21}	ABOVE 0	largest (bound-optimum)/scale -1.441e-10	exactly infeasible 0	objective above 0 (worst 6.53e-08)	objective below 0 (worst -1.03e-07)	judge checked 17 mismatch 0	153.1 s
+hard_both8Parallel_35_primal	lps 159	ends {'root optimal': 1, 'node optimal': 74, 'probe': 84}	ABOVE 0	largest (bound-optimum)/scale -2.638e-10	exactly infeasible 0	objective above 0 (worst 1.62e-07)	objective below 0 (worst -8.38e-08)	judge checked 15 mismatch 0	113.8 s
+Traceback (most recent call last):
+  File "/private/tmp/claude-501/s/149215044765/scratchpad/rep-nodebound/authors/scratch/judge_dump.py", line 60, in <module>
+    s = time.time(); r = judge(path)
+  File "/private/tmp/claude-501/s/149215044765/scratchpad/rep-nodebound/authors/scratch/judge_dump.py", line 22, in judge
+    if t is None: t = Tableau(lp, ['#' + q for q in rows])
+  File "/private/tmp/claude-501/s/149215044765/scratchpad/rep-nodebound/authors/scratch/exactlp.py", line 106, in __init__
+    self.T = [[F(0)] * (n + m) for _ in range(m)]
+KeyError: 'COST'

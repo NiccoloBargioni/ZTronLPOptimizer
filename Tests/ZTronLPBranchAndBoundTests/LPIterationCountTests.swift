@@ -86,17 +86,18 @@ struct MeteredSimplex: NodeLPStrategy {
     /// One deterministic search with `Simplex` and the same search with the metered engine.
     static func search(
         _ lp: CompiledLP, _ method: Simplex.Method, _ branching: BranchingRule, heuristics: Heuristics = .default,
-        threads: Int = 1
+        threads: Int = 1, presolveRules: Presolve.Options.Rules = .all
     ) async throws -> Counts {
         var context = SolveContext()
         context.threads = threads
         let plain = try await BranchAndBound(
-            engine: Simplex(method), branching: branching, heuristics: heuristics, deterministic: true
+            engine: Simplex(method), branching: branching, heuristics: heuristics, deterministic: true,
+            presolveRules: presolveRules
         ).solve(lp, context: context)
         let meter = PivotMeter()
         let metered = try await BranchAndBound(
             engine: MeteredSimplex(inner: Simplex(method), meter: meter), branching: branching, heuristics: heuristics,
-            deterministic: true
+            deterministic: true, presolveRules: presolveRules
         ).solve(lp, context: context)
         // The meter does not change the search.
         #expect(plain.status == .optimal && metered.status == .optimal)
@@ -121,8 +122,12 @@ struct MeteredSimplex: NodeLPStrategy {
     @Test func theCountIncludesThePivotsTheProbesMade() async throws {
         var runs: [(label: String, counts: Counts)] = []
         for method in [Simplex.Method.primal, .dual] {
-            // The finding's model: one candidate at the root, two probes.
-            let small = try await Self.search(Self.tiny, method, .strong(candidates: 1), heuristics: .none)
+            // The finding's model: one candidate at the root, two probes. Without bound tightening
+            // by activity (rule M1, among the default rules since PRE-21.6, 2026-12-20): M1 rounds
+            // x ≤ ½ to x ≤ 0 on `tiny`, the root is integral and no probe runs.
+            let small = try await Self.search(
+                Self.tiny, method, .strong(candidates: 1), heuristics: .none,
+                presolveRules: Presolve.Options.Rules.all.subtracting(.boundTightening))
             #expect(small.probeRuns == 2)
             runs.append(("\(method), strong(1)", small))
             // Probes at many nodes; with four threads, some in child tasks.

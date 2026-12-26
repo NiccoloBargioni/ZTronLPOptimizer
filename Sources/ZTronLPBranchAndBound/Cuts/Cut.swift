@@ -275,7 +275,8 @@ struct Cut: Sendable {
     /// subtraction of a non-negative double never rounds above its first operand). A
     /// `.knapsackCover` cut is returned as part 2 left it: its coefficients are ±1 and its
     /// right-hand side a small integer, exact in doubles, so there is no error to allow for
-    /// (which is also why part 1 must not lean on this relaxation). The efficacy is then
+    /// (which is also why part 1 must not lean on this relaxation), and so is a `.clique` cut,
+    /// whose numbers are of the same kind (§6.11). The efficacy of a relaxed cut is then
     /// computed again and tested once more: the relaxation can be larger than the violation,
     /// and a relaxed cut that `x` no longer violates by `minEfficacy` is rejected. The stored
     /// efficacy is always that of the cut returned, at `x`, and is at least `minEfficacy`.
@@ -347,7 +348,7 @@ struct Cut: Sendable {
             guard cleaned.lower.isFinite else { return nil }        // |lower| at the top of the range
             cleaned.setEfficacy(at: x)
             guard cleaned.efficacy >= minEfficacy else { return nil }
-        case .knapsackCover:
+        case .knapsackCover, .clique:
             break
         }
         return cleaned

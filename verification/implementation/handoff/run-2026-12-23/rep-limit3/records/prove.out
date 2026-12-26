@@ -1,0 +1,138 @@
+prove-kit rep-limit3/REP-3b starts 07:59:07 UTC; load averages: 13.74 13.44 16.13
+the kit: 8 files (3 sources), 0 deleted
+the mutant has these files as before the kit: Sources/ZTronLPSimplex/Simplex.swift
+built mutant in 34 s, warnings in the kit's files: 0 [07:59:41]
+mutant-filter: � Test run with 6 tests in 4 suites failed after 1.443 seconds with 71 issues. | red names 11 [8 s, 07:59:49; 15.95]
+   red under the mutant (11): aModelThatIsUnboundedPastTheCertificate(_:presolve:) aModelWithAPointIsNotCalledInfeasible(_:) aModelWithoutAPointStaysInfeasible(_:_:) aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) anOptimumOfANearlyParallelModelIsBeyondTheLimitOnlyWhereEveryPointIs() anUnboundedAnswerHasAPointThatTheCheckerAccepts(_:) noModelThatTheStepReachesIsCalledInfeasible(_:) theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) theOptimumPastTheCertificateIsFound(_:_:) thePrimalSimplexFindsTheOptimumOfModel399() theSearchFindsTheOptimumThatTheSimplexFinds(_:) 
+   of the names that have to be red under the mutant, GREEN: (end)
+aModelThatIsUnboundedPastTheCertificate(_:presolve:) recorded an issue with 2 arguments method → .dual, presolve → false at LeftOutColumnsTests.swift:259:9: Expectation failed: answer.status == .unbounded && Self.warnings(answer) == [1, 0, 0]
+aModelThatIsUnboundedPastTheCertificate(_:presolve:) recorded an issue with 2 arguments method → .dual, presolve → true at LeftOutColumnsTests.swift:259:9: Expectation failed: answer.status == .unbounded && Self.warnings(answer) == [1, 0, 0]
+aModelThatIsUnboundedPastTheCertificate(_:presolve:) recorded an issue with 2 arguments method → .primal, presolve → false at LeftOutColumnsTests.swift:259:9: Expectation failed: answer.status == .unbounded && Self.warnings(answer) == [1, 0, 0]
+aModelThatIsUnboundedPastTheCertificate(_:presolve:) recorded an issue with 2 arguments method → .primal, presolve → true at LeftOutColumnsTests.swift:259:9: Expectation failed: answer.status == .unbounded && Self.warnings(answer) == [1, 0, 0]
+aModelWithAPointIsNotCalledInfeasible(_:) recorded an issue with 1 argument model → (c: [0.0, 0.0], rows: [[1.0, 0.100000000005], [2.0, 0.2], [-7.0, -0.7000000000000001], [-7.0, -0.7000000000000001], [1.0, -1.0]], rl: [9e-08, 0.0, -7e-06, -6.999999999999998e-08, -inf], ru: [2.00000009, inf, inf, 6
+aModelWithAPointIsNotCalledInfeasible(_:) recorded an issue with 1 argument model → (c: [0.0, 0.5, 0.5], rows: [[-1.99999999982, 0.7, 0.7], [-0.002, 0.0007, 0.0007], [-4.0, 1.4, 1.4]], rl: [-5.0000003, -inf, -inf], ru: [inf, -0.00500000005, -10.000002], xl: [0.0, -inf, 0.0], xu: [inf, inf, 10.0], 
+aModelWithAPointIsNotCalledInfeasible(_:) recorded an issue with 1 argument model → (c: [1.0, 0.0, 0.5], rows: [[-0.35, -1.5, -0.35], [2.0999999999999996, 9.0, 2.0999999999999996], [0.7, 3.0, 0.7], [0.700000000035, 3.0, 0.7]], rl: [2.5e-08, -inf, -9e-08, 1e-06], ru: [2.5e-08, 1.5e-07, 9.9999999999
+aModelWithoutAPointStaysInfeasible(_:_:) recorded an issue with 2 arguments k → 0, method → .dual at LeftOutColumnsTests.swift:305:17: Expectation failed: Self.warnings(answer) == (k == 0 ? [0, 1, 0] : [0, 0, 1])
+aModelWithoutAPointStaysInfeasible(_:_:) recorded an issue with 2 arguments k → 0, method → .dual at LeftOutColumnsTests.swift:306:17: Expectation failed: Simplex.leavesOutAColumn(ray, of: lp) == (k == 1)
+aModelWithoutAPointStaysInfeasible(_:_:) recorded an issue with 2 arguments k → 0, method → .primal at LeftOutColumnsTests.swift:305:17: Expectation failed: Self.warnings(answer) == (k == 0 ? [0, 1, 0] : [0, 0, 1])
+aModelWithoutAPointStaysInfeasible(_:_:) recorded an issue with 2 arguments k → 0, method → .primal at LeftOutColumnsTests.swift:306:17: Expectation failed: Simplex.leavesOutAColumn(ray, of: lp) == (k == 1)
+aModelWithoutAPointStaysInfeasible(_:_:) recorded an issue with 2 arguments k → 1, method → .dual at LeftOutColumnsTests.swift:305:17: Expectation failed: Self.warnings(answer) == (k == 0 ? [0, 1, 0] : [0, 0, 1])
+aModelWithoutAPointStaysInfeasible(_:_:) recorded an issue with 2 arguments k → 1, method → .primal at LeftOutColumnsTests.swift:305:17: Expectation failed: Self.warnings(answer) == (k == 0 ? [0, 1, 0] : [0, 0, 1])
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method → .dual at NearMultipleRepairSimplexTests.swift:139:9: Expectation failed: answer.status == .optimal
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method → .primal at NearMultipleRepairSimplexTests.swift:139:9: Expectation failed: answer.status == .optimal
+anOptimumOfANearlyParallelModelIsBeyondTheLimitOnlyWhereEveryPointIs() recorded an issue at WithinTheCheckFamiliesTests.swift:76:9: Expectation failed: optimal == 564
+anUnboundedAnswerHasAPointThatTheCheckerAccepts(_:) recorded an issue with 1 argument model → 330 at UnboundedAnswerPointFindingTests.swift:30:9: Expectation failed: WithinTheCheckTests.miss(x, lp) <= 1
+anUnboundedAnswerHasAPointThatTheCheckerAccepts(_:) recorded an issue with 1 argument model → 756 at UnboundedAnswerPointFindingTests.swift:30:9: Expectation failed: WithinTheCheckTests.miss(x, lp) <= 1
+noModelThatTheStepReachesIsCalledInfeasible(_:) recorded an issue with 1 argument method → .dual at LeftOutColumnsFamiliesTests.swift:63:13: Expectation failed: answer.status == .optimal
+noModelThatTheStepReachesIsCalledInfeasible(_:) recorded an issue with 1 argument method → .dual at LeftOutColumnsFamiliesTests.swift:65:13: Expectation failed: abs(objective - optimum) <= 1e-9 * max(1, abs(optimum))
+noModelThatTheStepReachesIsCalledInfeasible(_:) recorded an issue with 1 argument method → .dual at LeftOutColumnsFamiliesTests.swift:67:9: Expectation failed: found == Self.reached.keys.filter { $0 != 399 || method == .primal }.sorted()
+noModelThatTheStepReachesIsCalledInfeasible(_:) recorded an issue with 1 argument method → .dual at LeftOutColumnsFamiliesTests.swift:68:9: Expectation failed: counts == (method == .dual ? [564, 829, 93, 14] : [566, 829, 92, 13])
+noModelThatTheStepReachesIsCalledInfeasible(_:) recorded an issue with 1 argument method → .dual at LeftOutColumnsFamiliesTests.swift:69:9: Expectation failed: steps == (method == .dual ? [12, 12, 7] : [13, 25, 6])
+noModelThatTheStepReachesIsCalledInfeasible(_:) recorded an issue with 1 argument method → .primal at LeftOutColumnsFamiliesTests.swift:63:13: Expectation failed: answer.status == .optimal
+noModelThatTheStepReachesIsCalledInfeasible(_:) recorded an issue with 1 argument method → .primal at LeftOutColumnsFamiliesTests.swift:65:13: Expectation failed: abs(objective - optimum) <= 1e-9 * max(1, abs(optimum))
+noModelThatTheStepReachesIsCalledInfeasible(_:) recorded an issue with 1 argument method → .primal at LeftOutColumnsFamiliesTests.swift:67:9: Expectation failed: found == Self.reached.keys.filter { $0 != 399 || method == .primal }.sorted()
+noModelThatTheStepReachesIsCalledInfeasible(_:) recorded an issue with 1 argument method → .primal at LeftOutColumnsFamiliesTests.swift:68:9: Expectation failed: counts == (method == .dual ? [564, 829, 93, 14] : [566, 829, 92, 13])
+noModelThatTheStepReachesIsCalledInfeasible(_:) recorded an issue with 1 argument method → .primal at LeftOutColumnsFamiliesTests.swift:69:9: Expectation failed: steps == (method == .dual ? [12, 12, 7] : [13, 25, 6])
+theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1306 at LeftOutColumnsEnginesFindingTests.swift:29:9: Expectation failed: answer.status == .optimal
+theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1306 at LeftOutColumnsEnginesFindingTests.swift:30:9: Expectation failed: abs((answer.objectiveValue ?? .infinity) - optimum) <= 1e-6 * max(1, abs(optimum))
+theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1368 at LeftOutColumnsEnginesFindingTests.swift:29:9: Expectation failed: answer.status == .optimal
+theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1368 at LeftOutColumnsEnginesFindingTests.swift:30:9: Expectation failed: abs((answer.objectiveValue ?? .infinity) - optimum) <= 1e-6 * max(1, abs(optimum))
+theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 399 at LeftOutColumnsEnginesFindingTests.swift:29:9: Expectation failed: answer.status == .optimal
+theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 399 at LeftOutColumnsEnginesFindingTests.swift:30:9: Expectation failed: abs((answer.objectiveValue ?? .infinity) - optimum) <= 1e-6 * max(1, abs(optimum))
+theOptimumPastTheCertificateIsFound(_:_:) recorded an issue with 2 arguments model → .m1205, method → .dual at LeftOutColumnsTests.swift:239:21: Expectation failed: answer.status == .optimal
+theOptimumPastTheCertificateIsFound(_:_:) recorded an issue with 2 arguments model → .m1205, method → .primal at LeftOutColumnsTests.swift:239:21: Expectation failed: answer.status == .optimal
+theOptimumPastTheCertificateIsFound(_:_:) recorded an issue with 2 arguments model → .m1368, method → .dual at LeftOutColumnsTests.swift:239:21: Expectation failed: answer.status == .optimal
+theOptimumPastTheCertificateIsFound(_:_:) recorded an issue with 2 arguments model → .m1368, method → .primal at LeftOutColumnsTests.swift:239:21: Expectation failed: answer.status == .optimal
+theOptimumPastTheCertificateIsFound(_:_:) recorded an issue with 2 arguments model → .m399, method → .primal at LeftOutColumnsTests.swift:239:21: Expectation failed: answer.status == .optimal
+theOptimumPastTheCertificateIsFound(_:_:) recorded an issue with 2 arguments model → .m660, method → .dual at LeftOutColumnsTests.swift:239:21: Expectation failed: answer.status == .optimal
+theOptimumPastTheCertificateIsFound(_:_:) recorded an issue with 2 arguments model → .m660, method → .primal at LeftOutColumnsTests.swift:239:21: Expectation failed: answer.status == .optimal
+thePrimalSimplexFindsTheOptimumOfModel399() recorded an issue at WithinTheCheckFamiliesFindingTests.swift:29:9: Expectation failed: answer.status == .optimal
+thePrimalSimplexFindsTheOptimumOfModel399() recorded an issue at WithinTheCheckFamiliesFindingTests.swift:30:9: Expectation failed: abs((answer.objectiveValue ?? .nan) - 5_566_671.762133344) <= 1e-6 * 5_566_671.762133344
+theSearchFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1205 at LeftOutColumnsEnginesFindingTests.swift:19:9: Expectation failed: answer.status == .optimal
+theSearchFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1205 at LeftOutColumnsEnginesFindingTests.swift:20:9: Expectation failed: abs((answer.objectiveValue ?? .infinity) - optimum) <= 1e-6 * max(1, abs(optimum))
+theSearchFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1368 at LeftOutColumnsEnginesFindingTests.swift:19:9: Expectation failed: answer.status == .optimal
+theSearchFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1368 at LeftOutColumnsEnginesFindingTests.swift:20:9: Expectation failed: abs((answer.objectiveValue ?? .infinity) - optimum) <= 1e-6 * max(1, abs(optimum))
+theSearchFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 660 at LeftOutColumnsEnginesFindingTests.swift:19:9: Expectation failed: answer.status == .optimal
+theSearchFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 660 at LeftOutColumnsEnginesFindingTests.swift:20:9: Expectation failed: abs((answer.objectiveValue ?? .infinity) - optimum) <= 1e-6 * max(1, abs(optimum))
+the lane differs from the checkout in the kit's files and in no other
+built kit in 32 s, warnings in the kit's files: 0 [08:00:22]
+kit-filter: � Test run with 6 tests in 4 suites failed after 1.104 seconds with 12 issues. | red names 4 [7 s, 08:00:29; 18.02]
+   red with the kit (4): aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) anUnboundedAnswerHasAPointThatTheCheckerAccepts(_:) theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) theSearchFindsTheOptimumThatTheSimplexFinds(_:) 
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method → .dual at NearMultipleRepairSimplexTests.swift:139:9: Expectation failed: answer.status == .optimal
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method → .primal at NearMultipleRepairSimplexTests.swift:139:9: Expectation failed: answer.status == .optimal
+anUnboundedAnswerHasAPointThatTheCheckerAccepts(_:) recorded an issue with 1 argument model → 330 at UnboundedAnswerPointFindingTests.swift:30:9: Expectation failed: WithinTheCheckTests.miss(x, lp) <= 1
+anUnboundedAnswerHasAPointThatTheCheckerAccepts(_:) recorded an issue with 1 argument model → 756 at UnboundedAnswerPointFindingTests.swift:30:9: Expectation failed: WithinTheCheckTests.miss(x, lp) <= 1
+theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1306 at LeftOutColumnsEnginesFindingTests.swift:29:9: Expectation failed: answer.status == .optimal
+theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1306 at LeftOutColumnsEnginesFindingTests.swift:30:9: Expectation failed: abs((answer.objectiveValue ?? .infinity) - optimum) <= 1e-6 * max(1, abs(optimum))
+theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1368 at LeftOutColumnsEnginesFindingTests.swift:29:9: Expectation failed: answer.status == .optimal
+theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1368 at LeftOutColumnsEnginesFindingTests.swift:30:9: Expectation failed: abs((answer.objectiveValue ?? .infinity) - optimum) <= 1e-6 * max(1, abs(optimum))
+theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 399 at LeftOutColumnsEnginesFindingTests.swift:29:9: Expectation failed: answer.status == .optimal
+theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 399 at LeftOutColumnsEnginesFindingTests.swift:30:9: Expectation failed: abs((answer.objectiveValue ?? .infinity) - optimum) <= 1e-6 * max(1, abs(optimum))
+theSearchFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1205 at LeftOutColumnsEnginesFindingTests.swift:19:9: Expectation failed: answer.status == .optimal
+theSearchFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1205 at LeftOutColumnsEnginesFindingTests.swift:20:9: Expectation failed: abs((answer.objectiveValue ?? .infinity) - optimum) <= 1e-6 * max(1, abs(optimum))
+theSearchFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1368 at LeftOutColumnsEnginesFindingTests.swift:19:9: Expectation failed: answer.status == .optimal
+theSearchFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 1368 at LeftOutColumnsEnginesFindingTests.swift:20:9: Expectation failed: abs((answer.objectiveValue ?? .infinity) - optimum) <= 1e-6 * max(1, abs(optimum))
+theSearchFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 660 at LeftOutColumnsEnginesFindingTests.swift:19:9: Expectation failed: answer.status == .optimal
+theSearchFindsTheOptimumThatTheSimplexFinds(_:) recorded an issue with 1 argument seed → 660 at LeftOutColumnsEnginesFindingTests.swift:20:9: Expectation failed: abs((answer.objectiveValue ?? .infinity) - optimum) <= 1e-6 * max(1, abs(optimum))
+   red under the mutant and not with the kit: aModelThatIsUnboundedPastTheCertificate(_:presolve:) aModelWithAPointIsNotCalledInfeasible(_:) aModelWithoutAPointStaysInfeasible(_:_:) anOptimumOfANearlyParallelModelIsBeyondTheLimitOnlyWhereEveryPointIs() noModelThatTheStepReachesIsCalledInfeasible(_:) theOptimumPastTheCertificateIsFound(_:_:) thePrimalSimplexFindsTheOptimumOfModel399() 
+   red with the kit and not under the mutant: 
+   red with the kit beyond the names that are red on purpose: none; of those, green: none
+whole-Simplex: � Test run with 992 tests in 169 suites failed after 299.599 seconds with 297 issues (including 37 | red names 93 [303 s, 08:05:42; 12.64]
+whole-Core: � Test run with 1632 tests in 171 suites failed after 99.551 seconds with 201 issues (including 18 | red names 121 [103 s, 08:07:40; 16.63]
+whole-InteriorPoint: � Test run with 177 tests in 63 suites failed after 46.511 seconds with 31 issues. | red names 15 [49 s, 08:08:44; 16.70]
+whole-bb1: � Test run with 760 tests in 55 suites failed after 142.708 seconds with 160 issues. | red names 119 [146 s, 08:11:26; 22.18]
+whole-bb2: � Test run with 441 tests in 47 suites failed after 302.310 seconds with 127 issues. | red names 68 [306 s, 08:16:47; 33.24]
+whole-bb3: � Test run with 281 tests in 43 suites failed after 86.144 seconds with 178 issues (including 16 k | red names 27 [91 s, 08:18:33; 39.27]
+whole-bb4: � Test run with 107 tests in 25 suites failed after 100.156 seconds with 37 issues. | red names 30 [104 s, 08:20:32; 25.29]
+whole-bb5: � Test run with 306 tests in 65 suites failed after 178.165 seconds with 82 issues. | red names 56 [182 s, 08:23:49; 24.09]
+whole-bb6: � Test run with 36 tests in 11 suites failed after 1.283 seconds with 18 issues. | red names 5 [5 s, 08:24:09; 20.94]
+whole-Optimizer: � Test run with 199 tests in 51 suites failed after 136.464 seconds with 28 issues. | red names 14 [139 s, 08:26:43; 6.17]
+whole-CPSAT: � Test run with 139 tests in 22 suites failed after 25.930 seconds with 4 issues. | red names 3 [29 s, 08:27:27; 5.87]
+whole-Integration: � Test run with 50 tests in 12 suites failed after 257.841 seconds with 22 issues (including 2 kno | red names 8 [261 s, 08:32:03; 28.31]
+whole-pins: � Test run with 17 tests in 2 suites failed after 216.932 seconds with 2 issues. | red names 1 [222 s, 08:36:00; 14.52]
+whole-Conditioning: � Test run with 37 tests in 3 suites passed after 1.954 seconds. | red names 0 [5 s, 08:36:20; 12.92]
+whole-Liveness: � Test run with 27 tests in 12 suites failed after 137.684 seconds with 1 issue. | red names 1 [141 s, 08:38:56; 19.42]
+whole-Numerics: � Test run with 357 tests in 40 suites failed after 45.440 seconds with 29 issues. | red names 27 [49 s, 08:40:00; 23.27]
+whole-TestSupport: � Test run with 43 tests in 5 suites passed after 15.350 seconds. | red names 0 [19 s, 08:40:34; 18.87]
+LISTS DONE 08:40:49
+The lane with the kit rep-limit3/REP-3b (lists of 2026-12-25, prove-kit.sh) against the lists of before (/Users/admin/Documents/ZTronLPOptimizer/verification/implementation/handoff/run-2026-12-23/pre15L/prove).
+Simplex: before (93 names) -> with the kit (93)
+   GONE since before (1): aModelWithAPointIsNotCalledInfeasible(_:) 
+   NEW since before (1): anUnboundedAnswerHasAPointThatTheCheckerAccepts(_:) 
+Core: before (121 names) -> with the kit (121)
+   GONE since before (0): 
+   NEW since before (0): 
+InteriorPoint: before (15 names) -> with the kit (15)
+   GONE since before (0): 
+   NEW since before (0): 
+bb: before (306 names) -> with the kit (305)
+   GONE since before (4): aDeadlineEndsTheRun() aDeadlineReturnsTheCandidatesFoundSoFar() thePrimalSimplexFindsTheOptimumOfModel399() theSearchWithGomoryAndMIREnds() 
+   NEW since before (3): propagationChangesNoAnswerOnTheReviewsFamily() theInteriorPointFindsTheOptimumThatTheSimplexFinds(_:) theSearchFindsTheOptimumThatTheSimplexFinds(_:) 
+Optimizer: before (14 names) -> with the kit (14)
+   GONE since before (0): 
+   NEW since before (0): 
+CPSAT: before (3 names) -> with the kit (3)
+   GONE since before (0): 
+   NEW since before (0): 
+Integration: before (6 names) -> with the kit (8)
+   GONE since before (0): 
+   NEW since before (2): miplib3WithCutsDualNodes(_:) miplib3WithCutsPrimalNodes(_:) 
+pins: before (1 names) -> with the kit (1)
+   GONE since before (0): 
+   NEW since before (0): 
+Conditioning: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+Liveness: before (0 names) -> with the kit (1)
+   GONE since before (0): 
+   NEW since before (1): aTimerKeepsTickingWhileEveryCoreSolves() 
+Numerics: before (27 names) -> with the kit (27)
+   GONE since before (0): 
+   NEW since before (0): 
+TestSupport: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+alone-new: � Test run with 1 test in 1 suite passed after 0.834 seconds. | red names 0 [72 s, 08:42:01; 20.99]
+   the names that are new in a list, asked alone, red: (end)
+the lane keeps the kit; done prove-kit 08:42:01 UTC; load averages: 20.99 19.62 20.44
+exit 0

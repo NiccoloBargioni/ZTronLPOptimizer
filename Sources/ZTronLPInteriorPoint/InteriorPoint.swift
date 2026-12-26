@@ -19,7 +19,9 @@ public struct InteriorPoint: SolverStrategy {
         /// optimal only after a check on the problem as given: every row and bound holds to
         /// `Tolerances.primalFeasibility`, and the duals prove the objective to within
         /// `Tolerances.ipmResidual` × (1 + |objective|). The iterations go on until the point
-        /// passes; if it does not, the result is `.numericalFailure`.
+        /// passes; if it does not, the result is `.numericalFailure`. One answer is a vertex
+        /// with its basis all the same: that of the simplex, where the answer that came through
+        /// the presolve's postsolve did not hold on the problem as given (`postsolveRepairs`).
         case none
         /// Hand the point to the simplex engine and return a vertex with its basis. The
         /// simplex also decides every run that stalls or does not converge: the iterations
@@ -50,6 +52,10 @@ public struct InteriorPoint: SolverStrategy {
     public let presolve: Bool
     public let scaling: ScalingMode
     public let tolerances: Tolerances
+    /// The options of the presolve of a solve (specification v0.2 §13.1, step DEF-01.6: the
+    /// fault hook of the certified postsolve travels here); the default options unless a
+    /// test changes them.
+    package var presolveOptions = Presolve.Options()
 
     public init(
         crossover: Crossover = .lite,
@@ -80,8 +86,12 @@ public struct InteriorPoint: SolverStrategy {
         let started = Deadline.now
         let sink = EventSink(context.progress)
         await sink.emit(.started(engine: engineName, rows: problem.m, columns: problem.n, nonzeros: problem.nnz))
+        // What an optimum beyond the check is called (`BeyondTheCheck`) is asked of this solve:
+        // everything inside it runs by the default, and the name goes to its answer at the end.
+        let (name, context) = context.takingTheName()
         do {
             let analysis = try await solve(problem, context: context, sink: sink, started: started)
+                .named(name, on: problem)
             await sink.finish(status: analysis.status, seconds: analysis.seconds)
             return analysis
         } catch {
@@ -106,7 +116,9 @@ public struct InteriorPoint: SolverStrategy {
             warnings.append(text)
             await sink.warn(text)
         }
-        let original = problem.relaxed()
+        // Without its scale factors where the strategy presolves, in the second solve too: the
+        // answer is in the numbers of the problem that arrived, as in `Simplex`.
+        let original = self.presolve ? problem.relaxed().withoutScaleFactors : problem.relaxed()
         // A lower bound above its upper bound makes the problem infeasible; decided on the
         // problem as given, before presolve, as `Simplex` does.
         if let crossed = original.firstCrossedBound(tolerance: tolerances.primalFeasibility) {
@@ -131,7 +143,8 @@ public struct InteriorPoint: SolverStrategy {
         }
         guard
             let pre = Presolve.run(
-                original, tolerances: tolerances, mode: presolve ? .full : .off, stop: { watch.pendingStop != nil })
+                original, tolerances: tolerances, mode: presolve ? .full : .off,
+                options: presolveOptions.auditing(context.audit), stop: { watch.pendingStop != nil })
         else { return stoppedInSetUp() }
         if presolve {
             await sink.emit(
@@ -142,8 +155,9 @@ public struct InteriorPoint: SolverStrategy {
         // Presolve's record of a column that improves forever is a claim of "unbounded", and
         // it is checked like every other (specification v0.2 §4.1 as revised on 2026-12-12):
         // the record's ray (`Presolve.unboundedColumnRay()`) is put to the ray check on the
-        // problem as given, at the dual feasibility tolerance. A record whose ray does not
-        // pass proves nothing: the problem as given is solved again without presolve, that
+        // problem as given, at the dual feasibility tolerance, and looked for in whole numbers
+        // where its fall alone is too small (`Simplex.provenPresolveRay`). A record whose ray does
+        // not pass proves nothing: the problem as given is solved again without presolve, that
         // run's answer is the answer, and a warning says so. The question is asked here,
         // once, before the iterations: the record is read below for the model presolve
         // solved alone, for the converged iterate, and by the postsolve of both crossover
@@ -153,8 +167,9 @@ public struct InteriorPoint: SolverStrategy {
         // presolve), so this happens at most once.
         var foundInfeasible = false
         if case .infeasible = pre.outcome { foundInfeasible = true }
-        if pre.unboundedColumn != nil, !foundInfeasible,
-            !Simplex.presolveRayHolds(pre, on: original, tolerance: tolerances.dualFeasibility) {
+        let recordedRay = foundInfeasible
+            ? nil : Simplex.provenPresolveRay(pre, on: original, tolerance: tolerances.dualFeasibility)
+        if pre.unboundedColumn != nil, !foundInfeasible, recordedRay == nil {
             warnings.append(Simplex.refusedPresolveRay)
             await sink.warn(Simplex.refusedPresolveRay)
             return try await solve(
@@ -178,24 +193,55 @@ public struct InteriorPoint: SolverStrategy {
         }
 
         // Specification v0.2 §7.5: where a rule of the presolve beyond v0.1 fired and the
-        // reduced problem ended infeasible, unbounded, or so that neither can be told, no ray
-        // of the reduced problem is mapped back. The problem as given is solved again without
+        // reduced problem ended infeasible, unbounded, or so that neither can be told, the
+        // claim needs its proof on the problem as given. `certificate` says what the
+        // crossover's record, mapped back, is worth there (`Simplex.mappedCertificate`): where
+        // its ray proves the claim beyond the tolerances, it is the answer. Where
+        // it does not, or there is none (the iterations' "infeasible or unbounded" without
+        // crossover), the problem as given is solved again without
         // presolve, through the path of the ray check above, and that run's answer and
         // certificate (the ray of its crossover) are the answer, with one warning. The
         // decision is `Simplex.certificateSolve`, the same function the simplex asks; `nil`
-        // here means no second solve. `status` is what the run on the reduced problem ended
-        // as: the iterations' "infeasible or unbounded" without crossover, or the status of
-        // the crossover's record. That record is postsolved, and an "infeasible" of the
+        // here means that the caller goes on with what it has: no proof was due, the claim is
+        // proved, or it passes the engine's checks and the second solve ended without an answer,
+        // which a warning then says. `status` is what the run on the reduced problem ended
+        // as. The crossover's record is postsolved, and an "infeasible" of the
         // reduced run whose ray did not pass the check on the problem as given arrives as
         // the failure `Simplex.uncertifiedInfeasibility`: it is read as the "infeasible" it
         // was. The second solve has no presolve, so this happens at most once.
-        func certifiedOnTheOriginal(reducedEnded status: SolveStatus) async throws -> InteriorPointAnalysis? {
+        var eventsOfTheSecondSolve: [DefenseEvent] = []
+        func certifiedOnTheOriginal(
+            reducedEnded status: SolveStatus, certificate: () -> Simplex.MappedCertificate = { .fails }
+        ) async throws -> InteriorPointAnalysis? {
             let ended = status == .numericalFailure(Simplex.uncertifiedInfeasibility) ? .infeasible : status
             guard let text = Simplex.certificateSolve(after: pre, reducedStatus: ended) else { return nil }
+            let certificate = certificate()
+            if certificate == .proves { return nil }
             warnings.append(text)
             await sink.warn(text)
-            return try await solve(
+            let second = try await solve(
                 problem, context: context, sink: sink, started: started, withoutPresolve: true, warnings: warnings)
+            guard certificate == .passes, case .noSolution = second.status else { return second }
+            let note = Simplex.mappedClaimStandsWarning(secondSolveEnded: second.status)
+            warnings = second.warnings + [note]
+            eventsOfTheSecondSolve = second.defenses
+            await sink.warn(note)
+            return nil
+        }
+
+        // Specification v0.2 §13.1 (defense D1, step DEF-01.6): an optimal answer that came
+        // through the postsolve is measured on the problem as given, and the problem is
+        // solved again by the dual simplex where the answer does not hold. What is returned as
+        // optimal then has a point that the checker of §13.4 accepts, where one is found. An
+        // "unbounded" whose point it refuses gives way to what is proved, or says that it is not.
+        func certified(
+            _ answer: InteriorPointAnalysis, basis: Basis? = nil, reducedRun: SimplexOutcome? = nil
+        ) async throws -> InteriorPointAnalysis {
+            let certified = try await certifiedAfterPostsolve(
+                answer, basis: basis, reducedRun: reducedRun, presolve: pre, on: original, context: context, sink: sink,
+                started: started)
+            return try await withinTheCheck(
+                certified, on: original, context: context, sink: sink, started: started, deadline: deadline)
         }
 
         func plain(
@@ -231,23 +277,28 @@ public struct InteriorPoint: SolverStrategy {
         case .solved:
             if Simplex.presolvePointIsUnwritten([], presolve: pre) { return try await againWithoutPresolve() }
             let x = pre.expandPrimal([])
-            // A record that is still here has a ray that passed the ray check on the problem
-            // as given (above): the answer is "unbounded", as before.
+            // A record that is still here has a ray that passed on the problem as given, by the
+            // ray check or in whole numbers (above): the answer is "unbounded", as before.
             if pre.unboundedColumn != nil {
-                return InteriorPointAnalysis(
+                var answer = InteriorPointAnalysis(
                     base: SolveRecord(
                         status: .unbounded, primal: x, seconds: secondsSince(started), warnings: warnings,
                         violation: Violation(of: x, on: original)),
                     iterations: 0, finalMu: 0, primalResidual: 0, dualResidual: 0, crossover: nil)
+                answer.presolveRay = recordedRay
+                return try await withinTheCheck(
+                    answer, basis: pre.expandBasis(Basis(status: [], basic: []), duals: [], primal: []), on: original,
+                    context: context, sink: sink, started: started, deadline: deadline)
             }
             let y = pre.expandDual([])
             let objective = original.objective(at: x)
-            return InteriorPointAnalysis(
+            return try await certified(InteriorPointAnalysis(
                 base: SolveRecord(
                     status: .optimal, objectiveValue: objective, bound: objective, primal: x,
                     dual: y.map { flip * $0 }, reducedCosts: original.reducedCosts(forDuals: y).map { flip * $0 },
                     seconds: secondsSince(started), warnings: warnings, violation: Violation(of: x, on: original)),
-                iterations: 0, finalMu: 0, primalResidual: 0, dualResidual: 0, crossover: nil)
+                iterations: 0, finalMu: 0, primalResidual: 0, dualResidual: 0, crossover: nil),
+                basis: pre.expandBasis(Basis(status: [], basic: []), duals: [], primal: []))
 
         case .reduced:
             break
@@ -308,28 +359,36 @@ public struct InteriorPoint: SolverStrategy {
                 : "the interior point did not converge (\(residuals), \(outcome.iterations) iteration(s)): it cannot tell an infeasible or unbounded model from an ill-conditioned one or from one with magnitudes beyond \(IPMWorker.magnitudeLimit); the simplex decided from its last iterate"
             warnings.append(text)
             await sink.warn(text)
-            let finished = try await runCrossover(
+            var (finished, reducedRun) = try await crossoverRun(
                 on: scaled, outcome: outcome, presolve: pre, original: original, context: context, sink: sink,
                 gate: &gate)
             // The vertex cannot be written as a point of the problem as given (§7.5).
             if finished.status == .numericalFailure(Simplex.unwrittenPresolvePoint) {
                 return try await againWithoutPresolve()
             }
-            if let again = try await certifiedOnTheOriginal(reducedEnded: finished.status) { return again }
+            if let again = try await certifiedOnTheOriginal(
+                reducedEnded: finished.status,
+                certificate: {
+                    crossoverSimplex.mappedCertificate(of: &finished, by: reducedRun, presolve: pre, on: original)
+                }) {
+                return again
+            }
             // A limit or a cancellation gives `.noSolution` (README §2.5), also when the
             // simplex was stopped at a feasible vertex; that vertex stays in `crossover`.
             let (answer, note) = InteriorPoint.answer(forCrossover: finished.base)
             var base = answer
             if case .noSolution = base.status { base.bound = stoppedBound(outcome, crossover: finished) }
             base.warnings = warnings + finished.warnings.filter { !warnings.contains($0) }
+            base.defenses += eventsOfTheSecondSolve
             if let note {
                 base.warnings.append(note)
                 await sink.warn(note)
             }
             base.seconds = secondsSince(started)
-            return InteriorPointAnalysis(
+            return try await certified(InteriorPointAnalysis(
                 base: base, iterations: outcome.iterations, finalMu: outcome.mu,
-                primalResidual: outcome.primalResidual, dualResidual: outcome.dualResidual, crossover: finished)
+                primalResidual: outcome.primalResidual, dualResidual: outcome.dualResidual, crossover: finished),
+                reducedRun: reducedRun)
         case .stopped(let signal):
             return plain(.noSolution(stoppedBy: signal.stopReason), bound: stoppedBound(outcome), iterations: outcome.iterations, mu: outcome.mu, primal: outcome.primalResidual, dual: outcome.dualResidual)
         case .numericalFailure(let message):
@@ -355,18 +414,22 @@ public struct InteriorPoint: SolverStrategy {
 
         // Converged. An empty column that improves forever makes the model unbounded (§5.3),
         // if the rest of it is feasible. The interior point shows that only when it satisfies
-        // the problem as given; when it does not, crossover-lite decides below. The record's
-        // ray passed the ray check on the problem as given before the iterations (above); a
-        // record whose ray did not pass never comes here.
+        // the problem as given; when it does not, crossover-lite decides below. The record was
+        // proved on the problem as given before the iterations (above), by the ray check or in
+        // whole numbers; one that proves nothing never comes here.
         if pre.unboundedColumn != nil,
            crossover == .none || unexplainedViolation(at: pre.expandPrimal(outcome.x), of: original) == 0 {
             let x = pre.expandPrimal(outcome.x)
-            return InteriorPointAnalysis(
+            var answer = InteriorPointAnalysis(
                 base: SolveRecord(
                     status: .unbounded, primal: x, seconds: secondsSince(started), warnings: warnings,
                     violation: Violation(of: x, on: original)),
                 iterations: outcome.iterations, finalMu: outcome.mu, primalResidual: outcome.primalResidual,
                 dualResidual: outcome.dualResidual, crossover: nil)
+            answer.presolveRay = recordedRay
+            return try await withinTheCheck(
+                answer, basis: pre.expandBasis(Basis.allLogical(for: pre.reduced)), on: original, context: context,
+                sink: sink, started: started, deadline: deadline)
         }
 
         // The interior solution, mapped back to the original problem.
@@ -380,13 +443,13 @@ public struct InteriorPoint: SolverStrategy {
             seconds: secondsSince(started), warnings: warnings, violation: Violation(of: interiorX, on: original))
 
         guard crossover == .lite else {
-            return InteriorPointAnalysis(
+            return try await certified(InteriorPointAnalysis(
                 base: interior, iterations: outcome.iterations, finalMu: outcome.mu,
-                primalResidual: outcome.primalResidual, dualResidual: outcome.dualResidual, crossover: nil)
+                primalResidual: outcome.primalResidual, dualResidual: outcome.dualResidual, crossover: nil))
         }
 
         // Crossover-lite (§8.4).
-        let crossed = try await runCrossover(
+        var (crossed, reducedRun) = try await crossoverRun(
             on: scaled, outcome: outcome, presolve: pre, original: original, context: context, sink: sink,
             gate: &gate)
         // The interior point can be written and the vertex cannot (§7.5): presolve's map
@@ -396,7 +459,13 @@ public struct InteriorPoint: SolverStrategy {
         if crossed.status == .numericalFailure(Simplex.unwrittenPresolvePoint) {
             return try await againWithoutPresolve()
         }
-        if let again = try await certifiedOnTheOriginal(reducedEnded: crossed.status) { return again }
+        if let again = try await certifiedOnTheOriginal(
+            reducedEnded: crossed.status,
+            certificate: {
+                crossoverSimplex.mappedCertificate(of: &crossed, by: reducedRun, presolve: pre, on: original)
+            }) {
+            return again
+        }
         var base = interior
         if crossed.status == .optimal {
             // The vertex replaces the interior point; the record keeps this solve's warnings.
@@ -440,10 +509,75 @@ public struct InteriorPoint: SolverStrategy {
             base.warnings.append(text)
             await sink.warn(text)
         }
+        base.defenses += eventsOfTheSecondSolve
         base.seconds = secondsSince(started)
-        return InteriorPointAnalysis(
+        return try await certified(InteriorPointAnalysis(
             base: base, iterations: outcome.iterations, finalMu: outcome.mu,
-            primalResidual: outcome.primalResidual, dualResidual: outcome.dualResidual, crossover: crossed)
+            primalResidual: outcome.primalResidual, dualResidual: outcome.dualResidual, crossover: crossed),
+            reducedRun: reducedRun)
+    }
+
+    /// `answer`, the answer of a solve of `original`, as `Simplex.withinTheCheck` leaves an answer of
+    /// `Simplex.solve`, where the checker of specification v0.2 §13.4 refuses its point, or accepts that of an
+    /// "unbounded" whose ray may hold within a tolerance only:
+    /// - the optimal vertex of `crossover`, with a nearer point if one is found, or "infeasible" if it is
+    ///   proved that the checker accepts none. The simplex that crossover-lite runs with asks, from the
+    ///   vertex's basis;
+    /// - an "unbounded", with what is proved in its place (`Simplex.unboundedWithinTheCheck`): "unbounded" at
+    ///   a point that the checker accepts beside a ray that holds with no tolerance, an optimum, or
+    ///   "infeasible". The dual simplex asks, scaled as this solve, from the crossover's vertex, or from
+    ///   `basis` where the claim is presolve's (`presolveRay`). That is what presolve knows of a vertex: the
+    ///   logical basis takes an iteration for each row that does not hold at the columns' bounds. It is
+    ///   made only where the point is refused or no ray in whole numbers is near presolve's: any other
+    ///   claim costs a pass over the matrix for each.
+    ///
+    /// Where the answer changes, the run that gave it is this one's `crossover`, beside the iteration
+    /// figures of the interior point, and has the ray of an "unbounded"; where it does not, the record has
+    /// the warning that says so, and an "unbounded" keeps its ray. An optimal point without a vertex comes back
+    /// as it is: an interior point (`crossover: .none`, or a crossover that ended without an optimum), and
+    /// the point of a model that presolve solved alone.
+    private func withinTheCheck(
+        _ answer: InteriorPointAnalysis, basis: @autoclosure () -> Basis? = nil, on original: CompiledLP,
+        context: SolveContext, sink: EventSink, started: UInt64, deadline: Deadline
+    ) async throws -> InteriorPointAnalysis {
+        let vertex: SimplexAnalysis
+        let simplex: Simplex
+        if let crossed = answer.crossover, crossed.status == answer.status, crossed.primal == answer.primal,
+            answer.status == .optimal || answer.status == .unbounded {
+            vertex = crossed
+            simplex = answer.status == .optimal
+                ? crossoverSimplex : Simplex(.dual, presolve: false, scaling: scaling, tolerances: tolerances)
+        } else if answer.status == .unbounded, let ray = answer.presolveRay, let x = answer.primal,
+            Simplex.isBeyondTheCheck(x, on: original) || original.wholeRay(near: ray) == nil {
+            vertex = SimplexAnalysis(
+                base: answer.base, method: .dual, basis: basis() ?? Basis.allLogical(for: original), iterations: 0,
+                phase1Iterations: 0, refactorizations: 0, degeneracy: 0, primalRay: ray, dualRay: nil)
+            simplex = Simplex(.dual, presolve: false, scaling: scaling, tolerances: tolerances)
+        } else {
+            return answer
+        }
+        let checked = try await simplex.withinTheCheck(
+            vertex, on: original, context: context, sink: sink, started: started, deadline: deadline)
+        let added = checked.warnings.filter { !vertex.warnings.contains($0) }
+        if added.isEmpty { return answer }
+
+        // What the vertex's record alone said of its point goes with the point.
+        let gone = vertex.warnings.filter { !checked.warnings.contains($0) }
+        var base = checked.base
+        base.warnings = answer.warnings.filter { !gone.contains($0) } + added
+        base.defenses = answer.defenses + checked.defenses.dropFirst(vertex.defenses.count)
+        // Presolve's "unbounded" stands with presolve's ray, and no simplex gave it.
+        let stands = answer.crossover == nil && checked.status == answer.status && checked.primal == answer.primal
+            && checked.primalRay == vertex.primalRay
+        var result = InteriorPointAnalysis(
+            base: base, iterations: answer.iterations, finalMu: answer.finalMu,
+            primalResidual: answer.primalResidual, dualResidual: answer.dualResidual,
+            crossover: stands ? nil : checked)
+        result.presolveRay = stands ? answer.presolveRay : nil
+        result.postsolveChecks = answer.postsolveChecks
+        result.postsolveViolation = answer.postsolveViolation
+        result.postsolveRepairs = answer.postsolveRepairs
+        return result
     }
 
     /// The checked bound (specification v0.2 §4.4) of row multipliers `y` of `problem`, in
@@ -506,6 +640,17 @@ public struct InteriorPoint: SolverStrategy {
         on scaled: CompiledLP, outcome ipm: IPMOutcome, presolve pre: Presolve, original: CompiledLP,
         context: SolveContext, sink: EventSink?, gate: inout WorkGate
     ) async throws -> SimplexAnalysis {
+        try await crossoverRun(
+            on: scaled, outcome: ipm, presolve: pre, original: original, context: context, sink: sink, gate: &gate
+        ).analysis
+    }
+
+    /// `runCrossover`, with the engine's answer of the presolved problem beside the postsolved one:
+    /// the measure of the postsolve reads what that answer missed (`certifiedAfterPostsolve`).
+    private func crossoverRun(
+        on scaled: CompiledLP, outcome ipm: IPMOutcome, presolve pre: Presolve, original: CompiledLP,
+        context: SolveContext, sink: EventSink?, gate: inout WorkGate
+    ) async throws -> (analysis: SimplexAnalysis, reducedRun: SimplexOutcome) {
         let point = ipm.x
         let reduced = pre.reduced
         var face: [BoundChange] = []
@@ -546,21 +691,21 @@ public struct InteriorPoint: SolverStrategy {
         // (`crossoverSimplex`): its record gets the warning of specification v0.2 §4.3 under the
         // conditions of `Simplex.solve`'s, and the listener hears it, as it hears the engine's
         // own warnings (fix cycle of the closing review of group STB-04, B1 and B2).
-        // An "unbounded" from presolve's record is made there only where the record's ray
-        // passes the ray check on the problem as given (specification v0.2 §4.1 as revised
-        // on 2026-12-12). `solve` asks before it iterates and never comes here with a record
-        // whose ray does not pass.
+        // An "unbounded" from presolve's record is made there only where the record is proved
+        // on the problem as given, by the ray check (specification v0.2 §4.1 as revised on
+        // 2026-12-12) or in whole numbers. `solve` asks before it iterates and never comes here
+        // with a record that proves nothing.
         let (analysis, floorWarning) = Simplex.postsolvedWithRoundingFloorWarning(
             outcome, presolve: pre, original: original, seconds: secondsSince(started), warnings: warnings,
             relativeRule: tolerances, rayTolerance: tolerances.dualFeasibility)
         if let floorWarning { await sink?.warn(floorWarning) }
-        return analysis
+        return (analysis, outcome)
     }
 }
 
 /// The analysis of an interior-point solve (§11.3).
 public struct InteriorPointAnalysis: AnalysisDecorator, BasisProviding {
-    public let base: SolveRecord
+    public internal(set) var base: SolveRecord
     /// Interior-point iterations.
     public let iterations: Int
     public let finalMu: Double
@@ -575,8 +720,28 @@ public struct InteriorPointAnalysis: AnalysisDecorator, BasisProviding {
     /// When crossover ran; its basis is what branch and bound reuses. It keeps the simplex's
     /// own status: when a limit or a cancellation stopped the simplex at a feasible vertex,
     /// this says `.feasible(stoppedBy:)` and holds the vertex, while the analysis itself
-    /// says `.noSolution(stoppedBy:)`.
+    /// says `.noSolution(stoppedBy:)`. Also, with and without crossover, the second solve of a
+    /// postsolved answer that did not hold on the problem as given, where the answer is not
+    /// that first one (`postsolveRepairs`), and the run that gave the answer in place of an
+    /// "unbounded" whose point the checker of specification v0.2 §13.4 refuses.
     public let crossover: SimplexAnalysis?
+    /// The ray that proved presolve's record of a column that improves forever on the problem as
+    /// given (`Simplex.provenPresolveRay`), with the answer `.unbounded` that rests on it; `nil`
+    /// with every other answer. An "unbounded" of the crossover's simplex, or one that got
+    /// another point because the checker refuses the first, has its ray in `crossover`.
+    package var presolveRay: [Double]? = nil
+    /// How often the answer was measured on the problem as given after the postsolve
+    /// (specification v0.2 §13.1, step DEF-01.6): 1 for an optimal answer that came through the
+    /// postsolve of a presolve that recorded a step, 0 otherwise. So 0 too where presolve
+    /// recorded steps and the answer is that of a solve made again without it.
+    package var postsolveChecks = 0
+    /// What that measure found the postsolved answer to violate, `nil` where it held or was
+    /// not measured; kept when the answer returned is the second solve's.
+    package var postsolveViolation: OptimalityViolation? = nil
+    /// How many second solves the measure started: 1 where the postsolved answer did not
+    /// hold, by more than the crossover's answer of the presolved problem had missed already,
+    /// whichever of the two answers came back; 0 otherwise.
+    package var postsolveRepairs = 0
 
     public init(
         base: SolveRecord, iterations: Int, finalMu: Double, primalResidual: Double, dualResidual: Double,

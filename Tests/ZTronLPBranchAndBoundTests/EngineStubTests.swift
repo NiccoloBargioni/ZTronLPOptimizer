@@ -121,7 +121,8 @@ struct CountingEngine: NodeLPStrategy {
             columns: 3, selection: .bestBound, deterministic: false, gap: Gap(), nodeLimit: nil,
             memoryBudget: .max, objectiveStep: 0, started: Deadline.now)
         let state = NodeState(
-            state: Basis(status: [], basic: []), objective: 10, reducedCosts: [4, -2.5, 0], values: [0, 6, 3])
+            state: Basis(status: [], basic: []), objective: 10, reducedCosts: [4, -2.5, 0], values: [0, 6, 3],
+            checkedBound: 10)
         let search = TreeSearch(
             engine: Simplex(.dual), lp: lp, isInteger: lp.integerMask(), branching: .mostFractional,
             heuristics: .none, gap: Gap(), objectiveStep: 0, integrality: 1e-6, feasibility: 1e-7,

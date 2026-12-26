@@ -28,6 +28,40 @@ enum NumericsConstants {
     /// Protects: the engine from working on factors of a singular matrix.
     static let probeTolerance = 1e-4
 
+    /// `SparseLU.Workspace.runSingletons(singularityTolerance:)`: the default of the relative
+    /// tolerance of the sparse LU factorization (specification v0.2 §5.2, "Singularity"; the
+    /// value `DenseLUBasis` has): an entry whose magnitude is below this times the largest
+    /// magnitude of the basis matrix is not a pivot.
+    /// Protects: the factors from a pivot that is rounding noise, and the engine from
+    /// working on factors of a singular matrix.
+    static let sparseLUSingularityTolerance = 1e-11
+
+    /// `SparseLU.Workspace.sparsestPositions(limit:)`: the default of the number of active
+    /// positions the pivot search of the sparse LU factorization looks at, the sparsest ones
+    /// (specification v0.2 §5.2, "Phase 2": "the four active positions with the fewest
+    /// entries").
+    /// Protects (an inference): the search from the cost of every position's entries, at
+    /// the price of a Markowitz count that is the smallest among four positions only.
+    static let sparseLUSearchPositions = 4
+
+    /// `SparseLU.Workspace.choosePivot(pivotThreshold:singularityTolerance:)`: the default of
+    /// the threshold u of the pivot search (specification v0.2 §5.2, "Phase 2"): an entry is
+    /// a candidate only when its magnitude is at least u times the largest magnitude among
+    /// the active entries of its position.
+    /// Protects: the multipliers of an elimination step, at most 1/u = 10 in magnitude
+    /// (`verification/lean/SparseLUElimination.lean`, E6), while the Markowitz count still
+    /// has a choice among the entries of a position.
+    static let sparseLUPivotThreshold = 0.1
+
+    /// `SparseLU.Workspace.eliminate(row:position:floor:dropTolerance:)`: the default of the
+    /// magnitude below which an entry that an elimination step computes is not kept in the
+    /// active matrix (specification v0.2 §5.2, "Elimination": "entries below `dropTolerance`
+    /// (1e-14) dropped"). It is absolute: it is not scaled by the entries of the matrix.
+    /// Protects (an inference): the rows of the active matrix, and so the fill of the later
+    /// steps, from the rounding noise of an update that cancels. The price is an error of
+    /// the dropped value in the factors (`verification/lean/SparseLUElimination.lean`, E8 (c)).
+    static let sparseLUDropTolerance = 1e-14
+
     // MARK: - Sparse vectors
 
     /// `IndexedVector.sparseDensity`: the density below which the index list is kept; the

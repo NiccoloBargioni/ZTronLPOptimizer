@@ -95,12 +95,12 @@ extension PresolveWorkspace {
     /// O(row length) when the entries are ascending, O(length·log length) otherwise; two
     /// arrays of the row's length are allocated.
     func normalizedRow(row: Int) -> NormalizedRow {
-        let aT = lp.aT
+        let stored = self.entries(ofRow: row)
         var entries: [(column: Int32, value: Double)] = []
-        entries.reserveCapacity(aT.count(inColumn: row))
-        for p in aT.range(ofColumn: row) {
-            let column = aT.rowIndex[p]
-            let value = aT.values[p]
+        entries.reserveCapacity(stored.count)
+        for entry in stored {
+            let column = entry.column
+            let value = entry.value
             guard columnActive[Int(column)], value != 0 else { continue }
             entries.append((column, value))
         }
@@ -508,13 +508,13 @@ extension PresolveWorkspace {
     /// column active, stored value not 0, sorted by column, and by position among the
     /// entries of one column. The values as stored, not divided.
     func activeEntries(row: Int) -> [(column: Int32, value: Double)] {
-        let aT = lp.aT
+        let stored = self.entries(ofRow: row)
         var entries: [(column: Int32, value: Double)] = []
-        entries.reserveCapacity(aT.count(inColumn: row))
+        entries.reserveCapacity(stored.count)
         var ascending = true
-        for p in aT.range(ofColumn: row) {
-            let column = aT.rowIndex[p]
-            let value = aT.values[p]
+        for entry in stored {
+            let column = entry.column
+            let value = entry.value
             guard columnActive[Int(column)], value != 0 else { continue }
             if let last = entries.last, last.column > column { ascending = false }
             entries.append((column, value))
@@ -634,10 +634,13 @@ extension PresolveWorkspace {
     ///    (`rl > ru`, or a NaN: another check's), and a pair in which an end the kept row
     ///    would take is not finite (a quotient that overflowed).
     /// 3. **Where the ends cross** by a gap g (then one end is of each row), one of three:
-    ///    - **the move:** with g within `removalTolerance(row: kept)` and `|λ|·g` (plus
-    ///      2·E for a near multiple) within `removalTolerance(row: removed)`, the removed
-    ///      row's end is moved onto the kept row's and the merged row is an equality
-    ///      there. Both rows then hold within their own removal tolerance at its points
+    ///    - **the move:** with g within the kept row's tolerance (the feasibility tolerance
+    ///      times the smaller of 1 and its largest coefficient) and `|λ|·g` (plus 2·E for a
+    ///      near multiple) within `removalTolerance(row: removed)`, the removed row's end is
+    ///      moved onto the kept row's and the merged row is an equality there. The kept
+    ///      row's end stays, and the rows merged into it before lose nothing: what the row
+    ///      stands for (`largestMultiple`) is asked of the removed row alone. Both rows
+    ///      then hold within their own removal tolerance at its points
     ///      (`moved_lower_pos` and its three siblings), and the moved end carries the
     ///      rounding number of the removed row's own end, not the gap
     ///      (`mergedEndRounding`). The wide tolerance of a verdict
@@ -661,8 +664,10 @@ extension PresolveWorkspace {
     /// 4. **The merge.** An end taken from the removed row is written through
     ///    `tighten(row:side:to:rounding:)` with `mergedEndRounding(…)`. The removed row
     ///    goes as a redundant row does: `rowActive` false, `columnCount` of each of its
-    ///    active columns one less, its activity not read again. The step is
-    ///    `.duplicateRow(kept:removed:ratio:lowerFromRemoved:upperFromRemoved:)`.
+    ///    active columns one less, its activity not read again. A removed row larger than the
+    ///    kept one, by itself or through a row merged into it before, is remembered with the
+    ///    kept one (`largestMultiple`): a rule that lets the kept row go lets it go too. The
+    ///    step is `.duplicateRow(kept:removed:ratio:lowerFromRemoved:upperFromRemoved:)`.
     ///
     /// Several multiples of one row are merged into it one after another, each against
     /// the kept row's entries and the ends it has by then. One firing of `.duplicateRows`
@@ -676,7 +681,6 @@ extension PresolveWorkspace {
     /// The cost of `duplicateRowPairs()`, once per pass, and O(the two rows) per pair.
     mutating func duplicateRows() -> String? {
         guard removing, rules.contains(.duplicateRows) else { return nil }
-        let aT = lp.aT
         for pair in duplicateRowPairs() {
             let kept = pair.kept
             let removed = pair.removed
@@ -697,7 +701,9 @@ extension PresolveWorkspace {
             if gap > 0 {
                 let scale = Swift.abs(ratio)
                 let inTheRemovedRow = scale * gap + (residuals.rounded ? 0 : 2 * residuals.deviation)
-                guard gap <= removalTolerance(row: kept), inTheRemovedRow <= removedAllows else {
+                // (The kept row in its own units: neither its end nor the rows behind it move.)
+                let keptAllows = feasibility * Swift.min(1.0, largestMagnitude(row: kept))
+                guard gap <= keptAllows, inTheRemovedRow <= removedAllows else {
                     // What the two crossed ends carry, in the kept row's units: the rounding
                     // number of the kept row's end, and for the removed row's end what its
                     // quotient rounded away and its own number.
@@ -742,9 +748,11 @@ extension PresolveWorkspace {
                     record: ratio > 0 ? ruRounding[removed] : rlRounding[removed])
                 tighten(row: kept, side: .upper, to: range.upper, rounding: rounding)
             }
+            let multiple = Swift.abs(ratio) * (largestMultiple[removed] ?? 1)
+            if multiple > largestMultiple[kept] ?? 1 { largestMultiple[kept] = multiple }
             rowActive[removed] = false
-            for p in aT.range(ofColumn: removed) where columnActive[Int(aT.rowIndex[p])] {
-                columnCount[Int(aT.rowIndex[p])] -= 1
+            for entry in entries(ofRow: removed) where columnActive[Int(entry.column)] {
+                columnCount[Int(entry.column)] -= 1
             }
             record(
                 .duplicateRow(

@@ -1,0 +1,218 @@
+prove-kit rep-pre08d/REP-1 starts 15:50:33 UTC; load averages: 1.97 4.31 5.83
+the kit: 18 files (6 sources), 0 deleted
+the mutant A is the kit with these files changed: Sources/ZTronLPCore/Model/Presolve.swift 
+built mutant-A in 108 s, warnings in the kit's files: 0 [15:52:21]
+mutant-A-filter: � Test run with 1 test in 1 suite passed after 0.003 seconds. | red names 5 [41 s, 15:53:02; 10.62]
+   red under the mutant-A (5): aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt() aStopInTheSecondRunStopsTheRun() noAnswerThatGaveUpASlackComesWithoutAWord() thePresolveAloneDoesNotCallAPointOptimalThatIsShortOfTheOptimum() whatASideLosesToAFixedColumnIsNotMultiplied() 
+   of the names that have to be red under the mutant-A, GREEN: (end)
+aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt() recorded an issue at PresolveReviewFindingTests.swift:119:9: Expectation failed: pre.outcome != .solved || lp.internalObjective(at: pre.expandPrimal([])) <= -18.5
+aStopInTheSecondRunStopsTheRun() recorded an issue at GivenUpSlackPresolveTests.swift:123:9: Expectation failed: whole?.outcome == .solved && whole?.forcedFloor != nil
+noAnswerThatGaveUpASlackComesWithoutAWord() recorded an issue at GivenUpSlackPresolveTests.swift:69:17: Expectation failed: Swift.abs(loss) <= 1e-6
+noAnswerThatGaveUpASlackComesWithoutAWord() recorded an issue at GivenUpSlackPresolveTests.swift:72:9: Expectation failed: alone == 512 && flagged == 512
+thePresolveAloneDoesNotCallAPointOptimalThatIsShortOfTheOptimum() recorded an issue at GivenUpSlackAloneFindingTests.swift:25:9: Expectation failed: short.isEmpty
+whatASideLosesToAFixedColumnIsNotMultiplied() recorded an issue at SubstitutedSideFindingTests.swift:22:9: Expectation failed: pre.outcome != .solved || lp.internalObjective(at: pre.expandPrimal([])) <= -135.8
+the mutant B is the kit with these files changed: Sources/ZTronLPSimplex/Simplex+UnscaledCheck.swift 
+built mutant-B in 16 s, warnings in the kit's files: 0 [15:53:18]
+mutant-B-filter: � Test run with 1 test in 1 suite passed after 0.003 seconds. | red names 10 [42 s, 15:54:00; 9.64]
+   red under the mutant-B (10): aSecondSolveThatIsStoppedTakesNothingAway() aSlackOfRoundingThatARowMultipliesIsNotLost(_:_:) aSlackOfRoundingThatARowMultipliesIsNotLostBehindTheEngine(_:) noSlackThatRowsMultiplyIsLost(_:) noSlackThatRowsMultiplyIsLost(_:_:) theAnswerStandsWhereTheSlackIsWorthNothing(_:) theDoublesDecideWhereTheyLeaveARowAsTypedASlack(_:) thePresolveAloneDoesNotCallAPointOptimalThatIsShortOfTheOptimum() theRecordSaysThatTheProblemWasSolvedAgain() whatASideLosesToAFixedColumnIsNotMultiplied() 
+   of the names that have to be red under the mutant-B, GREEN: (end)
+aSecondSolveThatIsStoppedTakesNothingAway() recorded an issue at GivenUpSlackStepTests.swift:37:9: Expectation failed: stopped.basis == first.basis && stopped.forcedRowRepairs == 1
+aSecondSolveThatIsStoppedTakesNothingAway() recorded an issue at GivenUpSlackStepTests.swift:38:9: Expectation failed: stopped.warnings.contains { $0.contains("timeLimit") && $0.contains("no better") }
+aSecondSolveThatIsStoppedTakesNothingAway() recorded an issue at GivenUpSlackStepTests.swift:40:9: Expectation failed: whole.status == .optimal && (whole.objectiveValue ?? .nan) <= -29.5
+aSlackOfRoundingThatARowMultipliesIsNotLost(_:_:) recorded an issue with 2 arguments crossover → .none, beside → true at GivenUpSlackInteriorPointFindingTests.swift:32:9: Expectation failed: (answer.objectiveValue ?? .nan) <= (beside ? -29.499 : -18.499)
+aSlackOfRoundingThatARowMultipliesIsNotLostBehindTheEngine(_:) recorded an issue with 1 argument method → .dual at GivenUpSlackFindingTests.swift:30:9: Expectation failed: (answer.objectiveValue ?? .nan) <= -29.5
+aSlackOfRoundingThatARowMultipliesIsNotLostBehindTheEngine(_:) recorded an issue with 1 argument method → .primal at GivenUpSlackFindingTests.swift:30:9: Expectation failed: (answer.objectiveValue ?? .nan) <= -29.5
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 0 at GivenUpSlackTests.swift:65:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 0 at GivenUpSlackTests.swift:66:9: Expectation failed: beyond.isEmpty
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 0 at GivenUpSlackTests.swift:67:9: Expectation failed: asked == 256
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 1 at GivenUpSlackTests.swift:65:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 1 at GivenUpSlackTests.swift:66:9: Expectation failed: beyond.isEmpty
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 1 at GivenUpSlackTests.swift:67:9: Expectation failed: asked == 256
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 2 at GivenUpSlackTests.swift:65:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 2 at GivenUpSlackTests.swift:67:9: Expectation failed: asked == 256
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 3 at GivenUpSlackTests.swift:65:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 3 at GivenUpSlackTests.swift:67:9: Expectation failed: asked == 256
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 4 at GivenUpSlackTests.swift:65:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 4 at GivenUpSlackTests.swift:67:9: Expectation failed: asked == 256
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 5 at GivenUpSlackTests.swift:65:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 5 at GivenUpSlackTests.swift:67:9: Expectation failed: asked == 256
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 6 at GivenUpSlackTests.swift:65:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 6 at GivenUpSlackTests.swift:67:9: Expectation failed: asked == 256
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 7 at GivenUpSlackTests.swift:65:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:) recorded an issue with 1 argument slice → 7 at GivenUpSlackTests.swift:67:9: Expectation failed: asked == 256
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 0 at GivenUpSlackInteriorPointTests.swift:27:13: Expectation failed: answer.crossover?.primal == answer.primal && answer.postsolveRepairs == 0
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 0 at GivenUpSlackInteriorPointTests.swift:30:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 1 at GivenUpSlackInteriorPointTests.swift:27:13: Expectation failed: answer.crossover?.primal == answer.primal && answer.postsolveRepairs == 0
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 1 at GivenUpSlackInteriorPointTests.swift:30:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 2 at GivenUpSlackInteriorPointTests.swift:27:13: Expectation failed: answer.crossover?.primal == answer.primal && answer.postsolveRepairs == 0
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 2 at GivenUpSlackInteriorPointTests.swift:30:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 3 at GivenUpSlackInteriorPointTests.swift:27:13: Expectation failed: answer.crossover?.primal == answer.primal && answer.postsolveRepairs == 0
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 3 at GivenUpSlackInteriorPointTests.swift:30:9: Expectation failed: lost.isEmpty
+theAnswerStandsWhereTheSlackIsWorthNothing(_:) recorded an issue with 1 argument method → .dual at GivenUpSlackTests.swift:147:9: Expectation failed: Self.askedAgain(answer) && answer.defenses.count == 1
+theAnswerStandsWhereTheSlackIsWorthNothing(_:) recorded an issue with 1 argument method → .dual at GivenUpSlackTests.swift:148:9: Expectation failed: answer.warnings.contains { $0.contains("which is no better; the answer is the postsolve's") }
+theAnswerStandsWhereTheSlackIsWorthNothing(_:) recorded an issue with 1 argument method → .primal at GivenUpSlackTests.swift:147:9: Expectation failed: Self.askedAgain(answer) && answer.defenses.count == 1
+theAnswerStandsWhereTheSlackIsWorthNothing(_:) recorded an issue with 1 argument method → .primal at GivenUpSlackTests.swift:148:9: Expectation failed: answer.warnings.contains { $0.contains("which is no better; the answer is the postsolve's") }
+theDoublesDecideWhereTheyLeaveARowAsTypedASlack(_:) recorded an issue with 1 argument method → .dual at GivenUpSlackTests.swift:119:9: Expectation failed: answer.status == .optimal && Self.askedAgain(answer)
+theDoublesDecideWhereTheyLeaveARowAsTypedASlack(_:) recorded an issue with 1 argument method → .dual at GivenUpSlackTests.swift:120:9: Expectation failed: Swift.abs((answer.objectiveValue ?? .nan) + 11 + 5e14 * slack) < 1e-6
+theDoublesDecideWhereTheyLeaveARowAsTypedASlack(_:) recorded an issue with 1 argument method → .primal at GivenUpSlackTests.swift:119:9: Expectation failed: answer.status == .optimal && Self.askedAgain(answer)
+theDoublesDecideWhereTheyLeaveARowAsTypedASlack(_:) recorded an issue with 1 argument method → .primal at GivenUpSlackTests.swift:120:9: Expectation failed: Swift.abs((answer.objectiveValue ?? .nan) + 11 + 5e14 * slack) < 1e-6
+thePresolveAloneDoesNotCallAPointOptimalThatIsShortOfTheOptimum() recorded an issue at GivenUpSlackAloneFindingTests.swift:25:9: Expectation failed: short.isEmpty
+theRecordSaysThatTheProblemWasSolvedAgain() recorded an issue at GivenUpSlackTests.swift:161:9: Expectation failed: said.count == 1 && said.first?.hasSuffix("the answer is that run's") == true
+theRecordSaysThatTheProblemWasSolvedAgain() recorded an issue at GivenUpSlackTests.swift:165:9: Expectation failed: times == 1
+theRecordSaysThatTheProblemWasSolvedAgain() recorded an issue at GivenUpSlackTests.swift:166:9: Expectation failed: answer.defenses.map(\.kind) == [.postsolveRepaired]
+theRecordSaysThatTheProblemWasSolvedAgain() recorded an issue at GivenUpSlackTests.swift:167:9: Expectation failed: answer.defenses.first?.detail.contains(Presolve.run(lp).statistics.firedRules) == true
+theRecordSaysThatTheProblemWasSolvedAgain() recorded an issue at GivenUpSlackTests.swift:170:9: Expectation failed: Self.worth(answer, on: lp).loss < 1e-6
+whatASideLosesToAFixedColumnIsNotMultiplied() recorded an issue at SubstitutedSideFindingTests.swift:22:9: Expectation failed: pre.outcome != .solved || lp.internalObjective(at: pre.expandPrimal([])) <= -135.8
+the mutant C is the kit with these files changed: Sources/ZTronLPInteriorPoint/InteriorPoint+CertifiedPostsolve.swift 
+built mutant-C in 15 s, warnings in the kit's files: 0 [15:54:15]
+mutant-C-filter: � Test run with 1 test in 1 suite passed after 0.003 seconds. | red names 5 [42 s, 15:54:58; 9.95]
+   red under the mutant-C (5): aRightAnswerStands(_:) aSlackOfRoundingThatARowMultipliesIsNotLost(_:_:) noSlackThatRowsMultiplyIsLost(_:_:) thePresolveAloneDoesNotCallAPointOptimalThatIsShortOfTheOptimum() whatASideLosesToAFixedColumnIsNotMultiplied() 
+   of the names that have to be red under the mutant-C, GREEN: (end)
+aRightAnswerStands(_:) recorded an issue with 1 argument crossover → .lite at GivenUpSlackInteriorPointTests.swift:51:9: Expectation failed: held.warnings.filter { $0.contains("which is no better; the answer is the postsolve's") }.count == 1
+aRightAnswerStands(_:) recorded an issue with 1 argument crossover → .lite at GivenUpSlackInteriorPointTests.swift:52:9: Expectation failed: held.defenses.map(\.kind) == [.postsolveRepaired]
+aRightAnswerStands(_:) recorded an issue with 1 argument crossover → .none at GivenUpSlackInteriorPointTests.swift:51:9: Expectation failed: held.warnings.filter { $0.contains("which is no better; the answer is the postsolve's") }.count == 1
+aRightAnswerStands(_:) recorded an issue with 1 argument crossover → .none at GivenUpSlackInteriorPointTests.swift:52:9: Expectation failed: held.defenses.map(\.kind) == [.postsolveRepaired]
+aSlackOfRoundingThatARowMultipliesIsNotLost(_:_:) recorded an issue with 2 arguments crossover → .lite, beside → true at GivenUpSlackInteriorPointFindingTests.swift:32:9: Expectation failed: (answer.objectiveValue ?? .nan) <= (beside ? -29.499 : -18.499)
+aSlackOfRoundingThatARowMultipliesIsNotLost(_:_:) recorded an issue with 2 arguments crossover → .none, beside → true at GivenUpSlackInteriorPointFindingTests.swift:32:9: Expectation failed: (answer.objectiveValue ?? .nan) <= (beside ? -29.499 : -18.499)
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .lite, slice → 0 at GivenUpSlackInteriorPointTests.swift:27:13: Expectation failed: answer.crossover?.primal == answer.primal && answer.postsolveRepairs == 0
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .lite, slice → 0 at GivenUpSlackInteriorPointTests.swift:30:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .lite, slice → 0 at GivenUpSlackInteriorPointTests.swift:31:9: Expectation failed: beyond.isEmpty
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .lite, slice → 0 at GivenUpSlackInteriorPointTests.swift:32:9: Expectation failed: asked == 64
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .lite, slice → 1 at GivenUpSlackInteriorPointTests.swift:27:13: Expectation failed: answer.crossover?.primal == answer.primal && answer.postsolveRepairs == 0
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .lite, slice → 1 at GivenUpSlackInteriorPointTests.swift:30:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .lite, slice → 1 at GivenUpSlackInteriorPointTests.swift:31:9: Expectation failed: beyond.isEmpty
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .lite, slice → 1 at GivenUpSlackInteriorPointTests.swift:32:9: Expectation failed: asked == 64
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .lite, slice → 2 at GivenUpSlackInteriorPointTests.swift:27:13: Expectation failed: answer.crossover?.primal == answer.primal && answer.postsolveRepairs == 0
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .lite, slice → 2 at GivenUpSlackInteriorPointTests.swift:30:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .lite, slice → 2 at GivenUpSlackInteriorPointTests.swift:32:9: Expectation failed: asked == 64
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .lite, slice → 3 at GivenUpSlackInteriorPointTests.swift:27:13: Expectation failed: answer.crossover?.primal == answer.primal && answer.postsolveRepairs == 0
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .lite, slice → 3 at GivenUpSlackInteriorPointTests.swift:30:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .lite, slice → 3 at GivenUpSlackInteriorPointTests.swift:32:9: Expectation failed: asked == 64
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 0 at GivenUpSlackInteriorPointTests.swift:27:13: Expectation failed: answer.crossover?.primal == answer.primal && answer.postsolveRepairs == 0
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 0 at GivenUpSlackInteriorPointTests.swift:30:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 0 at GivenUpSlackInteriorPointTests.swift:31:9: Expectation failed: beyond.isEmpty
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 0 at GivenUpSlackInteriorPointTests.swift:32:9: Expectation failed: asked == 64
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 1 at GivenUpSlackInteriorPointTests.swift:27:13: Expectation failed: answer.crossover?.primal == answer.primal && answer.postsolveRepairs == 0
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 1 at GivenUpSlackInteriorPointTests.swift:30:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 1 at GivenUpSlackInteriorPointTests.swift:31:9: Expectation failed: beyond.isEmpty
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 1 at GivenUpSlackInteriorPointTests.swift:32:9: Expectation failed: asked == 64
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 2 at GivenUpSlackInteriorPointTests.swift:27:13: Expectation failed: answer.crossover?.primal == answer.primal && answer.postsolveRepairs == 0
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 2 at GivenUpSlackInteriorPointTests.swift:27:13: Expectation failed:✘ Test noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .lite, slice → 1 at GivenUpSlackIn
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 2 at GivenUpSlackInteriorPointTests.swift:30:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 2 at GivenUpSlackInteriorPointTests.swift:32:9: Expectation failed: asked == 64
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 3 at GivenUpSlackInteriorPointTests.swift:27:13: Expectation failed: answer.crossover?.primal == answer.primal && answer.postsolveRepairs == 0
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 3 at GivenUpSlackInteriorPointTests.swift:30:9: Expectation failed: lost.isEmpty
+noSlackThatRowsMultiplyIsLost(_:_:) recorded an issue with 2 arguments crossover → .none, slice → 3 at GivenUpSlackInteriorPointTests.swift:32:9: Expectation failed: asked == 64
+thePresolveAloneDoesNotCallAPointOptimalThatIsShortOfTheOptimum() recorded an issue at GivenUpSlackAloneFindingTests.swift:25:9: Expectation failed: short.isEmpty
+whatASideLosesToAFixedColumnIsNotMultiplied() recorded an issue at SubstitutedSideFindingTests.swift:22:9: Expectation failed: pre.outcome != .solved || lp.internalObjective(at: pre.expandPrimal([])) <= -135.8
+the mutant D is the kit with these files changed: Sources/ZTronLPCore/Model/PresolveRules+ForcingRows.swift 
+built mutant-D in 15 s, warnings in the kit's files: 0 [15:55:13]
+mutant-D-filter: � Test run with 1 test in 1 suite passed after 0.003 seconds. | red names 5 [42 s, 15:55:55; 10.17]
+   red under the mutant-D (5): aRightAnswerStands(_:) aRowThatIsForcingAsWrittenIsNotAskedAgain() aRowThatIsForcingAsWrittenIsNotAskedAgain(_:_:) thePresolveAloneDoesNotCallAPointOptimalThatIsShortOfTheOptimum() whatASideLosesToAFixedColumnIsNotMultiplied() 
+   of the names that have to be red under the mutant-D, GREEN: (end)
+aRightAnswerStands(_:) recorded an issue with 1 argument crossover → .lite at GivenUpSlackInteriorPointTests.swift:56:9: Expectation failed: written.warnings.isEmpty && written.defenses.isEmpty
+aRightAnswerStands(_:) recorded an issue with 1 argument crossover → .none at GivenUpSlackInteriorPointTests.swift:56:9: Expectation failed: written.warnings.isEmpty && written.defenses.isEmpty
+aRowThatIsForcingAsWrittenIsNotAskedAgain() recorded an issue at GivenUpSlackPresolveTests.swift:85:17: Expectation failed: pre.outcome == .solved && pre.statistics.fired(.forcingRows) == 1 && pre.forcedFloor == nil
+aRowThatIsForcingAsWrittenIsNotAskedAgain() recorded an issue at GivenUpSlackPresolveTests.swift:87:17: Expectation failed: pre.lossOfForcedRows(at: pre.expandPrimal([]), duals: pre.expandDual([])) == 0
+aRowThatIsForcingAsWrittenIsNotAskedAgain(_:_:) recorded an issue with 2 arguments a → 0.3, multiplier → 10000000000.0 at GivenUpSlackTests.swift:104:9: Expectation failed: answer.status == .optimal && answer.objectiveValue == -11
+aRowThatIsForcingAsWrittenIsNotAskedAgain(_:_:) recorded an issue with 2 arguments a → 0.3, multiplier → 10000000000.0 at GivenUpSlackTests.swift:105:9: Expectation failed: answer.warnings.isEmpty && answer.defenses.isEmpty
+aRowThatIsForcingAsWrittenIsNotAskedAgain(_:_:) recorded an issue with 2 arguments a → 0.3, multiplier → 500000000000000.0 at GivenUpSlackTests.swift:104:9: Expectation failed: answer.status == .optimal && answer.objectiveValue == -11
+aRowThatIsForcingAsWrittenIsNotAskedAgain(_:_:) recorded an issue with 2 arguments a → 0.3, multiplier → 500000000000000.0 at GivenUpSlackTests.swift:105:9: Expectation failed: answer.warnings.isEmpty && answer.defenses.isEmpty
+aRowThatIsForcingAsWrittenIsNotAskedAgain(_:_:) recorded an issue with 2 arguments a → 0.6, multiplier → 10000000000.0 at GivenUpSlackTests.swift:104:9: Expectation failed: answer.status == .optimal && answer.objectiveValue == -11
+aRowThatIsForcingAsWrittenIsNotAskedAgain(_:_:) recorded an issue with 2 arguments a → 0.6, multiplier → 10000000000.0 at GivenUpSlackTests.swift:105:9: Expectation failed: answer.warnings.isEmpty && answer.defenses.isEmpty
+aRowThatIsForcingAsWrittenIsNotAskedAgain(_:_:) recorded an issue with 2 arguments a → 0.6, multiplier → 500000000000000.0 at GivenUpSlackTests.swift:104:9: Expectation failed: answer.status == .optimal && answer.objectiveValue == -11
+aRowThatIsForcingAsWrittenIsNotAskedAgain(_:_:) recorded an issue with 2 arguments a → 0.6, multiplier → 500000000000000.0 at GivenUpSlackTests.swift:105:9: Expectation failed: answer.warnings.isEmpty && answer.defenses.isEmpty
+aRowThatIsForcingAsWrittenIsNotAskedAgain(_:_:) recorded an issue with 2 arguments a → 0.7, multiplier → 10000000000.0 at GivenUpSlackTests.swift:104:9: Expectation failed: answer.status == .optimal && answer.objectiveValue == -11
+aRowThatIsForcingAsWrittenIsNotAskedAgain(_:_:) recorded an issue with 2 arguments a → 0.7, multiplier → 10000000000.0 at GivenUpSlackTests.swift:105:9: Expectation failed: answer.warnings.isEmpty && answer.defenses.isEmpty
+aRowThatIsForcingAsWrittenIsNotAskedAgain(_:_:) recorded an issue with 2 arguments a → 0.7, multiplier → 500000000000000.0 at GivenUpSlackTests.swift:104:9: Expectation failed: answer.status == .optimal && answer.objectiveValue == -11
+aRowThatIsForcingAsWrittenIsNotAskedAgain(_:_:) recorded an issue with 2 arguments a → 0.7, multiplier → 500000000000000.0 at GivenUpSlackTests.swift:105:9: Expectation failed: answer.warnings.isEmpty && answer.defenses.isEmpty
+thePresolveAloneDoesNotCallAPointOptimalThatIsShortOfTheOptimum() recorded an issue at GivenUpSlackAloneFindingTests.swift:25:9: Expectation failed: short.isEmpty
+whatASideLosesToAFixedColumnIsNotMultiplied() recorded an issue at SubstitutedSideFindingTests.swift:22:9: Expectation failed: pre.outcome != .solved || lp.internalObjective(at: pre.expandPrimal([])) <= -135.8
+the mutant E is the kit with these files changed: Sources/ZTronLPCore/Constants.swift 
+built mutant-E in 19 s, warnings in the kit's files: 0 [15:56:15]
+mutant-E-filter: � Test run with 1 test in 1 suite passed after 0.003 seconds. | red names 5 [44 s, 15:56:59; 11.61]
+   red under the mutant-E (5): aSlackThatIsWorthLessThanTheCheckerAllowsIsNotAskedFor() anAnswerGivesWayToANearerOneOnly() noPlantedProblemIsAskedAgainForItsForcingRows(_:_:) thePresolveAloneDoesNotCallAPointOptimalThatIsShortOfTheOptimum() whatASideLosesToAFixedColumnIsNotMultiplied() 
+   of the names that have to be red under the mutant-E, GREEN: (end)
+aSlackThatIsWorthLessThanTheCheckerAllowsIsNotAskedFor() recorded an issue at GivenUpSlackTests.swift:129:9: Expectation failed: answer.status == .optimal && answer.objectiveValue == -11
+aSlackThatIsWorthLessThanTheCheckerAllowsIsNotAskedFor() recorded an issue at GivenUpSlackTests.swift:130:9: Expectation failed: worth.rows == 1 && worth.loss > 1e-7 && worth.loss < 2e-7
+aSlackThatIsWorthLessThanTheCheckerAllowsIsNotAskedFor() recorded an issue at GivenUpSlackTests.swift:131:9: Expectation failed: answer.warnings.isEmpty && answer.defenses.isEmpty
+anAnswerGivesWayToANearerOneOnly() recorded an issue at GivenUpSlackPresolveTests.swift:144:9: Expectation failed: !Presolve.isNearer(-0.9e-6, than: 0, to: -18.54)
+anAnswerGivesWayToANearerOneOnly() recorded an issue at GivenUpSlackPresolveTests.swift:145:9: Expectation failed: !Presolve.isNearer(-1e9 - 999.9, than: -1e9, to: -1e9 - 999.9)
+noPlantedProblemIsAskedAgainForItsForcingRows(_:_:) recorded an issue with 2 arguments slice → 5, before → 19 at GivenUpSlackTests.swift:88:9: Expectation failed: asked.isEmpty
+noPlantedProblemIsAskedAgainForItsForcingRows(_:_:) recorded an issue with 2 arguments slice → 5, before → 19 at GivenUpSlackTests.swift:89:9: Expectation failed: again <= before
+thePresolveAloneDoesNotCallAPointOptimalThatIsShortOfTheOptimum() recorded an issue at GivenUpSlackAloneFindingTests.swift:25:9: Expectation failed: short.isEmpty
+whatASideLosesToAFixedColumnIsNotMultiplied() recorded an issue at SubstitutedSideFindingTests.swift:22:9: Expectation failed: pre.outcome != .solved || lp.internalObjective(at: pre.expandPrimal([])) <= -135.8
+the lane differs from the checkout in the kit's files and in no other
+built kit in 20 s, warnings in the kit's files: 0 [15:57:19]
+kit-filter: � Test run with 1 test in 1 suite passed after 0.005 seconds. | red names 2 [41 s, 15:58:00; 10.35]
+   red with the kit (2): thePresolveAloneDoesNotCallAPointOptimalThatIsShortOfTheOptimum() whatASideLosesToAFixedColumnIsNotMultiplied() 
+thePresolveAloneDoesNotCallAPointOptimalThatIsShortOfTheOptimum() recorded an issue at GivenUpSlackAloneFindingTests.swift:25:9: Expectation failed: short.isEmpty
+whatASideLosesToAFixedColumnIsNotMultiplied() recorded an issue at SubstitutedSideFindingTests.swift:22:9: Expectation failed: pre.outcome != .solved || lp.internalObjective(at: pre.expandPrimal([])) <= -135.8
+   red under mutant-A and not with the kit: aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt() aStopInTheSecondRunStopsTheRun() noAnswerThatGaveUpASlackComesWithoutAWord() 
+   red with the kit and not under mutant-A: 
+   red under mutant-B and not with the kit: aSecondSolveThatIsStoppedTakesNothingAway() aSlackOfRoundingThatARowMultipliesIsNotLost(_:_:) aSlackOfRoundingThatARowMultipliesIsNotLostBehindTheEngine(_:) noSlackThatRowsMultiplyIsLost(_:) noSlackThatRowsMultiplyIsLost(_:_:) theAnswerStandsWhereTheSlackIsWorthNothing(_:) theDoublesDecideWhereTheyLeaveARowAsTypedASlack(_:) theRecordSaysThatTheProblemWasSolvedAgain() 
+   red with the kit and not under mutant-B: 
+   red under mutant-C and not with the kit: aRightAnswerStands(_:) aSlackOfRoundingThatARowMultipliesIsNotLost(_:_:) noSlackThatRowsMultiplyIsLost(_:_:) 
+   red with the kit and not under mutant-C: 
+   red under mutant-D and not with the kit: aRightAnswerStands(_:) aRowThatIsForcingAsWrittenIsNotAskedAgain() aRowThatIsForcingAsWrittenIsNotAskedAgain(_:_:) 
+   red with the kit and not under mutant-D: 
+   red under mutant-E and not with the kit: aSlackThatIsWorthLessThanTheCheckerAllowsIsNotAskedFor() anAnswerGivesWayToANearerOneOnly() noPlantedProblemIsAskedAgainForItsForcingRows(_:_:) 
+   red with the kit and not under mutant-E: 
+   red with the kit beyond the names that are red on purpose: none; of those, green: none
+whole-Simplex: � Test run with 1031 tests in 177 suites failed after 210.432 seconds with 329 issues (including 3 | red names 93 [213 s, 16:01:43; 5.37]
+whole-Core: � Test run with 1640 tests in 174 suites failed after 80.031 seconds with 202 issues (including 18 | red names 122 [82 s, 16:03:20; 8.77]
+whole-InteriorPoint: � Test run with 189 tests in 68 suites failed after 31.148 seconds with 31 issues. | red names 15 [34 s, 16:04:09; 8.18]
+whole-bb1: � Test run with 760 tests in 55 suites failed after 71.070 seconds with 160 issues. | red names 119 [74 s, 16:05:38; 10.71]
+whole-bb2: � Test run with 443 tests in 48 suites failed after 185.532 seconds with 130 issues. | red names 71 [188 s, 16:09:01; 11.51]
+whole-bb3: � Test run with 292 tests in 47 suites failed after 36.951 seconds with 211 issues (including 16 k | red names 30 [41 s, 16:09:57; 30.20]
+whole-bb4: � Test run with 107 tests in 25 suites failed after 80.608 seconds with 38 issues. | red names 31 [83 s, 16:11:35; 16.27]
+whole-bb5: � Test run with 306 tests in 65 suites failed after 81.222 seconds with 79 issues. | red names 54 [83 s, 16:13:14; 11.21]
+whole-bb6: � Test run with 36 tests in 11 suites failed after 0.848 seconds with 18 issues. | red names 5 [4 s, 16:13:33; 9.39]
+whole-Optimizer: � Test run with 200 tests in 52 suites failed after 127.391 seconds with 28 issues. | red names 14 [130 s, 16:15:58; 3.86]
+whole-CPSAT: � Test run with 139 tests in 22 suites failed after 23.015 seconds with 4 issues. | red names 3 [25 s, 16:16:38; 4.45]
+whole-Integration: � Test run with 50 tests in 12 suites failed after 234.895 seconds with 5 issues (including 2 know | red names 2 [238 s, 16:20:51; 14.99]
+whole-pins: � Test run with 17 tests in 2 suites failed after 116.666 seconds with 2 issues. | red names 1 [120 s, 16:23:06; 4.31]
+whole-Conditioning: � Test run with 37 tests in 3 suites passed after 1.704 seconds. | red names 0 [4 s, 16:23:25; 3.79]
+whole-Liveness: � Test run with 27 tests in 12 suites passed after 130.332 seconds. | red names 0 [133 s, 16:25:53; 7.68]
+whole-Numerics: � Test run with 357 tests in 40 suites failed after 21.890 seconds with 29 issues. | red names 27 [24 s, 16:26:32; 14.93]
+whole-TestSupport: � Test run with 43 tests in 5 suites passed after 9.447 seconds. | red names 0 [12 s, 16:26:59; 10.94]
+LISTS DONE 16:27:14
+The lane with the kit rep-pre08d/REP-1 (lists of 2026-12-25, prove-kit.sh) against the lists of before (/Users/admin/Documents/ZTronLPOptimizer/verification/implementation/handoff/run-2026-12-23/rep-row19/prove).
+Simplex: before (93 names) -> with the kit (93)
+   GONE since before (0): 
+   NEW since before (0): 
+Core: before (121 names) -> with the kit (122)
+   GONE since before (1): aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt() 
+   NEW since before (2): thePresolveAloneDoesNotCallAPointOptimalThatIsShortOfTheOptimum() whatASideLosesToAFixedColumnIsNotMultiplied() 
+InteriorPoint: before (15 names) -> with the kit (15)
+   GONE since before (0): 
+   NEW since before (0): 
+bb: before (310 names) -> with the kit (310)
+   GONE since before (0): 
+   NEW since before (0): 
+Optimizer: before (14 names) -> with the kit (14)
+   GONE since before (0): 
+   NEW since before (0): 
+CPSAT: before (3 names) -> with the kit (3)
+   GONE since before (0): 
+   NEW since before (0): 
+Integration: before (2 names) -> with the kit (2)
+   GONE since before (0): 
+   NEW since before (0): 
+pins: before (1 names) -> with the kit (1)
+   GONE since before (0): 
+   NEW since before (0): 
+Conditioning: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+Liveness: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+Numerics: before (27 names) -> with the kit (27)
+   GONE since before (0): 
+   NEW since before (0): 
+TestSupport: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+the lane keeps the kit; done prove-kit 16:27:15 UTC; load averages: 8.96 9.25 9.91
+exit 0

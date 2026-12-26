@@ -1,0 +1,276 @@
+start-lane-L 03:12:08 UTC; lists of before: /private/tmp/claude-501/s/509051758066/scratchpad/pre15L/before
+built turned in 133 s [03:14:21]
+error: 'miplib': unknown package 'ZTronLPOptimizer' in dependencies of target 'Runner'; valid packages are: 'pkg' (at '/private/tmp/claude-501/s/642156962994/scratchpad/lu/pkg')
+RUNNER BUILD FAILED (the runner tests of the integration target will say so)
+probe-simplex: ” Test run with 3 tests in 1 suite passed after 144.224 seconds. | red names 0 [151 s, 03:16:54]
+probe-interior: ” Test run with 2 tests in 1 suite passed after 5.395 seconds. | red names 0 [8 s, 03:17:02]
+probe lines: 21215 of the simplex, 2115 of the interior point
+==== family A: 400 models, engines ['dual', 'interior', 'primal']
+  presolve b: outcomes {'reduced': 350, 'solved': 50}, P8 fired 1786, columns removed 1836, rows removed 162
+  presolve c: outcomes {'reduced': 400}, P8 fired 0, columns removed 0, rows removed 0
+  models whose presolve differs between the readings: 378 [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+  dual     b   : E 63, T 141, Wrows 51, Wsigns 92, F 53
+  dual     c   : E 202, T 108, Wrows 12, Wsigns 3, F 75
+  dual     none: E 202, T 108, Wrows 12, Wsigns 3, F 75
+  dual     (b, c): E>E 54, E>F 8, E>Wrows 1, F>E 9, F>F 39, F>T 5, T>E 70, T>F 8, T>T 59, T>Wrows 1, T>Wsigns 3, Wrows>E 27, Wrows>F 2, Wrows>T 15, Wrows>Wrows 7, Wsigns>E 42, Wsigns>F 18, Wsigns>T 29, Wsigns>Wrows 3
+  dual     holds under b and not under c: 21 [14, 18, 20, 40, 42, 72, 82, 83, 128, 138, 147, 167, 208, 225, 240, 291, 308, 309, 340, 347, 364]
+      14: b T -2370.63656989 rows 1.54e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      18: b E 2706.03291359 rows 3.62e-10 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      20: b E -9113.78579317 rows 3.64e-12 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      40: b T -5090.62514805 rows 2.6e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      42: b E -10342.2050417 rows 9.04e-09 | c Wrows optimal -10434.6826917 rows 1.11e-07 signs 0 | none Wrows optimal -10434.6826917
+      72: b E -8658.119429 rows 3.64e-12 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      82: b T 5396.20367459 rows 1.98e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      83: b T -1304.84181173 rows 2.26e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      128: b T 288.363819571 rows 6.46e-08 | c Wsigns optimal 358.53451357 rows 6.83e-09 signs 1 | none Wsigns optimal 358.53451357
+      138: b T 790.218808449 rows 5.29e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      147: b E -4761.50187588 rows 4.55e-13 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      167: b E 5034.20348352 rows 3.55e-10 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      208: b T -141.018652717 rows 6.71e-08 | c Wrows optimal -141.018652727 rows 1.07e-07 signs 0 | none Wrows optimal -141.018652727
+      225: b E 5255.3693702 rows 5.07e-09 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      240: b T -3978.70289817 rows 5.14e-08 | c Wsigns optimal -3975.0591781 rows 5.95e-09 signs 1 | none Wsigns optimal -3975.0591781
+      291: b T 2629.51120728 rows 9.94e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      308: b T 393.234152213 rows 2.57e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      309: b T -3490.00506974 rows 4.04e-08 | c Wsigns optimal -3332.55621934 rows 1.14e-13 signs 1 | none Wsigns optimal -3332.55621934
+      340: b E 3850.28661121 rows 7.45e-09 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      347: b E -2538.27484883 rows 2e-09 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      364: b T 2506.28778344 rows 1.36e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+  dual     holds under c and not under b: 127 [7, 10, 12, 43, 45, 47, 53, 55, 57, 58, 60, 67, 68, 70, 71, 73, 75, 80, 91, 93, 95, 96, 97, 100, 101, 103, 108, 113, 115, 118, 122, 123, 127, 129, 141, 142, 145, 149, 152, 154, 158, 161, 164, 165, 168, 169, 171, 172, 173, 174, 175, 181, 184, 185, 186, 188, 189, 190, 200, 201]
+  dual     both hold: 183; objectives apart on 62 [2, 6, 15, 16, 21, 22, 24, 26, 28, 29, 31, 35, 38, 46, 51, 59, 63, 78, 86, 89]
+      2: b T -1480.46053586 rows 2.78e-08 | c E -842.64388441 rows 3.64e-12
+      6: b T -534.338467616 rows 1.32e-08 | c E -477.999557743 rows 4.14e-10
+      15: b T 329.552016006 rows 5.85e-08 | c E 1016.99612283 rows 1.14e-13
+      16: b T 1502.20562007 rows 8.78e-09 | c E 1517.24349973 rows 1.51e-09
+      21: b T -37.3870419344 rows 6.06e-08 | c T -35.1030828561 rows 4.43e-10
+      22: b T 9.88102533789 rows 1.36e-09 | c E 21.4638898486 rows 3.55e-15
+      24: b T -63.7386462884 rows 8.91e-09 | c E -57.7088819293 rows 5.68e-14
+      26: b T 435.883683594 rows 4.3e-08 | c E 1174.44546062 rows 0
+      28: b T 372.869191597 rows 8.02e-08 | c E 508.725787054 rows 0
+      29: b T 378.543428829 rows 5.04e-08 | c E 1240.92139718 rows 0
+      31: b T -5046.61275385 rows 9.71e-08 | c E -4887.02147593 rows 0
+      35: b T 399.709996573 rows 6.46e-08 | c E 768.561553273 rows 1.14e-13
+  dual     b   : optimal above an exact answer of the same model: 65 [0, 7, 10, 11, 12, 37, 42, 53, 64, 67, 75, 78, 82, 91, 92, 103, 113, 118, 127, 142, 149, 151, 154, 161, 165]
+  dual     c   : optimal above an exact answer of the same model: 8 [43, 58, 91, 151, 190, 266, 309, 332]
+  dual     none: optimal above an exact answer of the same model: 8 [43, 58, 91, 151, 190, 266, 309, 332]
+  dual     b: wrong signs on 92: median 0.738, largest 20.5
+  dual     c: wrong signs on 3: median 0.0124, largest 0.506
+  interior b   : E 110, T 127, Wrows 32, Wsigns 125, F 6
+  interior c   : E 303, T 59, Wrows 3, Wsigns 14, F 21
+  interior none: E 303, T 59, Wrows 3, Wsigns 14, F 21
+  interior (b, c): E>E 107, E>F 2, E>T 1, F>E 1, F>F 5, T>E 89, T>F 1, T>T 35, T>Wsigns 2, Wrows>E 24, Wrows>F 1, Wrows>T 5, Wrows>Wrows 1, Wrows>Wsigns 1, Wsigns>E 82, Wsigns>F 12, Wsigns>T 18, Wsigns>Wrows 2, Wsigns>Wsigns 11
+  interior holds under b and not under c: 5 [102, 167, 347, 351, 389]
+      102: b T 915.326648892 rows 3.02e-08 | c Wsigns optimal 1849.16155316 rows 0 signs 1 | none Wsigns optimal 1849.16155316
+      167: b E 5034.20348352 rows 3.55e-10 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      347: b E -2538.27484883 rows 2e-09 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      351: b T 2672.85332237 rows 5.21e-09 | c Wsigns optimal 2753.98438757 rows 4.55e-13 signs 1 | none Wsigns optimal 2753.98438757
+      389: b T -1897.6486476 rows 3.36e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+  interior holds under c and not under b: 130 [0, 1, 7, 9, 10, 11, 12, 27, 28, 32, 37, 42, 45, 47, 53, 57, 58, 64, 67, 71, 75, 76, 80, 90, 91, 93, 95, 101, 103, 106, 107, 113, 115, 116, 118, 122, 123, 126, 127, 129, 131, 142, 145, 152, 154, 158, 161, 164, 165, 168, 169, 171, 172, 174, 175, 181, 185, 186, 188, 189]
+  interior both hold: 232; objectives apart on 72 [2, 6, 15, 16, 21, 22, 24, 26, 29, 35, 38, 39, 43, 46, 51, 63, 65, 70, 78, 82]
+      2: b T -1480.46053586 rows 2.78e-08 | c E -842.625457761 rows 2.27e-13
+      6: b T -534.338467616 rows 1.32e-08 | c E -477.999557743 rows 4.14e-10
+      15: b T 329.552016006 rows 5.85e-08 | c E 1016.99532987 rows 1.14e-13
+      16: b T 1502.20562007 rows 8.78e-09 | c E 1521.54610713 rows 2.31e-09
+      21: b T -37.3870419344 rows 6.06e-08 | c T -35.0292636161 rows 5.57e-10
+      22: b T 9.88102533789 rows 1.36e-09 | c E 21.4638900567 rows 3.55e-15
+      24: b T -63.7386462884 rows 8.91e-09 | c E -57.7088819293 rows 5.68e-14
+      26: b T 435.883683594 rows 4.3e-08 | c E 1174.44546062 rows 0
+      29: b T 378.543428829 rows 5.04e-08 | c E 1240.92139718 rows 0
+      35: b T 399.709996573 rows 6.46e-08 | c E 768.561553273 rows 1.14e-13
+      38: b T 0.292636879565 rows 9.42e-09 | c E 39.5201857929 rows 2.84e-14
+      39: b E 5771.33122106 rows 6.15e-09 | c E 5771.34832029 rows 6.15e-09
+  interior b   : optimal above an exact answer of the same model: 101 [0, 7, 9, 10, 11, 12, 27, 28, 31, 37, 41, 43, 47, 53, 55, 58, 64, 67, 75, 76, 78, 82, 91, 92, 95]
+  interior c   : optimal above an exact answer of the same model: 26 [2, 16, 39, 41, 55, 65, 78, 100, 102, 108, 144, 149, 201, 208, 217, 222, 225, 230, 238, 249, 260, 266, 285, 345, 380]
+  interior none: optimal above an exact answer of the same model: 26 [2, 16, 39, 41, 55, 65, 78, 100, 102, 108, 144, 149, 201, 208, 217, 222, 225, 230, 238, 249, 260, 266, 285, 345, 380]
+  interior b: wrong signs on 125: median 0.721, largest 20.5
+  interior c: wrong signs on 14: median 0.991, largest 3.77
+  primal   b   : E 59, T 141, Wrows 52, Wsigns 93, F 55
+  primal   c   : E 198, T 107, Wrows 17, Wsigns 6, F 72
+  primal   none: E 198, T 107, Wrows 17, Wsigns 6, F 72
+  primal   (b, c): E>E 53, E>F 5, E>Wrows 1, F>E 7, F>F 41, F>T 6, F>Wsigns 1, T>E 71, T>F 7, T>T 63, Wrows>E 25, Wrows>F 4, Wrows>T 11, Wrows>Wrows 10, Wrows>Wsigns 2, Wsigns>E 42, Wsigns>F 15, Wsigns>T 27, Wsigns>Wrows 6, Wsigns>Wsigns 3
+  primal   holds under b and not under c: 13 [2, 14, 18, 40, 42, 82, 138, 147, 167, 225, 308, 347, 364]
+      2: b T -1480.46053586 rows 2.78e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      14: b T -2370.63656989 rows 1.54e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      18: b E 2706.03291359 rows 1.8e-09 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      40: b T -5090.62514805 rows 2.6e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      42: b E -10342.2050417 rows 9.04e-09 | c Wrows optimal -10434.6826917 rows 1.11e-07 signs 0 | none Wrows optimal -10434.6826917
+      82: b T 5396.20367459 rows 1.98e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      138: b T 790.218808449 rows 5.29e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      147: b E -4761.50187588 rows 4.55e-13 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      167: b E 5034.20348352 rows 3.55e-10 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      225: b E 5255.3693702 rows 5.07e-09 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      308: b T 393.234152213 rows 2.57e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      347: b E -2538.27484883 rows 2e-09 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+      364: b T 2506.28778344 rows 1.36e-08 | c F numericalFailure nan rows nan signs -1 | none F numericalFailure nan
+  primal   holds under c and not under b: 118 [7, 10, 12, 31, 32, 43, 47, 55, 57, 58, 60, 63, 67, 68, 69, 70, 71, 73, 75, 76, 80, 91, 93, 95, 96, 97, 101, 103, 108, 113, 115, 118, 122, 123, 127, 129, 141, 142, 145, 149, 152, 154, 158, 161, 165, 168, 169, 171, 172, 174, 175, 181, 184, 185, 186, 188, 189, 190, 195, 200]
+  primal   both hold: 187; objectives apart on 66 [6, 15, 16, 21, 22, 24, 26, 28, 29, 35, 38, 39, 46, 51, 59, 78, 86, 89, 90, 92]
+      6: b T -534.338467616 rows 1.32e-08 | c E -477.999557743 rows 4.14e-10
+      15: b T 329.552016006 rows 5.85e-08 | c E 1016.99612283 rows 1.14e-13
+      16: b T 1502.20562007 rows 8.78e-09 | c E 1517.24349973 rows 1.51e-09
+      21: b T -37.3870419344 rows 6.06e-08 | c T -35.1030828561 rows 4.43e-10
+      22: b T 9.88102533789 rows 1.36e-09 | c E 21.4638900567 rows 3.55e-15
+      24: b T -63.7386462884 rows 8.91e-09 | c E -57.7088819293 rows 5.68e-14
+      26: b T 435.883683594 rows 4.3e-08 | c E 1174.44546062 rows 0
+      28: b T 372.869191597 rows 8.02e-08 | c E 508.725787054 rows 0
+      29: b T 378.543428829 rows 5.04e-08 | c E 1240.92139718 rows 0
+      35: b T 399.709996573 rows 6.46e-08 | c E 768.561553273 rows 1.14e-13
+      38: b T 0.292636879565 rows 9.42e-09 | c E 39.5201857929 rows 2.84e-14
+      39: b T 5565.50705535 rows 5.1e-08 | c T 5565.49029559 rows 5.1e-08
+  primal   b   : optimal above an exact answer of the same model: 69 [0, 7, 9, 10, 11, 12, 31, 37, 42, 53, 64, 67, 75, 78, 82, 91, 92, 103, 113, 118, 127, 136, 142, 149, 151]
+  primal   c   : optimal above an exact answer of the same model: 13 [43, 53, 58, 91, 100, 136, 151, 173, 190, 266, 291, 309, 332]
+  primal   none: optimal above an exact answer of the same model: 13 [43, 53, 58, 91, 100, 136, 151, 173, 190, 266, 291, 309, 332]
+  primal   b: wrong signs on 93: median 0.738, largest 20.5
+  primal   c: wrong signs on 6: median 0.506, largest 1.13
+==== family P: 1000 models, engines ['dual', 'interior', 'primal']
+  presolve b: outcomes {'reduced': 999, 'solved': 1}, P8 fired 6470, columns removed 9701, rows removed 1170
+  presolve c: outcomes {'reduced': 999, 'solved': 1}, P8 fired 2842, columns removed 6095, rows removed 1119
+  models whose presolve differs between the readings: 667 [1, 2, 4, 5, 7, 8, 10, 11, 13, 14, 16, 17, 19, 20, 22, 23, 25, 26, 28, 29, 31, 32, 34, 35, 37, 38, 40, 41, 43, 44]
+  dual     b   : E 864, T 136; optimal 1000, objective off the planted one on 0 []
+  dual     c   : E 983, T 17; optimal 1000, objective off the planted one on 0 []
+  dual     none: E 984, T 16; optimal 1000, objective off the planted one on 0 []
+  dual     (b, c): E>E 860, E>T 4, T>E 123, T>T 13
+  dual     holds under b and not under c: 0 []
+  dual     holds under c and not under b: 0 []
+  dual     both hold: 1000; objectives apart on 0 []
+  interior b   : E 268, T 32; optimal 300, objective off the planted one on 0 []
+  interior c   : E 296, T 4; optimal 300, objective off the planted one on 0 []
+  interior none: E 296, T 4; optimal 300, objective off the planted one on 0 []
+  interior (b, c): ->- 700, E>E 267, E>T 1, T>E 29, T>T 3
+  interior holds under b and not under c: 0 []
+  interior holds under c and not under b: 0 []
+  interior both hold: 300; objectives apart on 0 []
+  primal   b   : E 877, T 123; optimal 1000, objective off the planted one on 0 []
+  primal   c   : E 990, T 10; optimal 1000, objective off the planted one on 0 []
+  primal   none: E 989, T 11; optimal 1000, objective off the planted one on 0 []
+  primal   (b, c): E>E 875, E>T 2, T>E 115, T>T 8
+  primal   holds under b and not under c: 0 []
+  primal   holds under c and not under b: 0 []
+  primal   both hold: 1000; objectives apart on 0 []
+==== family R: 5 models, engines ['dual', 'interior', 'primal']
+  presolve b: outcomes {'infeasible': 1, 'solved': 4}, P8 fired 4, columns removed 12, rows removed 8
+  presolve c: outcomes {'reduced': 5}, P8 fired 1, columns removed 1, rows removed 1
+  models whose presolve differs between the readings: 5 [0, 1, 2, 3, 4]
+  dual     b   : Wsigns 4, F 1
+  dual     c   : E 4, F 1
+  dual     none: E 4, F 1
+  dual     (b, c): F>F 1, Wsigns>E 4
+  dual     holds under b and not under c: 0 []
+  dual     holds under c and not under b: 4 [1, 2, 3, 4]
+the probe files are out of the lane
+l-filter: ˜ Test run with 11 tests in 7 suites failed after 6.833 seconds with 1 issue. | red names 40 [232 s, 03:21:06]
+   red in the filter: aBrokenPromiseOverTheRemovedColumnDoesNotMakeTheModelInfeasible() aColumnAndItsMultipleAtAMidpointOfTheKeyAreFound() aFreeSingletonValueThatOverflowsIsNotReturnedAsAPoint() aNearMultipleColumnIsFixedOnlyInsideItsRange() aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) aNearMultipleWithAFixedKeptColumnIsJudgedPerUnitOfZ() aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) aRangeRowRoundedToAnEquationIsNotFixedInTheExpandedBasis() aRecognisedSingletonHasFiniteQuotients() aRoundedMultipleColumnFarOutDoesNotLoseTheProblemsOnlyPoint() aRoundingOfTheRowsDirectionIsNotMultipliedIntoASlackThatHasABoundThere() aRowASlackWithARangeWidenedIsARange() aRowLeftByAnInexactSubstitutionIsForcing() aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt() aSlackTheDataStateIsNotGivenUpWhereAnotherRowMultipliesIt() aSlackWhoseRowIsARangeIsNamedAtTheBoundItsValueIsOn() anAnswerOfThePresolveAloneDoesNotMissARowOfLargeTerms() anInfeasibleAnswerStillComesWithItsCertificate() byTheMeasureOfAnAnswerTheFixedNearMultipleHolds(_:_:) noColumnOfTheWidePlantedProblemsIsRecordedAsImprovingForever() reducingABasisNamesNoBoundAFreeRowDoesNotHave() theBasisFormsWithoutThePointNameTheValuesOfTheSlacks() theChainMeetsTheHypothesesOfTheTheoremsCitedForIt() theCopiesOfColumnsAreTakenAndTheOptimaStay() theDefaultIsTheReadingThatWasBuilt() theDocOfExpandPrimalNamesThePointWhoseSlackIsNotInsideItsBounds() theDocOfTheRuleSaysWhatTheRowsMustNotDo() theErrorOnlyTermsOfTheNetlibCutsCostNoCut() theHeaderOfTheSlackRuleDoesNotSayAWideningNeverMakesARowCross() theHeaderOfTheSlackRuleSaysWhatHoldsOfAStoredZeroAndOfARemovedRow() theInteriorPointAnswersTheSameInBothOrdersOfTwoRows() theRecordOfAnImprovingColumnIsNotDocumentedAsAnEmptyColumn() theSingletonsReducedCostIsWithinTheStatedRounding() theTestOfTheDefaultRulesStopsRatherThanTrapsWhenTheRuleIsNotAmongThem() theVerdictOnTwoRowsOfOneColumnDoesNotDependOnTheirOrder() twoStoredEntriesInOneRowAreOneEntry() whereTheFixedColumnsOwnRangeEndsThePivotTheDualsAreTheOptimalOnes(costOfM:) withThePointAFreeSlackOfAFreeRowIsNamedByItsValue() withThePointASlackOfASmallEntryIsNamedByItsValue() 
+aBrokenPromiseOverTheRemovedColumnDoesNotMakeTheModelInfeasible() recorded an issue at ReviewPRE16Step2FindingTests.swift:74:9: Expectation failed: pre.outcome == .solved
+aColumnAndItsMultipleAtAMidpointOfTheKeyAreFound() recorded an issue at PRE15FindingTests.swift:42:9: Expectation failed: pairs.count == 1 && pairs.first?.kept == 0 && pairs.first?.removed == 1
+aFreeSingletonValueThatOverflowsIsNotReturnedAsAPoint() recorded an issue at PresolveReviewFindingTests.swift:623:9: Expectation failed: finite
+aFreeSingletonValueThatOverflowsIsNotReturnedAsAPoint() recorded an issue at PresolveReviewFindingTests.swift:624:9: Expectation failed: violation.rows <= 1e-9
+aNearMultipleColumnIsFixedOnlyInsideItsRange() recorded an issue at PresolveTests.swift:9060:13: Expectation failed: steps.count == 1 && steps.first?.column == 1 && steps.first?.value == 0 && steps.first?.atUpper == false && pre.columnOrigin == [0]
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at ReviewPRE15GroupFindingTests.swift:121:9: Expectation failed: steps.count == 1 && steps.first?.column == 1 && steps.first?.value == 0
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at ReviewPRE15GroupFindingTests.swift:122:9: Expectation failed: result.pre.columnOrigin == [0, 2] && result.pre.rowOrigin == [0, 1]
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at ReviewPRE15GroupFindingTests.swift:130:9: Expectation failed: reducedCost >= -Tolerances.default.dualFeasibility
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at ReviewPRE15GroupFindingTests.swift:121:9: Expectation failed: steps.count == 1 && steps.first?.column == 1 && steps.first?.value == 0
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at ReviewPRE15GroupFindingTests.swift:122:9: Expectation failed: result.pre.columnOrigin == [0, 2] && result.pre.rowOrigin == [0, 1]
+aNearMultipleFixedThroughTheRangeKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at ReviewPRE15GroupFindingTests.swift:130:9: Expectation failed: reducedCost >= -Tolerances.default.dualFeasibility
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -10000.0 at RepairPRE15FindingTests.swift:25:13: Expectation failed: pre.columnOrigin == [0, 2] && workspace.steps.count == 1
+aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:) recorded an issue with 1 argument costOfM â†’ -100000000.0 at RepairPRE15FindingTests.swift:25:13: Expectation failed: pre.columnOrigin == [0, 2] && workspace.steps.count == 1
+aNearMultipleWithAFixedKeptColumnIsJudgedPerUnitOfZ() recorded an issue at ReviewPRE15GroupGapTests.swift:42:9: Expectation failed: steps.count == 1 && steps.first?.column == 0 && steps.first?.value == 1
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method â†’ .dual at NearMultipleRepairSimplexTests.swift:127:9: Expectation failed: answer.status == .optimal
+aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:) recorded an issue with 1 argument method â†’ .primal at NearMultipleRepairSimplexTests.swift:127:9: Expectation failed: answer.status == .optimal
+aRangeRowRoundedToAnEquationIsNotFixedInTheExpandedBasis() recorded an issue at PresolveReviewFindingTests.swift:667:13: Expectation failed: basis.status[2] == .atLower
+aRecognisedSingletonHasFiniteQuotients() recorded an issue at PresolveReviewFindingTests.swift:537:9: Expectation failed: entry == nil || (dual!.isFinite && transfer!.isFinite && constant!.isFinite)
+aRoundedMultipleColumnFarOutDoesNotLoseTheProblemsOnlyPoint() recorded an issue at PRE15FindingTests.swift:81:25: Issue recorded
+aRoundingOfTheRowsDirectionIsNotMultipliedIntoASlackThatHasABoundThere() recorded an issue at PresolveReviewFindingTests.swift:462:13: Expectation failed: lp.rayCheck(ray) == nil
+aRowASlackWithARangeWidenedIsARange() recorded an issue at PresolveReviewFindingTests.swift:517:9: Expectation failed: workspace.rl[0] != workspace.ru[0]
+aRowLeftByAnInexactSubstitutionIsForcing() recorded an issue at PresolveReviewFindingTests.swift:162:9: Expectation failed: ws.forcingSide(row: 0) == .upper
+aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt() recorded an issue at PresolveReviewFindingTests.swift:119:9: Expectation failed: pre.outcome != .solved || lp.internalObjective(at: pre.expandPrimal([])) <= -18.5
+aSlackTheDataStateIsNotGivenUpWhereAnotherRowMultipliesIt() recorded an issue at PresolveReviewFindingTests.swift:32:9: Expectation failed: Presolve.run(needs).outcome == .reduced
+aSlackWhoseRowIsARangeIsNamedAtTheBoundItsValueIsOn() recorded an issue at PresolveReviewFindingTests.swift:388:9: Expectation failed: pre.expandBasis(reduced, duals: [0]).status == [.atLower, .atUpper, .basic]
+aSlackWhoseRowIsARangeIsNamedAtTheBoundItsValueIsOn() recorded an issue at PresolveReviewFindingTests.swift:389:9: Expectation failed: pre.expandBasis(reduced).status == [.atLower, .atUpper, .basic]
+anAnswerOfThePresolveAloneDoesNotMissARowOfLargeTerms() recorded an issue at PresolveReviewFindingTests.swift:184:9: Expectation failed: pre.outcome != .solved || lp.maxViolation(at: pre.expandPrimal([])).rows <= 1e-6
+anAnswerOfThePresolveAloneDoesNotMissARowOfLargeTerms() recorded an issue at PresolveReviewFindingTests.swift:187:9: Expectation failed: v01.outcome != .solved || alone.maxViolation(at: v01.expandPrimal([])).rows <= 1e-6
+anInfeasibleAnswerStillComesWithItsCertificate() recorded an issue at ReviewPRE16GroupInteriorPointFindingTests.swift:78:9: Expectation failed: ray != nil
+byTheMeasureOfAnAnswerTheFixedNearMultipleHolds(_:_:) recorded an issue with 2 arguments costOfM â†’ -10000.0, method â†’ .dual at NearMultipleMeasureNoteTests.swift:46:9: Expectation failed: x[1] == 0 && cost < -Tolerances.default.dualFeasibility
+byTheMeasureOfAnAnswerTheFixedNearMultipleHolds(_:_:) recorded an issue with 2 arguments costOfM â†’ -10000.0, method â†’ .dual at NearMultipleMeasureNoteTests.swift:48:9: Expectation failed: answer.postsolveChecks == 1 && answer.postsolveViolation == nil
+byTheMeasureOfAnAnswerTheFixedNearMultipleHolds(_:_:) recorded an issue with 2 arguments costOfM â†’ -10000.0, method â†’ .primal at NearMultipleMeasureNoteTests.swift:46:9: Expectation failed: x[1] == 0 && cost < -Tolerances.default.dualFeasibility
+byTheMeasureOfAnAnswerTheFixedNearMultipleHolds(_:_:) recorded an issue with 2 arguments costOfM â†’ -10000.0, method â†’ .primal at NearMultipleMeasureNoteTests.swift:48:9: Expectation failed: answer.postsolveChecks == 1 && answer.postsolveViolation == nil
+byTheMeasureOfAnAnswerTheFixedNearMultipleHolds(_:_:) recorded an issue with 2 arguments costOfM â†’ -100000000.0, method â†’ .dual at NearMultipleMeasureNoteTests.swift:46:9: Expectation failed: x[1] == 0 && cost < -Tolerances.default.dualFeasibility
+byTheMeasureOfAnAnswerTheFixedNearMultipleHolds(_:_:) recorded an issue with 2 arguments costOfM â†’ -100000000.0, method â†’ .dual at NearMultipleMeasureNoteTests.swift:48:9: Expectation failed: answer.postsolveChecks == 1 && answer.postsolveViolation == nil
+byTheMeasureOfAnAnswerTheFixedNearMultipleHolds(_:_:) recorded an issue with 2 arguments costOfM â†’ -100000000.0, method â†’ .primal at NearMultipleMeasureNoteTests.swift:46:9: Expectation failed: x[1] == 0 && cost < -Tolerances.default.dualFeasibility
+byTheMeasureOfAnAnswerTheFixedNearMultipleHolds(_:_:) recorded an issue with 2 arguments costOfM â†’ -100000000.0, method â†’ .primal at NearMultipleMeasureNoteTests.swift:48:9: Expectation failed: answer.postsolveChecks == 1 && answer.postsolveViolation == nil
+noColumnOfTheWidePlantedProblemsIsRecordedAsImprovingForever() recorded an issue at RoundedCostRepairTests.swift:165:9: Expectation failed: columns == 41_671
+reducingABasisNamesNoBoundAFreeRowDoesNotHave() recorded an issue at PresolveReviewFindingTests.swift:435:9: Expectation failed: reduced.status[1] == .basic || reduced.status[1] == .free
+theBasisFormsWithoutThePointNameTheValuesOfTheSlacks() recorded an issue at PresolveReviewFindingTests.swift:376:9: Expectation failed: disagree == 0
+theChainMeetsTheHypothesesOfTheTheoremsCitedForIt() recorded an issue at PresolveReviewFindingTests.swift:599:9: Expectation failed: rows[0][3] == 0
+theCopiesOfColumnsAreTakenAndTheOptimaStay() recorded an issue at NearMultipleRepairSimplexTests.swift:78:9: Expectation failed: taken == 6470
+theDefaultIsTheReadingThatWasBuilt() recorded an issue at PRE15SwitchTests.swift:48:9: Expectation failed: Presolve.Options().nearDuplicateColumns == .acceptedInsideRange
+theDefaultIsTheReadingThatWasBuilt() recorded an issue at PRE15SwitchTests.swift:49:9: Expectation failed: Presolve.Options(rules: [.duplicateColumns]).nearDuplicateColumns == .acceptedInsideRange
+theDefaultIsTheReadingThatWasBuilt() recorded an issue at PRE15SwitchTests.swift:50:9: Expectation failed: Presolve.Options(rules: .all, maxPasses: 3, zeroCost: .withinRoundingFloor).nearDuplicateColumns == .acceptedInsideRange
+theDefaultIsTheReadingThatWasBuilt() recorded an issue at PRE15SwitchTests.swift:53:9: Expectation failed: Presolve.Options(nearDuplicateColumns: .left) != Presolve.Options()
+theDocOfExpandPrimalNamesThePointWhoseSlackIsNotInsideItsBounds() recorded an issue at PresolveReviewFindingTests.swift:324:9: Expectation failed: inside || doc.contains("NaN")
+theDocOfTheRuleSaysWhatTheRowsMustNotDo() recorded an issue at PresolveReviewFindingTests.swift:243:9: Expectation failed: !doc.contains("that no row keeps there")
+theErrorOnlyTermsOfTheNetlibCutsCostNoCut() recorded an issue at CutReviewFindingTests.swift:1287:13: Expectation failed: errorOnly == 895
+theHeaderOfTheSlackRuleDoesNotSayAWideningNeverMakesARowCross() recorded an issue at PresolveReviewFindingTests.swift:306:9: Expectation failed: !header.contains("never make a row cross")
+theHeaderOfTheSlackRuleSaysWhatHoldsOfAStoredZeroAndOfARemovedRow() recorded an issue at PresolveReviewFindingTests.swift:272:9: Expectation failed: !header.contains("it is rule 4's, or P4's")
+theHeaderOfTheSlackRuleSaysWhatHoldsOfAStoredZeroAndOfARemovedRow() recorded an issue at PresolveReviewFindingTests.swift:273:9: Expectation failed: !header.contains("wherever the entry is")
+theInteriorPointAnswersTheSameInBothOrdersOfTwoRows() recorded an issue at ReviewPRE16GroupInteriorPointFindingTests.swift:57:9: Expectation failed: one.status.hasSolution == other.status.hasSolution
+theInteriorPointAnswersTheSameInBothOrdersOfTwoRows() recorded an issue at ReviewPRE16GroupInteriorPointFindingTests.swift:58:9: Expectation failed: one.status.hasSolution
+theRecordOfAnImprovingColumnIsNotDocumentedAsAnEmptyColumn() recorded an issue at PresolveReviewFindingTests.swift:222:9: Expectation failed: !doc.contains("first empty column")
+theSingletonsReducedCostIsWithinTheStatedRounding() recorded an issue at PresolveReviewFindingTests.swift:642:9: Expectation failed: Swift.abs(d) <= 0x1p-53 * Swift.abs(cost)
+theTestOfTheDefaultRulesStopsRatherThanTrapsWhenTheRuleIsNotAmongThem() recorded an issue at ReviewPRE16GroupTestFindingTests.swift:22:9: Expectation failed: between.contains("guard ") || between.contains("#require(") || between.contains("if preDown.outcome == .solved")
+theVerdictOnTwoRowsOfOneColumnDoesNotDependOnTheirOrder() recorded an issue at ReviewPRE16GroupCrossedBoundsFindingTests.swift:38:9: Expectation failed: Self.isInfeasible(first) == Self.isInfeasible(second)
+theVerdictOnTwoRowsOfOneColumnDoesNotDependOnTheirOrder() recorded an issue at ReviewPRE16GroupCrossedBoundsFindingTests.swift:39:9: Expectation failed: !Self.isInfeasible(first)
+twoStoredEntriesInOneRowAreOneEntry() recorded an issue at PresolveReviewFindingTests.swift:287:9: Expectation failed: ws.slackEntry(column: 0).map { [Double($0.row), $0.coefficient] } == [0, 3]
+whole-Simplex: ˜ Test run with 978 tests in 166 suites failed after 314.172 seconds with 308 issues (including 37 | red names 96 [317 s, 03:26:33]
+whole-Core: ˜ Test run with 1629 tests in 171 suites failed after 185.747 seconds with 218 issues (including 1 | red names 131 [189 s, 03:30:02]
+whole-InteriorPoint: ˜ Test run with 176 tests in 62 suites failed after 47.876 seconds with 31 issues. | red names 15 [52 s, 03:31:14]
+whole-bb1: ˜ Test run with 760 tests in 55 suites failed after 138.542 seconds with 160 issues. | red names 119 [143 s, 03:33:57]
+whole-bb2: ˜ Test run with 437 tests in 45 suites failed after 333.783 seconds with 117 issues. | red names 68 [338 s, 03:39:55]
+whole-bb3: ˜ Test run with 281 tests in 43 suites failed after 36.416 seconds with 180 issues (including 16 k | red names 28 [39 s, 03:40:54]
+whole-bb4: ˜ Test run with 107 tests in 25 suites failed after 81.703 seconds with 38 issues. | red names 31 [85 s, 03:42:39]
+whole-bb5: ˜ Test run with 306 tests in 65 suites failed after 133.717 seconds with 82 issues. | red names 57 [136 s, 03:45:15]
+whole-bb6: ˜ Test run with 36 tests in 11 suites failed after 0.844 seconds with 18 issues. | red names 5 [4 s, 03:45:39]
+whole-Optimizer: ˜ Test run with 199 tests in 51 suites failed after 130.121 seconds with 27 issues. | red names 13 [133 s, 03:48:12]
+whole-CPSAT: ˜ Test run with 139 tests in 22 suites failed after 39.335 seconds with 4 issues. | red names 3 [43 s, 03:49:15]
+whole-Integration: ˜ Test run with 50 tests in 12 suites failed after 259.351 seconds with 8 issues (including 2 know | red names 5 [263 s, 03:53:58]
+whole-pins: ˜ Test run with 17 tests in 2 suites failed after 134.956 seconds with 2 issues. | red names 1 [138 s, 03:56:36]
+whole-Conditioning: ” Test run with 37 tests in 3 suites passed after 4.004 seconds. | red names 0 [8 s, 03:57:05]
+whole-Liveness: ” Test run with 27 tests in 12 suites passed after 131.250 seconds. | red names 0 [134 s, 03:59:39]
+whole-Numerics: ˜ Test run with 357 tests in 40 suites failed after 24.612 seconds with 29 issues. | red names 27 [28 s, 04:00:27]
+whole-TestSupport: ” Test run with 43 tests in 5 suites passed after 9.850 seconds. | red names 0 [12 s, 04:00:59]
+LISTS DONE 04:01:19
+The lane with the default of nearDuplicateColumns turned to .left (lists of 2026-12-25, lane-L.sh) against the lists of before (/private/tmp/claude-501/s/509051758066/scratchpad/pre15L/before).
+Simplex: before (92 names) -> turned (96)
+   GONE (1): noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:) 
+   NEW (5): anIterationOfTheDualLoopAsksForNoArrayBesideTheThreeOfItsWeightUpdate() anIterationOfThePrimalLoopAsksForNoArray() byTheMeasureOfAnAnswerTheFixedNearMultipleHolds(_:_:) everyForcingRowOfThePlantedFamilyIsTakenAndCostsNothing() theCopiesOfColumnsAreTakenAndTheOptimaStay() 
+Core: before (121 names) -> turned (131)
+   GONE (1): severalNearMultiplesIntoOneColumnStayInsideTheRowTolerance() 
+   NEW (11): aLinearProgramIsNotAskedForWholeValues() aNearMultipleColumnIsFixedOnlyInsideItsRange() aNearMultipleWithAFixedKeptColumnIsJudgedPerUnitOfZ() aRunWithoutProbingIsWhatItWasBeforeTheGroup() eachMergeTestRefusesItsPair() noColumnOfTheWidePlantedProblemsIsRecordedAsImprovingForever() theDefaultIsTheReadingThatWasBuilt() theDefaultPathsAreThoseOfBeforeTheGroupBitForBit() theFingerprintOfProbingsFamiliesWithTheDoubletonRule() theFingerprintOfTheLinearProgramsWithTheDoubletonRule() whereTheFixedColumnsOwnRangeEndsThePivotTheDualsAreTheOptimalOnes(costOfM:) 
+InteriorPoint: before (16 names) -> turned (15)
+   GONE (1): noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:) 
+   NEW (0): 
+bb: before (304 names) -> turned (308)
+   GONE (0): 
+   NEW (4): aDeadlineReturnsTheCandidatesFoundSoFar() theObservedEngineIsTheSearchOfSimplexItself(_:) theSearchForAPointHoldsOnMixedModelsAndWithSeveralWorkers() theVerdictsOfTheRuleOnTheFamilies() 
+Optimizer: before (14 names) -> turned (13)
+   GONE (1): theLoadOfTheChoiceIsInsideTheLimitAndCancellable() 
+   NEW (0): 
+CPSAT: before (3 names) -> turned (3)
+   GONE (0): 
+   NEW (0): 
+Integration: before (2 names) -> turned (5)
+   GONE (0): 
+   NEW (3): keptCutsHoldAtTheKnownOptimum(_:) keptDualRootCutsHoldAtTheKnownOptimum(_:) miplib3OptimaHoldOnTheReducedProblem(_:) 
+pins: before (1 names) -> turned (1)
+   GONE (0): 
+   NEW (0): 
+Conditioning: before (0 names) -> turned (0)
+   GONE (0): 
+   NEW (0): 
+Liveness: before (0 names) -> turned (0)
+   GONE (0): 
+   NEW (0): 
+Numerics: before (27 names) -> turned (27)
+   GONE (0): 
+   NEW (0): 
+TestSupport: before (0 names) -> turned (0)
+   GONE (0): 
+   NEW (0): 
+the lane keeps the turned default; done-lane-L 04:01:19 UTC

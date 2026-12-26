@@ -28,6 +28,53 @@ without it they run without cuts. Any other name stops the runner (exit 2, the n
 every job of the run is then an error record. The runner's records of such a run carry `cuts`, the
 value as given, and a search that ran a round of cuts adds `rootBoundBefore` and `rootBoundAfter`.
 
+The environment variable `ZTRONLP_M1_TOLERANCE` is passed on in the same way: `column` (the
+package's default) or `row`, how rule M1 of the root presolve reads the feasibility tolerance in
+the strategies `bb` and `bbdual` (specification §13.17 item 42). Their records then carry
+`m1Tolerance`; `auto` does not take it. Any other value stops the runner (exit 2).
+
+The environment variable `ZTRONLP_AUDIT` is passed on in the same way (§13.0, DEF-04.6): `all`, or
+a comma list of `presolve`, `cuts`, `hotStart` and `prunes`, becomes `SolveContext.audit` of
+every strategy, and their records carry `audit`. Any other name stops the runner (exit 2).
+
+Points (§13.4, DEF-04.6): the runner writes every point a strategy returns to
+`.corpora/miplib2017/panel/<label>.points/<instance>.<strategy>.sol` (the strategy's short name;
+17 significant digits; the format `check_solution.py` reads), and the strategy's record names
+the file in `solution`. During the run the folder is `<label>.points.partial`; like the
+records it takes its final name when the run ends by itself, in place of the folder of an
+earlier run of the label, so an interrupted rerun keeps the earlier points with their
+records. Every strategy record also carries `defenses`, the defense events of its analysis.
+
+The checker (§13.4, DEF-04.7): after a strategy returned a point, `check_solution.py` is run on
+the point's file and the model, and its answer is the record's `checker` field. The verdicts
+(`verdict.py`, one module for this script, compare.py and sweep.py) take from it whether the
+point is a point of the model and whether it is worth the objective of the record. A claim
+whose point the checker could not judge (its file is gone or cannot be read, the checker crashed
+or did not end in time) is never a ✓: its cell says "(point not checked)", and the class counts
+have it apart as `not checked`, like a claim that came with no point ("(no point)"). Where the
+checker does not read the model, the runner's own measures judge the point, and the cell says
+"(model not read)". The optimum of a relaxation that is worse than the reference's value is
+neither a ✓ nor a ✗, for the answer or the reference is not exact: its cell says "(conflict with
+the reference)", and the class counts have it apart as `conflict`. `--recheck --label <label>`
+runs the checker again on the points of an existing label as their files are now and prints the
+summary.
+
+The store (§13.4, DEF-04.8): `.corpora/miplib2017/solutions/<instance>.sol` is the best point
+of the instance that the checker accepted. A point the checker accepts replaces the stored one,
+by a rename of a copy, when none is stored or when its objective (the checker's, of the model's
+sense) is better than that of the stored point (the checker's again, on the stored file as it
+is now); a stored file the checker now refuses, or cannot read, is replaced too; an equal or
+worse point leaves the file as it is, and so does a check of the stored file that failed for
+another reason (it did not end, the model is not read). The record of a point the store took
+carries `stored`. `--reference store` passes the stored point of the instance to the runner as
+`--reference` when the checker accepts the file as it is now: the reference's objective is
+logged, is in the read record and in the record of every strategy whose runner took it, the
+error records among them (`referenceObjective`). Without such a point, or when the runner does
+not take it, the strategy runs without a reference and one line on stderr says why. The store
+belongs to the default collection: a run with another `--collection`, which may have another
+model under the same name, neither reads nor writes it. An error of the store (no right to
+write, a full disk) is one line on stderr; the record and the run go on.
+
 Each instance is extracted into its own new tempfile.mkdtemp() directory under one per-run
 parent `panel-<pid>-...` in the system temp directory, apart from the scripts, and removed
 afterwards. Nothing extracted is ever executed: paths are passed to the runner as arguments.
@@ -45,7 +92,7 @@ build is alive (left by a run killed with SIGKILL, or started by hand), and remo
 parents of runs that no longer exist. Records go to `<label>.jsonl.partial`, renamed to
 `<label>.jsonl` when the run ends by itself, so an interrupted rerun keeps the earlier file.
 """
-import argparse, concurrent.futures, fcntl, gzip, importlib.util, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, zipfile
+import argparse, concurrent.futures, contextlib, fcntl, gzip, importlib.util, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, zipfile
 
 sys.dont_write_bytecode = True  # loading watchdog.py leaves no __pycache__ in the tree
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -70,6 +117,7 @@ def load(name, file):
 
 
 watchdog = load("watchdog", "watchdog.py")
+verdicts = load("verdict", "verdict.py")  # the verdict rules and the checker's answer (DEF-04.7)
 
 # Short names of the command line and the names the runner understands.
 SHORT = {
@@ -105,6 +153,99 @@ def read_panel(which):
 
 
 LABEL_RE = re.compile(r"[A-Za-z0-9._-]+")
+
+
+STORE = os.path.join(CORPUS, "solutions")
+
+
+def store_path(name):
+    """The stored point of an instance: the best one the checker accepted."""
+    return os.path.join(STORE, name + ".sol")
+
+
+def store_is_of(collection):
+    """Whether the store holds the points of this collection: it belongs to the default one, by
+    whatever path, and to no other, where a name may stand for another model."""
+    try:
+        return os.path.samefile(collection, ZIP)
+    except OSError:  # one of the two is not there
+        return os.path.abspath(collection) == os.path.abspath(ZIP)
+
+
+_stored = {}  # instance -> (the model's path and the identity of the stored file, the checker's answer on them)
+
+
+def stored_answer(name, mps):
+    """The checker's answer on the stored point of the instance as its file is now; the checker is
+    asked again only when the file or the model's path is another one."""
+    seen = os.stat(store_path(name))
+    seen = (mps, seen.st_ino, seen.st_size, seen.st_mtime_ns)
+    if name not in _stored or _stored[name][0] != seen:
+        _stored[name] = (seen, verdicts.check(mps, store_path(name)))
+    return _stored[name][1]
+
+
+def reference_from_store(name, mps):
+    """The stored point of the instance for `--reference store`: (its path, "") when the checker
+    accepts the file as it is now, else (None, why the strategy has no reference)."""
+    path = store_path(name)
+    if not os.path.lexists(path):
+        return None, "no stored point"
+    try:
+        answer = stored_answer(name, mps)
+    except OSError as e:
+        return None, f"the stored point could not be checked ({e.strerror or e})"
+    if answer.get("accepted") is True:
+        return path, ""
+    if verdicts.answered(answer):
+        return None, f"the checker refuses the stored point ({', '.join(map(str, answer.get('reasons') or ['no reason given']))})"
+    return None, f"the stored point could not be checked ({answer.get('error')})"
+
+
+def offer_to_store(name, record, mps, points):
+    """Offers the point of `record` to the store; the record, with `stored` when the store took
+    it. Only a point the checker accepted is offered. It replaces the stored point when none is
+    stored, when the checker refuses the stored file as it is now or cannot read it, or when its
+    objective is better in the model's sense; a stored file whose check failed for another
+    reason is left alone. The store's file is replaced whole: a copy beside it, then a rename.
+    One run at a time holds the run lock, and an instance's strategies run one after the other,
+    so no two offers of an instance meet. Whatever goes wrong here is one line on stderr, and
+    the record is returned as it came: the store never costs a run its record."""
+    answer = record.get("checker")
+    if (not points or not isinstance(record.get("solution"), str) or not isinstance(answer, dict)
+            or answer.get("accepted") is not True or not isinstance(answer.get("objective"), (int, float))):
+        return record
+    final = store_path(name)
+    try:
+        if os.path.exists(final):
+            stored = stored_answer(name, mps)
+            if not verdicts.answered(stored) and stored.get("unread") != "point":
+                safe_print(f"{name}: the stored point could not be checked ({stored.get('error')}): left as it is",
+                           file=sys.stderr)
+                return record
+            if stored.get("accepted") is True and isinstance(stored.get("objective"), (int, float)):
+                new, old = answer["objective"], stored["objective"]
+                if not (new > old if answer.get("sense") == "max" else new < old):
+                    return record
+        line = f"{time.strftime('%H:%M:%S')} {name} stored {answer['objective']:.17g} ({record['solution']})"
+        os.makedirs(STORE, exist_ok=True)
+        try:
+            shutil.copyfile(os.path.join(points, record["solution"]), final + ".new")
+            os.replace(final + ".new", final)
+        except BaseException:
+            with contextlib.suppress(OSError):
+                os.remove(final + ".new")
+            raise
+    except Exception as e:
+        safe_print(f"{name}: the point was not stored ({type(e).__name__}: {e}): the run goes on", file=sys.stderr)
+        return record
+    safe_print(line, file=sys.stderr)
+    return {**record, "stored": True}
+
+
+def points_dir(label):
+    """The folder of the points of the run `label`: one `<instance>.<strategy>.sol` per returned point."""
+    return os.path.join(PANEL_DIR, label + ".points")
 
 
 def check_label(label):
@@ -243,11 +384,18 @@ def main(argv=None):
     p.add_argument("--only-class", metavar="CLASS", help="only the instances of the panel in this class")
     p.add_argument("--tolerance-scale", type=float, metavar="S",
                    help="engines built with Tolerances().scaled(by: S) (DEF-14)")
+    p.add_argument("--reference", choices=["store"],
+                   help="store: each instance's stored point (solutions/<instance>.sol) is the runner's --reference, "
+                        "where the checker accepts it (default collection only)")
+    p.add_argument("--recheck", action="store_true",
+                   help="run the checker again on every point of an existing label, then print its summary")
     args = p.parse_args(argv)
     check_label(args.label)
     if args.tolerance_scale is not None and not (0 < args.tolerance_scale < float("inf")):
         print(f"bad --tolerance-scale {args.tolerance_scale!r}: a positive, finite number", file=sys.stderr)
         sys.exit(2)
+    if args.recheck:
+        return recheck(args)
     if args.summary_only:
         print(summary(os.path.join(PANEL_DIR, args.label + ".jsonl"), args.label))
         return 0
@@ -390,17 +538,49 @@ def run_instance(name, cls, strategies, args, out_path, parent):
         safe_print(f"{time.strftime('%H:%M:%S')} {name} extract failed: {type(e).__name__}", file=sys.stderr)
         return
     wrote = set()  # the phases of which this instance already has a record: the first one is kept
+    own_store = store_is_of(args.collection)
     try:
         for index, (short, long_name, limit) in enumerate(strategies):
-            cmd = [RUNNER, mps, name, str(THREADS), f"{limit:g}", str(BUDGET_MB), long_name]
+            # `args.points` is this run's folder for the points (set by `run`); without it the
+            # runner is not asked to write any.
+            points = getattr(args, "points", None)
+            # `--reference store`: the stored point of the instance as it is when this strategy
+            # starts, if the checker accepts it; `without` says why there is none
+            asked = getattr(args, "reference", None) == "store"
+            reference, without = None, "the store holds points of the default collection"
+            if asked and own_store:
+                reference, without = reference_from_store(name, mps)
+
+            def start(reference):
+                cmd = ([RUNNER, mps, name, str(THREADS), f"{limit:g}", str(BUDGET_MB)]
+                       + (["--solution-dir", points] if points else [])
+                       + (["--reference", reference] if reference else []) + [long_name])
+                return run_one(cmd, limit + KILL_GRACE, presolve=index == 0, scale=args.tolerance_scale)
+
             try:
-                records, code, wall, timed_out, err, killed_rss = run_one(
-                    cmd, limit + KILL_GRACE, presolve=index == 0, scale=args.tolerance_scale)
+                records, code, wall, timed_out, err, killed_rss = start(reference)
+                if reference and not records and not timed_out and killed_rss is None:
+                    # The runner takes its reference before it prints its first record. One that
+                    # ends by itself without a record did not take the point (a number or a name
+                    # that its reader refuses and the checker does not): the strategy is run without.
+                    said = err.strip().splitlines()
+                    reference, without = None, (f"the runner did not take the stored point (it ended with code {code}"
+                                                + (f": {said[0][:300]}" if said else "") + ")")
+                    records, code, wall, timed_out, err, killed_rss = start(None)
             except OSError as e:
                 append(out_path, {"instance": name, "strategy": long_name,
                                   "error": f"could not start the runner: {e}", **common(short, limit)})
                 continue
             got = False
+            # the objective of the reference this strategy had, as the runner's read record has it
+            had = next((r["referenceObjective"] for r in records
+                        if r.get("phase") == "read" and "referenceObjective" in r), None)
+            taken = {} if had is None else {"referenceObjective": had}
+            if asked:
+                safe_print(f"{time.strftime('%H:%M:%S')} {name} {short} reference "
+                           + (f"none: {without}" if reference is None else
+                              f"objective {had:.17g} (solutions/{name}.sol)" if had is not None else
+                              f"solutions/{name}.sol was not read"), file=sys.stderr)
             for r in records:
                 phase = r.get("phase")
                 if phase in ("read", "presolve"):
@@ -410,7 +590,11 @@ def run_instance(name, cls, strategies, args, out_path, parent):
                     continue
                 if "strategy" in r:
                     got = True
-                    append(out_path, {**r, **common(short, limit)})
+                    # the checker's answer on the point the record names, as `checker`
+                    r = verdicts.checked(r, mps, points)
+                    if own_store:
+                        r = offer_to_store(name, r, mps, points)
+                    append(out_path, {**r, **taken, **common(short, limit)})
             read_failed = any(r.get("phase") == "read" and "error" in r for r in records)
             memory = {}
             if killed_rss is not None:
@@ -429,7 +613,7 @@ def run_instance(name, cls, strategies, args, out_path, parent):
                                   **memory, **common(short, limit)})
             if not got and not read_failed:
                 append(out_path, {"instance": name, "strategy": long_name, "error": ended, "wall": wall,
-                                  "stderr": err, **memory, **common(short, limit)})
+                                  "stderr": err, **memory, **taken, **common(short, limit)})
             elif not got:  # the file could not be read: every strategy of the instance fails alike
                 append(out_path, {"instance": name, "strategy": long_name, "error": "read failed",
                                   **common(short, limit)})
@@ -473,21 +657,65 @@ def load_records(path):
     return meta, runs, order
 
 
+def recheck(args):
+    """`--recheck`: the checker again on every point of the label, as the files of
+    `<label>.points` are now; each record that names a point gets the new answer as `checker`
+    (the file of records is replaced whole, by a rename), then the summary is printed. Nothing
+    is solved. Each model is extracted once into a folder beside the records and removed."""
+    path = os.path.join(PANEL_DIR, args.label + ".jsonl")
+    load_records(path)  # a missing run: one line and exit 2
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    by_instance = {}
+    for k, line in enumerate(lines):
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(r, dict) and "strategy" in r and isinstance(r.get("solution"), str):
+            by_instance.setdefault(r["instance"], []).append((k, r))
+    parent = tempfile.mkdtemp(prefix=".recheck-", dir=PANEL_DIR)
+    try:
+        for name, records in by_instance.items():
+            tmp, mps = extract(name, parent, args.collection)
+            try:
+                for k, r in records:
+                    r.pop("checker", None)
+                    lines[k] = json.dumps(verdicts.checked(r, mps, points_dir(args.label)), sort_keys=True)
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+    finally:
+        shutil.rmtree(parent, ignore_errors=True)
+    with open(path + ".recheck", "w", encoding="utf-8") as f:
+        f.write("".join(line + "\n" for line in lines))
+    os.replace(path + ".recheck", path)
+    print(summary(path, args.label))
+    return 0
+
+
 def num(v):
     return f"{v:.6g}"
 
 
 def bucket(r, vcat, lp_engine, integers):
-    """The class-count bucket of one run: solved, bound, point, nothing or wrong. A ✗ verdict
-    is `wrong` and nothing else; `optimal` from an LP engine on a model with integer columns is a
-    relaxation, `bound`, not `solved`."""
-    if vcat == "wrong":
-        return "wrong"
+    """The class-count bucket of one run: solved, bound, point, nothing, wrong, conflict or
+    unchecked. A ✗ verdict is `wrong` and nothing else, and a conflict with the reference is
+    `conflict`; a claim whose point nobody checked, or that came with none, is `unchecked`;
+    `optimal` from an LP engine on a model with integer columns is a relaxation, `bound`, not
+    `solved`, and its `unbounded` is no bound on the model and does not decide it: `nothing`,
+    unless the reference says unbounded too."""
+    if vcat in ("wrong", "conflict"):
+        return vcat
     if r is None or "error" in r:
         return "nothing"
+    if verdicts.nobody_checked(r):
+        return "unchecked"
     status = r["status"]
+    relaxation = lp_engine and integers > 0
+    if relaxation and status.startswith("unbounded") and vcat != "ok":
+        return "nothing"
     if status.startswith(("optimal", "infeasible", "unbounded")) and not status.startswith("infeasibleOrUnbounded"):
-        return "bound" if status.startswith("optimal") and lp_engine and integers > 0 else "solved"
+        return "bound" if status.startswith("optimal") and relaxation else "solved"
     if "violationRows" in r and "objective" in r:
         return "point"
     return "nothing"
@@ -509,81 +737,11 @@ def solu():
 
 
 def verdict(r, kind, ref, sense, integers, lp_engine):
-    """(cell text, category) of one run against the reference, by the rules of the sweep's
-    tables.py (.corpora/miplib2017/sweep/tables.py):
-      ✓  `optimal` within 1e-4 relative or 1e-6 absolute of a proven optimum; `infeasible` or
-         `unbounded` where the file says so; for an LP engine on an integer model, a relaxation
-         value that does not cut off the optimum (marked "bound").
-      ✗  a contradiction: a wrong optimum, an incumbent better than the proven optimum, a wrong
-         infeasible or unbounded claim, a relaxation that cuts off the optimum, or a returned
-         point that violates the model (bounds or rows above 1e-5, integrality above 1e-5)
-         under a claim.
-      ⏱  stopped by the limit with a point no better than the optimum.
-      —  no answer (no point, `noSolution`, unsupported model, error, killed).
-      ≈ / ↑  `optimal` against a best-known value: equal, or better (a claim to check); ?  no
-         reference.
-    Categories: ok, wrong, stopped, noanswer, claim, unchecked, missing."""
-    if r is None:
-        return "", "missing"
-    secs = f" {r['wall']:.1f}s" if "wall" in r else ""
-    if "error" in r:
-        err = r["error"]
-        short = "killed" if err.startswith(("runner ended with code", "killed")) else (
-            "unsupported" if "unsupported" in err else "error")
-        return f"— {short}{secs}", "noanswer"
-    status, obj = r["status"], r.get("objective")
-
-    def tol(v):
-        return 1e-4 * max(1.0, abs(v)) + 1e-6
-
-    def better(a, b):
-        return a < b - tol(b) if sense == "min" else a > b + tol(b)
-
-    has_point = "violationRows" in r
-    bad_point = has_point and status.startswith(("optimal", "feasible")) and (
-        not (0 <= r["violationBounds"] <= 1e-5) or not (0 <= r["violationRows"] <= 1e-5)
-        or (not lp_engine and not (0 <= r.get("integrality", 0) <= 1e-5)))
-    val = num(obj) if obj is not None else ""
-    if bad_point:
-        return f"{val} ✗ point{secs}", "wrong"
-    relaxation = lp_engine and integers > 0
-    if status.startswith("infeasible") and not status.startswith("infeasibleOrUnbounded"):
-        ok = kind == "inf"
-        return f"infeasible {'✓' if ok else '✗'}{secs}", "ok" if ok else ("wrong" if kind != "unkn" else "unchecked")
-    if status.startswith(("unbounded", "infeasibleOrUnbounded")):
-        ok = kind == "unbd" or (status.startswith("infeasibleOrUnbounded") and kind in ("inf", "unbd"))
-        if relaxation and kind == "unbd":
-            ok = True
-        return f"{status.split('(')[0]} {'✓' if ok else '✗'}{secs}", "ok" if ok else (
-            "wrong" if kind != "unkn" else "unchecked")
-    if obj is None:
-        bound = f" bound {num(r['bound'])}" if "bound" in r else ""
-        return f"— {status.split('(')[0]}{bound}{secs}", "noanswer"
-    if kind == "unkn" or ref is None:
-        return f"{val} ?{secs}", "unchecked"
-    if relaxation and kind == "inf":
-        return f"{val} (relaxation){secs}", "unchecked"
-    if kind in ("inf", "unbd") and not relaxation:
-        return f"{val} ✗{secs}", "wrong"
-    if relaxation:
-        if not status.startswith("optimal"):
-            return f"{val} ⏱{secs}", "stopped"
-        cuts_off = obj > ref + tol(ref) if sense == "min" else obj < ref - tol(ref)
-        if cuts_off and kind == "opt":
-            return f"{val} ✗ bound{secs}", "wrong"
-        return f"{val} ✓ bound{secs}", "ok"
-    if status.startswith("optimal"):
-        if kind == "opt":
-            ok = abs(obj - ref) <= tol(ref)
-            return f"{val} {'✓' if ok else '✗'}{secs}", "ok" if ok else "wrong"
-        if better(obj, ref):
-            return f"{val} ↑{secs}", "claim"
-        if abs(obj - ref) <= tol(ref):
-            return f"{val} ≈{secs}", "ok"
-        return f"{val} ✗{secs}", "wrong"
-    if kind == "opt" and better(obj, ref):
-        return f"{val} ✗{secs}", "wrong"
-    return f"{val} ⏱{secs}", "stopped"
+    """(cell text, category) of one run against the reference: the rules are verdict.py's, and
+    whether the returned point is a point of the model is the checker's answer the record
+    carries in `checker` (verdict.py says what decides where it carries none)."""
+    return verdicts.verdict(r, verdicts.Reference(kind, ref, sense, integers, lp_engine),
+                            None if r is None else r.get("checker"))
 
 
 def rate_of(r, key):
@@ -611,11 +769,13 @@ def rss_mb(r):
     return "" if not isinstance(v, (int, float)) else f"{v / 1048576:.0f}"
 
 
-BUCKETS = ["solved", "bound", "point", "nothing", "wrong"]
+BUCKETS = ["solved", "bound", "point", "nothing", "wrong", "conflict", "unchecked"]
 
 
 def summary(path, label):
-    """The markdown summary of one run file: a row per instance, then the class counts."""
+    """The markdown summary of one run file: a row per instance, a line for each mark of
+    verdict.py that a cell has (none in a run whose points were all checked), then the class
+    counts."""
     meta, runs, order = load_records(path)
     shorts = []
     for runs_of in runs.values():
@@ -629,7 +789,7 @@ def summary(path, label):
     out = [f"## Panel run `{label}`", "",
            "| Instance | Class | Rows×cols | Reference | " + " | ".join(shorts) + " |",
            "|---" * (4 + len(shorts)) + "|"]
-    counts = {}
+    counts, marks = {}, set()
     for name, cls in order:
         m = meta.get(name, {})
         size = f"{m['rows']}×{m['columns']}" if "rows" in m else ""
@@ -643,6 +803,9 @@ def summary(path, label):
             counts.setdefault(cls, {}).setdefault(lg, dict.fromkeys(BUCKETS, 0))[
                 bucket(r, vcat, lg in LP_ENGINES, integers)] += 1
         out.append(f"| `{name}` | {cls} | {size} | {kind} {num(value) if value is not None else ''} | " + " | ".join(cells) + " |")
+        marks |= {mark for mark in verdicts.LEGEND for text in cells if mark in text}
+    if marks:
+        out += [""] + [f"{mark}: {says}." for mark, says in verdicts.LEGEND.items() if mark in marks]
     out += ["", "| Instance | Strategy | iterations/s | nodes/s | incumbents by source | peak RSS MB |",
             "|---|---|---|---|---|---|"]
     for name, cls in order:
@@ -655,7 +818,9 @@ def summary(path, label):
     for cls, by in counts.items():
         out.append(f"| {cls} | " + " | ".join(
             f"solved {by[lg]['solved']}, bound {by[lg]['bound']}, point {by[lg]['point']}, "
-            f"nothing {by[lg]['nothing']}, ✗ {by[lg]['wrong']}" for lg in longs) + " |")
+            f"nothing {by[lg]['nothing']}, ✗ {by[lg]['wrong']}"
+            + (f", conflict {by[lg]['conflict']}" if by[lg]["conflict"] else "")
+            + (f", not checked {by[lg]['unchecked']}" if by[lg]["unchecked"] else "") for lg in longs) + " |")
     return "\n".join(out)
 
 
@@ -746,6 +911,9 @@ def run(args, jobs):
     TMP_PARENT = parent
     with open(out_path, "w", encoding="utf-8"):  # a stale partial file of the label is replaced
         pass
+    args.points = points_dir(args.label) + ".partial"  # the same for the points of a stopped run
+    shutil.rmtree(args.points, ignore_errors=True)
+    os.makedirs(args.points)
     pool = concurrent.futures.ThreadPoolExecutor(args.parallel)
     failure = None
     aborted = False  # a worker gave up because the run was stopping
@@ -787,6 +955,12 @@ def run(args, jobs):
             shown = final_path
         except OSError as e:
             safe_print(f"could not rename {out_path}: {e}", file=sys.stderr)
+        try:
+            if shown == final_path:
+                shutil.rmtree(points_dir(args.label), ignore_errors=True)  # the points of an earlier run of the label
+                os.replace(args.points, points_dir(args.label))
+        except OSError as e:
+            safe_print(f"could not rename {args.points}: {e}", file=sys.stderr)
     try:
         if os.path.exists(shown):
             safe_print(summary(shown, args.label))

@@ -139,10 +139,15 @@ import ZTronLPTestSupport
             #expect(workspace.runPasses(stop: { false }) == nil)
             return workspace
         }
+        // Read again on 2026-12-24 (finding C of the closing review of PRE-15, repaired): under the
+        // default reading column 0 was recorded, with the working cost −2.4e-16, and the ray of the
+        // record was refused by the ray check. The rule that would record it now asks whether the
+        // cost is more than what was rounded in its numbers (`dropRoundedCost(column:)`): it is
+        // not, there is no record, and the cost is written as 0.
         let kept = run(withP8, .withinAccountedRounding)
-        #expect(kept.unboundedColumn == 0 && kept.c[0] != 0 && Swift.abs(kept.c[0]) < 1e-15, "\(String(describing: kept.unboundedColumn)), cost \(kept.c[0])")
+        #expect(kept.unboundedColumn == nil && kept.c[0] == 0, "\(String(describing: kept.unboundedColumn)), cost \(kept.c[0])")
         let pre = Presolve.run(lp, options: Presolve.Options(rules: withP8))
-        #expect(pre.unboundedColumnRay().map { lp.rayCheck($0) != nil } == true, "the ray of the record is refused")
+        #expect(pre.unboundedColumn == nil && pre.unboundedColumnRay() == nil)
         let written = run(withP8, .withinRoundingFloor)
         #expect(written.unboundedColumn == nil && written.c[0] == 0, "\(String(describing: written.unboundedColumn)), cost \(written.c[0])")
         for zeroCost in Presolve.Options.ZeroCost.allCases {

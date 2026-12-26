@@ -1,0 +1,936 @@
+// Rule M1 of specification v0.2 §7.3 (group PRE-21): bound tightening by activity, a rule of
+// mode `.boundsOnly`. The expected bounds are worked by hand in each test, from
+//
+//     a > 0:   x ≤ (ru − L') / a,   x ≥ (rl − U') / a          (mirrored for a < 0)
+//
+// with L', U' the least and the most the row's other columns can add. The data are small
+// integers and halves, so every sum and quotient here is an exact double.
+
+import Testing
+@testable import ZTronLPCore          // `PresolveWorkspace` is internal
+import ZTronLPTestSupport
+
+@Suite("Presolve: bound tightening by activity (M1)")
+struct PresolveMILPTests {
+    typealias Rules = Presolve.Options.Rules
+    /// The default rules and M1, which is not among them before PRE-21.6.
+    static let withM1 = Rules.all.union(.boundTightening)
+    /// The default rules without M1: since PRE-21.6 `.all` holds the member, and the tests that
+    /// compare a run with the rule against a run without it name this set.
+    static let withoutM1 = Rules.all.subtracting(.boundTightening)
+
+    /// A workspace in mode `.boundsOnly` that has done nothing yet.
+    static func workspace(_ lp: CompiledLP, rules: Rules = withM1) -> PresolveWorkspace {
+        PresolveWorkspace(lp, tolerances: .default, mode: .boundsOnly, options: .init(rules: rules))
+    }
+
+    // MARK: - PRE-21.1: the two bounds of M1
+
+    /// `x + y ≤ 4` with y ≥ 1 and x in [0, 10] gives x ≤ 4 − 1 = 3; a row whose second column
+    /// has no bound says nothing about the first.
+    @Test func aRowTightensAColumnBound() {
+        let lp = denseLP(rows: [[1, 1]], rl: [-inf], ru: [4], c: [0, 0], xl: [0, 1], xu: [10, inf])
+        var ws = Self.workspace(lp)
+        #expect(ws.tighten(row: 0, column: 0) == 1)
+        #expect(ws.xl == [0, 1] && ws.xu == [3, inf])
+        // The call counts nothing and does not ask for another pass: both are the caller's.
+        #expect(!ws.changed)
+        #expect(ws.statistics.fired(.boundTightening) == 0 && ws.statistics.boundsTightened == 0)
+        // A second call finds the bound where the row puts it.
+        #expect(ws.tighten(row: 0, column: 0) == 0)
+        #expect(ws.xl == [0, 1] && ws.xu == [3, inf])
+        // The other column of the row: y ≤ 4 − 0, an infinite bound that becomes finite.
+        #expect(ws.tighten(row: 0, column: 1) == 1)
+        #expect(ws.xl == [0, 1] && ws.xu == [3, 4])
+
+        // An unbounded second column: the least the rest can add is −∞.
+        let free = denseLP(rows: [[1, 1]], rl: [-inf], ru: [4], c: [0, 0], xl: [0, -inf], xu: [10, inf])
+        var unbounded = Self.workspace(free)
+        #expect(unbounded.tighten(row: 0, column: 0) == 0)
+        #expect(unbounded.xl == [0, -inf] && unbounded.xu == [10, inf])
+        // And the first column, bounded, does tighten the second: y ≤ 4 − 0.
+        #expect(unbounded.tighten(row: 0, column: 1) == 1)
+        #expect(unbounded.xl == [0, -inf] && unbounded.xu == [10, 4])
+    }
+
+    /// Without `.boundTightening` in the rules nothing changes.
+    @Test func tighteningIsGatedByItsRule() {
+        let lp = denseLP(rows: [[1, 1]], rl: [-inf], ru: [4], c: [0, 0], xl: [0, 1], xu: [10, inf])
+        for rules in [Self.withoutM1, Rules.v01, []] {
+            var ws = Self.workspace(lp, rules: rules)
+            #expect(ws.tighten(row: 0, column: 0) == 0)
+            #expect(ws.tighten(row: 0, column: 0, coefficient: 1) == 0)
+            #expect(ws.xl == [0, 1] && ws.xu == [10, inf])
+        }
+        // The member alone is enough.
+        var only = Self.workspace(lp, rules: .boundTightening)
+        #expect(only.tighten(row: 0, column: 0, coefficient: 1) == 1)
+        #expect(only.xu == [3, inf])
+    }
+
+    /// A negative coefficient turns the inequality round: `−2x + y ≤ 4` with y ≥ 1 gives
+    /// −2x ≤ 3, x ≥ −1.5; and `−2x + y ≥ −6` with y ≤ 5 gives −2x ≥ −11, x ≤ 5.5.
+    @Test func aNegativeCoefficientGivesTheOtherBound() {
+        let upperSide = denseLP(rows: [[-2, 1]], rl: [-inf], ru: [4], c: [0, 0], xl: [-10, 1], xu: [10, 5])
+        var ws = Self.workspace(upperSide)
+        #expect(ws.tighten(row: 0, column: 0) == 1)
+        #expect(ws.xl == [-1.5, 1] && ws.xu == [10, 5])
+
+        let lowerSide = denseLP(rows: [[-2, 1]], rl: [-6], ru: [inf], c: [0, 0], xl: [-10, 1], xu: [10, 5])
+        ws = Self.workspace(lowerSide)
+        #expect(ws.tighten(row: 0, column: 0) == 1)
+        #expect(ws.xl == [-10, 1] && ws.xu == [5.5, 5])
+    }
+
+    /// A lower bound from a `≥` row: `x + y ≥ 4` with y ≤ 1 gives x ≥ 3. An equation gives
+    /// both ends in one call, from the row's activity before either is written:
+    /// `x + y = 4` with y in [1, 2] gives x in [2, 3].
+    @Test func aLowerBoundFromAGreaterOrEqualRow() {
+        let lp = denseLP(rows: [[1, 1]], rl: [4], ru: [inf], c: [0, 0], xl: [0, 0], xu: [10, 1])
+        var ws = Self.workspace(lp)
+        #expect(ws.tighten(row: 0, column: 0) == 1)
+        #expect(ws.xl == [3, 0] && ws.xu == [10, 1])
+
+        let equation = denseLP(rows: [[1, 1]], rl: [4], ru: [4], c: [0, 0], xl: [0, 1], xu: [10, 2])
+        ws = Self.workspace(equation)
+        #expect(ws.tighten(row: 0, column: 0) == 2)
+        #expect(ws.xl == [2, 1] && ws.xu == [3, 2])
+        #expect(ws.tighten(row: 0, column: 1) == 0)          // y in [1, 2] is what x in [2, 3] leaves
+    }
+
+    /// A column with no entry in the row is not touched, and the activity the workspace
+    /// keeps follows a bound that M1 wrote (`setBounds` is the one writer).
+    @Test func aColumnOutsideTheRowIsLeftAlone() {
+        let lp = denseLP(
+            rows: [[1, 1, 0], [0, 1, 1]], rl: [-inf, -inf], ru: [4, 9], c: [0, 0, 0], xl: [0, 1, 0],
+            xu: [10, 20, 20])
+        var ws = Self.workspace(lp)
+        #expect(ws.tighten(row: 0, column: 2) == 0)
+        #expect(ws.xl == [0, 1, 0] && ws.xu == [10, 20, 20])
+        #expect(ws.maxActivity(row: 0) == 30)
+        #expect(ws.tighten(row: 0, column: 0) == 1)          // x ≤ 3
+        #expect(ws.maxActivity(row: 0) == 23)
+        #expect(ws.tighten(row: 0, column: 1) == 1)          // y ≤ 4
+        #expect(ws.maxActivity(row: 1) == 24)
+        #expect(ws.tighten(row: 1, column: 2) == 1)          // z ≤ 9 − 1
+        #expect(ws.xu == [3, 4, 8])
+    }
+
+    // MARK: - PRE-21.2: integer columns round inward
+
+    /// One integer column x in [0, 10] (or the bounds given) under the row `a·x ≤ ru` or
+    /// `a·x ≥ rl`, after one call of M1 on the entry.
+    static func oneRow(
+        _ a: Double, rl: Double = -inf, ru: Double = inf, integer: Bool = true, xl: Double = 0, xu: Double = 10,
+        rules: Rules = withM1
+    ) -> (replaced: Int, lower: Double, upper: Double) {
+        let lp = denseLP(rows: [[a]], rl: [rl], ru: [ru], c: [0], xl: [xl], xu: [xu], integer: integer ? [0] : [])
+        var ws = workspace(lp, rules: rules)
+        let replaced = ws.tighten(row: 0, column: 0)
+        return (replaced, ws.xl[0], ws.xu[0])
+    }
+
+    /// `2x ≤ 7` over an integer x gives x ≤ floor(3.5) = 3; a value of 3 − 1e-12, which is 3
+    /// computed with rounding, stays 3 (upper `floor(v + snap)`). The lower side mirrored:
+    /// `2x ≥ 5` gives x ≥ 3, and a value of 2 + 1e-12 stays 2 (lower `ceil(v − snap)`).
+    /// The snap is the run's feasibility tolerance (1e-7) since the repair of 2026-12-20;
+    /// row 21.2 as written had an absolute 1e-9, and this test then expected 3 − 2e-9 to
+    /// give 2 and 2 + 2e-9 to give 3 (`BoundTighteningRepairTests` has the snap's own tests).
+    @Test func integerBoundsRoundInward() {
+        #expect(Self.oneRow(2, ru: 7) == (1, 0, 3))
+        #expect(Self.oneRow(1, ru: 3 - 1e-12) == (1, 0, 3))
+        #expect(Self.oneRow(2, rl: 5) == (1, 3, 10))
+        #expect(Self.oneRow(1, rl: 2 + 1e-12) == (1, 2, 10))
+        // The snap is the feasibility tolerance, 1e-7: inside it the integer is kept, beyond
+        // it the value is rounded inward.
+        #expect(Self.oneRow(1, ru: 3 - 5e-10) == (1, 0, 3))
+        #expect(Self.oneRow(1, ru: 3 - 2e-9) == (1, 0, 3))
+        #expect(Self.oneRow(1, ru: 3 - 2e-7) == (1, 0, 2))
+        #expect(Self.oneRow(1, rl: 2 + 5e-10) == (1, 2, 10))
+        #expect(Self.oneRow(1, rl: 2 + 2e-9) == (1, 2, 10))
+        #expect(Self.oneRow(1, rl: 2 + 2e-7) == (1, 3, 10))
+        // A negative coefficient: `−2x ≥ −7` is x ≤ 3.5, `−2x ≤ −5` is x ≥ 2.5.
+        #expect(Self.oneRow(-2, rl: -7) == (1, 0, 3))
+        #expect(Self.oneRow(-2, ru: -5) == (1, 3, 10))
+        // The rounded value is the one compared with the bound: 3 − 1e-12 does not replace 3.
+        #expect(Self.oneRow(1, ru: 3 - 1e-12, xu: 3) == (0, 0, 3))
+        #expect(Self.oneRow(1, rl: 2 + 1e-12, xl: 2) == (0, 2, 10))
+        // A continuous column keeps the quotient.
+        #expect(Self.oneRow(2, ru: 7, integer: false) == (1, 0, 3.5))
+        #expect(Self.oneRow(2, rl: 5, integer: false) == (1, 2.5, 10))
+        // M1's own rounding: not that of rule 6, and not gated by `.integerRounding`.
+        #expect(Self.oneRow(2, ru: 7, rules: .boundTightening) == (1, 0, 3))
+        #expect(Self.oneRow(2, rl: 5, rules: .boundTightening) == (1, 3, 10))
+    }
+
+    /// An integer column next to a continuous one: `2x + y ≤ 8` with y in [0.5, 5] gives
+    /// x ≤ floor(3.75) = 3, and `2x + y ≥ 8` gives x ≥ ceil(1.5) = 2; the continuous y takes
+    /// the plain quotient, y ≤ 8 − 2·0 and y ≥ 8 − 2·10 (no bound).
+    @Test func anIntegerColumnInARowOfTwoRoundsInward() {
+        let upperSide = denseLP(
+            rows: [[2, 1]], rl: [-inf], ru: [8], c: [0, 0], xl: [0, 0.5], xu: [10, 5], integer: [0])
+        var ws = Self.workspace(upperSide)
+        #expect(ws.tighten(row: 0, column: 0) == 1)
+        #expect(ws.xl == [0, 0.5] && ws.xu == [3, 5])
+        #expect(ws.tighten(row: 0, column: 1) == 0)          // y ≤ 8 − 0 is outside y ≤ 5
+
+        let lowerSide = denseLP(
+            rows: [[2, 1]], rl: [8], ru: [inf], c: [0, 0], xl: [0, 0.5], xu: [10, 5], integer: [0])
+        ws = Self.workspace(lowerSide)
+        #expect(ws.tighten(row: 0, column: 0) == 1)
+        #expect(ws.xl == [2, 0.5] && ws.xu == [10, 5])
+    }
+
+    // MARK: - PRE-21.3: the improvement threshold
+
+    /// x, y in [0, 10] under `x − y/2 ≤ 0` and `y − x/2 ≤ 1`. The feasible set is the
+    /// triangle (0, 0), (0, 1), (2/3, 4/3). The rows give x ≤ y/2 and y ≤ 1 + x/2, each from
+    /// the other's upper bound, so the distance of x's upper bound from 2/3 is quartered in
+    /// every pass and never reaches 0.
+    static let creeping = denseLP(
+        rows: [[1, -0.5], [-0.5, 1]], rl: [-inf, -inf], ru: [0, 1], c: [0, 0], xl: [0, 0], xu: [10, 10])
+
+    /// M1 by hand until a pass replaces nothing: a pass is every row and each of its columns
+    /// once, in the rows' stored order. The number of passes, the last one (which replaced
+    /// nothing) included; `limit` when the passes did not end.
+    static func passesByHand(_ ws: inout PresolveWorkspace, limit: Int = 200) -> Int {
+        let aT = ws.lp.aT
+        var passes = 0
+        while passes < limit {
+            passes += 1
+            var replaced = 0
+            for i in 0..<ws.lp.m {
+                for p in aT.range(ofColumn: i) {
+                    replaced += ws.tighten(row: i, column: Int(aT.rowIndex[p]), coefficient: aT.values[p])
+                }
+            }
+            if replaced == 0 { break }
+        }
+        return passes
+    }
+
+    /// The passes over the creeping system end before `maxPasses` (20), and the bounds they
+    /// leave are valid for the feasible set. By hand (every value is a dyadic fraction, so
+    /// exact): x's upper bound goes 10, 5, 1.75, 0.9375, 0.734375, 0.68359375, 0.6708984375,
+    /// 0.667724609375 and y's 10, 3.5, 1.875, 1.46875, 1.3671875, 1.341796875, 1.33544921875,
+    /// 1.3338623046875: seven passes that replace two bounds each. The eighth would move x
+    /// by 0.00079, not more than 1e-3·max(1, 0.6677), and replaces nothing.
+    @Test func tighteningStopsOnSmallImprovements() {
+        var ws = Self.workspace(Self.creeping)
+        let passes = Self.passesByHand(&ws)
+        print(
+            "PRE-21.3 tighteningStopsOnSmallImprovements: \(passes) passes;",
+            "x in [\(ws.xl[0]), \(ws.xu[0])], upper \(ws.xu[0] - 2.0 / 3) above 2/3;",
+            "y in [\(ws.xl[1]), \(ws.xu[1])], upper \(ws.xu[1] - 4.0 / 3) above 4/3")
+        #expect(Presolve.Options().maxPasses == 20)
+        #expect(passes < Presolve.Options().maxPasses)
+        #expect(passes == 8)
+        // Valid for the feasible set: no vertex is cut off.
+        #expect(ws.xl[0] <= 0 && ws.xl[1] <= 0)
+        #expect(ws.xu[0] >= 2.0 / 3 && ws.xu[1] >= 4.0 / 3)
+        // And as far as the threshold lets them go.
+        #expect(ws.xl == [0, 0])
+        #expect(ws.xu == [0.667724609375, 1.3338623046875])
+    }
+
+    /// The threshold on one row over one column x in [0, 10]: 1e-3·max(1, 10) = 0.01. A
+    /// bound is replaced only when it improves by more than that.
+    @Test func aBoundIsReplacedOnlyWhenItImprovesEnough() {
+        #expect(Self.oneRow(1, ru: 9.995, integer: false) == (0, 0, 10))         // by 0.005
+        #expect(Self.oneRow(1, ru: 9.98, integer: false) == (1, 0, 9.98))        // by 0.02
+        #expect(Self.oneRow(1, rl: 0.005, integer: false) == (0, 0, 10))
+        #expect(Self.oneRow(1, rl: 0.02, integer: false) == (1, 0.02, 10))
+        // One range for both ends, read before either is written: 0.02 ≤ x ≤ 9.98.
+        #expect(Self.oneRow(1, rl: 0.02, ru: 9.98, integer: false) == (2, 0.02, 9.98))
+        #expect(Self.oneRow(1, rl: 0.02, ru: 9.995, integer: false) == (1, 0.02, 10))
+        // max(1, range): for x in [0, 0.5] the threshold is 1e-3, not 5e-4.
+        #expect(Self.oneRow(1, ru: 0.49925, integer: false, xu: 0.5) == (0, 0, 0.5))     // by 0.00075
+        #expect(Self.oneRow(1, ru: 0.498, integer: false, xu: 0.5) == (1, 0, 0.498))     // by 0.002
+        // An integer column: the rounded value is the one judged. `2x ≤ 19.99` is x ≤ 9.995,
+        // 0.005 inside 10, and rounds to 9, one unit inside.
+        #expect(Self.oneRow(2, ru: 19.99) == (1, 0, 9))
+        // A whole unit is not enough over a large range: x in [0, 5000], threshold 5.
+        #expect(Self.oneRow(1, ru: 4996.5, xu: 5000) == (0, 0, 5000))            // 4996: by 4
+        #expect(Self.oneRow(1, ru: 4994.5, xu: 5000) == (1, 0, 4994))            // by 6
+    }
+
+    /// Read literally: with exactly one end infinite the range is +∞, so is the threshold,
+    /// and the finite end cannot improve by more than it. Only the infinite end can become
+    /// finite. `6 ≤ x + y ≤ 8` with y in [0, 1] implies 5 ≤ x ≤ 8.
+    @Test func aFiniteEndOfAHalfBoundedColumnIsNotImproved() {
+        func model(xl: Double, xu: Double) -> CompiledLP {
+            denseLP(rows: [[1, 1]], rl: [6], ru: [8], c: [0, 0], xl: [xl, 0], xu: [xu, 1])
+        }
+        // x ≥ 0: the upper bound becomes 8, the lower bound 0 stays although the row says 5.
+        var ws = Self.workspace(model(xl: 0, xu: inf))
+        #expect(ws.tighten(row: 0, column: 0) == 1)
+        #expect(ws.xl[0] == 0 && ws.xu[0] == 8)
+        // The range is finite now, 8: the next call takes the lower bound.
+        #expect(ws.tighten(row: 0, column: 0) == 1)
+        #expect(ws.xl[0] == 5 && ws.xu[0] == 8)
+
+        // x ≤ 10: the lower bound becomes 5, the upper bound 10 stays although the row says 8.
+        ws = Self.workspace(model(xl: -inf, xu: 10))
+        #expect(ws.tighten(row: 0, column: 0) == 1)
+        #expect(ws.xl[0] == 5 && ws.xu[0] == 10)
+        #expect(ws.tighten(row: 0, column: 0) == 1)
+        #expect(ws.xl[0] == 5 && ws.xu[0] == 8)
+
+        // A free column: both ends become finite at once.
+        ws = Self.workspace(model(xl: -inf, xu: inf))
+        #expect(ws.tighten(row: 0, column: 0) == 2)
+        #expect(ws.xl[0] == 5 && ws.xu[0] == 8)
+    }
+
+    // MARK: - PRE-21.4: the rule in the passes
+
+    /// A presolve run with M1 named (it is not among the default rules before PRE-21.6).
+    static func run(
+        _ lp: CompiledLP, mode: Presolve.Mode = .boundsOnly, rules: Rules = withM1, maxPasses: Int = 20
+    ) -> Presolve {
+        Presolve.run(lp, mode: mode, options: .init(rules: rules, maxPasses: maxPasses))
+    }
+
+    static func infeasibleReason(_ pre: Presolve) -> String? {
+        if case .infeasible(let reason) = pre.outcome { return reason }
+        return nil
+    }
+
+    /// `x + y ≤ 2`, `x − y ≥ 3`, x, y in [0, 10]: no point (x ≤ 2 from the first row, x ≥ 3
+    /// from the second). P1's test reads the bounds as given, 0 ≤ 2 and 10 ≥ 3, and lets the
+    /// model through; M1 tightens x to [3, 2], which crosses by 1.
+    @Test func tighteningThatCrossesBoundsIsInfeasible() {
+        let lp = denseLP(rows: [[1, 1], [1, -1]], rl: [-inf, 3], ru: [2, inf], c: [0, 0], xl: [0, 0], xu: [10, 10])
+        let without = Self.run(lp, rules: Self.withoutM1)
+        #expect(without.outcome == .reduced)
+        #expect(without.reduced.xl == [0, 0] && without.reduced.xu == [10, 10])
+        #expect(without.statistics.fired(.boundTightening) == 0 && without.statistics.boundsTightened == 0)
+
+        let with = Self.run(lp)
+        let reason = Self.infeasibleReason(with)
+        print("PRE-21.4 tighteningThatCrossesBoundsIsInfeasible: \(String(describing: reason))")
+        #expect(reason?.contains("lower bound 3.0 above upper bound 2.0") == true)
+
+        // An integer column: `2x + y ≥ 5` and `2x + y ≤ 5.5` with y in [0, 0.5] have the
+        // points x in [2.25, 2.75] and none with x whole. Rounded inward, x ≥ 3 and x ≤ 2.
+        let whole = denseLP(
+            rows: [[2, 1], [2, 1]], rl: [5, -inf], ru: [inf, 5.5], c: [0, 0], xl: [0, 0], xu: [10, 0.5],
+            integer: [0])
+        #expect(Self.run(whole, rules: Self.withoutM1).outcome == .reduced)
+        #expect(Self.infeasibleReason(Self.run(whole))?.contains("lower bound 3.0 above upper bound 2.0") == true)
+    }
+
+    /// Bounds that cross by no more than the feasibility tolerance are not infeasible: the
+    /// package's one judge (`normalizeBounds`) reads a continuous column so as one value.
+    /// `x + y ≤ 2`, `x − y ≥ 2 + 5e-8`: x ≤ 2 and x ≥ 2 + 5e-8.
+    @Test func tighteningThatCrossesWithinTheToleranceIsOneValue() {
+        let lp = denseLP(
+            rows: [[1, 1], [1, -1]], rl: [-inf, 2 + 5e-8], ru: [2, inf], c: [0, 0], xl: [0, 0], xu: [10, 10])
+        let pre = Self.run(lp)
+        print("PRE-21.4 tighteningThatCrossesWithinTheToleranceIsOneValue: \(pre.outcome), x in [\(pre.reduced.xl[0]), \(pre.reduced.xu[0])], y in [\(pre.reduced.xl[1]), \(pre.reduced.xu[1])]")
+        #expect(pre.outcome == .reduced)
+        #expect(pre.reduced.xl[0] == pre.reduced.xu[0])
+        #expect(abs(pre.reduced.xl[0] - 2) <= 1e-7)
+    }
+
+    /// What a run counts: one firing for each entry (row, column) at which M1 replaced a
+    /// bound, and the bounds it replaced. `x + y ≤ 4` with x in [0, 10], y in [1, 10]:
+    /// x ≤ 3 and y ≤ 4 in the first pass, nothing in the second. Every row and column stays.
+    @Test func aRunCountsWhatM1Tightened() {
+        let lp = denseLP(rows: [[1, 1]], rl: [-inf], ru: [4], c: [1, 1], xl: [0, 1], xu: [10, 10])
+        let pre = Self.run(lp)
+        #expect(pre.outcome == .reduced)
+        #expect(pre.reduced.xl == [0, 1] && pre.reduced.xu == [3, 4])
+        #expect(pre.statistics.fired(.boundTightening) == 2)
+        #expect(pre.statistics.boundsTightened == 2)
+        #expect(pre.reduced.n == 2 && pre.reduced.m == 1)
+        #expect(pre.isIdentityMapping && pre.removedRows == 0 && pre.removedColumns == 0)
+        #expect(pre.reduced.a == lp.a && pre.reduced.c == lp.c && pre.reduced.rl == lp.rl && pre.reduced.ru == lp.ru)
+        #expect(pre.expandPrimal([3, 1]) == [3, 1])
+        #expect(pre.columnOrigin == [0, 1] && pre.rowOrigin == [0])
+
+        // An equation replaces both bounds of a column at one entry: one firing, two bounds.
+        // `x + y = 4` with y in [1, 2] gives x in [2, 3]; y in [1, 2] is what that leaves.
+        let equation = denseLP(rows: [[1, 1]], rl: [4], ru: [4], c: [1, 1], xl: [0, 1], xu: [10, 2])
+        let both = Self.run(equation)
+        #expect(both.reduced.xl == [2, 1] && both.reduced.xu == [3, 2])
+        #expect(both.statistics.fired(.boundTightening) == 1 && both.statistics.boundsTightened == 2)
+
+        // Without the member the run tightens nothing.
+        let without = Self.run(lp, rules: Self.withoutM1)
+        #expect(without.reduced.xl == [0, 1] && without.reduced.xu == [10, 10])
+        #expect(without.statistics.fired(.boundTightening) == 0 && without.statistics.boundsTightened == 0)
+    }
+
+    /// Mode `.full` with the member named: the rule does nothing, and the run is the run
+    /// without it (rows, duals and bases are postsolved there, and a tightened bound has no
+    /// postsolve step).
+    @Test func inModeFullTheRuleDoesNothing() {
+        let models = [
+            denseLP(rows: [[1, 1]], rl: [-inf], ru: [4], c: [1, 1], xl: [0, 1], xu: [10, 10]),
+            denseLP(rows: [[1, 1], [1, -1]], rl: [-inf, 3], ru: [2, inf], c: [0, 0], xl: [0, 0], xu: [10, 10]),
+            denseLP(rows: [[1, 1], [1, -1]], rl: [-inf, 3], ru: [2, inf], c: [1, -1], xl: [0, 0], xu: [10, 10]),
+            Self.creeping,
+            denseLP(rows: [[1, -0.5], [-0.5, 1]], rl: [-inf, -inf], ru: [0, 1], c: [-1, -1], xl: [0, 0], xu: [10, 10]),
+        ]
+        for (index, lp) in models.enumerated() {
+            let with = Self.run(lp, mode: .full)
+            let without = Self.run(lp, mode: .full, rules: Self.withoutM1)
+            #expect(with.outcome == without.outcome, "model \(index)")
+            #expect(with.reduced == without.reduced, "model \(index)")
+            #expect(with.statistics == without.statistics, "model \(index)")
+            #expect(with.statistics.fired(.boundTightening) == 0, "model \(index)")
+            #expect(with.columnOrigin == without.columnOrigin && with.rowOrigin == without.rowOrigin, "model \(index)")
+        }
+    }
+
+    /// The creeping system of PRE-21.3 through `Presolve.run`: the passes end by themselves
+    /// (the result is the same under a limit of 8, 20 and 100 passes: seven passes replace
+    /// two bounds each, the eighth nothing), and the bounds are valid for the feasible set.
+    @Test func theCreepingSystemEndsInARun() {
+        let pre = Self.run(Self.creeping)
+        print(
+            "PRE-21.4 theCreepingSystemEndsInARun: \(pre.outcome), x in [\(pre.reduced.xl[0]), \(pre.reduced.xu[0])],",
+            "y in [\(pre.reduced.xl[1]), \(pre.reduced.xu[1])], fired \(pre.statistics.fired(.boundTightening)),",
+            "bounds tightened \(pre.statistics.boundsTightened)")
+        #expect(pre.outcome == .reduced)
+        #expect(pre.reduced.xl[0] <= 0 && pre.reduced.xl[1] <= 0)
+        #expect(pre.reduced.xu[0] >= 2.0 / 3 && pre.reduced.xu[1] >= 4.0 / 3)
+        #expect(pre.reduced.xl == [0, 0] && pre.reduced.xu == [0.667724609375, 1.3338623046875])
+        #expect(pre.statistics.fired(.boundTightening) == 14 && pre.statistics.boundsTightened == 14)
+        for limit in [7, 8, 100] {
+            let other = Self.run(Self.creeping, maxPasses: limit)
+            #expect(other.reduced == pre.reduced && other.statistics == pre.statistics, "limit \(limit)")
+        }
+        // A limit that cuts the passes short leaves looser bounds, still valid.
+        let cut = Self.run(Self.creeping, maxPasses: 3)
+        #expect(cut.reduced.xu == [0.9375, 1.46875])
+        #expect(cut.statistics.fired(.boundTightening) == 6)
+    }
+
+    /// The model of `PresolveTests/boundsOnlyKeepsEveryRowAndColumn` with M1 named: the same
+    /// bounds as without it. `2·x0 ≥ 3` implies x0 ≥ 1.5, but x0 has no upper bound and M1
+    /// leaves the finite end of such a column (the singleton-row rule takes it); the second
+    /// row, `x0 + x1 + x2 ≥ 2`, implies nothing inside the bounds.
+    @Test func theBoundsOnlyModelWithM1Named() {
+        let lp = denseLP(
+            rows: [[2, 0, 0], [1, 1, 1]], rl: [3, 2], ru: [inf, inf], c: [1, 1, 1], xl: [0, 0.5, 4],
+            xu: [inf, 2.5, 4], integer: [1])
+        let pre = Self.run(lp)
+        print(
+            "PRE-21.4 theBoundsOnlyModelWithM1Named: \(pre.outcome), xl \(pre.reduced.xl), xu \(pre.reduced.xu),",
+            "M1 fired \(pre.statistics.fired(.boundTightening)), bounds tightened \(pre.statistics.boundsTightened)")
+        let without = Self.run(lp, rules: Self.withoutM1)
+        #expect(pre.outcome == .reduced)
+        #expect(pre.reduced.n == 3 && pre.reduced.m == 2 && pre.isIdentityMapping)
+        #expect(pre.reduced.xl == [1.5, 1, 4] && pre.reduced.xu == [inf, 2, 4])
+        #expect(pre.reduced == without.reduced)
+        #expect(pre.statistics.fired(.boundTightening) == 0)
+
+        // Its infeasible model, `x ≥ 5` (a row) with x ≤ 3: infeasible with M1 named too.
+        let infeasible = denseLP(
+            rows: [[1, 0], [1, 1]], rl: [5, 0], ru: [inf, inf], c: [1, 1], xl: [0, 0], xu: [3, inf])
+        let reason = Self.infeasibleReason(Self.run(infeasible))
+        print("PRE-21.4 theBoundsOnlyModelWithM1Named, infeasible: \(String(describing: reason))")
+        #expect(reason != nil)
+    }
+
+    // MARK: - PRE-21.5: validity by enumeration
+
+    /// How many instances `tighteningInstance` is asked for: 40 in a debug build, 200 else.
+    #if DEBUG
+    static let tighteningCount = 40
+    #else
+    static let tighteningCount = 200
+    #endif
+
+    /// The `seed`-th small pure-integer model with integral data, from `randomMILP`: rows 2 to
+    /// 4, columns 5 to 8 and column upper bound 1 to 3, each chosen from the seed. The box
+    /// is at most 4⁸ = 65 536 points, inside the enumeration's limit. x = 0 is feasible (every
+    /// row is `≤ ru` with `ru ≥ 0`).
+    static func tighteningInstance(_ seed: UInt64) -> CompiledLP {
+        var rng = SeededGenerator(seed: seed &+ 0x5EED_0021)
+        let rows = rng.integer(in: 2...4)
+        let columns = rng.integer(in: 5...8)
+        let upper = rng.integer(in: 1...3)
+        return InstanceGenerator.randomMILP(rows: rows, columns: columns, seed: seed, upper: upper)
+    }
+
+    /// Bound tightening by M1 (with every default rule) keeps every integer point: the list
+    /// of feasible points of the reduced model, by enumeration, is that of the model as given.
+    @Test func tighteningKeepsEveryIntegerPoint() {
+        var failed = 0
+        var total = 0
+        var firedOn = 0
+        var tightened = 0
+        var smallest = Int.max
+        var largest = 0
+        var empty = 0
+        for seed in 0..<UInt64(Self.tighteningCount) {
+            let lp = Self.tighteningInstance(seed)
+            let pre = Presolve.run(lp, mode: .boundsOnly, options: .init(rules: Self.withM1))
+            guard let before = IntegerEnumeration.feasiblePoints(of: lp) else {
+                Issue.record("seed \(seed): no list for the model as given")
+                failed += 1
+                continue
+            }
+            guard pre.outcome == .reduced else {
+                Issue.record("seed \(seed): outcome \(pre.outcome), not reduced")
+                failed += 1
+                continue
+            }
+            guard let after = IntegerEnumeration.feasiblePoints(of: pre.reduced) else {
+                Issue.record("seed \(seed): no list for the presolved model")
+                failed += 1
+                continue
+            }
+            if after != before {
+                Issue.record("seed \(seed): \(before.count) points before, \(after.count) after")
+                failed += 1
+            }
+            total += before.count
+            smallest = Swift.min(smallest, before.count)
+            largest = Swift.max(largest, before.count)
+            if before.isEmpty { empty += 1 }
+            if pre.statistics.fired(.boundTightening) > 0 { firedOn += 1 }
+            tightened += pre.statistics.boundsTightened
+        }
+        print(
+            "PRE-21.5 tighteningKeepsEveryIntegerPoint: \(Self.tighteningCount) instances, \(failed) failed,",
+            "\(total) feasible points in all, M1 fired on \(firedOn) instances, \(tightened) bounds tightened,",
+            "points per instance \(smallest) to \(largest), \(empty) instances without a point")
+        #expect(failed == 0)
+    }
+
+    // MARK: - PRE-21.6: M1 among the default rules
+
+    /// The default rules hold M1 since PRE-21.6: on the instances of PRE-21.5 the default
+    /// run in mode `.boundsOnly` (what branch and bound's root presolve is) tightens at
+    /// least one bound by M1 on more than half.
+    @Test func tighteningFindsSomethingOnMostInstances() {
+        var firedOn = 0
+        var tightened = 0
+        for seed in 0..<UInt64(Self.tighteningCount) {
+            let pre = Presolve.run(Self.tighteningInstance(seed), mode: .boundsOnly)
+            if pre.statistics.fired(.boundTightening) > 0 { firedOn += 1 }
+            tightened += pre.statistics.boundsTightened
+        }
+        print(
+            "PRE-21.6 tighteningFindsSomethingOnMostInstances: M1 fired on \(firedOn) of \(Self.tighteningCount)",
+            "instances in the default run of mode .boundsOnly, \(tightened) bounds tightened in all")
+        #expect(2 * firedOn > Self.tighteningCount, "\(firedOn) of \(Self.tighteningCount)")
+    }
+
+    /// The default run in mode `.full` (the presolve of an LP) is the run without the member:
+    /// M1 does nothing where rows and columns may be removed.
+    @Test func theDefaultRunInModeFullIsTheRunWithoutM1() {
+        for seed in 0..<UInt64(8) {
+            let lp = Self.tighteningInstance(seed)
+            let pre = Presolve.run(lp, mode: .full)
+            let without = Presolve.run(lp, mode: .full, options: .init(rules: Rules.all.subtracting(.boundTightening)))
+            #expect(pre.statistics.fired(.boundTightening) == 0, "seed \(seed)")
+            #expect(pre.outcome == without.outcome, "seed \(seed)")
+            #expect(pre.reduced == without.reduced, "seed \(seed)")
+        }
+    }
+
+    // MARK: - PRE-22.1: a redundant row is freed, not removed (P2 in mode `.boundsOnly`)
+
+    /// A workspace in mode `.full` that has done nothing yet, for the gates of group PRE-22
+    /// and for what the `.full` forms of the rules still do.
+    static func fullWorkspace(_ lp: CompiledLP, rules: Rules = .all) -> PresolveWorkspace {
+        PresolveWorkspace(lp, tolerances: .default, mode: .full, options: .init(rules: rules))
+    }
+
+    /// `−3 ≤ x + y ≤ 5` and `x − y ≤ 0.5` with x, y in [0, 1]. The first row lies in [0, 2]
+    /// and can never bind; the second reaches 1 and can.
+    static let redundantModel = denseLP(
+        rows: [[1, 1], [1, -1]], rl: [-3, -inf], ru: [5, 0.5], c: [1, 2], xl: [0, 0], xu: [1, 1])
+
+    /// `1 ≤ x + y ≤ 5` with x, y in [0, 1]: the upper side can never bind, the lower one can.
+    static let oneSideModel = denseLP(rows: [[1, 1]], rl: [1], ru: [5], c: [1, 2], xl: [0, 0], xu: [1, 1])
+
+    /// The row of the specification: the redundant row keeps its place and gets the bounds
+    /// ±∞; the row and column counts are those of the model, in the workspace and in the
+    /// assembled problem; one firing, no step, no row removed.
+    @Test func aRedundantRowIsFreedNotRemoved() {
+        let lp = Self.redundantModel
+        var ws = Self.workspace(lp)
+        ws.redundantRowsAsBounds()
+        #expect(ws.rowActive == [true, true] && ws.columnActive == [true, true])
+        #expect(ws.rowCount == [2, 2] && ws.columnCount == [2, 2])
+        #expect(ws.rl == [-inf, -inf] && ws.ru == [inf, 0.5])
+        #expect(ws.statistics.fired(.redundantRows) == 1)
+        #expect(ws.steps.isEmpty && ws.statistics.rowsRemoved == 0 && ws.statistics.columnsRemoved == 0)
+        #expect(ws.statistics.boundsTightened == 0)
+        #expect(ws.changed)
+        // Nothing else moved: the column bounds, the objective constant.
+        #expect(ws.xl == [0, 0] && ws.xu == [1, 1] && ws.c0 == 0)
+        let pre = ws.assemble()
+        #expect(pre.outcome == .reduced && pre.reduced.m == 2 && pre.reduced.n == 2)
+        #expect(pre.reduced.rl == [-inf, -inf] && pre.reduced.ru == [inf, 0.5])
+        #expect(pre.isIdentityMapping && pre.removedRows == 0 && pre.removedColumns == 0)
+        #expect(pre.reduced.a == lp.a && pre.reduced.xl == lp.xl && pre.reduced.xu == lp.xu)
+    }
+
+    /// One side alone: the redundant side is set to its infinity, the other stays.
+    @Test func aRedundantSideAloneIsFreed() {
+        var ws = Self.workspace(Self.oneSideModel)
+        ws.redundantRowsAsBounds()
+        #expect(ws.rl == [1] && ws.ru == [inf] && ws.rowActive == [true])
+        #expect(ws.statistics.fired(.redundantRows) == 1 && ws.changed && ws.steps.isEmpty)
+        // The mirror, `−5 ≤ x + y ≤ 1`, loses its lower side.
+        let mirror = denseLP(rows: [[1, 1]], rl: [-5], ru: [1], c: [-1, -2], xl: [0, 0], xu: [1, 1])
+        ws = Self.workspace(mirror)
+        ws.redundantRowsAsBounds()
+        #expect(ws.rl == [-inf] && ws.ru == [1])
+        #expect(ws.statistics.fired(.redundantRows) == 1 && ws.changed)
+        // A row with one side infinite already and the other redundant: the finite side goes.
+        let oneSided = denseLP(rows: [[1, 1]], rl: [-inf], ru: [5], c: [1, 2], xl: [0, 0], xu: [1, 1])
+        ws = Self.workspace(oneSided)
+        ws.redundantRowsAsBounds()
+        #expect(ws.rl == [-inf] && ws.ru == [inf] && ws.rowActive == [true])
+        #expect(ws.statistics.fired(.redundantRows) == 1 && ws.statistics.rowsRemoved == 0)
+    }
+
+    /// A row that can bind on both sides stays as it is, and so does a row whose activity is
+    /// not known (z has no upper bound). The third row is the control: it is freed.
+    @Test func aRowThatCanBindStaysAsItIs() {
+        let lp = denseLP(
+            rows: [[1, 1, 0], [1, 0, 1], [1, 1, 0]], rl: [0.5, -inf, -3], ru: [1.5, 5, 5], c: [0, 0, 0],
+            xl: [0, 0, 0], xu: [1, 1, inf])
+        var ws = Self.workspace(lp)
+        ws.redundantRowsAsBounds()
+        #expect(ws.rl == [0.5, -inf, -inf] && ws.ru == [1.5, 5, inf])
+        #expect(ws.statistics.fired(.redundantRows) == 1)
+    }
+
+    /// The tolerance is the `.full` rule's, `removalTolerance(row:)`: the feasibility
+    /// tolerance (1e-7) times the smaller of 1 and the row's largest coefficient magnitude.
+    /// A side that is missed by 5e-8 at the extreme is freed, one missed by 2e-7 stays.
+    @Test func aRowRedundantWithinTheToleranceIsFreed() {
+        func freed(_ row: [Double], rl: Double = -inf, ru: Double = inf) -> (lower: Double, upper: Double, fired: Int) {
+            let lp = denseLP(rows: [row], rl: [rl], ru: [ru], c: [1, 1], xl: [0, 0], xu: [1, 1])
+            var ws = Self.workspace(lp)
+            ws.redundantRowsAsBounds()
+            return (ws.rl[0], ws.ru[0], ws.statistics.fired(.redundantRows))
+        }
+        // x + y reaches 2: `≤ 2 − 5e-8` is within the tolerance, `≤ 2 − 2e-7` is beyond it.
+        #expect(freed([1, 1], ru: 2 - 5e-8) == (-inf, inf, 1))
+        #expect(freed([1, 1], ru: 2 - 2e-7) == (-inf, 2 - 2e-7, 0))
+        // x + y reaches 0 at least: `≥ 5e-8` within, `≥ 2e-7` beyond.
+        #expect(freed([1, 1], rl: 5e-8) == (-inf, inf, 1))
+        #expect(freed([1, 1], rl: 2e-7) == (2e-7, inf, 0))
+        // Small coefficients, τ = 1e-7·1e-8: `1e-8·x + 1e-8·y ≥ 1e-8` says x + y ≥ 1 and
+        // stays (the model of `aRowOfSmallCoefficientsIsJudgedAtItsOwnScale`); `≥ 0` is freed.
+        #expect(freed([1e-8, 1e-8], rl: 1e-8) == (1e-8, inf, 0))
+        #expect(freed([1e-8, 1e-8], rl: 0) == (-inf, inf, 1))
+        // Ten columns in [0, 1] with the coefficient 0.1 and `≤ 1` (the model of
+        // `aRowImpliedUpToRoundingIsRemoved`): implied up to rounding, freed.
+        let n = 10
+        let tenths = denseLP(
+            rows: [[Double](repeating: 0.1, count: n)], rl: [-inf], ru: [1], c: [Double](repeating: -1, count: n),
+            xl: [Double](repeating: 0, count: n), xu: [Double](repeating: 1, count: n))
+        var ws = Self.workspace(tenths)
+        ws.redundantRowsAsBounds()
+        #expect(ws.ru == [inf] && ws.statistics.fired(.redundantRows) == 1)
+    }
+
+    /// A row of one column is the singleton-row rule's: `x ≤ 5` with x in [0, 1] is left
+    /// alone, `x + y ≤ 9` is freed.
+    @Test func aRedundantRowOfOneColumnIsLeftAlone() {
+        let lp = denseLP(rows: [[1, 0], [1, 1]], rl: [-inf, -inf], ru: [5, 9], c: [1, 2], xl: [0, 0], xu: [1, 1])
+        var ws = Self.workspace(lp)
+        ws.redundantRowsAsBounds()
+        #expect(ws.rl == [-inf, -inf] && ws.ru == [5, inf])
+        #expect(ws.statistics.fired(.redundantRows) == 1)
+    }
+
+    /// A call that frees nothing is not a firing and leaves `changed` alone: a freed row
+    /// stays in the problem and is met again in every pass.
+    @Test func aSecondCallFreesNothing() {
+        var ws = Self.workspace(Self.redundantModel)
+        ws.redundantRowsAsBounds()
+        #expect(ws.statistics.fired(.redundantRows) == 1 && ws.changed)
+        ws.changed = false
+        ws.redundantRowsAsBounds()
+        #expect(!ws.changed && ws.statistics.fired(.redundantRows) == 1)
+        #expect(ws.rl == [-inf, -inf] && ws.ru == [inf, 0.5])
+        // The row that lost one side: the second call finds nothing either.
+        ws = Self.workspace(Self.oneSideModel)
+        ws.redundantRowsAsBounds()
+        ws.changed = false
+        ws.redundantRowsAsBounds()
+        #expect(!ws.changed && ws.statistics.fired(.redundantRows) == 1 && ws.rl == [1] && ws.ru == [inf])
+    }
+
+    /// The gate: nothing in mode `.full`, nothing without `.redundantRows`; the member alone
+    /// is enough.
+    @Test func freeingIsGatedByModeAndMember() {
+        let lp = Self.redundantModel
+        var full = Self.fullWorkspace(lp)
+        full.redundantRowsAsBounds()
+        #expect(full.rl == lp.rl && full.ru == lp.ru && full.rowActive == [true, true])
+        #expect(full.statistics == Presolve.Statistics() && !full.changed && full.steps.isEmpty)
+        for rules in [Rules.all.subtracting(.redundantRows), Rules.v01, []] {
+            var without = Self.workspace(lp, rules: rules)
+            without.redundantRowsAsBounds()
+            #expect(without.rl == lp.rl && without.ru == lp.ru)
+            #expect(without.statistics == Presolve.Statistics() && !without.changed)
+        }
+        var only = Self.workspace(lp, rules: .redundantRows)
+        only.redundantRowsAsBounds()
+        #expect(only.rl == [-inf, -inf] && only.ru == [inf, 0.5])
+        #expect(only.statistics.fired(.redundantRows) == 1 && only.changed)
+    }
+
+    /// Mode `.full`'s `redundantRows()` does on the same models what it did: the row is
+    /// removed with a step, the one side relaxed with a step; and in mode `.boundsOnly` that
+    /// function still does nothing.
+    @Test func inModeFullARedundantRowIsStillRemoved() {
+        let lp = Self.redundantModel
+        var full = Self.fullWorkspace(lp, rules: .redundantRows)
+        full.redundantRows()
+        #expect(full.rowActive == [false, true] && full.columnCount == [1, 1])
+        #expect(full.statistics.fired(.redundantRows) == 1 && full.statistics.rowsRemoved == 1)
+        #expect(full.steps.count == 1 && full.changed)
+        #expect(full.rl == lp.rl && full.ru == lp.ru)
+        var side = Self.fullWorkspace(Self.oneSideModel, rules: .redundantRows)
+        side.redundantRows()
+        #expect(side.rowActive == [true] && side.rl == [1] && side.ru == [inf])
+        #expect(side.statistics.fired(.redundantRows) == 1 && side.statistics.rowsRemoved == 0 && side.steps.count == 1)
+        var kept = Self.workspace(lp)
+        kept.redundantRows()
+        #expect(kept.rl == lp.rl && kept.ru == lp.ru && kept.statistics.fired(.redundantRows) == 0 && !kept.changed)
+    }
+
+    // MARK: - PRE-22.2: a forcing row fixes through the bounds (P3 in mode `.boundsOnly`)
+
+    /// `x + y ≤ 3` and `x − y ≤ 10` with x an integer in [1, 4] and y in [2, 5]. The first
+    /// row reaches 3 at least, at x = 1, y = 2: forcing at its upper side. The second lies
+    /// in [−4, 2] and is not forcing.
+    static let forcingModel = denseLP(
+        rows: [[1, 1], [1, -1]], rl: [-inf, -inf], ru: [3, 10], c: [1, 1], xl: [1, 2], xu: [4, 5], integer: [0])
+
+    /// The bounds and the counts after one call of `forcingRowsAsBounds()` on a workspace of
+    /// mode `.boundsOnly` over the rows `rows·x ≤ ru` (and `≥ rl`).
+    static func forced(
+        _ rows: [[Double]], rl: [Double]? = nil, ru: [Double], xl: [Double], xu: [Double], integer: [Int32] = [],
+        rules: Rules = withM1
+    ) -> (xl: [Double], xu: [Double], fired: Int, tightened: Int, changed: Bool) {
+        let lp = denseLP(
+            rows: rows, rl: rl ?? [Double](repeating: -inf, count: rows.count), ru: ru,
+            c: [Double](repeating: 1, count: xl.count), xl: xl, xu: xu, integer: integer)
+        var ws = workspace(lp, rules: rules)
+        ws.forcingRowsAsBounds()
+        return (ws.xl, ws.xu, ws.statistics.fired(.forcingRows), ws.statistics.boundsTightened, ws.changed)
+    }
+
+    /// The row of the specification: the forcing row stays with its bounds, its columns have
+    /// equal bounds at the forced bound, the integer one at an integer; the counts are those
+    /// of the model, in the workspace and in the assembled problem.
+    @Test func aForcingRowFixesThroughBounds() {
+        let lp = Self.forcingModel
+        var ws = Self.workspace(lp)
+        #expect(ws.forcingSide(row: 0) == .upper && ws.forcingSide(row: 1) == nil)
+        ws.forcingRowsAsBounds()
+        #expect(ws.rowActive == [true, true] && ws.columnActive == [true, true])
+        #expect(ws.rowCount == [2, 2] && ws.columnCount == [2, 2])
+        #expect(ws.xl == [1, 2] && ws.xu == [1, 2])
+        #expect(ws.isInteger[0] && ws.xl[0] == ws.xl[0].rounded())
+        #expect(ws.rl == lp.rl && ws.ru == lp.ru)
+        #expect(ws.statistics.fired(.forcingRows) == 1 && ws.statistics.boundsTightened == 2)
+        #expect(ws.steps.isEmpty && ws.statistics.rowsRemoved == 0 && ws.statistics.columnsRemoved == 0)
+        #expect(ws.changed && ws.c0 == 0 && ws.removedValue == [0, 0])
+        // The activity follows the bounds: the row is at its bound over the fixed box.
+        #expect(ws.minActivity(row: 0) == 3 && ws.maxActivity(row: 0) == 3)
+        let pre = ws.assemble()
+        #expect(pre.outcome == .reduced && pre.reduced.m == 2 && pre.reduced.n == 2)
+        #expect(pre.reduced.xl == [1, 2] && pre.reduced.xu == [1, 2])
+        #expect(pre.reduced.rl == lp.rl && pre.reduced.ru == lp.ru && pre.reduced.a == lp.a)
+        #expect(pre.isIdentityMapping && pre.removedRows == 0 && pre.removedColumns == 0)
+    }
+
+    /// Forcing at the lower side: `x − y ≥ 1` with x, y in [0, 1] reaches 1 at most, at
+    /// x = 1 (its upper bound) and y = 0 (a negative entry: its lower bound).
+    @Test func aRowForcingAtItsLowerSideFixesThroughBounds() {
+        let result = Self.forced([[1, -1]], rl: [1], ru: [inf], xl: [0, 0], xu: [1, 1])
+        #expect(result == ([1, 0], [1, 0], 1, 2, true))
+        // An equation that is forcing at its lower side: `x + y = 2`.
+        #expect(Self.forced([[1, 1]], rl: [2], ru: [2], xl: [0, 0], xu: [1, 1]) == ([1, 1], [1, 1], 1, 2, true))
+    }
+
+    /// Forcing at the upper side, a column with a negative entry goes to its upper bound:
+    /// `x − 2y ≤ −4` with x in [0, 3], y in [0, 2] reaches −4 at least, at x = 0, y = 2.
+    @Test func aNegativeCoefficientIsForcedToTheUpperBound() {
+        #expect(Self.forced([[1, -2]], ru: [-4], xl: [0, 0], xu: [3, 2]) == ([0, 2], [0, 2], 1, 2, true))
+    }
+
+    /// An entry stored as 0 says nothing about its column: `x + y + 0·z ≤ 0` fixes x and y
+    /// and leaves z its range.
+    @Test func aStoredZeroIsNotForced() {
+        let a = SparseCSC(rows: 1, cols: 3, colStart: [0, 1, 2, 3], rowIndex: [0, 0, 0], values: [1, 1, 0])
+        let lp = CompiledLP(a: a, c: [1, 1, -1], xl: [0, 0, 0], xu: [1, 1, 1], rl: [-inf], ru: [0])
+        var ws = Self.workspace(lp)
+        ws.forcingRowsAsBounds()
+        #expect(ws.xl == [0, 0, 0] && ws.xu == [0, 0, 1])
+        #expect(ws.statistics.fired(.forcingRows) == 1 && ws.statistics.boundsTightened == 2)
+        #expect(ws.rowCount == [3] && ws.columnCount == [1, 1, 1] && ws.rowActive == [true])
+    }
+
+    /// Rows are judged in index order with the activity as it is then (the model of
+    /// `aSecondForcingRowIsJudgedAfterTheFirstFixedItsColumn`): `x + y ≤ 1` fixes x = 1,
+    /// y = 0; `x + z + w ≥ 7` reaches 8 before that and 7 with x fixed: forcing at lower in
+    /// the same call, z = w = 3. In the other order the second row waits for the next call.
+    @Test func aRowThatSharesAColumnIsJudgedWithTheColumnFixed() {
+        let first = Self.forced(
+            [[1, 1, 0, 0], [1, 0, 1, 1]], rl: [-inf, 7], ru: [1, inf], xl: [1, 0, 0, 0], xu: [2, 1, 3, 3])
+        #expect(first == ([1, 0, 3, 3], [1, 0, 3, 3], 2, 4, true))
+        let lp = denseLP(
+            rows: [[1, 0, 1, 1], [1, 1, 0, 0]], rl: [7, -inf], ru: [inf, 1], c: [1, 1, 1, 1], xl: [1, 0, 0, 0],
+            xu: [2, 1, 3, 3])
+        var ws = Self.workspace(lp)
+        ws.forcingRowsAsBounds()
+        #expect(ws.xl == [1, 0, 0, 0] && ws.xu == [1, 0, 3, 3] && ws.statistics.fired(.forcingRows) == 1)
+        ws.forcingRowsAsBounds()
+        #expect(ws.xl == [1, 0, 3, 3] && ws.xu == [1, 0, 3, 3])
+        #expect(ws.statistics.fired(.forcingRows) == 2 && ws.statistics.boundsTightened == 4)
+    }
+
+    /// An integer column whose forced bound is not a whole number: the whole row is left
+    /// alone (the problem has no mixed-integer point; the rule writes no fractional fixing).
+    /// `x + y ≤ 2` with x in [0.5, 4] and y in [1.5, 5] is forcing at x = 0.5, y = 1.5.
+    @Test func anIntegerColumnWithAFractionalForcedBoundIsNotFixed() {
+        let withoutRounding = Self.withM1.subtracting(.integerRounding)
+        // Continuous columns: fixed (the control).
+        #expect(
+            Self.forced([[1, 1]], ru: [2], xl: [0.5, 1.5], xu: [4, 5], rules: withoutRounding)
+                == ([0.5, 1.5], [0.5, 1.5], 1, 2, true))
+        // x an integer: nothing is fixed, not y either, and it is no firing.
+        #expect(
+            Self.forced([[1, 1]], ru: [2], xl: [0.5, 1.5], xu: [4, 5], integer: [0], rules: withoutRounding)
+                == ([0.5, 1.5], [4, 5], 0, 0, false))
+        // The function does not round: called by hand under the default rules it reads the
+        // bound as it is and leaves the row alone too (rule 6 rounds at the start of a pass).
+        #expect(
+            Self.forced([[1, 1]], ru: [2], xl: [0.5, 1.5], xu: [4, 5], integer: [0])
+                == ([0.5, 1.5], [4, 5], 0, 0, false))
+        // An integer column at a whole bound next to a continuous one at a fractional bound
+        // (`x + y ≤ 3.5` with x in [2, 4]): fixed.
+        #expect(
+            Self.forced([[1, 1]], ru: [3.5], xl: [2, 1.5], xu: [4, 5], integer: [0], rules: withoutRounding)
+                == ([2, 1.5], [2, 1.5], 1, 2, true))
+    }
+
+    /// A row with a column whose working bounds cross is left alone: `x + y ≤ 1` with x in
+    /// [1, 0] and y in [0, 1] has no point, and it reads as forcing (L = 1); fixing x = 1,
+    /// y = 0 would give the problem a point.
+    @Test func aRowWithCrossedBoundsIsNotForced() {
+        // The control, with x in [1, 2]: fixed.
+        #expect(Self.forced([[1, 1]], ru: [1], xl: [1, 0], xu: [2, 1]) == ([1, 0], [1, 0], 1, 2, true))
+        let crossed = denseLP(rows: [[1, 1]], rl: [-inf], ru: [1], c: [1, 1], xl: [1, 0], xu: [0, 1])
+        var ws = Self.workspace(crossed)
+        #expect(ws.forcingSide(row: 0) == .upper)
+        ws.forcingRowsAsBounds()
+        #expect(ws.xl == [1, 0] && ws.xu == [0, 1])
+        #expect(ws.statistics.fired(.forcingRows) == 0 && ws.statistics.boundsTightened == 0 && !ws.changed)
+        // A column of the row with a stored zero and crossed bounds: left alone as well.
+        let a = SparseCSC(rows: 1, cols: 3, colStart: [0, 1, 2, 3], rowIndex: [0, 0, 0], values: [1, 1, 0])
+        let zero = CompiledLP(a: a, c: [1, 1, 1], xl: [0, 0, 1], xu: [1, 1, 0], rl: [-inf], ru: [0])
+        ws = Self.workspace(zero)
+        ws.forcingRowsAsBounds()
+        #expect(ws.xl == [0, 0, 1] && ws.xu == [1, 1, 0] && ws.statistics.fired(.forcingRows) == 0)
+        // In a run the crossing is judged before the rule is reached, in either mode.
+        for mode in [Presolve.Mode.full, .boundsOnly] {
+            let pre = Presolve.run(crossed, mode: mode, options: .init(rules: [.forcingRows]))
+            #expect(Self.infeasibleReason(pre) != nil, "mode \(mode)")
+        }
+    }
+
+    /// A row that is not forcing is left alone: a slack or a miss of 5e-8 is not rounding
+    /// (rows 5 and 6 of `forcingSidesAreRecognised`), nor is a slack that is a range of a
+    /// column (`aSlackThatIsARangeOfAColumnForcesNothing`). The first line is the control.
+    @Test func aRowThatIsNotForcingIsLeftAlone() {
+        #expect(Self.forced([[1, 1]], ru: [0], xl: [0, 0], xu: [1, 1]) == ([0, 0], [0, 0], 1, 2, true))
+        #expect(Self.forced([[1, 1]], ru: [5e-8], xl: [0, 0], xu: [1, 1]) == ([0, 0], [1, 1], 0, 0, false))
+        #expect(Self.forced([[1, 1]], ru: [-5e-8], xl: [0, 0], xu: [1, 1]) == ([0, 0], [1, 1], 0, 0, false))
+        #expect(Self.forced([[1, 1]], ru: [1e-3], xl: [0, 0], xu: [1, 1]) == ([0, 0], [1, 1], 0, 0, false))
+        #expect(
+            Self.forced([[1, 1e-6]], ru: [1000 + 9e-10], xl: [1000, 0], xu: [2000, 1])
+                == ([1000, 0], [2000, 1], 0, 0, false))
+        // A row of one column is the singleton-row rule's: `x ≤ 0` with x in [0, 1].
+        #expect(Self.forced([[1, 0]], ru: [0], xl: [0, 0], xu: [1, 1]) == ([0, 0], [1, 1], 0, 0, false))
+    }
+
+    /// A forcing row whose columns are all fixed already is no firing and leaves `changed`
+    /// alone: the row stays in the problem and is met again in every pass.
+    @Test func aSecondCallFixesNothing() {
+        var ws = Self.workspace(Self.forcingModel)
+        ws.forcingRowsAsBounds()
+        #expect(ws.statistics.fired(.forcingRows) == 1 && ws.changed)
+        ws.changed = false
+        #expect(ws.forcingSide(row: 0) == .upper)
+        ws.forcingRowsAsBounds()
+        #expect(!ws.changed && ws.statistics.fired(.forcingRows) == 1 && ws.statistics.boundsTightened == 2)
+        #expect(ws.xl == [1, 2] && ws.xu == [1, 2])
+    }
+
+    /// The gate: nothing in mode `.full`, nothing without `.forcingRows`; the member alone
+    /// is enough.
+    @Test func fixingThroughBoundsIsGatedByModeAndMember() {
+        let lp = Self.forcingModel
+        var full = Self.fullWorkspace(lp)
+        full.forcingRowsAsBounds()
+        #expect(full.xl == lp.xl && full.xu == lp.xu && full.rowActive == [true, true])
+        #expect(full.columnActive == [true, true] && full.statistics == Presolve.Statistics() && !full.changed)
+        for rules in [Rules.all.subtracting(.forcingRows), Rules.v01, []] {
+            var without = Self.workspace(lp, rules: rules)
+            without.forcingRowsAsBounds()
+            #expect(without.xl == lp.xl && without.xu == lp.xu)
+            #expect(without.statistics == Presolve.Statistics() && !without.changed)
+        }
+        var only = Self.workspace(lp, rules: .forcingRows)
+        only.forcingRowsAsBounds()
+        #expect(only.xl == [1, 2] && only.xu == [1, 2])
+        #expect(only.statistics.fired(.forcingRows) == 1 && only.changed)
+    }
+
+    /// Mode `.full`'s `forcingRows()` does on the same model what it did: the row and its
+    /// columns are removed with one step; and in mode `.boundsOnly` that function still does
+    /// nothing.
+    @Test func inModeFullAForcingRowIsStillRemoved() {
+        let lp = Self.forcingModel
+        var full = Self.fullWorkspace(lp, rules: .forcingRows)
+        full.forcingRows()
+        #expect(full.rowActive == [false, true] && full.columnActive == [false, false])
+        #expect(full.statistics.fired(.forcingRows) == 1 && full.statistics.rowsRemoved == 1)
+        #expect(full.statistics.columnsRemoved == 2 && full.statistics.boundsTightened == 0)
+        #expect(full.steps.count == 1 && full.changed && full.removedValue == [1, 2] && full.c0 == 3)
+        // x = 1 and y = 2 moved into the other row: `x − y ≤ 10` is `0 ≤ 11`.
+        #expect(full.ru == [3, 11] && full.rowCount[1] == 0)
+        var kept = Self.workspace(lp)
+        kept.forcingRows()
+        #expect(kept.xl == lp.xl && kept.xu == lp.xu && kept.statistics.fired(.forcingRows) == 0 && !kept.changed)
+    }
+
+    /// In the fixed box the row holds with equality and is redundant on both sides: P2 frees
+    /// it. `x + y = 3` with x in [1, 4], y in [2, 5], in either order of the two rules.
+    @Test func aForcedRowIsRedundantAfterwards() {
+        let lp = denseLP(rows: [[1, 1]], rl: [3], ru: [3], c: [1, 1], xl: [1, 2], xu: [4, 5])
+        var ws = Self.workspace(lp)
+        ws.forcingRowsAsBounds()
+        #expect(ws.xl == [1, 2] && ws.xu == [1, 2] && ws.rl == [3] && ws.ru == [3])
+        ws.redundantRowsAsBounds()
+        #expect(ws.rl == [-inf] && ws.ru == [inf] && ws.rowActive == [true])
+        #expect(ws.statistics.fired(.forcingRows) == 1 && ws.statistics.fired(.redundantRows) == 1)
+        // P2 first: the side opposite to the forcing one goes, the row is still forcing.
+        ws = Self.workspace(lp)
+        ws.redundantRowsAsBounds()
+        #expect(ws.rl == [-inf] && ws.ru == [3])
+        ws.forcingRowsAsBounds()
+        #expect(ws.xl == [1, 2] && ws.xu == [1, 2])
+        ws.redundantRowsAsBounds()
+        #expect(ws.rl == [-inf] && ws.ru == [inf])
+        #expect(ws.statistics.fired(.forcingRows) == 1 && ws.statistics.fired(.redundantRows) == 2)
+    }
+}

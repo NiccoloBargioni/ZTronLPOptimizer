@@ -80,6 +80,7 @@ struct CutPool: Sendable {
             case .gomory: return 0
             case .knapsackCover: return 1
             case .mir: return 2
+            case .clique: return 3
             }
         }
         if a.efficacy != b.efficacy { return a.efficacy > b.efficacy }

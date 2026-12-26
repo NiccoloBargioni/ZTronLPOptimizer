@@ -372,7 +372,13 @@ extension RoundingFloorWarningTests {
         #expect(pre.reduced.names.rows == ["balance", "echo", "tie", "sum"], "\(pre.reduced.names.rows)")
         #expect(pre.reduced.names.columns == ["x", "y"], "\(pre.reduced.names.columns)")
 
-        let analysis = try await Simplex(method).solve(lp)
+        // (Until 2026-12-24 this line was `Simplex(method).solve(lp)`. At the default tolerances the
+        // dual's answer, which misses `balance` by 1e-3, is since that day replaced by a point that
+        // misses `tie` by 1.8e-15 and earns no warning (`Simplex.withinTheCheck`). A tolerance as wide
+        // as the checker's limit leaves the answer that this test is about, by both methods.)
+        var asWideAsTheLimit = Tolerances()
+        asWideAsTheLimit.primalFeasibility = 1e-6
+        let analysis = try await Simplex(method, tolerances: asWideAsTheLimit).solve(lp)
         #expect(analysis.status == .optimal, "\(analysis.status)")
         let x = analysis.primal ?? []
         #expect(x.count == lp.n, "a point")

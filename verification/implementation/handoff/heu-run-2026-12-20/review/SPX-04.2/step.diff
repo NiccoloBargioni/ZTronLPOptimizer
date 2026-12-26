@@ -1,0 +1,113 @@
+diff -ruN before/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift after/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift
+--- before/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift	2026-12-20 13:03:01
++++ after/Sources/ZTronLPSimplex/SimplexEngine+Driver.swift	2026-12-20 13:03:01
+@@ -431,6 +431,8 @@
+             // start is one bound change from optimal: `.automatic` does not perturb it
+             // (specification v0.2 §4.6), and the run follows `.onStall`.
+             dualStartPending = false
++            // Every node start is counted cold, whatever `loadBasis` keeps of the factorization.
++            coldStarts += 1
+             resetBoundsToProblem()
+             loadBasis(parent)
+             applyBoundChanges(changes)
+diff -ruN before/Sources/ZTronLPSimplex/SimplexEngine.swift after/Sources/ZTronLPSimplex/SimplexEngine.swift
+--- before/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-20 13:03:01
++++ after/Sources/ZTronLPSimplex/SimplexEngine.swift	2026-12-20 13:03:01
+@@ -276,6 +276,17 @@
+     /// variable was outside a bound and no bound shift absorbed it, over the life of the
+     /// engine: no run resets it. The time that ends a run as a failure is not a return.
+     package var phaseOneReturns = 0
++    /// How many node starts (`prepare(.incremental)`) began on the factorization the engine
++    /// held, by the hot path of specification v0.2 §5.11, over the life of the engine: no run
++    /// resets it. A start that is not a node's (`.none`, `.crash`, `.basis`, `.primalPoint`)
++    /// is counted neither here nor in `coldStarts`.
++    package var hotStarts = 0
++    /// How many node starts (`prepare(.incremental)`) loaded the parent's basis with
++    /// `loadBasis`, over the life of the engine: no run resets it. While `prepare` has no hot
++    /// path that is every node start, also one whose factorization `loadBasis` keeps because
++    /// `parent.basic == head`; the hot path of specification v0.2 §5.11 (step SPX-04.3) moves
++    /// the starts on a held basic set to `hotStarts`.
++    package var coldStarts = 0
+     var lastMethod: Simplex.Method
+     var warnings: [String] = []
+     var rng: UInt64 = 0x5A17_C0DE_1234_5678
+diff -ruN before/Tests/ZTronLPSimplexTests/HotStartTests.swift after/Tests/ZTronLPSimplexTests/HotStartTests.swift
+--- before/Tests/ZTronLPSimplexTests/HotStartTests.swift	2026-12-20 13:03:01
++++ after/Tests/ZTronLPSimplexTests/HotStartTests.swift	2026-12-20 13:03:01
+@@ -12,6 +12,19 @@
+         InstanceGenerator.randomMILP(rows: 8, columns: 14, seed: seed, upper: 3)
+     }
+ 
++    /// One node run as branch and bound makes it, from `parent` under `changes`, and whether
++    /// the engine held the parent's basic set when the run began.
++    private static func node(
++        _ engine: inout SimplexEngine, method: Simplex.Method, parent: Basis, changes: [BoundChange]
++    ) async throws -> (outcome: SimplexOutcome, held: Bool) {
++        let held = engine.holdsBasicSet(of: parent)
++        var gate = WorkGate(deadline: .none)
++        let outcome = try await engine.run(
++            method: method, warmStart: .incremental(parent: parent, changes: changes), cutoff: nil,
++            iterationLimit: 10_000, gate: &gate)
++        return (outcome, held)
++    }
++
+     /// `holdsBasicSet(of:)` answers yes exactly when the engine holds a factorization and its
+     /// basic columns are the ones the basis marks basic.
+     @Test(arguments: bothMethods)
+@@ -82,5 +95,56 @@
+         let heldLonger = engine.holdsBasicSet(of: longer)
+         #expect(!heldShorter)
+         #expect(!heldLonger)
++    }
++
++    /// The node starts of an engine are counted over its life, every one of them as a cold
++    /// start, whether or not the engine held the parent's basic set when the node began; a
++    /// start that is not a node's is not counted.
++    @Test(arguments: bothMethods)
++    func everyIncrementalStartIsCountedCold(_ method: Simplex.Method) async throws {
++        let lp = Self.model(seed: 11)
++        var engine = Simplex(method).makeEngine(for: lp, context: SolveContext())
++        var gate = WorkGate(deadline: .none)
++        let root = try await engine.run(method: method, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
++        #expect(root.status == .optimal)
++        // The root's start is not a node's.
++        #expect(engine.coldStarts == 0)
++        #expect(engine.hotStarts == 0)
++        guard let column = (0..<lp.n).first(where: { Swift.abs(root.x[$0] - root.x[$0].rounded()) > 1e-6 }) else {
++            Issue.record("the root has no fractional column to branch on")
++            return
++        }
++        let down = BoundChange(column: Int32(column), lower: lp.xl[column], upper: root.x[column].rounded(.down))
++        let up = BoundChange(column: Int32(column), lower: root.x[column].rounded(.up), upper: lp.xu[column])
++
++        // Five node starts: a child right after its parent, its sibling, the child again from
++        // its own basis, once more right after that, and the root's bounds again.
++        var held: [Bool] = []
++        let first = try await Self.node(&engine, method: method, parent: root.basis, changes: [down])
++        held.append(first.held)
++        let second = try await Self.node(&engine, method: method, parent: root.basis, changes: [up])
++        held.append(second.held)
++        let third = try await Self.node(&engine, method: method, parent: first.outcome.basis, changes: [down])
++        held.append(third.held)
++        let fourth = try await Self.node(&engine, method: method, parent: third.outcome.basis, changes: [down])
++        held.append(fourth.held)
++        let fifth = try await Self.node(&engine, method: method, parent: root.basis, changes: [])
++        held.append(fifth.held)
++        // Both kinds of start are among the five: the engine held the first one's parent, and
++        // did not hold every parent.
++        #expect(held.first == true, "\(held)")
++        #expect(held.contains(false), "\(held)")
++        #expect(fifth.outcome.status == .optimal)
++
++        #expect(engine.coldStarts == 5)
++        #expect(engine.hotStarts == 0)
++
++        // No other kind of start is counted, and no run resets the counts.
++        let others: [WarmStart] = [.basis(root.basis), .crash(.triangular), .crash(.slack), .primalPoint(root.x), .none]
++        for start in others {
++            _ = try await engine.run(method: method, warmStart: start, cutoff: nil, iterationLimit: 10_000, gate: &gate)
++        }
++        #expect(engine.coldStarts == 5)
++        #expect(engine.hotStarts == 0)
+     }
+ }

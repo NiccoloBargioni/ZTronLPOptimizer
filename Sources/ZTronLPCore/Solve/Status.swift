@@ -10,10 +10,9 @@ public enum SolveStatus: Sendable, Hashable {
     case unbounded
     /// The model is infeasible or unbounded, and the solve did not establish which. Two
     /// engines answer this: the interior point, which without a homogeneous self-dual
-    /// embedding cannot tell the two apart on its own, and branch and bound, when the LP
-    /// relaxation of a model with integer columns is unbounded — the integer model is then
-    /// unbounded or infeasible, and the search does not decide which. No solution
-    /// accompanies it.
+    /// embedding cannot tell the two apart on its own, and branch and bound, when its root LP
+    /// is unbounded and it neither found a feasible point of the model nor showed that there
+    /// is none. No solution accompanies it.
     case infeasibleOrUnbounded
     /// An incumbent exists; optimality was not proven.
     case feasible(stoppedBy: StopReason)
@@ -52,8 +51,22 @@ public enum StopReason: Sendable, Hashable {
     /// `gap` say what is proven, and nothing is left to search. It happens when the checked
     /// bounds of the node LPs are weaker than their objectives by more than the gap, with a
     /// node engine that gives no checked bound, and after a bound was refused (one warning
-    /// then names it).
+    /// then names it). It also happens when a leaf below the incumbent stays unresolved: its LP
+    /// point is no point of the problem and nothing is left to branch on (one warning then
+    /// gives the number of such leaves and the weakest of their bounds). And it happens with
+    /// the bound inside the gap, where the incumbent misses a side by more than the search
+    /// allows its points and by no more than the final check of an answer does, and the search
+    /// has not shown that no better such point exists: `bound` is then one for the model as
+    /// written, not for the points of that kind (one warning says so).
     case searchExhausted
+    /// The solve ended at an optimum by its own rules, and the independent checker of
+    /// specification v0.2 §13.4 refuses the point: it misses a bound of a column or a side of a
+    /// row by more than 1e-6 · max(1, |side|). Nothing stopped the solve: the reason says why its
+    /// answer is not called `.optimal`. Only a solve that was asked for
+    /// `BeyondTheCheck.statusOfItsOwn` (`SolveContext.beyondTheCheck`) answers so; by default the
+    /// same answer is `.optimal`, and a warning says by how much its point misses. The point, the
+    /// objective, the bound and the warnings are the ones of that answer.
+    case pointBeyondTheCheck
 }
 
 /// The only errors `solve` throws. Limits and cancellation are results, never errors.

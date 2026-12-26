@@ -1,0 +1,124 @@
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite NodeHotStartReviewTests started.
+◇ Suite CutTests started.
+◇ Suite UnverifiedNodeClaimTests started.
+◇ Suite SimplexOlderFindingTests started.
+◇ Suite UnverifiedRootClaimTests started.
+◇ Suite ReviewSPX01GroupSearchConfirmationTests started.
+◇ Suite NodeBoundReachTests started.
+◇ Test twentyDeterministicRunsOverFourThreadCountsAreOneSearch(_:) started.
+◇ Test wideScaleResolvesSayWhatColdSolvesSay() started.
+◇ Test aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) started.
+◇ Test findingTheReasonOfTheRootsFailureIsLost(_:) started.
+◇ Test noNodeIsCutOffBelowItsCutoff(_:) started.
+◇ Test theSearchesOfTheSmallModelsAreThoseBeforeTheGroup() started.
+◇ Test aNodeStoppedAtTheCutoffHasABoundThatIsNotAboveAPoint() started.
+◇ Test case passing 1 argument model → integer 6x16 #1 to twentyDeterministicRunsOverFourThreadCountsAreOneSearch(_:) started.
+◇ Test case passing 1 argument model → binary 8x24 #1 to twentyDeterministicRunsOverFourThreadCountsAreOneSearch(_:) started.
+◇ Test case passing 1 argument model → mixed 8x24 #1 to twentyDeterministicRunsOverFourThreadCountsAreOneSearch(_:) started.
+◇ Test case passing 1 argument model → covering 24x18 #1 to twentyDeterministicRunsOverFourThreadCountsAreOneSearch(_:) started.
+◇ Test case passing 1 argument model → vertex cover 20/45 #1 to twentyDeterministicRunsOverFourThreadCountsAreOneSearch(_:) started.
+◇ Test case passing 1 argument model → unit vertex cover 22/60 #1 to twentyDeterministicRunsOverFourThreadCountsAreOneSearch(_:) started.
+◇ Test case passing 1 argument model → equalities 3x10 #1 to twentyDeterministicRunsOverFourThreadCountsAreOneSearch(_:) started.
+◇ Test case passing 1 argument method → .primal to aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) started.
+━ Test aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) recorded a known issue with 1 argument method → .primal at UnverifiedNodeClaimTests.swift:260:9: Expectation failed: reason.contains(unverified)
+↳ primal: a node LP hit its iteration limit three times, the last from the root basis; path: x1 in [0.0, 0.0]
+↳ a node LP's numerical failure is reported as an iteration limit, whatever its reason
+↳ reason.contains(unverified) → false
+↳   reason → "a node LP hit its iteration limit three times, the last from the root basis; path: x1 in [0.0, 0.0]"
+↳   unverified → "an unbounded ray could not be verified"
+◇ Test case passing 1 argument method → .dual to aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) started.
+━ Test aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) recorded a known issue with 1 argument method → .dual at UnverifiedNodeClaimTests.swift:260:9: Expectation failed: reason.contains(unverified)
+↳ dual: a node LP hit its iteration limit three times, the last from the root basis; path: x1 in [0.0, 0.0]
+↳ a node LP's numerical failure is reported as an iteration limit, whatever its reason
+↳ reason.contains(unverified) → false
+↳   reason → "a node LP hit its iteration limit three times, the last from the root basis; path: x1 in [0.0, 0.0]"
+↳   unverified → "an unbounded ray could not be verified"
+◇ Test case passing 1 argument method → .primal to findingTheReasonOfTheRootsFailureIsLost(_:) started.
+◇ Test case passing 1 argument method → .dual to findingTheReasonOfTheRootsFailureIsLost(_:) started.
+━ Test findingTheReasonOfTheRootsFailureIsLost(_:) recorded a known issue with 1 argument method → .dual at UnverifiedRootClaimTests.swift:55:9: Expectation failed: reason.contains(unverified)
+↳ dual: the root LP did not finish within its iteration limit
+↳ a root LP's numerical failure is reported as an iteration limit, whatever its reason
+↳ reason.contains(unverified) → false
+↳   reason → "the root LP did not finish within its iteration limit"
+↳   unverified → "an unbounded ray could not be verified"
+◇ Test case passing 1 argument search → both8Parallel 5, dual to noNodeIsCutOffBelowItsCutoff(_:) started.
+━ Test findingTheReasonOfTheRootsFailureIsLost(_:) recorded a known issue with 1 argument method → .primal at UnverifiedRootClaimTests.swift:55:9: Expectation failed: reason.contains(unverified)
+↳ primal: the root LP did not finish within its iteration limit
+↳ a root LP's numerical failure is reported as an iteration limit, whatever its reason
+↳ reason.contains(unverified) → false
+↳   reason → "the root LP did not finish within its iteration limit"
+↳   unverified → "an unbounded ray could not be verified"
+━ Test aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_:) with 2 test cases passed after 0.019 seconds with 2 known issues.
+━ Test findingTheReasonOfTheRootsFailureIsLost(_:) with 2 test cases passed after 0.019 seconds with 2 known issues.
+━ Suite UnverifiedNodeClaimTests passed after 0.027 seconds with 2 known issues.
+━ Suite UnverifiedRootClaimTests passed after 0.027 seconds with 2 known issues.
+◇ Test case passing 1 argument search → both8Parallel 5, dual, default cuts to noNodeIsCutOffBelowItsCutoff(_:) started.
+◇ Test case passing 1 argument search → both8Parallel 9, dual, default cuts to noNodeIsCutOffBelowItsCutoff(_:) started.
+✘ Test twentyDeterministicRunsOverFourThreadCountsAreOneSearch(_:) recorded an issue with 1 argument model → unit vertex cover 22/60 #1 at NodeHotStartReviewTests.swift:437:21: Expectation failed: differing.isEmpty
+↳ unit vertex cover 22/60 #1, dual, cuts on, pseudocost(reliability: 4): ["run 1, 2 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 3, 8 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 5, 2 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 6, 4 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,"]
+↳ differing.isEmpty → false
+↳   differing → ["run 1, 2 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 3, 8 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 5, 2 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 6, 4 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 7, 8 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 8, 1 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 16, 1 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 17, 2 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 18, 4 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,"]
+↳   isEmpty → false
+✘ Test twentyDeterministicRunsOverFourThreadCountsAreOneSearch(_:) recorded an issue with 1 argument model → unit vertex cover 22/60 #1 at NodeHotStartReviewTests.swift:437:21: Expectation failed: differing.isEmpty
+↳ unit vertex cover 22/60 #1, dual, cuts on, strong(candidates: 8): ["run 1, 2 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 2, 4 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 4, 1 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 6, 4 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,"]
+↳ differing.isEmpty → false
+↳   differing → ["run 1, 2 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 2, 4 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 4, 1 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 6, 4 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 8, 1 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 10, 4 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 13, 2 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 14, 4 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 16, 1 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 17, 2 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 18, 4 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,", "run 19, 8 threads: events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60, | events [\"started(engine: \\\"BranchAndBound<Simplex(.dual)>\\\", rows: 60,"]
+↳   isEmpty → false
+◇ Test case passing 1 argument search → both8Parallel 10, dual to noNodeIsCutOffBelowItsCutoff(_:) started.
+◇ Test case passing 1 argument search → both8Parallel 10, dual, default cuts to noNodeIsCutOffBelowItsCutoff(_:) started.
+◇ Test case passing 1 argument search → both8Parallel 21, dual to noNodeIsCutOffBelowItsCutoff(_:) started.
+◇ Test case passing 1 argument search → both8Parallel 21, dual, default cuts to noNodeIsCutOffBelowItsCutoff(_:) started.
+◇ Test case passing 1 argument search → parallel 21, dual to noNodeIsCutOffBelowItsCutoff(_:) started.
+◇ Test case passing 1 argument search → parallel 21, dual, default cuts to noNodeIsCutOffBelowItsCutoff(_:) started.
+✔ Test noNodeIsCutOffBelowItsCutoff(_:) with 9 test cases passed after 50.683 seconds.
+◇ Test aSearchWithTheDualEngineKeepsItsOptimum(cuts:) started.
+◇ Test case passing 1 argument cuts → false to aSearchWithTheDualEngineKeepsItsOptimum(cuts:) started.
+◇ Test case passing 1 argument cuts → true to aSearchWithTheDualEngineKeepsItsOptimum(cuts:) started.
+✔ Test aSearchWithTheDualEngineKeepsItsOptimum(cuts:) with 2 test cases passed after 0.455 seconds.
+◇ Test aSearchWithTheDualEngineEndsOnTheIntegersOfTheExactOptimum(cuts:) started.
+◇ Test case passing 1 argument cuts → false to aSearchWithTheDualEngineEndsOnTheIntegersOfTheExactOptimum(cuts:) started.
+◇ Test case passing 1 argument cuts → true to aSearchWithTheDualEngineEndsOnTheIntegersOfTheExactOptimum(cuts:) started.
+✔ Test aSearchWithTheDualEngineEndsOnTheIntegersOfTheExactOptimum(cuts:) with 2 test cases passed after 0.482 seconds.
+◇ Test theLargerIllConditionedSearchesHoldNoFalseCutoff() started.
+REVIEW SPX-01 group, searches: 2640 searches, 15840 nodes, 125181 LP iterations, digest 0x8cf903581c794641; not optimal: []
+✔ Test theSearchesOfTheSmallModelsAreThoseBeforeTheGroup() passed after 58.062 seconds.
+◇ Test theSearchesOfTheSmallModelsEndOnTheListedOptimum() started.
+✔ Test wideScaleResolvesSayWhatColdSolvesSay() passed after 60.451 seconds.
+✔ Suite CutTests passed after 60.451 seconds.
+✔ Test aNodeStoppedAtTheCutoffHasABoundThatIsNotAboveAPoint() passed after 62.150 seconds.
+✔ Suite NodeBoundReachTests passed after 62.150 seconds.
+✘ Test twentyDeterministicRunsOverFourThreadCountsAreOneSearch(_:) with 7 test cases failed after 77.923 seconds with 2 issues.
+↳ /// Twenty `deterministic: true` searches of one model are one search, whatever the thread
+↳ /// count: 1, 2, 4 and 8 threads, five runs each. Harder than `DeterminismAcrossThreadsTests`
+↳ /// on the points where the hot start could tell: models whose LPs are degenerate and have
+↳ /// many optima (covering, vertex cover, equalities), both simplex methods, cuts off and
+↳ /// on, and with strong branching, whose probes run on private engines dealt by the thread
+↳ /// count, where a probe starts hot or cold after the probe before it. The fingerprint is
+↳ /// that suite's: status, objective, bound, the solution, the nodes, the LP iterations, the
+↳ /// cut summary, the incumbent history and every event. 21 models (7 in a debug build),
+↳ /// 8 settings each: 3,360 searches, or 1,120.
+✘ Suite NodeHotStartReviewTests failed after 77.923 seconds with 2 issues.
+↳ /// The closing review of group SPX-04 (the node hot start, specification v0.2 §5.11): what the
+↳ /// consumers of the hot start do with it, in whole searches.
+REVIEW SPX-01 group, searches against the listed optimum: 720 searches, 720 optimal; wrong: []
+✔ Test theSearchesOfTheSmallModelsEndOnTheListedOptimum() passed after 59.976 seconds.
+◇ Test noNodeOfTheSmallModelsIsCutOffBelowItsCutoff() started.
+REVIEW SPX-01 group, audited searches: 12113 node LPs: 1058 ended by the cutoff, 0 of them wrongly; 9977 optimal, 0 beyond 1e-6; []
+✔ Test noNodeOfTheSmallModelsIsCutOffBelowItsCutoff() passed after 16.868 seconds.
+◇ Test theLargerIllConditionedSearchesAreThoseBeforeTheGroup() started.
+ANSWER CHECK larger searches: 2870 node LPs, 493 ended by the cutoff, 0 wrongly, 0 wrongly infeasible; others 0x739efcb0f0f7b8ff, all 0x69fac972c60c425b; ["both8Parallel 5 dual optimal o40543ea3c853b99c n106 i337"]
+✔ Test theLargerIllConditionedSearchesHoldNoFalseCutoff() passed after 93.773 seconds.
+◇ Test thePrimalSearchHoldsNoIncumbentBelowTheOptimum() started.
+✘ Test thePrimalSearchHoldsNoIncumbentBelowTheOptimum() recorded an issue at SimplexOlderFindingTests.swift:168:9: Expectation failed: value >= 73.618141 - 1e-4 * 74
+↳ the optimum is 73.618141: feasible(searchExhausted) with an incumbent of 61.65416831723818, bound nan
+↳ value >= 73.618141 - 1e-4 * 74 → false
+↳   value → 61.65416831723818
+↳   73.618141 - 1e-4 * 74 → 73.61074099999999
+✘ Test thePrimalSearchHoldsNoIncumbentBelowTheOptimum() failed after 0.014 seconds with 1 issue.
+↳ /// Item 77 (i) 3, settled: on both8Parallel, seed 28, the dual search is right and the primal
+↳ /// one is wrong. The exact optimum is 73.618141, and HiGHS 1.16 answers 73.618139 on the same
+↳ /// model with its rows and columns scaled to entries near 1, at tolerances of 1e-6 to 1e-10.
+↳ /// T

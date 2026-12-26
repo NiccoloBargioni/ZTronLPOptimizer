@@ -1,0 +1,33 @@
+--- /private/tmp/claude-501/s/642156962994/scratchpad/lu/pkg/Sources/ZTronLPSimplex/Simplex+LeftOutColumns.swift	2026-12-25 08:27:46
++++ /private/tmp/claude-501/s/149215044765/scratchpad/rep-limit3/authors/scratch/ext/Sources/ZTronLPSimplex/Simplex+LeftOutColumns.swift	2026-12-25 08:47:03
+@@ -223,10 +223,14 @@
+         _ answer: SimplexAnalysis, on original: CompiledLP, context: SolveContext, sink: EventSink, started: UInt64,
+         deadline: Deadline
+     ) async throws -> SimplexAnalysis {
+-        guard case .infeasible = answer.status, original.scaling == nil, let proof = answer.dualRay,
+-            Self.leavesOutAColumn(proof, of: original),
+-            !Self.provesWithNothingLeftOut(proof, thatNoPointHolds: Self.withTheBoundsThatRowsShow(original))
+-        else { return answer }
++        guard original.scaling == nil else { return answer }
++        // EXTENSION (draft, not in the kit): a claim that nothing proves, which the driver ends as a failure, is gone on from too.
++        let isUnproven = answer.status == .numericalFailure(Self.uncertifiedInfeasibility)
++        if !isUnproven {
++            guard case .infeasible = answer.status, let proof = answer.dualRay, Self.leavesOutAColumn(proof, of: original),
++                !Self.provesWithNothingLeftOut(proof, thatNoPointHolds: Self.withTheBoundsThatRowsShow(original))
++            else { return answer }
++        }
+ 
+         let tight = SimplexConstants.pastCertificateTolerance
+         let strategy = Simplex(
+@@ -260,7 +264,10 @@
+             let rays = run.dualRay.map { ray in [ray, ray.map { -$0 }] } ?? []
+             guard
+                 let better = rays.first(where: {
+-                    original.farkasCheck($0).certifies && !Self.leavesOutAColumn($0, of: original)
++                    // EXTENSION: what was a failure becomes "infeasible" by a whole proof only.
++                    isUnproven
++                        ? Self.provesWithNothingLeftOut($0, thatNoPointHolds: Self.withTheBoundsThatRowsShow(original))
++                        : original.farkasCheck($0).certifies && !Self.leavesOutAColumn($0, of: original)
+                 })
+             else { break }
+             run.dualRay = better

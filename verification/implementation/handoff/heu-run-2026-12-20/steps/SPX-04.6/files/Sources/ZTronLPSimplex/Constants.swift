@@ -1,0 +1,136 @@
+// The named constants of the ZTronLPSimplex target (specification v0.2 §13.14, DEF-14), in one
+// place, each with what it protects. The names the code uses (`SimplexEngine.stallWindow`,
+// `Simplex.nearMissFactor`, …) read their values from here; their own comments say how they are
+// used. These are the ones DEF-14.4 and DEF-14.5 found; the group's review found none left out in
+// this target. A `Protects:` line that the code's own comments do not state is marked as an
+// inference.
+//
+// `Scripts/lint.sh` allows a floating literal with a negative exponent (`1e-9`) in `Sources/` only
+// in a file named `Constants.swift`, in a file-scope `struct Tolerances` or `extension Tolerances`,
+// or as many times per file as `Scripts/tolerance-allowlist.txt` still lists. The allowlist only
+// shrinks: its write mode refuses to grow it.
+
+enum SimplexConstants {
+    // MARK: - Pivots and ratio tests
+
+    /// `SimplexEngine.fragilePivotFactor`: the fraction of the pivot tolerance down to which a
+    /// ratio test that found no entry looks once more.
+    /// Protects: a row or a step that only a small entry can repair or block from being read
+    /// as a proof of infeasibility or of unboundedness.
+    static let fragilePivotFactor = 1e-3
+
+    /// `SimplexEngine.unverifiedRayPivotFactor`: how much the pivot tolerance is raised for
+    /// the run that repeats an "unbounded" whose ray failed the check (§4.1).
+    /// Protects: that run from resting its pivots on the small entries that gave the false ray.
+    static let unverifiedRayPivotFactor: Double = 10
+
+    // MARK: - Bound shifts and the return to phase 1
+
+    /// `SimplexEngine.shiftLimitFactor`: the largest excess over a working bound that a bound
+    /// shift absorbs, in feasibility tolerances relative to max(1, |bound|) (§4.9).
+    /// Protects: the answer of the shifted problem; one shift moves a bound by at most this.
+    static let shiftLimitFactor: Double = 100
+
+    /// `SimplexEngine.phaseReturnLimit`: the returns from phase 2 to phase 1 one primal run
+    /// may make before it ends as a numerical failure (§4.9).
+    /// Protects: a run from going back and forth between the phases without end.
+    static let phaseReturnLimit = 100
+
+    // MARK: - Dual phase 1
+
+    /// `SimplexEngine.artificialBound`: the magnitude of the artificial bounds of dual phase 1,
+    /// in the scaled problem.
+    /// Protects: the fallback start, taken when dual phase 1 hits its iteration limit: the
+    /// boxes give every column two bounds, so the dual method can start from any basis. Why
+    /// 1e6 and not another size, the code does not say.
+    static let artificialBound = 1e6
+
+    /// `SimplexEngine.phase1FreeBox`: the half-width of the box a free column or logical gets
+    /// in dual phase 1, in the scaled problem (§4.5, §4.9). Must be positive.
+    /// Protects: the size of the values in dual phase 1.
+    static let phase1FreeBox: Double = 1000
+
+    /// `SimplexEngine.phaseOneBudgetFactor`: the iterations dual phase 1 may spend on its
+    /// subproblem, in multiples of rows + columns (§4.5, §4.9; a choice, §13.17 item 19).
+    /// Protects: a start from spending without bound on a subproblem before the ±1e6 fallback
+    /// takes over from the start's own basis.
+    static let phaseOneBudgetFactor = 1
+
+    // MARK: - Stalls and perturbation
+
+    /// `SimplexEngine.stallWindow`: the iterations without growth of the objective after which
+    /// the dual method reads its run as stalled (the 1,000 of `Simplex.Perturbation.onStall`).
+    /// Protects: a dual degenerate run from pivoting in place without end before it perturbs.
+    static let stallWindow = 1_000
+
+    /// `SimplexEngine.stallProgress`: the growth of the objective, relative to 1 + |objective|,
+    /// that counts as progress.
+    /// Protects: the stall rule from reading growth at rounding level as progress.
+    static let stallProgress = 1e-9
+
+    /// `SimplexEngine.startPerturbationShare`: the share of the start basis's nonbasic reduced
+    /// costs that are zero within the dual tolerance above which the dual method perturbs its
+    /// costs before its first iteration (§4.6, §4.9).
+    /// Protects: a run with a dual degenerate start from waiting `stallWindow` iterations for
+    /// the perturbation.
+    static let startPerturbationShare = 0.30
+
+    /// `SimplexEngine.longCleanUpIterations`: the iterations of a clean-up after a perturbation
+    /// past which it is reported, with a tenth of the rows, whichever is larger (§4.6, §4.9).
+    /// Protects: the reader of a run's warnings; a clean-up past it is reported, not stopped.
+    static let longCleanUpIterations = 500
+
+    // MARK: - Refinement
+
+    /// `SimplexEngine.refinedTolerance`: the feasibility tolerance the refinement pass aims
+    /// for, on the scaled problem.
+    /// Protects (an inference): an answer from keeping a violation, above rounding, that the
+    /// refinement pass can still remove.
+    static let refinedTolerance = 1e-10
+
+    /// `SimplexEngine.refinementNoiseFactor`: how far above unit roundoff, relative to the size
+    /// of its terms, a violation must lie to count as a property of the vertex.
+    /// Protects: the refinement from chasing violations that are the arithmetic's own.
+    static let refinementNoiseFactor = 1e4
+
+    /// `SimplexEngine.residualRefinementPasses`: the most calls of `residualCorrection` on one
+    /// answer (§4.3, §4.9).
+    /// Protects: the solve from correcting one answer without end.
+    static let residualRefinementPasses = 3
+
+    /// `SimplexEngine.residualRefinementFall`: the factor by which the residual must fall from
+    /// one correction to the next to earn another (§4.3, §4.9).
+    /// Protects: the loop from spending its calls on a residual that no longer falls.
+    static let residualRefinementFall: Double = 4
+
+    // MARK: - The answer and the basis
+
+    /// `Simplex.nearMissFactor`: how many times the tolerances an answer may miss on the
+    /// problem as given and still be returned as optimal after the second run (§4.2, §4.9; a
+    /// choice, and potentially a problematic one: §13.17 item 12).
+    /// Protects: the caller from an answer returned as optimal that misses the problem as given
+    /// by more than a small multiple of the tolerances.
+    static let nearMissFactor = 10.0
+
+    /// `Simplex.denseBasisLimit`: the row count up to which `.automatic` picks the dense LU
+    /// basis.
+    /// Protects (an inference; the code says only that `.automatic` picks the dense LU up to
+    /// this row count): a large basis from the dense factorization's cost, cubic in the rows in
+    /// time and quadratic in memory.
+    static let denseBasisLimit = 1_500
+
+    // MARK: - Conclusion on kept factors (§5.11)
+
+    /// `SimplexEngine.solveErrorEntries`: the most nonzero entries of the solution on which
+    /// the solve error of the kept factors is measured (the 50 of HiGHS's
+    /// `HEkk::factorSolveError`).
+    /// Protects: the measure from growing with the basis beyond two solves with sparse
+    /// right-hand sides.
+    static let solveErrorEntries = 50
+
+    /// `SimplexEngine.solveErrorSeed`: the state the generator of that measure starts from at
+    /// every call (HiGHS seeds its own with 1).
+    /// Protects: the measure, and the run that reads it, from depending on anything but the
+    /// factorization and the basis.
+    static let solveErrorSeed: UInt64 = 1
+}

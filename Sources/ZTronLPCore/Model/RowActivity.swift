@@ -180,6 +180,94 @@ public struct RowActivity: Sendable, Equatable {
         }
     }
 
+    /// `update(column:from:to:)` for a column whose entries are not the matrix's: the
+    /// presolve's overlay (specification v0.2 §7.8, MPR-03.1) hands the entries the column
+    /// has now. The same operations in the same order as `update(column:from:to:)` performs
+    /// for a column of the matrix with these entries, so for a column's own entries the
+    /// value comes out the same, bit for bit. (That loop is repeated here and not shared, so
+    /// that the one every solve runs is untouched.)
+    ///
+    /// - Precondition: as for `update(column:from:to:)`, and every contribution of these
+    ///   entries over `old` is in this value: those of the matrix's column, moved by
+    ///   `replaceCoefficient(row:from:to:lower:upper:)` wherever an entry differs.
+    mutating func update(
+        entries: [(row: Int32, value: Double)], from old: (lower: Double, upper: Double),
+        to new: (lower: Double, upper: Double)
+    ) {
+        let lowerChanged = old.lower != new.lower
+        let upperChanged = old.upper != new.upper
+        if !lowerChanged && !upperChanged { return }
+        for entry in entries {
+            let a = entry.value
+            if a == 0 { continue }
+            let i = Int(entry.row)
+            let minimumChanged = a > 0 ? lowerChanged : upperChanged
+            let maximumChanged = a > 0 ? upperChanged : lowerChanged
+            if minimumChanged {
+                Self.replace(
+                    a, a > 0 ? old.lower : old.upper, by: a > 0 ? new.lower : new.upper,
+                    high: &minFinite[i], low: &minFiniteLow[i], allowance: &minFiniteError[i],
+                    counted: &minInfinite[i])
+            }
+            if maximumChanged {
+                Self.replace(
+                    a, a > 0 ? old.upper : old.lower, by: a > 0 ? new.upper : new.lower,
+                    high: &maxFinite[i], low: &maxFiniteLow[i], allowance: &maxFiniteError[i],
+                    counted: &maxInfinite[i])
+            }
+        }
+    }
+
+    /// One entry of row `row` changes its coefficient from `old` to `new` (0: no entry) in
+    /// a column whose bounds are `lower`, `upper`: the contribution of `old` leaves both
+    /// sides of the row and that of `new` enters, as `init` puts a contribution in. From
+    /// here on the sums are those of the caller's matrix (the presolve's overlay), not of
+    /// `matrix`, which `init`, `update(column:from:to:)` and `==` go on reading: the caller
+    /// moves such a column through `update(entries:from:to:)`.
+    ///
+    /// - Precondition: `old` is the coefficient whose contribution over these bounds this
+    ///   value holds for the entry (0 where it holds none), as for `update`.
+    mutating func replaceCoefficient(row i: Int, from old: Double, to new: Double, lower: Double, upper: Double) {
+        if old != 0 {
+            let atMinimum = old > 0 ? lower : upper
+            let atMaximum = old > 0 ? upper : lower
+            if Self.isSummed(old, atMinimum) {
+                Self.add(
+                    old, atMinimum, negated: true, high: &minFinite[i], low: &minFiniteLow[i],
+                    allowance: &minFiniteError[i])
+            } else {
+                precondition(minInfinite[i] > 0, "RowActivity.replaceCoefficient: a counted contribution the row does not hold")
+                minInfinite[i] -= 1
+            }
+            if Self.isSummed(old, atMaximum) {
+                Self.add(
+                    old, atMaximum, negated: true, high: &maxFinite[i], low: &maxFiniteLow[i],
+                    allowance: &maxFiniteError[i])
+            } else {
+                precondition(maxInfinite[i] > 0, "RowActivity.replaceCoefficient: a counted contribution the row does not hold")
+                maxInfinite[i] -= 1
+            }
+        }
+        if new != 0 {
+            let atMinimum = new > 0 ? lower : upper
+            let atMaximum = new > 0 ? upper : lower
+            if Self.isSummed(new, atMinimum) {
+                Self.add(
+                    new, atMinimum, negated: false, high: &minFinite[i], low: &minFiniteLow[i],
+                    allowance: &minFiniteError[i])
+            } else {
+                minInfinite[i] += 1
+            }
+            if Self.isSummed(new, atMaximum) {
+                Self.add(
+                    new, atMaximum, negated: false, high: &maxFinite[i], low: &maxFiniteLow[i],
+                    allowance: &maxFiniteError[i])
+            } else {
+                maxInfinite[i] += 1
+            }
+        }
+    }
+
     /// The smallest value row `row` can take over the bounds: `-∞` when a contribution to the
     /// minimum is counted, the finite part otherwise.
     public func minActivity(_ row: Int) -> Double {

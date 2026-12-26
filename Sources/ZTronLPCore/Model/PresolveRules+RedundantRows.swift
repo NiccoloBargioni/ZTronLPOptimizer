@@ -22,8 +22,10 @@
 // for a rule that removes, wider is the unsafe direction. A side whose activity reads ∓∞ is
 // unknown and never redundant; a side whose row bound is infinite asks nothing and always is.
 //
-// Where. Mode `.full` only: in `.boundsOnly` no row is removed and the rule does nothing
-// (the form that keeps the row, M2 of §7.3, is group PRE-22).
+// Where. In mode `.full` the row is removed, as this file describes. In mode `.boundsOnly`
+// no row is removed: there `redundantRows()` hands over to `redundantRowsAsBounds()`
+// (`PresolveRules+MILP.swift`, M2 of §7.3, group PRE-22), which makes the sides that cannot
+// bind infinite and keeps the row; it reads the same test, `redundantSides(row:)`.
 //
 // Postsolve (`Presolve.expandDual`, `expandedBasis`): the removed row gets the dual 0 and a
 // basic logical; the primal needs nothing. Neither depends on where the step sits among the
@@ -72,6 +74,32 @@
 // z = 1e6 missed the removed row by 0.025. Now that singleton row makes the problem
 // infeasible.)
 //
+// Mode `.boundsOnly` (the repair of group PRE-22's review, finding 2). There the freed side
+// is not left to that bound: P4 reads its locks on the freed row, and a column it fixed
+// because the row no longer held it turns |a_ij|·g into a miss of any size
+// (`big·x0 + x1 ≤ big + 1`, x0 moved to 1 + 5e-8 by a singleton row, x1 then fixed at 1:
+// missed by 0.05). So every side `redundantRowsAsBounds()` frees is remembered
+// (`freedSides`) and judged again over the final working bounds of the run, by P2's own
+// test with the bound back (`rowsWithAFreedSideThatNoLongerHolds()`); where one fails,
+// `Presolve.run` makes the passes again with that row kept
+// (`freed_sides_redundant_over_box_same_mfeasible`, `end_check_keeps_opt`; giving the side
+// back without the second run is wrong: `restoring_alone_is_not_enough`; all in
+// `verification/lean/BoundRulesAsBounds.lean`, section F). What stays: a point that stands
+// outside a column bound by the tolerance can miss a freed side by |a_ij|·tolerance
+// (`point_within_tolerance_of_box_misses_freed_row`; the review's finding 3, open). Mode
+// `.full` is as described above.
+//
+// Where rules remove columns there is a third way out of the box, and it is answered
+// (2026-12-24). Rule P6 takes a column whose bounds its equation implies within the
+// tolerance, and the postsolve gives the column what the equation says: up to the tolerance
+// outside the bound that a row was removed for. That was |a_ij|·tolerance as well, at a
+// vertex of the problem and not by an error of an engine: `1000·x0 + 1000·x2 ≤ 0.5` missed
+// by 9.9e-5 in the default LP solve. `impliedFreePromisesHold()` reads every row this rule
+// removed, and every side it relaxed (`freedSides`), over where its columns come back, and
+// where one does not hold `Presolve.run` makes the passes again without implied free columns
+// (`removed_rows_hold` in `verification/lean/RemovedRows.lean`; "The rows that left before the
+// column" in `PresolveRules+FreeColumnSingletons.swift`).
+//
 // What a later rule may build on: L_i and U_i as read now are those of the working bounds as
 // they are now (`setBounds` keeps the activity current through a collapse too), and between
 // collapses bounds only tighten. What it may not build on: that every point of the final box
@@ -96,7 +124,8 @@ extension PresolveWorkspace {
     /// within τ. The row is walked only when a finite side passes.
     ///
     /// A row of which one finite side alone is redundant loses that side: `rl` or `ru`
-    /// becomes ∓∞ and the step is `.relaxedRowSide(row:upper:)`. A row left with no finite
+    /// becomes ∓∞, `freedSides` keeps the bound it had and the step is
+    /// `.relaxedRowSide(row:upper:)`. A row left with no finite
     /// side is redundant on both and is removed, in the same pass when the other side was
     /// infinite already. A row has at most one such step: once a side is infinite, the other
     /// side's redundancy removes the row.
@@ -107,30 +136,27 @@ extension PresolveWorkspace {
     /// empty-column rule see the column as it is left. Relaxing a side changes no count and
     /// needs no activity update.
     ///
-    /// - Gate: `rules` holds `.redundantRows`, and rows may be removed (mode `.full`).
+    /// - Gate: `rules` holds `.redundantRows`. Where rows may be removed (mode `.full`) the
+    ///   rule is as said here; where they may not (mode `.boundsOnly`) this function calls
+    ///   `redundantRowsAsBounds()` and does nothing else: the row is freed and kept, no step
+    ///   is recorded (PRE-22.5).
     ///
     /// O(rows), plus one walk of each row of which a finite side is redundant within
     /// `feasibility` (and one more of each row that is removed).
     mutating func redundantRows() {
-        guard removing, rules.contains(.redundantRows) else { return }
-        let aT = lp.aT
+        guard removing else { return redundantRowsAsBounds() }
+        guard rules.contains(.redundantRows) else { return }
         for i in 0..<lp.m where rowActive[i] && rowCount[i] >= 2 {
-            // The cheap test, with the upper limit of τ. An infinite side is redundant
-            // whatever τ is, so only a finite side that passes needs the row's own τ.
-            var lowerRedundant = lowerSideIsRedundant(row: i, tolerance: feasibility)
-            var upperRedundant = upperSideIsRedundant(row: i, tolerance: feasibility)
-            if (lowerRedundant && rl[i] > -.infinity) || (upperRedundant && ru[i] < .infinity) {
-                let tolerance = removalTolerance(row: i)
-                lowerRedundant = lowerRedundant && lowerSideIsRedundant(row: i, tolerance: tolerance)
-                upperRedundant = upperRedundant && upperSideIsRedundant(row: i, tolerance: tolerance)
-            }
+            let (lowerRedundant, upperRedundant) = redundantSides(row: i)
             guard lowerRedundant && upperRedundant else {
                 // One side alone, and only a finite one: an infinite side is relaxed already.
                 if lowerRedundant && rl[i] > -.infinity {
+                    freedSides.append(FreedSide(row: i, side: .lower, bound: rl[i], entries: rewrittenRow(i)))
                     relax(row: i, side: .lower)
                     record(.relaxedRowSide(row: i, upper: false), rule: .redundantRows)
                     changed = true
                 } else if upperRedundant && ru[i] < .infinity {
+                    freedSides.append(FreedSide(row: i, side: .upper, bound: ru[i], entries: rewrittenRow(i)))
                     relax(row: i, side: .upper)
                     record(.relaxedRowSide(row: i, upper: true), rule: .redundantRows)
                     changed = true
@@ -138,29 +164,64 @@ extension PresolveWorkspace {
                 continue
             }
             rowActive[i] = false
-            for p in aT.range(ofColumn: i) where columnActive[Int(aT.rowIndex[p])] {
-                columnCount[Int(aT.rowIndex[p])] -= 1
+            for entry in entries(ofRow: i) where columnActive[Int(entry.column)] {
+                columnCount[Int(entry.column)] -= 1
             }
             record(.redundantRow(row: i), rule: .redundantRows)
             changed = true
         }
     }
 
+    /// P2's judgement of the active row `row`, the one both forms of the rule read
+    /// (`redundantRows()` where rows are removed, `redundantRowsAsBounds()` where they are
+    /// kept): for each side, whether no point within the working bounds can violate it
+    /// within the absolute `removalTolerance(row:)`. A side that is infinite already is
+    /// redundant; a side whose activity is not known never is.
+    ///
+    /// The cheap test first, with `feasibility`, the upper limit of the tolerance: an
+    /// infinite side is redundant whatever the tolerance is, so the row is walked for its
+    /// own tolerance only when a finite side passes. Reads and changes nothing else; says
+    /// nothing about how many active columns the row has (the rule asks about rows with two
+    /// or more). O(1), plus one walk of the row when a finite side passes the cheap test.
+    ///
+    /// - Precondition: the row is active.
+    func redundantSides(row i: Int) -> (lower: Bool, upper: Bool) {
+        var lowerRedundant = lowerSideIsRedundant(row: i, tolerance: feasibility)
+        var upperRedundant = upperSideIsRedundant(row: i, tolerance: feasibility)
+        if (lowerRedundant && rl[i] > -.infinity) || (upperRedundant && ru[i] < .infinity) {
+            let tolerance = removalTolerance(row: i)
+            lowerRedundant = lowerRedundant && lowerSideIsRedundant(row: i, tolerance: tolerance)
+            upperRedundant = upperRedundant && upperSideIsRedundant(row: i, tolerance: tolerance)
+        }
+        return (lowerRedundant, upperRedundant)
+    }
+
     /// Whether the lower side of the active row `row` can never bind: it is `−∞`, or the
     /// minimum activity is known (finite) and at least `rl − tolerance`. `tolerance` is
     /// `removalTolerance(row:)`, or `feasibility` for the cheap test before it.
     func lowerSideIsRedundant(row: Int, tolerance: Double) -> Bool {
-        if rl[row] == -.infinity { return true }
+        lowerSideIsRedundant(row: row, bound: rl[row], tolerance: tolerance)
+    }
+
+    /// The same test with `bound` as the row's lower bound: the working one for P2, the one
+    /// a freed side had for the judgement at the end of a run (`freedSidesHold(row:)`).
+    func lowerSideIsRedundant(row: Int, bound: Double, tolerance: Double) -> Bool {
+        if bound == -.infinity { return true }
         let least = minActivity(row: row)
-        return least.isFinite && least >= rl[row] - tolerance
+        return least.isFinite && least >= bound - tolerance
     }
 
     /// Whether the upper side of the active row `row` can never bind: it is `+∞`, or the
     /// maximum activity is known (finite) and at most `ru + tolerance`. `tolerance` as for
     /// the lower side.
     func upperSideIsRedundant(row: Int, tolerance: Double) -> Bool {
-        if ru[row] == .infinity { return true }
+        upperSideIsRedundant(row: row, bound: ru[row], tolerance: tolerance)
+    }
+
+    /// The same test with `bound` as the row's upper bound (as for the lower side).
+    func upperSideIsRedundant(row: Int, bound: Double, tolerance: Double) -> Bool {
+        if bound == .infinity { return true }
         let most = maxActivity(row: row)
-        return most.isFinite && most <= ru[row] + tolerance
+        return most.isFinite && most <= bound + tolerance
     }
 }

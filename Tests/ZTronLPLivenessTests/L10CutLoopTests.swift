@@ -8,15 +8,20 @@ import ZTronLPTestSupport
 @Suite struct L10CutLoopTests {
     @Test func finishedIsDeliveredOnceWhenTheStopLandsInTheLoop() async throws {
         let mip = LivenessProblems.mip()
+        // Without bound tightening by activity (rule M1, among the default rules since PRE-21.6,
+        // 2026-12-20): with M1's bounds the root of this model no longer needs 5 rounds.
+        let withoutM1 = Presolve.Options.Rules.all.subtracting(.boundTightening)
         // The model's root needs at least 5 rounds: left alone it makes them.
         var limited = SolveContext()
         limited.timeLimit = 1
-        let whole = try await BranchAndBound(cuts: .default).solve(mip, context: limited)
+        let whole = try await BranchAndBound(cuts: .default, presolveRules: withoutM1).solve(mip, context: limited)
         try #require(whole.cuts.rounds >= 5, "\(whole.cuts.rounds) rounds")
         var inLoop = 0
         for delay in [0.0, 0.0002, 0.0005, 0.001, 0.002, 0.004, 0.008, 0.016, 0.03, 0.06] {
             let recorder = EventRecorder()
-            let task = Task { try await BranchAndBound(cuts: .default).solve(mip, context: recorder.context) }
+            let task = Task {
+                try await BranchAndBound(cuts: .default, presolveRules: withoutM1).solve(mip, context: recorder.context)
+            }
             try await Task.sleep(nanoseconds: UInt64(delay * 1e9))
             task.cancel()
             let status = try? await task.value.status

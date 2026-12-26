@@ -480,7 +480,8 @@ struct MPSFormatTests {
 
     @Test func sectionsOutsideLinearProgrammingAreUnsupported() {
         let prefix = "NAME t\nROWS\n N obj\n L c1\nCOLUMNS\n    x obj 1 c1 1\n"
-        for section in ["QUADOBJ", "QMATRIX", "QCMATRIX", "SOS", "INDICATORS"] {
+        // The section INDICATORS has its lines read since step IO-02.1: `MPSIndicatorTests`.
+        for section in ["QUADOBJ", "QMATRIX", "QCMATRIX", "SOS"] {
             let message = unsupportedMessage { try MPSFormat.read(prefix + "\(section)\n    x x 1\nENDATA\n") }
             #expect(message?.contains(section) == true)
         }

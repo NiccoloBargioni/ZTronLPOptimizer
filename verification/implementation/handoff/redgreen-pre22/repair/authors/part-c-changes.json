@@ -1,0 +1,42 @@
+[
+ [
+  "Tests/ZTronLPCoreTests/PresolveMILPTests.swift",
+  "    /// removed with a step, the one side relaxed with a step; and in mode `.boundsOnly` that\n    /// function still does nothing.\n",
+  "    /// removed with a step, the one side relaxed with a step; and in mode `.boundsOnly` that\n    /// function hands over to `redundantRowsAsBounds()` (since PRE-22.5): the sides are\n    /// freed, the row stays, no step.\n"
+ ],
+ [
+  "Tests/ZTronLPCoreTests/PresolveMILPTests.swift",
+  "    /// columns are removed with one step; and in mode `.boundsOnly` that function still does\n    /// nothing.\n",
+  "    /// columns are removed with one step; and in mode `.boundsOnly` that function hands over\n    /// to `forcingRowsAsBounds()` (since PRE-22.5): the columns are fixed through their\n    /// bounds, the row stays, no step.\n"
+ ],
+ [
+  "Tests/ZTronLPCoreTests/PresolveMILPTests.swift",
+  "    /// was; and in mode `.boundsOnly` that function still does nothing.\n",
+  "    /// was; and in mode `.boundsOnly` that function hands over to\n    /// `dominatedColumnsAsBounds()` (since PRE-22.5): the column is fixed through its bounds\n    /// and stays, no step, and the record of PRE-09.3 is made there too.\n"
+ ],
+ [
+  "Tests/ZTronLPCoreTests/PresolveMILPTests.swift",
+  "    /// The three rules of 22.1 to 22.3 are not in the presolve's pass yet (that is 22.5), so\n    /// they are driven by hand: a pass is",
+  "    /// The three rules of 22.1 to 22.3 driven by hand, as they were before they entered the\n    /// presolve's pass (PRE-22.5; `compareBoundRulesInARun` has the run): a pass is"
+ ],
+ [
+  "Sources/ZTronLPBranchAndBound/TreeSearch.swift",
+  "    /// Whether a point may become an incumbent: `IncumbentRule`, on the problem as given, in\n    /// Double. The same rule decides for the node LP's rounded point in `expand`.\n",
+  "    /// Whether a point may become an incumbent: `IncumbentRule`, in Double, on the problem\n    /// the search holds, which is the problem after the bounds-only presolve and not the\n    /// problem as given: every row and column is there, with the column bounds the presolve\n    /// tightened or fixed and with the sides of the rows it freed at their infinity (rule P2,\n    /// since PRE-22.5). A freed side is implied by the presolve's final column bounds: the\n    /// presolve judges it again over them at its end and keeps the row where it is not. So a\n    /// point inside those bounds satisfies the freed side, within the presolve's tolerance;\n    /// a point that stands outside a bound by the rule's tolerance can still miss a freed\n    /// side by that tolerance times the coefficient, and the rule does not see it (finding 3\n    /// of the review of group PRE-22, open). The same rule decides for the node LP's rounded\n    /// point in `expand`.\n"
+ ],
+ [
+  "Sources/ZTronLPBranchAndBound/BranchAndBound.swift",
+  "        // Bound-only presolve: integer bounds rounded inward and singleton rows turned into\n        // bounds, with every row and column kept so that node LPs, bases and bound changes\n        // all live in the original column space (and the root analysis describes the\n        // problem as given). The presolve and the search use the engine's tolerances.\n",
+  "        // Bound-only presolve: integer bounds rounded inward, singleton rows turned into\n        // bounds, bounds tightened by activity (M1), and rules P2, P3 and P4 as bound\n        // changes (a row that cannot bind has its sides set to their infinity, a forcing\n        // row and a dominated column fix through the bounds), with every row and column\n        // kept so that node LPs, bases and bound changes all live in the original column\n        // space. The problem the search and the root analysis read is that one: the rows\n        // and columns of the problem as given, with the presolve's bounds; it keeps an\n        // optimum of the problem as given, not every feasible point (P4). The presolve and\n        // the search use the engine's tolerances.\n"
+ ],
+ [
+  "Sources/ZTronLPBranchAndBound/BranchAndBound.swift",
+  "    /// The cuts are those of the problem after the bounds-only presolve, which keeps every row\n    /// and column: they hold at every integer point of `problem` that the presolve keeps (all\n    /// of the feasible ones).\n",
+  "    /// The cuts are those of the problem after the bounds-only presolve, which keeps every row\n    /// and column: they hold at every integer point of `problem` that the presolve keeps. That\n    /// is not every feasible one: a dominated column fixed through its bounds (rule P4, since\n    /// PRE-22.5) keeps an optimum and drops other feasible points.\n"
+ ],
+ [
+  "Tests/ZTronLPBranchAndBoundTests/RowAgainstABoundEngineTests.swift",
+  "    /// (eps = 5e-8): the seven solves do not give one answer. The three solves through the\n    /// whole presolve answer \"optimal\"; the three without presolve and the branch and bound\n    /// answer \"infeasible\". The same before and after the reading of HiGHS for a column\n    /// that is not fixed (only the point changes: x1 = 1 before, 1 + eps since).\n",
+  "    /// (eps = 5e-8): the seven solves do not give one answer. The three solves through the\n    /// whole presolve answer \"optimal\" and the three without presolve \"infeasible\". The\n    /// branch and bound answered \"infeasible\" when this was written; it answers with a\n    /// solution on both models now (seen 2026-12-22; on `merge(5e-8)` since PRE-22.5:\n    /// \"optimal\", 2.50000005, with a violation of 5e-8). The reading of HiGHS for a column\n    /// that is not fixed changed only the point (x1 = 1 before, 1 + eps since).\n"
+ ]
+]

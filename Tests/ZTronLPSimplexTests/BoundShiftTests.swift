@@ -306,10 +306,11 @@ extension BoundShiftTests {
     /// the run's outcome to `read`. `configure` gets the engine before the run.
     static func primalRun<T>(
         on lp: CompiledLP, drift: (every: Int, amount: Double)?, scaling: ScalingMode = .none,
-        iterationLimit: Int? = nil, configure: (inout SimplexEngine) -> Void = { _ in },
+        iterationLimit: Int? = nil, conclusion: Simplex.Conclusion = Simplex().conclusion,
+        configure: (inout SimplexEngine) -> Void = { _ in },
         read: (borrowing SimplexEngine, SimplexOutcome) -> T
     ) async throws -> T {
-        let strategy = Simplex(.primal, presolve: false, scaling: scaling)
+        let strategy = Simplex(.primal, presolve: false, scaling: scaling, conclusion: conclusion)
         let scaled = Scaler.scale(lp.relaxed(), mode: scaling)
         var engine = SimplexEngine(lp: scaled, strategy: strategy, factorization: strategy.makeFactorization(rows: scaled.m))
         engine.faults.phaseTwoDrift = drift
@@ -790,14 +791,17 @@ extension BoundShiftTests {
     /// test), or optimal at the optimum of the run without the hook with an answer that
     /// holds on the problem: by the primal method itself (3 runs, measured), or, when its
     /// phase 1 concludes an infeasibility it cannot prove, by the dual method's second
-    /// opinion (15 runs).
+    /// opinion (15 runs). The counts are those of a method that concludes after a
+    /// factorization built afresh (`.afterRefactoring`), as the engine did when they were
+    /// measured; with a conclusion on kept factors, the default, 3 of the 20 fail.
     @Test func largeDriftElsewhereEndsAtTheOptimumOrFails() async throws {
         var failures = 0
         for size in [5, 6, 8, 10, 12] {
             for seed in UInt64(1)...4 {
                 let lp = Self.assignment(size: size, seed: seed)
-                let plain = try await Self.primalRun(on: lp, drift: nil, read: Self.counts)
-                let run = try await Self.primalRun(on: lp, drift: (every: 1, amount: 1e-3), read: Self.counts)
+                let plain = try await Self.primalRun(on: lp, drift: nil, conclusion: .afterRefactoring, read: Self.counts)
+                let run = try await Self.primalRun(
+                    on: lp, drift: (every: 1, amount: 1e-3), conclusion: .afterRefactoring, read: Self.counts)
                 let label = "\(size) × \(size), seed \(seed)"
                 switch run.outcome.status {
                 case .numericalFailure(let message):
@@ -828,14 +832,18 @@ extension BoundShiftTests {
     /// because its primal loop trusted values the pushes had left wrong (updated factors, a
     /// residual the check refuses), and the refinement pass of a whole run put the vertex
     /// right after it; a node LP, which has no such pass, kept the wrong values
-    /// (`anOptimalReachedUnderLargeDriftHoldsOnTheProblem`).
+    /// (`anOptimalReachedUnderLargeDriftHoldsOnTheProblem`). The counts are those of a method
+    /// that concludes after a factorization built afresh (`.afterRefactoring`), as the engine
+    /// did when they were measured; with a conclusion on kept factors, the default, 13 of
+    /// the 40 fail.
     @Test func largeDriftOnTheFamilyEndsAtTheOptimumOrProvesWhatItSays() async throws {
         var infeasible = 0
         var failures = 0
         for instance in Self.family() {
             for scaling in [ScalingMode.none, .geometricEquilibration] {
                 let run = try await Self.primalRun(
-                    on: instance.lp, drift: (every: 1, amount: 1e-3), scaling: scaling, read: Self.counts)
+                    on: instance.lp, drift: (every: 1, amount: 1e-3), scaling: scaling, conclusion: .afterRefactoring,
+                    read: Self.counts)
                 let label = "seed \(instance.seed), \(scaling)"
                 switch run.outcome.status {
                 case .optimal:
@@ -855,7 +863,14 @@ extension BoundShiftTests {
                 }
             }
         }
-        #expect(infeasible >= 1 && infeasible <= 4, "\(infeasible) of 40 runs ended infeasible")
+        // Read again by the session on 2026-12-24 (the line before:
+        // `#expect(infeasible >= 1 && infeasible <= 4, …)`): the runs that ended "infeasible" did so
+        // by less than a rounding of their rows, which the branch above asks of them, on models
+        // that have their optimum. Since the repair of 2026-12-24 (`SimplexEngine+RowSides.swift`,
+        // `verification/lean/SideRounding.lean`) such a claim is decided once more on the sides
+        // moved out by that rounding, and these runs end at the known optimum, which the first
+        // branch checks.
+        #expect(infeasible == 0, "\(infeasible) of 40 runs ended infeasible")
         #expect(failures == 15, "\(failures) of 40 runs failed")
     }
 
@@ -881,9 +896,14 @@ extension BoundShiftTests {
     /// The run ends optimal at the planted optimum after 1,518 iterations, 3.8 times as
     /// many. With a budget of 500 for the clean-up, the cap that stood before STB-06.4, it
     /// is the failure "the clean-up after bound perturbation exceeded 500 iterations".
+    /// (Measured on a method that concludes after a factorization built afresh,
+    /// `.afterRefactoring`, which the test names. With a conclusion on kept factors, the
+    /// default, the same run ends optimal at the planted optimum after 51 iterations.)
     @Test func demonstration_aRealDriftIsSolvedAtTheCostOfALongCleanUp() async throws {
         let planted = probeInstance(5069, 60, 80, hard: true)
-        let strategy = Simplex(.primal, factorization: .sparseQR, perturbation: .off, presolve: false, scaling: .none)
+        let strategy = Simplex(
+            .primal, factorization: .sparseQR, perturbation: .off, presolve: false, scaling: .none,
+            conclusion: .afterRefactoring)
         let lp = Scaler.scale(planted.lp.relaxed(), mode: .none)
         var engine = SimplexEngine(lp: lp, strategy: strategy, factorization: strategy.makeFactorization(rows: lp.m))
         var gate = WorkGate(deadline: .none)

@@ -1,0 +1,80 @@
+start 22:23:23 UTC
+mutant A : Sources/ZTronLPCore/Solve/BeyondTheCheck.swift
+built mutant-A in 13 s [22:23:36]
+mutant-A: ˜ Test run with 4 tests in 1 suite failed after 1.464 seconds with 3 issues. | red names 15 [14 s, 22:23:50]
+   mutant A red: aConditionedSolveNamesItsAnswer() aPortfolioNamesItsWinnersAnswer() aRecordIsRenamedByTheMeasureAlone() aSearchBeyondTheCheckHasAStatusOfItsOwn(_:_:) aStatusIsRenamedByTheMeasureAlone() aToleranceAsWideAsTheLimitIsMeasuredToo() anLPSolveBeyondTheCheckHasAStatusOfItsOwn(_:) onlyAnOptimumBeyondTheCheckIsRenamedAndOnlyWhereAsked() onlyTheWordDiffersAndOnlyBeyondTheCheck() onlyTheWordDiffersAndOnlyBeyondTheCheck(_:) theFacadeBeyondTheCheckHasAStatusOfItsOwn() theFinishedEventCarriesTheReturnedStatus() theInteriorPointIsNamedByTheSameMeasure(_:) theListenerHearsTheReturnedStatus() theNameIsMeasuredOnTheModelTheSearchStandsFor() 
+mutant B : Sources/ZTronLPCore/Solve/BeyondTheCheck.swift
+built mutant-B in 9 s [22:24:10]
+mutant-B: ” Test run with 4 tests in 1 suite passed after 0.887 seconds. | red names 2 [12 s, 22:24:22]
+   mutant B red: aPortfolioNamesItsWinnersAnswer() whatRunsInsideASolveIsAskedForTheDefault() 
+mutant C : Sources/ZTronLPOptimizer/Portfolio.swift
+mutant C : Sources/ZTronLPBranchAndBound/BranchAndBound.swift
+mutant C : Sources/ZTronLPSimplex/Simplex+BeyondTheCheck.swift
+built mutant-C in 12 s [22:24:44]
+mutant-C: ˜ Test run with 4 tests in 1 suite failed after 0.797 seconds with 1 issue. | red names 3 [10 s, 22:24:54]
+   mutant C red: aPortfolioNamesItsWinnersAnswer() theMeasureIsTheOneOfTheCheckAndAScaledProblemIsNotMeasured() theNameIsMeasuredOnTheModelTheSearchStandsFor() 
+built after in 8 s [22:25:12]
+new-after: ” Test run with 4 tests in 1 suite passed after 0.784 seconds. | red names 1 [10 s, 22:25:22]
+   red: theOneThreadAnswerKeepsTheSearchsCountOfFinalChecks() 
+beside-final: ˜ Test run with 11 tests in 6 suites failed after 15.843 seconds with 5 issues. | red names 7 [49 s, 22:26:21]
+   red: anOptimumOfAMixedModelWhoseTermsCancelIsWithinTheCheckersLimitOnEveryRow() anOptimumOfAnLPWhoseTermsCancelIsWithinTheCheckersLimitOnEveryRow() noDocumentSaysThatTheSearchDoesNotDecide() noOptimumOfTheFacadeOnTheFamilyIsRefusedByTheCheckersRule() noOptimumOfTheFamilysSearchesIsRefusedByTheCheckersRule(_:_:) thePrimalSimplexFindsTheOptimumOfModel399() theRecordHoldsTheEventsOfTheRelaxationsEngines() 
+whole-Simplex: ˜ Test run with 973 tests in 163 suites failed after 308.056 seconds with 292 issues (including 37 | red names 91 [312 s, 22:31:43]
+whole-Core: ˜ Test run with 1617 tests in 167 suites failed after 116.215 seconds with 206 issues (including 1 | red names 123 [121 s, 22:34:04]
+whole-InteriorPoint: ˜ Test run with 174 tests in 60 suites failed after 47.965 seconds with 30 issues. | red names 14 [52 s, 22:35:16]
+whole-bb1: ˜ Test run with 758 tests in 54 suites failed after 129.301 seconds with 158 issues. | red names 118 [132 s, 22:37:48]
+whole-bb2: ˜ Test run with 437 tests in 45 suites failed after 390.561 seconds with 117 issues. | red names 68 [394 s, 22:44:43]
+whole-bb3: ˜ Test run with 260 tests in 40 suites failed after 43.699 seconds with 184 issues (including 16 k | red names 29 [47 s, 22:45:50]
+whole-bb4: ˜ Test run with 107 tests in 25 suites failed after 94.116 seconds with 38 issues. | red names 31 [97 s, 22:47:47]
+whole-bb5: ˜ Test run with 306 tests in 65 suites failed after 102.150 seconds with 83 issues. | red names 58 [105 s, 22:49:52]
+whole-bb6: ˜ Test run with 36 tests in 11 suites failed after 0.980 seconds with 18 issues. | red names 5 [4 s, 22:50:16]
+whole-Optimizer: ˜ Test run with 198 tests in 51 suites failed after 161.101 seconds with 28 issues. | red names 14 [165 s, 22:53:21]
+whole-CPSAT: ˜ Test run with 139 tests in 22 suites failed after 34.111 seconds with 4 issues. | red names 3 [38 s, 22:54:19]
+whole-Integration: ˜ Test run with 50 tests in 12 suites failed after 241.058 seconds with 5 issues (including 2 know | red names 2 [244 s, 22:58:43]
+whole-pins: ˜ Test run with 17 tests in 2 suites failed after 208.283 seconds with 2 issues. | red names 1 [212 s, 23:02:35]
+whole-Conditioning: ” Test run with 37 tests in 3 suites passed after 2.143 seconds. | red names 0 [7 s, 23:03:02]
+whole-Liveness: ” Test run with 27 tests in 12 suites passed after 133.483 seconds. | red names 0 [137 s, 23:05:39]
+whole-Numerics: ˜ Test run with 357 tests in 40 suites failed after 24.912 seconds with 29 issues. | red names 27 [28 s, 23:06:27]
+whole-TestSupport: ” Test run with 43 tests in 5 suites passed after 10.206 seconds. | red names 0 [12 s, 23:06:59]
+checkout, Conditioning: ” Test run with 37 tests in 3 suites passed after 1.696 seconds. | red names 0 [23:07:27]
+checkout, Liveness: ” Test run with 27 tests in 12 suites passed after 130.996 seconds. | red names 0 [23:10:01]
+checkout, Numerics: ˜ Test run with 357 tests in 40 suites failed after 26.403 seconds with 29 issues. | red names 27 [23:10:51]
+checkout, TestSupport: ” Test run with 43 tests in 5 suites passed after 11.955 seconds. | red names 0 [23:11:26]
+LISTS DONE 23:11:46
+The lane with the switch (lists of 2026-12-24, lane-prove.sh) against the checkout without it (H/apply-3, lists of 19:45 to 20:12 UTC; the four small targets: the checkout, taken in the same run).
+Simplex: before (91 names) -> with the switch (91)
+   GONE (0): 
+   NEW (0): 
+Core: before (123 names) -> with the switch (123)
+   GONE (0): 
+   NEW (0): 
+InteriorPoint: before (15 names) -> with the switch (14)
+   GONE (1): theCertificateSolveKeepsTheTimeLimitOfTheFirst() 
+   NEW (0): 
+bb: before (304 names) -> with the switch (309)
+   GONE (1): aDeadlineEndsTheRun() 
+   NEW (6): aDeadlineReturnsTheCandidatesFoundSoFar() searchesWithAnUnresolvedLeafAgree() theObservedEngineIsTheSearchOfSimplexItself(_:) theReviewersTwoModelsUnderEachRepair() theSearchForAPointHoldsOnMixedModelsAndWithSeveralWorkers() whatTheSecondSearchEndsWithDecidesTheWordOnly() 
+Optimizer: before (13 names) -> with the switch (14)
+   GONE (0): 
+   NEW (1): theOneThreadAnswerKeepsTheSearchsCountOfFinalChecks() 
+CPSAT: before (3 names) -> with the switch (3)
+   GONE (0): 
+   NEW (0): 
+Integration: before (2 names) -> with the switch (2)
+   GONE (0): 
+   NEW (0): 
+pins: before (1 names) -> with the switch (1)
+   GONE (0): 
+   NEW (0): 
+Conditioning: before (0 names) -> with the switch (0)
+   GONE (0): 
+   NEW (0): 
+Liveness: before (0 names) -> with the switch (0)
+   GONE (0): 
+   NEW (0): 
+Numerics: before (27 names) -> with the switch (27)
+   GONE (0): 
+   NEW (0): 
+TestSupport: before (0 names) -> with the switch (0)
+   GONE (0): 
+   NEW (0): 
+done-prove 23:11:46 UTC

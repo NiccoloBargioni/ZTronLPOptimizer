@@ -3704,3 +3704,277 @@ extension PropagationTests {
         #expect(propagator.work - workHere == copy.work - workThere + 2)
     }
 }
+
+// MARK: - PRP-02: the repair of the review's finding 1 (live marks, 2026-12-22)
+//
+// `undo(to:)` takes only a live mark (§13.17 item 53 (a)). The first three tests are the ones
+// that failed on purpose in `PropagationReviewFindingTests` from 2026-12-19 until the repair;
+// their assertions are unchanged.
+
+extension PropagationTests {
+    /// Finding 1 (high), a sentence of `undo(to:)` that the code does not keep: its parameter
+    /// is "a value that `mark()` returned … Anything else stops the process". The
+    /// precondition only asks for 0 ≤ mark ≤ the height. Here no mark was ever taken and the
+    /// trail is undone to 1, in the middle of what one propagation did.
+    /// Before the repair the call returned: a keeps its bound of 5 and a little, b and c are back at 100,
+    /// the queue is empty, and the next `propagate` says `.consistent` there (a new
+    /// propagator gives 5.0000001, 5.0000003, 5.0000005).
+    @Test func anUndoToANumberThatIsNoMarkStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            var propagator = LinearPropagator(PropagationTests.chain())
+            _ = propagator.propagate(workLimit: .max)
+            propagator.undo(to: 1)
+        }
+    }
+
+    /// Finding 1 again, at the height the trail has: a bound set by the caller has queued two
+    /// rows, no mark was taken there, and the undo empties the queue.
+    /// Before the repair the call returned, and the next `propagate` says `.consistent` with the upper
+    /// bounds 2, 5.0000003, 5.0000005 where a ≤ 2 implies 2, 2.0000002, 2.0000004.
+    @Test func anUndoToAHeightWhereNoMarkWasTakenStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            var propagator = LinearPropagator(PropagationTests.chain())
+            _ = propagator.propagate(workLimit: .max)
+            propagator.setBounds(column: 0, lower: 0, upper: 2)
+            propagator.undo(to: propagator.trail.count)
+        }
+    }
+
+    /// Finding 1 again, a spent mark: the mark 4 is taken, the trail is undone to 3 and grows
+    /// to another 4 and beyond. The 4 of then is not a mark of this trail.
+    /// Before the repair the call returned, with bounds of another history and an empty queue.
+    @Test func anUndoToASpentMarkStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            var propagator = LinearPropagator(PropagationTests.chain())
+            _ = propagator.propagate(workLimit: .max)
+            let outer = propagator.mark()
+            propagator.fix(column: 2, value: 1)
+            let spent = propagator.mark()
+            propagator.undo(to: outer)
+            propagator.fix(column: 1, value: 3)
+            _ = propagator.propagate(workLimit: .max)
+            propagator.undo(to: spent)
+        }
+    }
+
+    /// The check is on the marks, not on the range alone: a number below zero and one above
+    /// the height stop the process as before.
+    @Test func anUndoBelowZeroOrAboveTheHeightStopsTheProcess() async {
+        await #expect(processExitsWith: .failure) {
+            var propagator = LinearPropagator(PropagationTests.chain())
+            _ = propagator.mark()
+            propagator.undo(to: -1)
+        }
+        await #expect(processExitsWith: .failure) {
+            var propagator = LinearPropagator(PropagationTests.chain())
+            _ = propagator.mark()
+            _ = propagator.propagate(workLimit: .max)
+            propagator.undo(to: propagator.trail.count + 1)
+        }
+    }
+
+    /// What stays allowed. A mark is live until the trail is undone below it: it can be
+    /// undone to twice, the marks below it stay live through an undo to it, a second mark of
+    /// the same height is the same mark, and a height that was spent is live again once a
+    /// mark is taken at it anew. The bounds after each undo are those recorded at the mark.
+    @Test func aLiveMarkCanBeUndoneToAndASpentHeightMarkedAgain() {
+        var propagator = LinearPropagator(Self.chain())
+        #expect(propagator.propagate(workLimit: .max) == .consistent)
+        let outer = propagator.mark()
+        let atOuter = (propagator.lower, propagator.upper)
+        propagator.fix(column: 2, value: 1)
+        #expect(propagator.propagate(workLimit: .max) == .consistent)
+        let inner = propagator.mark()
+        #expect(propagator.mark() == inner)
+        let atInner = (propagator.lower, propagator.upper)
+        #expect(inner > outer)
+        for value in [3.0, 4.0] {
+            propagator.fix(column: 1, value: value)
+            _ = propagator.propagate(workLimit: .max)
+            propagator.undo(to: inner)
+            #expect(propagator.lower == atInner.0 && propagator.upper == atInner.1)
+        }
+        // The outer mark is live through all of that; the inner one is spent by this undo.
+        propagator.undo(to: outer)
+        #expect(propagator.lower == atOuter.0 && propagator.upper == atOuter.1)
+        // The trail grows to the inner mark's height again, by other changes, and a mark
+        // taken there is a mark of this history.
+        propagator.fix(column: 1, value: 2)
+        while propagator.trail.count < inner { propagator.setBounds(column: 0, lower: 0, upper: propagator.upper[0] - 1) }
+        #expect(propagator.trail.count == inner)
+        let again = propagator.mark()
+        let atAgain = (propagator.lower, propagator.upper)
+        #expect(again == inner)
+        propagator.fix(column: 2, value: 0)
+        _ = propagator.propagate(workLimit: .max)
+        propagator.undo(to: again)
+        #expect(propagator.lower == atAgain.0 && propagator.upper == atAgain.1)
+        propagator.undo(to: outer)
+        #expect(propagator.lower == atOuter.0 && propagator.upper == atOuter.1 && propagator.trail.count == outer)
+    }
+
+    // MARK: - TRE-02.5: a row that is not in the matrix
+
+    /// Two columns x and y, whole numbers unless said otherwise, and one row of the matrix,
+    /// x − y ≤ 2, which says nothing on [0, 2]².
+    private static func box(xl: [Double] = [0, 0], xu: [Double] = [2, 2], integer: Bool = true) -> CompiledLP {
+        problem([[1, -1]], rl: [-.infinity], ru: [2], xl: xl, xu: xu, integerColumns: integer ? [0, 1] : [])
+    }
+
+    /// Row TRE-02.5. x + y ≥ 3, a row the matrix has not, over x and y in [0, 2]: the lower
+    /// bounds become 1 and 1, the upper bounds stay, the row of the two columns is queued and
+    /// work is counted. With x ≤ 0 the row has no point in the box and the answer is false.
+    /// Continuous columns come within two feasibility tolerances of 1. At the edge, x + y ≥ 4,
+    /// both columns are fixed; beyond it by more than the tolerance there is no point.
+    @Test func anExtraRowTightensAndDetectsInfeasibility() {
+        var propagator = LinearPropagator(Self.box())
+        #expect(propagator.propagate(workLimit: .max) == .consistent)
+        #expect(propagator.lower == [0, 0] && propagator.upper == [2, 2])
+        let workBefore = propagator.work
+        let holds = propagator.tightenExtra(columns: [0, 1], coefficients: [1, 1], atLeast: 3)
+        #expect(holds)
+        #expect(propagator.lower == [1, 1] && propagator.upper == [2, 2], "\(propagator.lower) \(propagator.upper)")
+        #expect(propagator.work > workBefore)
+        #expect(propagator.queue.rows == [0])
+        #expect(propagator.propagate(workLimit: .max) == .consistent)
+        // A second pass finds nothing more.
+        let again = propagator.tightenExtra(columns: [0, 1], coefficients: [1, 1], atLeast: 3)
+        #expect(again && propagator.lower == [1, 1] && propagator.queue.isEmpty)
+
+        var closed = LinearPropagator(Self.box())
+        closed.setBounds(column: 0, lower: -.infinity, upper: 0)
+        let holdsClosed = closed.tightenExtra(columns: [0, 1], coefficients: [1, 1], atLeast: 3)
+        #expect(holdsClosed == false)
+
+        var continuous = LinearPropagator(Self.box(integer: false))
+        let holdsContinuous = continuous.tightenExtra(columns: [0, 1], coefficients: [1, 1], atLeast: 3)
+        #expect(holdsContinuous)
+        for j in 0...1 {
+            // Two tolerances, the row's and the other column's room, and the rounding of the
+            // terms, 3r·2 + (2r + γ)·1 = 1.8e-11. (`>= 1 - 2 * Self.tau` until §13.17 item 79 (a),
+            // when the row had one tolerance and nothing for the column or the terms.)
+            #expect(continuous.lower[j] <= 1 && continuous.lower[j] >= 1 - 2 * Self.tau - 2e-11, "\(continuous.lower)")
+        }
+
+        var edge = LinearPropagator(Self.box())
+        let holdsEdge = edge.tightenExtra(columns: [0, 1], coefficients: [1, 1], atLeast: 4)
+        #expect(holdsEdge && edge.lower == [2, 2], "\(edge.lower)")
+        var beyond = LinearPropagator(Self.box())
+        let holdsBeyond = beyond.tightenExtra(columns: [0, 1], coefficients: [1, 1], atLeast: 4 + 1e-6)
+        #expect(holdsBeyond == false)
+        var within = LinearPropagator(Self.box())
+        let holdsWithin = within.tightenExtra(columns: [0, 1], coefficients: [1, 1], atLeast: 4 + 1e-8)
+        #expect(holdsWithin && within.lower == [2, 2], "\(within.lower)")
+    }
+
+    /// Row TRE-02.5, the signs. 2x − 3y ≥ 1 over [0, 2]²: the largest activity is 4, at x = 2
+    /// and y = 0. For x: 2x ≥ 1 − 0, x ≥ 0.5, the whole number 1. For y: −3y ≥ 1 − 4, y ≤ 1.
+    /// Every whole point of the box that satisfies the row lies within the new bounds, and
+    /// the same holds for 200 seeded rows over a box of three columns.
+    @Test func anExtraRowReadsEachTermAtTheBoundOfItsSign() {
+        var propagator = LinearPropagator(Self.box())
+        let holds = propagator.tightenExtra(columns: [0, 1], coefficients: [2, -3], atLeast: 1)
+        #expect(holds)
+        #expect(propagator.lower == [1, 0] && propagator.upper == [2, 1], "\(propagator.lower) \(propagator.upper)")
+
+        let lp = Self.problem(
+            [[1, 1, 1]], rl: [-.infinity], ru: [100], xl: [-2, 0, -1], xu: [3, 4, 2], integerColumns: [0, 1, 2])
+        var rng = SeededGenerator(seed: 25)
+        var tightened = 0
+        var closed = 0
+        for _ in 0..<200 {
+            let a = (0..<3).map { _ in Double(rng.integer(in: -3...3)) }
+            let constant = Double(rng.integer(in: -6...14)) + (rng.chance(0.5) ? 0.5 : 0)
+            var fresh = LinearPropagator(lp)
+            let answer = fresh.tightenExtra(columns: [0, 1, 2], coefficients: a, atLeast: constant)
+            if fresh.lower != lp.xl || fresh.upper != lp.xu { tightened += 1 }
+            if !answer { closed += 1 }
+            var lost = 0
+            var points = 0
+            for x in -2...3 {
+                for y in 0...4 {
+                    for z in -1...2 where a[0] * Double(x) + a[1] * Double(y) + a[2] * Double(z) >= constant {
+                        points += 1
+                        let point = [Double(x), Double(y), Double(z)]
+                        if !answer || (0..<3).contains(where: { point[$0] < fresh.lower[$0] || point[$0] > fresh.upper[$0] }) {
+                            lost += 1
+                        }
+                    }
+                }
+            }
+            #expect(lost == 0, "\(a) ≥ \(constant): \(lost) of \(points) points lost")
+            // No point of the row in the box: the answer says so.
+            #expect(answer == (points > 0) || answer, "\(a) ≥ \(constant)")
+            if points == 0 {
+                let largest = (0..<3).reduce(0.0) { $0 + a[$1] * (a[$1] > 0 ? lp.xu[$1] : lp.xl[$1]) }
+                #expect(answer == !(largest < constant), "\(a) ≥ \(constant): largest \(largest)")
+            }
+        }
+        #expect(tightened >= 50 && closed >= 10, "tightened \(tightened), closed \(closed)")
+    }
+
+    /// `DualProofs.lean`, `R5_tighten` and `R5c_one_missing_bound` (the proofs' report, point
+    /// 7): a term without a bound at the end it reads leaves the other columns without a
+    /// bound from this row, and still gets its own, from the others' largest values. Two such
+    /// terms give nothing. A row that cannot be read gives nothing and is no contradiction.
+    @Test func anExtraRowWithOneMissingBoundStillBoundsThatColumn() {
+        let inf = Double.infinity
+        // x + y ≥ 3, x without an upper bound: x ≥ 3 − 2, and nothing for y.
+        var open = LinearPropagator(Self.box(xu: [inf, 2]))
+        let holds = open.tightenExtra(columns: [0, 1], coefficients: [1, 1], atLeast: 3)
+        #expect(holds && open.lower == [1, 0] && open.upper == [inf, 2], "\(open.lower) \(open.upper)")
+        // −x + y ≥ 1, x without a lower bound: −x ≥ 1 − 2, x ≤ 1.
+        var below = LinearPropagator(Self.box(xl: [-inf, 0]))
+        let holdsBelow = below.tightenExtra(columns: [0, 1], coefficients: [-1, 1], atLeast: 1)
+        #expect(holdsBelow && below.lower == [-inf, 0] && below.upper == [1, 2], "\(below.lower) \(below.upper)")
+        // Two terms without a bound: nothing, whatever the constant.
+        var free = LinearPropagator(Self.box(xu: [inf, inf]))
+        let holdsFree = free.tightenExtra(columns: [0, 1], coefficients: [1, 1], atLeast: 1e9)
+        #expect(holdsFree && free.lower == [0, 0] && free.upper == [inf, inf])
+        // A bound the row does not read may be missing: x + y ≥ 3 reads the upper bounds.
+        var unread = LinearPropagator(Self.box(xl: [-inf, -inf]))
+        let holdsUnread = unread.tightenExtra(columns: [0, 1], coefficients: [1, 1], atLeast: 3)
+        #expect(holdsUnread && unread.lower == [1, 1], "\(unread.lower)")
+
+        // What is no row: uneven arrays, a column the problem has not, numbers that are not finite.
+        var plain = LinearPropagator(Self.box())
+        for (columns, coefficients, constant) in [
+            ([Int32(0), 1], [1.0], 3.0), ([0, 2], [1, 1], 3), ([0, -1], [1, 1], 3), ([0, 1], [1, .nan], 3),
+            ([0, 1], [inf, 1], 3), ([0, 1], [1, 1], .nan), ([0, 1], [1, 1], -inf), ([0, 1], [1, 1], inf),
+        ] {
+            let answer = plain.tightenExtra(columns: columns, coefficients: coefficients, atLeast: constant)
+            #expect(answer, "\(columns) \(coefficients) \(constant)")
+        }
+        #expect(plain.lower == [0, 0] && plain.upper == [2, 2] && plain.trail.isEmpty)
+        // A row without a term: 0 ≥ −1 holds, 0 ≥ 1 does not; a stored zero is no term.
+        let holdsEmpty = plain.tightenExtra(columns: [], coefficients: [], atLeast: -1)
+        let failsEmpty = plain.tightenExtra(columns: [0], coefficients: [0], atLeast: 1)
+        #expect(holdsEmpty && failsEmpty == false)
+    }
+
+    /// The bounds an extra row sets are on the trail like any other: after `undo(to:)` the
+    /// bounds, the activities, the queue and the trail are those of the mark, bit for bit,
+    /// after a row that tightened and after a row that closed.
+    @Test func undoTakesBackWhatAnExtraRowSet() {
+        var propagator = LinearPropagator(Self.box())
+        _ = propagator.propagate(workLimit: .max)
+        let mark = propagator.mark()
+        let before = (propagator.lower, propagator.upper, propagator.activity, propagator.queue.rows, propagator.trail.count)
+        let holds = propagator.tightenExtra(columns: [0, 1], coefficients: [2, -3], atLeast: 1)
+        #expect(holds && propagator.trail.count == mark + 2)
+        _ = propagator.propagate(workLimit: .max)
+        propagator.undo(to: mark)
+        #expect(propagator.lower == before.0 && propagator.upper == before.1 && propagator.activity == before.2)
+        #expect(propagator.queue.rows == before.3 && propagator.trail.count == before.4)
+
+        let again = propagator.mark()
+        propagator.setBounds(column: 0, lower: -.infinity, upper: 0)
+        let fails = propagator.tightenExtra(columns: [0, 1], coefficients: [1, 1], atLeast: 3)
+        #expect(fails == false)
+        propagator.undo(to: again)
+        #expect(propagator.lower == before.0 && propagator.upper == before.1 && propagator.activity == before.2)
+        #expect(propagator.queue.rows == before.3 && propagator.trail.count == before.4)
+        let holdsAfter = propagator.tightenExtra(columns: [0, 1], coefficients: [1, 1], atLeast: 3)
+        #expect(holdsAfter && propagator.lower == [1, 1])
+    }
+}

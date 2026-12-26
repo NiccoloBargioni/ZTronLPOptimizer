@@ -13,7 +13,8 @@
 //   4. Empty columns: fix at the bound that improves the objective.
 //   5. Singleton constraints from the DSL are lowered to bounds by `compile()` itself.
 //   6. Bound tightening on integer columns: round fractional bounds inward. A bound within
-//      the integrality tolerance of an integer (and within 1e-9 relative) is that integer.
+//      the feasibility tolerance of an integer is that integer, and so is one within 1e-9
+//      relative and the integrality tolerance (`PresolveWorkspace.integerSnap`).
 //
 // The rules of v0.2 §7.2, each in a file `PresolveRules+<Name>.swift` with its reduction; a
 // rule is in the default set `Options.Rules.all` once its group is finished:
@@ -73,7 +74,9 @@ public struct Presolve: Sendable {
     public enum Outcome: Sendable, Hashable {
         /// Solve `reduced`, then postsolve.
         case reduced
-        /// Every row and column was removed; `expandPrimal([])` is an optimal solution.
+        /// Every row and column was removed; `expandPrimal([])` is an optimal solution. Not for certain
+        /// where the package's `forcedFloor` is set: forcing rows gave up a slack that is worth more
+        /// than rounding there, and the engines solve the problem as given again.
         case solved
         /// The model has no feasible point; the string says why.
         case infeasible(String)
@@ -88,13 +91,30 @@ public struct Presolve: Sendable {
         /// LPs, bases and bound changes all live in the original column space. The activity
         /// test of P1 runs here too when `Options.rules` goes beyond v0.1, and bound
         /// tightening by activity (rule M1, `Rules.boundTightening`) when `Options.rules`
-        /// names it: a rule of this mode alone, which records no step. A rule that
-        /// removes rows or columns (fixed columns, empty rows and columns, redundant rows,
-        /// forcing rows, dominated columns, slack columns, free column singletons) does
-        /// nothing.
+        /// names it, which the default rules do since PRE-21.6: a rule of this mode alone,
+        /// which records no step. So branch and bound's root presolve, a default run in
+        /// this mode, tightens bounds by M1. The rules P2, P3 and P4 run here as bound
+        /// changes when `Options.rules` names them, which the default rules do (M2 of §7.3,
+        /// since PRE-22.5): a redundant row is freed (its sides that cannot bind become
+        /// infinite), the columns of a forcing row and a dominated column are fixed through
+        /// their bounds; every row and column stays and no step is recorded. A dominated
+        /// column fixed so keeps the optimum, not every feasible point. The other rules
+        /// that remove rows or columns (fixed columns, empty rows and columns, slack
+        /// columns, free column singletons, duplicate rows and columns) do nothing.
         case boundsOnly
         /// Every rule of `Options.rules`: rows and columns may be removed.
         case full
+        /// Every rule of `Options.rules`, on a problem with integer columns (specification
+        /// v0.2 §7.7): rows and columns may be removed as in `.full`, and what the run owes
+        /// is a **primal** postsolve only (`expandPrimal`). A run in this mode removes rows
+        /// and columns by the same forms of the rules as a run in mode `.full`, and records
+        /// the same steps; and rule M1 (bound tightening by activity) is in its pass, after
+        /// P1, on every problem, which it is not in mode `.full` (MPR-01.3): under rules
+        /// that hold `.boundTightening` the two modes are not the same run, on a linear
+        /// program either. The rule set meant for it is `Options.Rules.milp`. Since group
+        /// MPR-01. A new case of a public enumeration: a client that switches over `Mode`
+        /// exhaustively has to name it.
+        case reduceMILP
     }
 
     /// Options of a presolve run (specification v0.2 §7.1).
@@ -108,7 +128,7 @@ public struct Presolve: Sendable {
         ///   no more than the feasibility tolerance, an absolute number
         ///   (`CompiledLP.boundsCross`), into a fixed column (for an integer column only when
         ///   `.integerRounding` is off: with it on, the rounding absorbs the noise);
-        /// - where rows may be removed (mode `.full`), the check of each active row that has no
+        /// - where rows may be removed (modes `.full` and `.reduceMILP`), the check of each active row that has no
         ///   active column left: if its bounds, shifted by the substituted columns, exclude 0 the
         ///   run is infeasible. It removes nothing and records nothing.
         ///
@@ -138,17 +158,23 @@ public struct Presolve: Sendable {
             public static let integerRounding = Rules(rawValue: 1 << 4)
             /// Rule P2 (v0.2 §7.2): a row with two or more columns that no point in the bounds
             /// can violate is removed; one side of it that alone cannot bind becomes infinite.
-            /// Mode `.full` only.
+            /// That is mode `.full`. In mode `.boundsOnly` the row stays and each side that
+            /// cannot bind becomes infinite (M2 of §7.3, since PRE-22.5); no step is recorded.
             public static let redundantRows = Rules(rawValue: 1 << 5)
             /// Rule P3 (v0.2 §7.2): a row with two or more columns whose activity bound meets
             /// its bound is removed, with every column of it fixed at the bound that attains
-            /// the activity bound. Mode `.full` only.
+            /// the activity bound. That is mode `.full`. In mode `.boundsOnly` the columns are
+            /// fixed through their bounds (`xl = xu`) and the row and the columns stay (M2 of
+            /// §7.3, since PRE-22.5); no step is recorded.
             public static let forcingRows = Rules(rawValue: 1 << 6)
             /// Rule P4 (v0.2 §7.2): a column whose cost does not ask it to leave a bound and
             /// that no row keeps there is fixed at that bound and removed (c_j ≥ 0, no row
             /// that lowering it can violate, a finite lower bound; or the mirror at the
             /// upper bound). With a cost and no such bound the column improves forever: it
-            /// is recorded (`unboundedColumn`) and kept. Mode `.full` only.
+            /// is recorded (`unboundedColumn`) and kept. That is mode `.full`. In mode
+            /// `.boundsOnly` the column is fixed through its bounds (`xl = xu`) and stays (M2
+            /// of §7.3, since PRE-22.5), an integer column only at a whole bound; no step is
+            /// recorded, and a column that improves forever is recorded there too.
             public static let dominatedColumns = Rules(rawValue: 1 << 7)
             /// Rule P5 (v0.2 §7.2): a continuous column with no cost that is in one row (a
             /// slack) is removed, and the row is widened by the column's range: for an
@@ -182,28 +208,70 @@ public struct Presolve: Sendable {
             /// its other columns replace the column's own: an integer column's rounded
             /// inward, and a bound only where it improves by more than 1e-3·max(1, range)
             /// or becomes finite. Bounds that cross beyond the feasibility tolerance end
-            /// the run as infeasible. Mode `.boundsOnly` only: in mode `.full` the rule
-            /// does nothing. Not among the default rules (`all`).
+            /// the run as infeasible. Modes `.boundsOnly` and `.reduceMILP` (since
+            /// MPR-01.3): in mode `.full` the rule does nothing. Among the default rules (`all`) since PRE-21.6: the default
+            /// presolve of an LP (mode `.full`) does what it did, and branch and bound's
+            /// root presolve (mode `.boundsOnly`) tightens bounds by it.
             public static let boundTightening = Rules(rawValue: 1 << 12)
-            /// Integer-row reductions (reserved).
+            /// Rule M3 (v0.2 §7.3, group PRE-23): integer rows. A row whose columns are all
+            /// integer and whose coefficients are whole multiples of one number g (found
+            /// through a power of ten up to 10⁶ and their greatest common divisor) has its
+            /// bounds rounded inward to multiples of g, an end only where that is tighter;
+            /// a row without a multiple of g between its bounds ends the run as
+            /// infeasible. Modes `.boundsOnly` and `.reduceMILP`: in mode `.full` the rule
+            /// does nothing. No step in any mode. Among the default rules (`all`) since
+            /// PRE-23.5.
             public static let integerRows = Rules(rawValue: 1 << 13)
             /// Coefficient tightening (reserved).
             public static let coefficientTightening = Rules(rawValue: 1 << 14)
-            /// Doubleton equations (reserved).
+            /// Doubleton equations (v0.2 §7.8, groups MPR-03 and MPR-04): an equality row
+            /// with two columns left removes one of them by substitution. In the modes
+            /// that remove rows and columns: `.reduceMILP` since MPR-03.6, `.full` since
+            /// MPR-04.4, with the postsolve of the point, the duals and the basis. Nothing
+            /// in mode `.boundsOnly`.
             public static let doubletonEquations = Rules(rawValue: 1 << 15)
+            /// Probing on binary columns (v0.2 §7.9, group PRB-01): after the pass loop each
+            /// binary column of the working problem is fixed at 1 and at 0 on a propagator,
+            /// and what the two propagations show is concluded (a column fixed, bounds of
+            /// other columns tightened, the problem infeasible). Mode `.reduceMILP` only:
+            /// in modes `.boundsOnly` and `.full` the bit does nothing. A member of neither
+            /// `all` nor `milp`: a run names it explicitly. The seventeenth bit, the first
+            /// beyond the sixteen of v0.1 and §7.2 to §7.8.
+            public static let probing = Rules(rawValue: 1 << 16)
 
             /// The five rules of v0.1.
             public static let v01: Rules = [.fixedColumns, .singletonRows, .emptyRows, .emptyColumns, .integerRounding]
             /// The rules of the default presolve: those of v0.1, redundant rows (P2),
             /// forcing rows (P3), dominated columns (P4), slack columns (P5), free
-            /// column singletons (P6), duplicate rows (P7, since PRE-14.6) and duplicate
-            /// columns (P8, since PRE-16.6). A rule joins this set in the last step of
-            /// its group, once its postsolve is complete. Since the set holds a member
-            /// outside `v01`, the activity test of P1 runs by default.
+            /// column singletons (P6), duplicate rows (P7, since PRE-14.6), duplicate
+            /// columns (P8, since PRE-16.6) and bound tightening by activity (M1, §7.3,
+            /// since PRE-21.6). A rule joins this set in the last step of its group, once
+            /// its postsolve is complete; M1 has none to complete, since it records no
+            /// step in any mode. It runs in modes `.boundsOnly` and `.reduceMILP` (since
+            /// MPR-01.3) and stays out of mode `.full`: the default presolve of an LP
+            /// (mode `.full`) does what it did before M1 joined, and branch and bound's
+            /// root presolve (mode `.boundsOnly`) tightens bounds by M1. In mode
+            /// `.reduceMILP` rows and columns are removed around it, and the duals and
+            /// the basis of the reduced problem are then not those of the model
+            /// (`hasDualPostsolve`). Since
+            /// PRE-22.5 that root presolve also runs P2, P3 and P4 as bound changes (M2 of
+            /// §7.3): they are members of this set already, and in mode `.boundsOnly`
+            /// they free a redundant row and fix through the bounds. Since
+            /// the set holds a member outside `v01`, the activity test of P1 runs by
+            /// default. Since PRE-23.5 integer rows (M3, §7.3) are a member: like M1 the
+            /// rule records no step, runs in modes `.boundsOnly` and `.reduceMILP` and
+            /// stays out of mode `.full`, and it fires only on a row whose columns are all
+            /// integer, so the default presolve of an LP does what it did.
             public static let all: Rules = v01.union([
                 .redundantRows, .forcingRows, .dominatedColumns, .slackColumns, .freeColumnSingletons,
-                .duplicateRows, .duplicateColumns,
+                .duplicateRows, .duplicateColumns, .boundTightening, .integerRows,
             ])
+            /// The rules of mode `.reduceMILP` (v0.2 §7.7): those of `all`, and doubleton
+            /// equations (§7.8; in the pass since MPR-03.6, with a primal postsolve, and
+            /// with the postsolve of the duals and the basis since MPR-04.3). Since
+            /// MPR-04.4 a run of mode `.full` under this set takes doubleton equations
+            /// too; in mode `.boundsOnly` it does what a run under `all` does.
+            public static let milp: Rules = all.union(.doubletonEquations)
         }
 
         /// The rules that may fire; `.all` by default.
@@ -231,7 +299,9 @@ public struct Presolve: Sendable {
             /// `kept_cost_has_the_exact_sign`). A cost written as 0 is within
             /// `((1 + 2⁻⁵³)² + 1)·2⁻⁵³·|q·a_ik|` of the exact one (`written_zero_is_near_zero`).
             /// What it leaves: a cost whose own data were rounded (a compensation the modeller
-            /// computed in another order) is off its product by more than this and is kept.
+            /// computed in another order) is off its product by more than this and is kept. In
+            /// either case no column is recorded as improving forever for a cost that such
+            /// roundings account for (`PresolveWorkspace.dropRoundedCost(column:)`).
             case withinAccountedRounding
             /// The threshold of `.withinAccountedRounding` plus `CompiledLP.roundingFloorUnits`
             /// units in the last place of the larger of `|c_k|` and `|q·a_ik|`. It also writes
@@ -254,8 +324,12 @@ public struct Presolve: Sendable {
         /// entry by entry. With the residual `r_i = a_ik − λ·a_ij` of every row, a pair is a
         /// **rounded multiple** when every `|r_i| ≤ 4·2⁻⁵³·|a_ik|` (what the rounding of the
         /// multiple can leave) and a **near multiple** otherwise. The three cases differ in
-        /// what the rule does with a near multiple. The choice is open (§13.17 item 35) and
-        /// is kept as this switch, to be decided by measurement.
+        /// what the rule does with a near multiple. The choice was left open as this switch
+        /// (§13.17 item 35), to be decided by measurement. Since 2026-12-25 the default is
+        /// `.left` (§13.17 item 106): the two high findings of the closing review of group
+        /// PRE-15 are in what `.acceptedInsideRange` does with a near multiple, and each case
+        /// below says what was measured of it. The real models of the sweep have not been
+        /// asked yet.
         ///
         /// One knob for both halves of the rule. For the domination (PRE-15.4) it reads
         /// the columns of a pair it fixes a column of. For the merge (PRE-16.2) it reads
@@ -273,48 +347,132 @@ public struct Presolve: Sendable {
             /// problem is answered infeasible (columns (1, 1) and (1, 1 + 9e-11), a range of
             /// 1e6: the rows end 5e-5 apart).
             case accepted
-            /// The default, as built. A rounded multiple is taken whatever the bounds; a
-            /// near multiple only where the range `w` of the column that is fixed is finite
-            /// and every row has `|r_i|·w` (over `|λ|` when the fixed column is the kept
-            /// one) within its removal tolerance. What it leaves: each pair is judged on
-            /// its own, so several near multiples fixed into one column can move a row
-            /// past its tolerance together, and the reduced cost of a column fixed this
-            /// way is off by the duals times the residuals, which nothing bounds
-            /// (`ReviewPRE15GroupFindingTests`).
+            /// The rule as built, and the default until 2026-12-25. A rounded multiple is
+            /// taken whatever the bounds; a near multiple only where the range `w` of the
+            /// column that is fixed is finite and every row has `|r_i|·w` (over `|λ|` when
+            /// the fixed column is the kept one) within its removal tolerance. What it
+            /// costs: each pair is judged on its own, so several near multiples fixed into
+            /// one column can move a row past its tolerance together, and the reduced cost
+            /// of a column fixed or merged this way is off by the duals times the
+            /// residuals, which nothing bounds (`ReviewPRE15GroupFindingTests`,
+            /// `RepairPRE15FindingTests`). Measured (§13.17 item 106;
+            /// `DefaultLeavesNearMultiplesTests`): on 400 seeded problems with 2 to 12 near
+            /// multiples of one column, each written from a point of its own, the rule
+            /// fires 1,786 times on 378 behind this reading, and the dual simplex then
+            /// answers otherwise than without presolve on 224 (another word, or an
+            /// objective more than a millionth away; on 151 two optima more than a
+            /// hundredth apart) and calls 19 objectives optimal that are above the
+            /// objective of that point by 0.16 % to 74 % of it (with the near multiples
+            /// left, as without presolve, none is above it by more than 4.1e-6 of it,
+            /// which is what the rounding of the rows is worth at the duals of these
+            /// problems); on the review's problem of three near multiples the presolve
+            /// answers infeasible where there is a point.
             case acceptedInsideRange
-            /// Only a rounded multiple is taken; a near multiple is left to the engine,
-            /// both columns staying. What it costs: the reductions `.acceptedInsideRange`
-            /// makes through the range test are not made (none on the planted instances).
+            /// The default since 2026-12-25 (§13.17 item 106). Only a rounded multiple is
+            /// taken; a near multiple is left to the engine, both columns staying, and of
+            /// the costs only a rounded product. What it costs, measured (item 106): the
+            /// reductions that `.acceptedInsideRange` makes through the range test and
+            /// through the dual feasibility tolerance are not made. On 1,000 planted
+            /// problems whose copies of columns are moved by up to 4.5e-11 on two seeds of
+            /// three the rule fires 2,842 times where that reading fires 6,470; on 1,995
+            /// wide planted problems, whose copies are exact, 8,036 times against 8,258
+            /// (41,436 columns leave against 41,671). Of the 219 merges that are not made
+            /// there, 208 are refused by the test of the costs alone: the working costs,
+            /// which earlier steps of the run have moved, are no longer a rounded product;
+            /// 58 of them are of columns that are multiples as written, 150 of columns that
+            /// became multiples when rows left. Those are healthy pairs, and a reduction is
+            /// what is lost: no planted optimum is lost on either family. On the 400 seeded
+            /// problems above the engine gets the nearly parallel columns: the dual simplex
+            /// ends 75 of them in a numerical failure, as without presolve, where it ends
+            /// 53 behind `.acceptedInsideRange`
+            /// (`DefaultLeavesNearMultiplesTests.whatTheDefaultDoesNotMergeOnTheWidePlantedProblems`
+            /// and the test of the family beside it).
             case left
         }
 
         /// What rule P8 does with a pair of duplicate columns that is a multiple only to the
-        /// detection's tolerance; `.acceptedInsideRange` by default. Read by rule P8 only.
+        /// detection's tolerance; `.left` by default (`.acceptedInsideRange` until
+        /// 2026-12-25, §13.17 item 106). Read by rule P8 only.
         public var nearDuplicateColumns: NearDuplicateColumns
 
+        /// In whose units rule M1 (bound tightening by activity, v0.2 §7.3) reads the
+        /// feasibility tolerance (§13.17 item 42; the owner, 2026-12-20: "Build the switch").
+        /// Two readings of one rule, to be decided by measurement: neither is the exact one,
+        /// which has no tolerance.
+        public enum BoundTighteningTolerance: Sendable, Equatable, CaseIterable {
+            /// In the column's units, the reading of HiGHS and the default: the bound a row
+            /// implies is the exact quotient, an integer column's is rounded inward with a
+            /// snap of the feasibility tolerance (`boundTighteningSnap`), and a column whose
+            /// bounds then cross by more than the tolerance ends the run as infeasible, where
+            /// that stands without the rounding of the ends (`Presolve.verdict`).
+            /// What it costs: a point that misses a row by less than the search admits on a
+            /// row can lie outside the bound, behind a coefficient below 1 in magnitude or
+            /// at a large magnitude, and the search with M1 then answers otherwise than
+            /// the search without it (`BoundTighteningSmallCoefficientFindingTests`,
+            /// `BoundTighteningLargeMagnitudeFindingTests`; HiGHS answers such a model
+            /// otherwise with its presolve than without).
+            case column
+            /// In the row's units, as the search's incumbent rule reads it (§9.5): a bound
+            /// is taken only where no point that rule admits lies outside it. The bounds
+            /// are those of `LinearPropagator` (§8.2), run over the problem's rows from the
+            /// run's working bounds: each row with its allowance, the feasibility tolerance
+            /// in the row's unit plus the rounding the rule allows on the row's sum. What
+            /// it costs: weaker bounds (at a large magnitude the rounding term is the
+            /// larger one and a row may give nothing), and a propagation over the whole
+            /// problem in each pass.
+            case row
+        }
+
+        /// How rule M1 reads the tolerance; `.column` by default. Read by M1 in mode
+        /// `.boundsOnly` only: in mode `.reduceMILP`, where M1 runs as well (MPR-01.3), the
+        /// reading is `.column` whatever this says, because the reading `.row` feeds a
+        /// propagator over the problem as given, which is wrong once P8 has merged two
+        /// columns.
+        public var boundTighteningTolerance: BoundTighteningTolerance
+
+        /// A fault for the postsolve to commit (specification v0.2 §13.1, step DEF-01.5);
+        /// `nil`, no fault, unless a test sets it. `Presolve.run` runs as without it and
+        /// hands it to its result, if that has a postsolve (`Presolve.postsolveFault`).
+        package var postsolveFault: PostsolveFault? = nil
+        /// Whether a run in mode `.full` keeps a snapshot of its working state per step
+        /// (specification v0.2 §13.1, step DEF-01.7; `Presolve.snapshots`); `false` unless
+        /// the solve runs under the `.presolve` audit (`auditing(_:)`). The run itself is
+        /// the same with it and without.
+        package var keepsSnapshots = false
+
         /// Options with every rule, at most 20 passes and the default reading of a computed
-        /// cost and of a near multiple among duplicate columns unless told otherwise.
+        /// cost, of a near multiple among duplicate columns and of M1's tolerance unless
+        /// told otherwise.
         public init(
             rules: Rules = .all, maxPasses: Int = 20, zeroCost: ZeroCost = .withinAccountedRounding,
-            nearDuplicateColumns: NearDuplicateColumns = .acceptedInsideRange
+            nearDuplicateColumns: NearDuplicateColumns = .left,
+            boundTighteningTolerance: BoundTighteningTolerance = .column
         ) {
             self.rules = rules
             self.maxPasses = maxPasses
             self.zeroCost = zeroCost
             self.nearDuplicateColumns = nearDuplicateColumns
+            self.boundTighteningTolerance = boundTighteningTolerance
         }
     }
 
     /// What a presolve run did: how often each rule fired and what it removed or tightened.
     public struct Statistics: Sendable, Equatable {
-        /// Per rule, indexed by the position of its bit in `Options.Rules`.
+        /// Per rule, indexed by the position of its bit in `Options.Rules`. Sixteen entries,
+        /// one for each of the first sixteen members; a later member (`.probing`, bit 16)
+        /// gets its entry at its first firing, so the statistics of a run in which no such
+        /// member fired are, stored and printed, what they were before there was one.
         private var counts = [Int](repeating: 0, count: 16)
         /// Rows removed from the problem.
         public internal(set) var rowsRemoved = 0
         /// Columns removed from the problem.
         public internal(set) var columnsRemoved = 0
-        /// Column bounds that were tightened: by a singleton row, by integer rounding. Counted
-        /// in mode `.boundsOnly` too, where no step is recorded.
+        /// Column bounds that were tightened: by a singleton row, by integer rounding, by
+        /// bound tightening by activity (rule M1, modes `.boundsOnly` and `.reduceMILP`), and by a forcing
+        /// row and a dominated column that fix through the bounds (rules P3 and P4 in mode
+        /// `.boundsOnly`, M2 of §7.3: one for each bound replaced; in mode `.full` the same
+        /// rules remove the columns and count them in `columnsRemoved`). Counted in mode
+        /// `.boundsOnly` too, where no step is recorded.
         public internal(set) var boundsTightened = 0
         /// Row ends that a kept row took from the duplicate row merged into it (rule P7): the
         /// ends of the intersection that come from the removed row. Read from the step
@@ -330,7 +488,7 @@ public struct Presolve: Sendable {
         /// How many times `rule` fired. For a set of several rules, the sum over its members.
         public func fired(_ rule: Options.Rules) -> Int {
             var total = 0
-            for k in 0..<16 where rule.rawValue & (1 << UInt32(k)) != 0 { total += counts[k] }
+            for k in counts.indices where rule.rawValue & (1 << UInt32(k)) != 0 { total += counts[k] }
             return total
         }
 
@@ -343,7 +501,9 @@ public struct Presolve: Sendable {
         /// `PresolveWorkspace.record` is the only caller.
         mutating func count(_ step: Step?, rule: Options.Rules, boundsTightened tightened: Int) {
             precondition(rule.rawValue.nonzeroBitCount == 1, "a firing belongs to exactly one rule")
-            counts[Int(rule.rawValue.trailingZeroBitCount)] += 1
+            let index = Int(rule.rawValue.trailingZeroBitCount)
+            while counts.count <= index { counts.append(0) }
+            counts[index] += 1
             boundsTightened += tightened
             switch step {
             case .fixedColumn?, .emptyColumn?, .dominatedColumn?, .slackColumn?, .mergedColumn?: columnsRemoved += 1
@@ -360,6 +520,11 @@ public struct Presolve: Sendable {
                 // One firing of `.freeColumnSingletons`: the column and its row.
                 rowsRemoved += 1
                 columnsRemoved += 1
+            case .doubleton?:
+                // One firing of `.doubletonEquations`: the equation and the column it
+                // defined. The ends its partner took over come in `boundsTightened`.
+                rowsRemoved += 1
+                columnsRemoved += 1
             case .relaxedRowSide?, nil: break               // a firing that removes nothing
             }
         }
@@ -372,6 +537,13 @@ public struct Presolve: Sendable {
     public let columnOrigin: [Int32]
     /// The original row of each reduced row.
     public let rowOrigin: [Int32]
+    /// The clique table of `reduced` (§7.9, PRB-02.5), in the reduced problem's column
+    /// indices: the cliques that the rows of `reduced` are (`CliqueTable.addRows(of:)`) and
+    /// the implications probing found, as edges between columns that are binary in
+    /// `reduced`, merged (`CliqueTable.mergeEdges()`). There after every run of mode
+    /// `.reduceMILP`, with or without `Rules.probing`, and then possibly empty; empty for a
+    /// run that found the problem infeasible. `nil` in every other mode and for `identity`.
+    public let cliqueTable: CliqueTable?
     /// Set when a column can improve the objective without bound: an empty column (rule 4),
     /// which is removed, or a dominated column (rule P4), which no row keeps from an infinite
     /// bound and which stays in `reduced`, in its rows. The model is unbounded if it has a
@@ -388,10 +560,82 @@ public struct Presolve: Sendable {
     /// reduced problem then needs the checks that v0.1's rules do not. False for an identity or
     /// an infeasible result.
     public let usedRulesBeyondV01: Bool
+    /// Whether this result owes duals and bases a postsolve: false for a result of mode
+    /// `.reduceMILP`, whatever its rules and its outcome (an infeasible one too), true
+    /// otherwise (modes `.off`, `.boundsOnly`, `.full`, and `identity`). Since step
+    /// MPR-01.6; nothing in the package reads it yet (the search of MPR-02 will).
+    ///
+    /// Mode `.reduceMILP` owes a primal postsolve only (`expandPrimal`): rule M1 tightens
+    /// column bounds there and records no step, so nothing hands a dual that leans on such
+    /// a bound back to the row that implied it. `expandDual` and the `expandBasis` family
+    /// are not changed for it and do not refuse such a result: they return vectors of the
+    /// original's shape (m duals; a basis of n + m statuses with m basic), and where M1 did
+    /// not fire what they return for the same steps in mode `.full`. Where M1 fired, duals
+    /// of the reduced problem can come back as no duals of the original, and a status
+    /// `.atLower` or `.atUpper` then names the original's bound, not the tightened one the
+    /// reduced vertex sits on (`ReduceMILPFindingTests`, two failing tests): the basis is
+    /// a start for an engine, not an optimal basis.
+    public let hasDualPostsolve: Bool
 
-    private let steps: [Step]
+    let steps: [Step]
+    /// The dual feasibility tolerance of the run: up to it the reduced cost of a column that
+    /// a doubleton equation kept says nothing about the end the column leans on, where the
+    /// removed column would get it larger (`settleDoubletonDual`, MPR-04.2).
+    let dualFeasibility: Double
+    /// The row of a step of rule P5 or P6 that was recorded on a row a doubleton equation
+    /// had rewritten (MPR-03.6), by the step's index: the entries the primal postsolve sums
+    /// instead of the compiled row's. Empty for every presolve without such a step.
+    private let rowsAsRecorded: [Int: StepRow]
     /// Value of every removed column, indexed by original column; 0 for kept columns.
     private let removedValue: [Double]
+    /// The fault this presolve's postsolve commits (specification v0.2 §13.1, step
+    /// DEF-01.5); `nil`, none, unless a test asked for one in `Options.postsolveFault`.
+    package var postsolveFault: Options.PostsolveFault? = nil
+    /// The working state before each step and after the last (specification v0.2 §13.1,
+    /// step DEF-01.7): `stepCount + 1` entries, `nil` unless the run was asked to keep them
+    /// (`Options.keepsSnapshots`) and could: mode `.full`, steps × (m + n) within
+    /// `CoreConstants.snapshotBudget`, no doubleton equation among the steps.
+    package var snapshots: [Snapshot]? = nil
+    /// Set for an answer of `.solved` that is to be asked again (§13.17 item 101): the least objective, in the
+    /// minimization form, that the duals of the run with rule P3 leave open, where the slack that its
+    /// forcing rows gave up is worth more than `allowedForcedLoss(objective:)`. This presolve is then the
+    /// run without the rule, if that run solved the problem alone too and its objective is the nearer one to this
+    /// floor (`isNearer(_:than:to:)`), and the run with it otherwise. Neither is known to be the optimum: the
+    /// run without the rule computes the same slack as a difference of rounded numbers, and is off
+    /// by a part of it. `nil` for every other result.
+    package var forcedFloor: Double? = nil
+    /// The number of steps the rules recorded; the postsolve undoes them last first.
+    package var stepCount: Int { steps.count }
+
+    /// The presolve of the steps from `first` on (specification v0.2 §13.1, step DEF-01.8,
+    /// for `auditedExpand`): `problem`, the original's matrix with the working bounds, row
+    /// bounds and costs from before step `first`, as its original, and the same reduced
+    /// problem. A column that was not active then is a column fixed at 0 (its part is in
+    /// the working row bounds already) and a row that was not active a redundant row, as
+    /// steps before the others, so that the walks leave both alone: value 0, dual 0, the
+    /// logical basic. The fault of `postsolveFault` stays on its step.
+    func tail(fromStep first: Int, of problem: CompiledLP, columnActive: [Bool], rowActive: [Bool]) -> Presolve {
+        var tailSteps: [Step] = []
+        var values = removedValue
+        for j in 0..<original.n where !columnActive[j] {
+            tailSteps.append(.fixedColumn(column: j, value: 0))
+            values[j] = 0
+        }
+        for i in 0..<original.m where !rowActive[i] { tailSteps.append(.redundantRow(row: i)) }
+        let shift = tailSteps.count - first
+        tailSteps.append(contentsOf: steps[first...])
+        var recorded: [Int: StepRow] = [:]
+        for (index, row) in rowsAsRecorded where index >= first { recorded[index + shift] = row }
+        var result = Presolve(
+            outcome: .reduced, original: problem, reduced: reduced, columnOrigin: columnOrigin, rowOrigin: rowOrigin,
+            steps: tailSteps, removedValue: values, unboundedColumn: nil, unboundedDirection: 0,
+            statistics: statistics, usedRulesBeyondV01: usedRulesBeyondV01, hasDualPostsolve: hasDualPostsolve,
+            rowsAsRecorded: recorded)
+        if case .flipDual(let step)? = postsolveFault, step >= first {
+            result.postsolveFault = .flipDual(step: step + shift)
+        }
+        return result
+    }
 
     public var removedRows: Int { original.m - reduced.m }
     public var removedColumns: Int { original.n - reduced.n }
@@ -464,6 +708,69 @@ public struct Presolve: Sendable {
         case mergedColumn(
             kept: Int, removed: Int, ratio: Double, keptLower: Double, keptUpper: Double, removedLower: Double,
             removedUpper: Double)
+        /// Doubleton equations (v0.2 §7.8, group MPR-03): the equation `row`, which had the
+        /// two columns `removed` (x_j) and `kept` (x_k) left, left the problem together
+        /// with x_j, written as `x_j = p − q·x_k` into the other rows of x_j, the cost and
+        /// the bounds of x_k. `record` has everything else the rule read and decided.
+        case doubleton(row: Int, removed: Int, kept: Int, record: DoubletonRecord)
+    }
+
+    /// What a `.doubleton` step keeps beside its row and its two columns: the numbers the
+    /// rule read when it fired, as the working problem had them then (an entry that an
+    /// earlier substitution changed is recorded as changed), and what it decided. The
+    /// primal postsolve reads the first six; the rest is for the duals and the basis
+    /// (MPR-04).
+    struct DoubletonRecord: Sendable, Equatable {
+        /// a_j: the entry of the removed column in the row.
+        let removedCoefficient: Double
+        /// a_k: the entry of the kept column in the row.
+        let keptCoefficient: Double
+        /// b: the bound of the row, both of its sides.
+        let rhs: Double
+        /// p of the substitution made: `fl(b / a_j)`; for two integer columns the whole
+        /// number that is.
+        let constant: Double
+        /// q of the substitution made: `fl(a_k / a_j)`; for two integer columns the whole
+        /// number that is.
+        let ratio: Double
+        /// Whether both columns are integer.
+        let integral: Bool
+        /// c_j: the working cost the removed column left with.
+        let cost: Double
+        /// The entries of the removed column in the other rows that were active, as the
+        /// working matrix had them, in the column's order; stored zeros left out.
+        let column: [DoubletonEntry]
+        /// The working bounds the removed column left with.
+        let removedLower: Double
+        let removedUpper: Double
+        /// The working bounds the kept column had before the step (MPR-04.3: where the
+        /// kept column comes back on a bound of its own, its status is read against these).
+        let keptLower: Double
+        let keptUpper: Double
+        /// The working bounds the kept column has after the step, after
+        /// `normalizeBounds`: where the two are equal its box in the problem after the
+        /// step is one value, and no status names the end it rests on (MPR-04.3).
+        let keptLowerAfter: Double
+        let keptUpperAfter: Double
+        /// Whether the lower bound of the kept column after the step is the end a bound of
+        /// the removed column gave it (`false`: its own bound, also where the two agree).
+        let lowerFromRemoved: Bool
+        /// The same for the upper bound.
+        let upperFromRemoved: Bool
+    }
+
+    /// A row as the working matrix had it when a step was recorded: its columns and the
+    /// entries there, in the order of the row view (`PresolveWorkspace.entries(ofRow:)`),
+    /// the columns that had left the problem by then among them.
+    struct StepRow: Sendable, Equatable {
+        let columns: [Int32]
+        let values: [Double]
+    }
+
+    /// One entry of a column that a doubleton equation removed: a row and the entry there.
+    struct DoubletonEntry: Sendable, Equatable {
+        let row: Int
+        let coefficient: Double
     }
 
     /// Which branch of `splitMergedColumn(z:keptLower:keptUpper:removedLower:removedUpper:ratio:)`
@@ -594,8 +901,13 @@ public struct Presolve: Sendable {
     init(
         outcome: Outcome, original: CompiledLP, reduced: CompiledLP, columnOrigin: [Int32],
         rowOrigin: [Int32], steps: [Step], removedValue: [Double], unboundedColumn: Int?,
-        unboundedDirection: Double, statistics: Statistics = Statistics(), usedRulesBeyondV01: Bool = false
+        unboundedDirection: Double, statistics: Statistics = Statistics(), usedRulesBeyondV01: Bool = false,
+        hasDualPostsolve: Bool = true, rowsAsRecorded: [Int: StepRow] = [:], cliqueTable: CliqueTable? = nil,
+        dualFeasibility: Double = Tolerances.default.dualFeasibility
     ) {
+        self.dualFeasibility = dualFeasibility
+        self.cliqueTable = cliqueTable
+        self.rowsAsRecorded = rowsAsRecorded
         self.outcome = outcome
         self.original = original
         self.reduced = reduced
@@ -607,6 +919,7 @@ public struct Presolve: Sendable {
         self.unboundedDirection = unboundedDirection
         self.statistics = statistics
         self.usedRulesBeyondV01 = usedRulesBeyondV01
+        self.hasDualPostsolve = hasDualPostsolve
     }
 
     /// The presolve that changes nothing.
@@ -639,6 +952,17 @@ public struct Presolve: Sendable {
     /// Presolves `lp`, asking `stop` before each pass over the problem and before the reduced
     /// problem is assembled (rule L1), with the rules and the pass limit of `options`: between two questions lie at most about three sweeps
     /// over the stored nonzeros. `nil` when the answer was yes; nothing is concluded then.
+    ///
+    /// The passes can run more than once, each time from the start and with `stop` asked as
+    /// in the first: twice in a mode that removes (`.full`, `.reduceMILP`) when an implied free removal did not keep its
+    /// promise (PRE-12.3) or a removed row no longer holds where such a column comes back, and
+    /// up to three times in mode `.boundsOnly` when a row side that
+    /// rule P2 freed is no longer implied by the final bounds (the repair of group PRE-22's
+    /// review). A run that finds the problem infeasible is the answer, except where that rests
+    /// on numbers the rules computed, and neither the rows as given nor a run without those
+    /// rules say the same: the problem is then handed on as it was given (`verdict`). A run in mode
+    /// `.full` that solves the problem alone on forcing rows whose slack its duals value at more than
+    /// rounding runs once more without rule P3 (`askedWithoutForcingRows`).
     public static func run(
         _ lp: CompiledLP, tolerances: Tolerances = .default, mode: Mode = .full,
         options: Options = Options(), stop: () -> Bool
@@ -648,38 +972,122 @@ public struct Presolve: Sendable {
         if let halt = workspace.runPasses(stop: stop) {
             switch halt {
             case .stopped: return nil
-            case .infeasible(let reason): return infeasible(lp, reason)
+            case .infeasible(let reason): return verdict(reason, of: workspace, mode: mode, options: options, stop: stop)
             }
         }
         if stop() { return nil }
         // The promise of every implied free removal (PRE-12.3), asked once over the final
-        // working bounds. Where one does not hold (crossed bounds of a row-mate were
-        // collapsed outside the box the test read), the passes run again taking free
-        // columns only, and that run is the result. It has no promise to keep: two runs
-        // at most.
+        // working bounds, and with it whether the rows that left because the bounds of such a
+        // column imply them hold where it comes back. Where one does not hold (crossed bounds
+        // of a row-mate were collapsed outside the box the test read, several row-mates that
+        // left later each miss a bound within the tolerance and the misses add up, or a
+        // coefficient makes more of a miss in a removed row than that row may be missed by),
+        // the passes run again taking free columns only, and that run is the result. It has no
+        // promise to keep: two runs at most.
         if !workspace.impliedFreePromisesHold() {
             workspace = PresolveWorkspace(lp, tolerances: tolerances, mode: mode, options: options)
             workspace.takesImpliedFree = false
             if let halt = workspace.runPasses(stop: stop) {
                 switch halt {
                 case .stopped: return nil
-                case .infeasible(let reason): return infeasible(lp, reason)
+                case .infeasible(let reason): return verdict(reason, of: workspace, mode: mode, options: options, stop: stop)
                 }
             }
             if stop() { return nil }
         }
-        return workspace.assemble()
+        // The sides P2 freed in a run that keeps its rows (mode `.boundsOnly`,
+        // `redundantRowsAsBounds()`), judged again over the final working bounds
+        // (`rowsWithAFreedSideThatNoLongerHolds()`): a later rule can have moved a column
+        // out of the box P2 judged, by a crossing inside the tolerance. Where every side
+        // holds, which is every run without such a crossing, this run is the result,
+        // unchanged. Where one does not, the passes run again from the start with those
+        // rows kept, and that run is judged the same way; if it fails too, a third run
+        // frees no row and has nothing to judge. Three runs at most. In a mode
+        // that removes (`.full`, `.reduceMILP`) the check above has read them.
+        if !workspace.removing {
+            let lost = workspace.rowsWithAFreedSideThatNoLongerHolds()
+            if !lost.isEmpty {
+                workspace = PresolveWorkspace(lp, tolerances: tolerances, mode: mode, options: options)
+                workspace.rowsKeptFromFreeing = lost
+                if let halt = workspace.runPasses(stop: stop) {
+                    switch halt {
+                    case .stopped: return nil
+                    case .infeasible(let reason): return verdict(reason, of: workspace, mode: mode, options: options, stop: stop)
+                    }
+                }
+                if stop() { return nil }
+                if !workspace.rowsWithAFreedSideThatNoLongerHolds().isEmpty {
+                    workspace = PresolveWorkspace(lp, tolerances: tolerances, mode: mode, options: options)
+                    workspace.freesRedundantRows = false
+                    if let halt = workspace.runPasses(stop: stop) {
+                        switch halt {
+                        case .stopped: return nil
+                        case .infeasible(let reason): return verdict(reason, of: workspace, mode: mode, options: options, stop: stop)
+                        }
+                    }
+                    if stop() { return nil }
+                }
+            }
+        }
+        // The result of the run: with the clique table, in mode `.reduceMILP` (§7.9), the fault
+        // its postsolve is to commit and the snapshots an audited run kept (§13.1, DEF-01.5
+        // and DEF-01.7), which change nothing in the run.
+        var result = workspace.assemble(withCliqueTable: true)
+        result.postsolveFault = options.postsolveFault
+        result.snapshots = workspace.snapshots()
+        return mode == .full
+            ? askedWithoutForcingRows(result, tolerances: tolerances, options: options, stop: stop) : result
     }
 
-    /// The result of a run that found `lp` infeasible: nothing is reduced.
-    private static func infeasible(_ lp: CompiledLP, _ reason: String) -> Presolve {
+    /// `solved`, the result of a run in mode `.full`, asked for what its forcing rows gave up (rule P3; the
+    /// postsolve part of `PresolveRules+ForcingRows.swift` says what that is).
+    ///
+    /// Where the run solved the problem alone, and its duals value the slack of these rows at more than
+    /// `allowedForcedLoss(objective:)` (`floorOfForcedRows(at:duals:)`), the passes run once more without the rule.
+    /// The result is that run, if it solved the problem alone too and ended nearer to the floor that the
+    /// duals leave (`isNearer(_:than:to:)`), and `solved` otherwise. Both have the floor in `forcedFloor`, and an
+    /// engine then solves the problem as given from the basis of the answer (`Simplex.withWhatForcingRowsGaveUp`).
+    /// Where the second run leaves columns to an engine it is not handed on in the place of `solved`: the
+    /// engine would start from nothing, while the basis of `solved` is one that uses the slack, and there
+    /// would be no answer left if it failed.
+    ///
+    /// Every other result comes back as it is: `.reduced`, whose duals an engine has yet to find; `.infeasible`,
+    /// which `verdict` has asked; and one with a column that improves without bound, which is no claim about an
+    /// objective. `nil` when `stop` said yes. Beside the second run it costs a postsolve of the point and the
+    /// duals, for an answer on forcing rows.
+    private static func askedWithoutForcingRows(
+        _ solved: Presolve, tolerances: Tolerances, options: Options, stop: () -> Bool
+    ) -> Presolve? {
+        guard case .solved = solved.outcome, solved.unboundedColumn == nil,
+              solved.statistics.fired(.forcingRows) > 0
+        else { return solved }
+        let lp = solved.original
+        let x = solved.expandPrimal([])
+        guard let floor = solved.floorOfForcedRows(at: x, duals: solved.expandDual([])) else { return solved }
+        var without = options
+        without.rules.remove(.forcingRows)
+        guard let again = run(lp, tolerances: tolerances, mode: .full, options: without, stop: stop) else { return nil }
+        var result = solved
+        if case .solved = again.outcome, again.unboundedColumn == nil,
+           isNearer(lp.internalObjective(at: again.expandPrimal([])), than: lp.internalObjective(at: x), to: floor) {
+            result = again
+        }
+        result.forcedFloor = floor
+        return result
+    }
+
+    /// The result of a run of mode `mode` that found `lp` infeasible: nothing is reduced.
+    static func infeasible(_ lp: CompiledLP, _ reason: String, mode: Mode) -> Presolve {
         let n = lp.n
         let m = lp.m
         return Presolve(
             outcome: .infeasible(reason), original: lp, reduced: lp,
             columnOrigin: (0..<n).map { Int32($0) }, rowOrigin: (0..<m).map { Int32($0) },
             steps: [], removedValue: [Double](repeating: 0, count: n), unboundedColumn: nil,
-            unboundedDirection: 0)
+            unboundedDirection: 0, hasDualPostsolve: mode != .reduceMILP,
+            // A run of mode `.reduceMILP` has a table: here the empty one, which claims
+            // nothing about a problem that has no point.
+            cliqueTable: mode == .reduceMILP ? CliqueTable() : nil)
     }
 
     // MARK: - Postsolve
@@ -714,6 +1122,15 @@ public struct Presolve: Sendable {
     /// says what holds of the two values: inside both columns' bounds exactly, and
     /// `x_j + λ·x_k = z` to a rounding). The kept column can have left later with a value
     /// of its own, which is then the z that is split. O(1) per merge.
+    ///
+    /// A column that a doubleton equation removed (§7.8, MPR-03.6) takes the value its
+    /// equation gives it from its partner's, `doubletonValue(kept:record:)`, in the same
+    /// reverse walk: the partner can itself have left later, by another doubleton (a
+    /// chain) or by any other rule, and has its value by then. O(1) per step.
+    ///
+    /// The steps of P5 and P6 sum their row "as it was": where a doubleton equation had
+    /// rewritten the row before the step was recorded, over the entries the row had then
+    /// (`rowsAsRecorded`), not over the compiled ones.
     public func expandPrimal(_ x: [Double]) -> [Double] {
         if isIdentityMapping { return x }
         var full = removedValue
@@ -747,7 +1164,8 @@ public struct Presolve: Sendable {
                     removedUpper: removedUpper, ratio: ratio)
                 branch(split.branch)
                 return (split.kept, split.removed)
-            })
+            },
+            doubleton: { kept, record in Self.doubletonValue(kept: kept, record: record) })
     }
 
     /// The directions of the columns that take theirs from a row, written into `full`,
@@ -767,7 +1185,55 @@ public struct Presolve: Sendable {
                 Self.mergedColumnRay(
                     direction: direction, keptLower: keptLower, keptUpper: keptUpper, removedLower: removedLower,
                     removedUpper: removedUpper, ratio: ratio)
-            })
+            },
+            doubleton: { kept, record in Self.doubletonRay(kept: kept, record: record) })
+    }
+
+    /// The value of a column that a doubleton equation removed, from the value of its
+    /// partner (MPR-03.6; `D1_row_iff`, `D5b_expand` in `DoubletonEquations.lean`), with the
+    /// numbers the step recorded when it fired:
+    ///
+    /// - a continuous column: `x_j = (b − a_k·x_k) / a_j`, the numerator by one fused
+    ///   operation. The equation is closed to the rounding of the numerator and of the
+    ///   quotient, about 2⁻⁵² of `|b| + |a_k·x_k|`. The other rows of x_j were rewritten
+    ///   with the rounded p and q, so they see this value off by about as much;
+    /// - two integer columns: `x_j = p̂ − q̂·x_k`, the whole numbers the rule decided on, by
+    ///   one fused operation and **not rounded afterwards**: a whole x_k gives a whole x_j,
+    ///   exactly, and an x_k that is off a whole number by δ gives an x_j off by `|q̂|·δ`.
+    ///   The equation as given is then missed by what the integrality test of the rule
+    ///   allowed, `|a_j|·(|q − q̂|·|x_k| + |p − p̂|)` (D8), at most the feasibility tolerance
+    ///   over the box of x_k; the other rows hold as the reduced problem has them.
+    ///
+    /// Nothing is clamped to the bounds of x_j. With x_k inside the box it had after the
+    /// step, x_j is inside its own bounds to within the feasibility tolerance (or a few units
+    /// in the last place of a bound for which that is more): the rule computed x_j at both
+    /// ends of that box with this formula before it made the step (MPR-03.4, `.precision`).
+    /// An x_k that lies outside its box by δ, as an engine may leave it, brings x_j outside by
+    /// up to `|q|·δ` more, and along a chain by the product of the ratios (`E1_move`,
+    /// `E2_step` in `DoubletonErrors.lean`): the rule makes a step only where that stays
+    /// small (`CoreConstants.doubletonGrowthLimit`), and nothing here repairs it.
+    static func doubletonValue(kept x: Double, record: DoubletonRecord) -> Double {
+        doubletonValue(
+            kept: x, removedCoefficient: record.removedCoefficient, keptCoefficient: record.keptCoefficient,
+            rhs: record.rhs, constant: record.constant, ratio: record.ratio, integral: record.integral)
+    }
+
+    /// The one formula: what the postsolve computes, and what the rule judged before it made
+    /// the step (`PresolveWorkspace.Doubleton.removedValue(at:)`).
+    static func doubletonValue(
+        kept x: Double, removedCoefficient: Double, keptCoefficient: Double, rhs: Double, constant: Double,
+        ratio: Double, integral: Bool
+    ) -> Double {
+        if integral { return constant.addingProduct(-ratio, x) }
+        return rhs.addingProduct(-keptCoefficient, x) / removedCoefficient
+    }
+
+    /// The direction of a column that a doubleton equation removed, from the direction of
+    /// its partner: the homogeneous form of `doubletonValue`, `−a_k·d_k / a_j` (two integer
+    /// columns: `−q̂·d_k`), which keeps the equation along the ray.
+    static func doubletonRay(kept direction: Double, record: DoubletonRecord) -> Double {
+        if record.integral { return -record.ratio * direction }
+        return -(record.keptCoefficient * direction) / record.removedCoefficient
     }
 
     /// The walk that the point and the ray share: the steps in reverse, and for each column
@@ -801,12 +1267,14 @@ public struct Presolve: Sendable {
         merged: (
             _ z: Double, _ keptLower: Double, _ keptUpper: Double, _ removedLower: Double, _ removedUpper: Double,
             _ ratio: Double
-        ) -> (kept: Double, removed: Double)
+        ) -> (kept: Double, removed: Double),
+        doubleton: (_ kept: Double, _ record: DoubletonRecord) -> Double
     ) {
         let hasOne = steps.contains { step in
             if case .slackColumn = step { return true }
             if case .freeColumnSingleton = step { return true }
             if case .mergedColumn = step { return true }
+            if case .doubleton = step { return true }
             return false
         }
         guard hasOne else { return }
@@ -815,7 +1283,24 @@ public struct Presolve: Sendable {
         var present = [Bool](repeating: false, count: original.n)
         for origin in columnOrigin { present[Int(origin)] = true }
         let aT = original.aT
-        for step in steps.reversed() {
+        // The row of a step summed over the columns that were in the problem then: the
+        // compiled row, or, where a doubleton equation had rewritten the row before the
+        // step was recorded, the entries it had at that moment (`rowsAsRecorded`).
+        func rowSum(_ index: Int, _ row: Int, _ full: [Double], _ present: [Bool]) -> Double {
+            var activity = 0.0
+            if let recorded = rowsAsRecorded[index] {
+                for (position, column) in recorded.columns.enumerated() where present[Int(column)] {
+                    activity += recorded.values[position] * full[Int(column)]
+                }
+            } else {
+                for p in aT.colStart[row]..<aT.colStart[row + 1] where present[Int(aT.rowIndex[p])] {
+                    activity += aT.values[p] * full[Int(aT.rowIndex[p])]
+                }
+            }
+            return activity
+        }
+        for index in steps.indices.reversed() {
+            let step = steps[index]
             switch step {
             case .fixedColumn(let column, _), .emptyColumn(let column, _, _), .dominatedColumn(let column, _, _):
                 present[column] = true
@@ -836,22 +1321,22 @@ public struct Presolve: Sendable {
                 // r: the row without the slack, over the columns it had then. (The slack
                 // itself is not present yet; a slack of the same row taken earlier is not
                 // either, and its range is in `rowLower`, `rowUpper`.)
-                var activity = 0.0
-                for p in aT.colStart[row]..<aT.colStart[row + 1] where present[Int(aT.rowIndex[p])] {
-                    activity += aT.values[p] * full[Int(aT.rowIndex[p])]
-                }
+                let activity = rowSum(index, row, full, present)
                 full[column] = slack(activity, coefficient, lower, upper, rowLower, rowUpper)
                 present[column] = true
             case .freeColumnSingleton(let column, let row, let coefficient, _, let rhs):
                 // The row without the singleton, over the columns it had when the rule
                 // fired: the kept ones and those removed later, whose steps are undone. A
                 // column that left before is not in the sum; `rhs` holds its product.
-                var activity = 0.0
-                for p in aT.colStart[row]..<aT.colStart[row + 1] where present[Int(aT.rowIndex[p])] {
-                    activity += aT.values[p] * full[Int(aT.rowIndex[p])]
-                }
+                let activity = rowSum(index, row, full, present)
                 full[column] = freeSingleton(activity, coefficient, rhs)
                 present[column] = true
+            case .doubleton(_, let removed, let kept, let record):
+                // A doubleton equation: the removed column takes what the equation gives
+                // it from its partner, which is in the problem or has its value by now
+                // (it left later). The column was in the problem before this step.
+                full[removed] = doubleton(full[kept], record)
+                present[removed] = true
             }
         }
     }
@@ -1077,7 +1562,9 @@ public struct Presolve: Sendable {
     /// gave them (a slack column of rule P5: the value its row asks of it, which need not be
     /// the one it had where its row leaves a choice; a free column singleton of rule P6: the
     /// value that closes its row, which is the one it had where the point satisfies that
-    /// row). O(reduced columns).
+    /// row; a column that a doubleton equation removed, MPR-03.6: the value its equation
+    /// gives it from its partner's, which is the one it had where the point satisfies the
+    /// equation). O(reduced columns).
     ///
     /// A column that rule P8 merged gets the value of the merged column,
     /// `z = x_j + λ·x_k` (§7.6): the merge steps are taken in the order they were recorded,
@@ -1173,6 +1660,25 @@ public struct Presolve: Sendable {
     /// undone last first: a later merge that supplied the end takes the dual, and the
     /// earlier ones then see 0.
     ///
+    /// A doubleton equation (v0.2 §7.8) gets the dual that makes the reduced cost of the
+    /// column it removed 0, `y_i = (c_j − Σ_{r≠i} a_rj·y_r) / a_j` with the cost and the
+    /// entries its step recorded (the working ones when the rule fired): the reduced cost
+    /// of the kept column is then its reduced cost in the reduced problem, and no other
+    /// reduced cost moves (`Y1_identity`, `Y2_xj_basic` in `DoubletonDuals.lean`).
+    /// Where that reduced cost leans on an end of the kept column's box that a bound of
+    /// the removed column gave it (the lower end for a positive one, the upper end for a
+    /// negative one), the equation gets `y_i = (c_k − Σ_{r≠i} a_rk·y_r) / a_k` instead:
+    /// the kept column then has the reduced cost 0 and the removed one `−d'_k / q`, of the
+    /// sign of its bound that supplied the end (`Y3_transferred`, `Y3_four_cases`;
+    /// `settleDoubletonDual(row:kept:record:y:waiting:objective:)` has the rule, and what
+    /// "= 0" is). This function has no statuses: it reads the end off the sign.
+    /// That dual is on the equation from before the walk and is computed again whenever a
+    /// dual it reads is written, because the steps undone in the walk read reduced costs
+    /// from the costs and the columns of the problem as given
+    /// (`PendingDoubletons` in `PresolveRules+Doubleton.swift`). In a dual ray the same
+    /// without the cost. Mode `.reduceMILP` owes no duals (`hasDualPostsolve`); the
+    /// function does there what it does anywhere.
+    ///
     /// Duals that are not finite stay visible on the row that has them: a NaN among the
     /// duals read for a forcing row makes that row's dual NaN, and an infinite ratio on
     /// the binding side makes it infinite (`forcingDual`). A singleton row claims nothing
@@ -1191,7 +1697,10 @@ public struct Presolve: Sendable {
     ///
     /// O(rows + steps), plus for each singleton-row step the stored entries of its column
     /// and for each forcing-row step those of the columns it fixed. One array of
-    /// `original.m` duals; nothing else is allocated.
+    /// `original.m` duals; nothing else is allocated unless the presolve substituted a
+    /// doubleton equation. Then: the recorded entries of the removed columns once, and
+    /// for each dual written in the walk the doubleton steps that read it, each once per
+    /// write (`PendingDoubletons.wrote(row:_:)`).
     public func expandDual(_ y: [Double], objective: Bool = true) -> [Double] {
         if isIdentityMapping { return y }
         var full = [Double](repeating: 0, count: original.m)
@@ -1199,7 +1708,22 @@ public struct Presolve: Sendable {
         // Rule P6, before the walk: the dual of every equation that left with a free
         // column singleton. A ray gets 0 there, the 0 the vector starts with.
         if objective { writeFreeSingletonDuals(into: &full) }
-        for step in steps.reversed() {
+        // Doubleton equations (MPR-04.1), before the walk and during it: the dual of every
+        // equation the rule removed, by the first formula, kept right while its step waits.
+        var doubletons = PendingDoubletons(steps: steps, objective: objective)
+        doubletons.start(&full)
+        for index in steps.indices.reversed() {
+            let step = steps[index]
+            // Specification v0.2 §13.1 (defense D1, step DEF-01.5): the fault hook, `nil`
+            // unless a test set it. The dual this step restored is negated as the step is
+            // left, so the steps undone after it read it negated.
+            defer {
+                if objective, postsolveFault == .flipDual(step: index), let row = Self.restoredDualRow(of: step),
+                   full[row] != 0 {
+                    full[row] = -full[row]
+                    doubletons.wrote(row: row, &full)
+                }
+            }
             switch step {
             case .fixedColumn, .emptyColumn, .emptyRow, .relaxedRowSide, .dominatedColumn:
                 // No dual to restore: a removed column has none, an empty row keeps the 0 it
@@ -1211,6 +1735,17 @@ public struct Presolve: Sendable {
                 // one's for an exact pair with costs in the ratio (`rc_identity`,
                 // `rc_exact_of_defs` in `DuplicateColumnsMerge.lean`).
                 continue
+            case .doubleton(let row, _, let kept, let record):
+                // Doubleton equations (MPR-04.1): the equation has the first formula's
+                // dual already, under the duals as they are now (`PendingDoubletons`).
+                // The removed column's reduced cost is 0 with it and the kept column's is
+                // the reduced problem's (`Y2_xj_basic`). From here on it is a dual
+                // like any other: the steps recorded before this one read it as it is.
+                doubletons.leave()
+                // MPR-04.2: where that reduced cost leans on an end the removed column
+                // supplied, the second formula.
+                _ = settleDoubletonDual(
+                    row: row, kept: kept, record: record, y: &full, waiting: &doubletons, objective: objective)
             case .freeColumnSingleton:
                 // Rule P6: the row's dual was written before the walk
                 // (`writeFreeSingletonDuals(into:)` says why there), and no other dual
@@ -1246,6 +1781,8 @@ public struct Presolve: Sendable {
                 } else {
                     full[removed] = 0
                 }
+                doubletons.wrote(row: removed, &full)
+                doubletons.wrote(row: kept, &full)
             case .forcingRow(let row, let atUpper, let columns):
                 // The dual of §7.2 P3, from the reduced costs of the forced columns under the
                 // duals restored so far: those of the kept rows and of the rows removed after
@@ -1256,6 +1793,7 @@ public struct Presolve: Sendable {
                 full[row] = forcingDual(
                     row: row, atUpper: atUpper, columns: columns, y: full, objective: objective
                 ).dual
+                doubletons.wrote(row: row, &full)
             case .singletonRow(let row, let column, let coefficient, let tightenedLower, let tightenedUpper):
                 // The row takes the reduced cost of its column where the bound it made is the
                 // one the column rests on, and only a reduced cost that is more than the
@@ -1264,7 +1802,10 @@ public struct Presolve: Sendable {
                 let claim = singletonClaim(
                     column: column, tightenedLower: tightenedLower, tightenedUpper: tightenedUpper,
                     y: full, objective: objective)
-                if claim.lower || claim.upper { full[row] = claim.reducedCost / coefficient }
+                if claim.lower || claim.upper {
+                    full[row] = claim.reducedCost / coefficient
+                    doubletons.wrote(row: row, &full)
+                }
             }
         }
         return full
@@ -1518,6 +2059,41 @@ public struct Presolve: Sendable {
     /// `expandDual` returns, `d_k = λ·d_j` (`rc_exact_of_defs`, `rc_exact_pos`,
     /// `rc_exact_neg`, `rc_exact_zero` in `DuplicateColumnsMerge.lean`), so the two
     /// reduced costs have the signs the composing bounds ask for.
+    ///
+    /// A doubleton equation (v0.2 §7.8) comes back with its logical nonbasic, `.fixed`,
+    /// and one of its two columns basic for it. Which, by the end of its box after the
+    /// step that the kept column x_k rests on (`doubletonEnd`):
+    ///
+    /// - x_k basic or free in the basis so far: the removed column x_j is basic and x_k
+    ///   keeps its status;
+    /// - x_k on an end that is a bound of its own: x_j is basic and x_k nonbasic on that
+    ///   bound, `.atLower` or `.atUpper` by its bounds before the step (`.fixed` only
+    ///   where those are equal), not the status it came with;
+    /// - x_k on an end that a bound of x_j gave it: x_k is basic and x_j nonbasic on that
+    ///   bound (for q > 0 its upper bound gives the lower end, for q < 0 its lower one).
+    ///
+    /// Where the two ends differ the status of x_k names the end. Where they are one value
+    /// (the fixed case) it does not, and this form has no reduced cost to ask: it takes an
+    /// end that is x_k's own where there is one (x_j basic), the lower end otherwise. So
+    /// the result has `original.m` basic columns and is a basis whenever the reduced one
+    /// is (`Y6_count`, `Y6_nonsingular` in `DoubletonDuals.lean`: neither entry of the
+    /// equation is 0), with every nonbasic column of the pair on the value `expandPrimal`
+    /// gives it. Outside the fixed case it is the basis `expandBasis(_:duals:)` returns
+    /// (`Y7_duals_only_matter_when_fixed`). In the fixed case it is a basis of the point
+    /// that need not be optimal where the reduced one is (`Y7_fixed_case_undecided`): no
+    /// start without iterations is promised there. (Row MPR-04.3 had "without duals: x_j
+    /// basic" in every case; that names a basic solution outside the bounds of x_j where
+    /// x_k is on a transferred end: `Y7_always_xj_basic_refuted`.)
+    ///
+    /// A row without bounds that holds x_j and whose logical is nonbasic, `.free`, in the
+    /// reduced basis keeps that status, and it is then not the status of the point: the
+    /// row's activity in the problem as given is `a_rj·p` more than in the reduced problem
+    /// (`Y5_free_row_refuted`); its dual 0 stays right. Rule P2 removes such rows before
+    /// an engine sees them; under rules without `.redundantRows` the status is a hint.
+    ///
+    /// `reduceBasis` is the inverse: where x_k came back basic for a transferred end it
+    /// gets that end again, so an expanded basis reduces to the basis it came from, but for
+    /// a `.fixed` or `.free` that the step itself had changed.
     public func expandBasis(_ basis: Basis) -> Basis {
         expandedBasis(basis, duals: nil, primal: nil)
     }
@@ -1560,6 +2136,20 @@ public struct Presolve: Sendable {
     /// was infinite already), and a basis cannot be said to be optimal for it. `expandDual`
     /// shows the value.
     ///
+    /// A doubleton equation (v0.2 §7.8) gets its dual as in `expandDual`, by the same
+    /// function, and the statuses `expandBasis(_:)` describes. In the
+    /// fixed case (the box of the kept column after the step is one value, or its status
+    /// is `.fixed`) the end is the one its reduced cost leans on, the lower end for a
+    /// positive one and the upper end for a negative one, above the rounding of its own
+    /// sum (`doubletonLean`); for a reduced cost of 0 an end that is the kept column's
+    /// own. With an optimal basis and optimal duals of the reduced problem the expanded
+    /// basis is optimal, ties included (`Y8_optimal_basis` in `DoubletonDuals.lean`, in
+    /// exact arithmetic). In doubles the status and the sign can disagree by what the
+    /// reduced pair is off: a kept column on a transferred end whose reduced cost has the
+    /// other sign by δ comes back basic with that δ. Where the other end is transferred too,
+    /// the removed column gets `δ / |q|` of the wrong sign only where that is no more than δ
+    /// or δ is above the dual tolerance (`settleDoubletonDual`).
+    ///
     /// The basis therefore agrees with `expandDual(y)`, and has `original.m` basic columns.
     /// Duals of the wrong length are ignored (the result is that of `expandBasis(_:)`).
     ///
@@ -1597,6 +2187,10 @@ public struct Presolve: Sendable {
             // and the forcing duals below read reduced costs that these duals are part of.
             writeFreeSingletonDuals(into: &full)
         }
+        // Doubleton equations (MPR-04.1), as in `expandDual` and only with duals: the
+        // first formula's dual of every equation the rule removed, kept right in the walk.
+        var doubletons = PendingDoubletons(steps: y == nil ? [] : steps, objective: true)
+        doubletons.start(&full)
         var status = [BasisStatus](repeating: .basic, count: n + m)
         var placed = [Bool](repeating: false, count: n + m)
         for (k, origin) in columnOrigin.enumerated() {
@@ -1799,6 +2393,53 @@ public struct Presolve: Sendable {
                 // column has no bound to be nonbasic at.
                 status[column] = .basic
                 status[n + row] = .fixed
+            case .doubleton(let row, let removed, let kept, let record):
+                // Doubleton equations (MPR-04.3; the doc comment of `expandBasis(_:)` has
+                // the cases). The dual of the equation first, as `expandDual` writes it:
+                // the same function (MPR-04.1 and MPR-04.2).
+                doubletons.leave()
+                var leansLower = false
+                var leansUpper = false
+                if y != nil {
+                    (leansLower, leansUpper) = settleDoubletonDual(
+                        row: row, kept: kept, record: record, y: &full, waiting: &doubletons)
+                }
+                // The end x_k rests on, and who supplied it. `status[kept]` is the status
+                // in the problem after the step: the reduced one, or what the steps
+                // recorded later and undone before made of it.
+                let end = Self.doubletonEnd(
+                    status: status[kept], leansLower: leansLower, leansUpper: leansUpper, record: record)
+                var transferred = false
+                if let end { transferred = end == .lower ? record.lowerFromRemoved : record.upperFromRemoved }
+                if let end, transferred {
+                    // A bound of x_j made the end: x_k is basic and x_j nonbasic on that
+                    // bound, its upper one for the lower end where q > 0 and for the upper
+                    // end where q < 0 (`doubletonBounds`), `.fixed` where its two bounds
+                    // are equal.
+                    let atUpper = (end == .lower) == (record.ratio > 0)
+                    status[kept] = .basic
+                    if record.removedLower == record.removedUpper {
+                        status[removed] = .fixed
+                    } else {
+                        status[removed] = atUpper ? .atUpper : .atLower
+                    }
+                } else {
+                    // x_k basic, free, or on a bound of its own: x_j is basic. On a bound,
+                    // x_k gets the status of that bound among its bounds before the step
+                    // (`.fixed` only where those are equal), not the one it came with: a
+                    // `.fixed` of the reduced basis names a box that is gone.
+                    status[removed] = .basic
+                    if let end {
+                        if record.keptLower == record.keptUpper {
+                            status[kept] = .fixed
+                        } else {
+                            status[kept] = end == .lower ? .atLower : .atUpper
+                        }
+                    }
+                }
+                // One basic column more for the row that comes back, and its logical
+                // nonbasic: the equation is one in the problem as given too.
+                status[n + row] = .fixed
             case .emptyRow(let row):
                 status[n + row] = .basic
             case .redundantRow(let row):
@@ -1815,6 +2456,8 @@ public struct Presolve: Sendable {
                 {
                     full[removed] = merged / ratio
                     full[kept] = 0
+                    doubletons.wrote(row: removed, &full)
+                    doubletons.wrote(row: kept, &full)
                 }
                 // The end of the merged row that its logical is nonbasic at. `.fixed` (the
                 // merged row is an equation) does not say which: the sign of the dual does,
@@ -1870,6 +2513,7 @@ public struct Presolve: Sendable {
                     // The row's dual, from the vector `expandDual` builds: the same bits.
                     let (dual, attaining) = forcingDual(row: row, atUpper: atUpper, columns: columns, y: full)
                     full[row] = dual
+                    doubletons.wrote(row: row, &full)
                     // The exchange. The logical has the reduced cost y_i and is nonbasic
                     // where that is not 0; the column that attains y_i has the reduced cost
                     // 0 and takes its place. `forcingDual` names a column only for a dual
@@ -1908,7 +2552,10 @@ public struct Presolve: Sendable {
                     let reducedCost = claim.reducedCost
                     let claimsLower = claim.lower
                     let claimsUpper = claim.upper
-                    if claimsLower || claimsUpper { full[row] = reducedCost / coefficient }
+                    if claimsLower || claimsUpper {
+                        full[row] = reducedCost / coefficient
+                        doubletons.wrote(row: row, &full)
+                    }
                     if current == .fixed {
                         if tightenedLower && tightenedUpper {
                             // Neither bound exists without the row: the column is basic, and the
@@ -1988,6 +2635,14 @@ public struct Presolve: Sendable {
     /// expanded basis reduces to the basis it came from. A basis of the problem as given
     /// that has the singleton nonbasic, or the row's logical basic, loses that with them.
     ///
+    /// A doubleton equation (v0.2 §7.8) and the column it removed are dropped. Where the
+    /// removed column is nonbasic on a bound that gave the kept column's box an end and the
+    /// kept column is basic, the kept column gets that end, `.fixed` where its box after the
+    /// step is one value: the inverse of `expandBasis(_:)`, so an expanded basis has
+    /// `reduced.m` basic columns again. In a basis of the problem as given that has the two
+    /// columns so for a bound that gave no end, the kept column stays basic: a basic column
+    /// too many, as a hint may have.
+    ///
     /// A duplicate row (rule P7) is dropped. Where its logical is nonbasic and the kept
     /// row's is basic, the kept row's logical gets the end of the merged row that the
     /// removed row's bound made (`.fixed` for a removed equation); a bound that made no
@@ -2020,6 +2675,26 @@ public struct Presolve: Sendable {
                 // (A forcing row: the row and every column it fixed. A free column singleton:
                 // the column and its row.)
                 continue
+            case .doubleton(_, let removed, let kept, let record):
+                // The inverse of `expandBasis` for a doubleton equation (MPR-04.3): the row
+                // and the removed column x_j are dropped. Where x_k is basic and x_j on a
+                // bound that gave the box of x_k one of its ends, x_k is on that end in the
+                // problem after the step. (On a bound that gave none, x_k is not on an end
+                // of its box, or at most by a tie: its status stays, one basic column too
+                // many, a hint.)
+                guard status[kept] == .basic else { continue }
+                let onLower: Bool
+                switch status[removed] {
+                case .atLower: onLower = record.ratio < 0
+                case .atUpper: onLower = record.ratio > 0
+                case .basic, .free, .fixed: continue
+                }
+                guard onLower ? record.lowerFromRemoved : record.upperFromRemoved else { continue }
+                if record.keptLowerAfter == record.keptUpperAfter {
+                    status[kept] = .fixed
+                } else {
+                    status[kept] = onLower ? .atLower : .atUpper
+                }
             case .mergedColumn(
                 let kept, let removed, let ratio, let keptLower, let keptUpper, let removedLower, let removedUpper):
                 // The inverse of `expandBasis` for rule P8: the removed column is dropped

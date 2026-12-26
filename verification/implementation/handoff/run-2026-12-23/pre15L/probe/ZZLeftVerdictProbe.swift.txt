@@ -1,0 +1,60 @@
+// A probe of the session (2026-12-25), not a test of the package: the family of the closing review
+// of group PRE-14 on which the verdict of rule P7 goes when rule P8 leaves near multiples.
+import Testing
+@testable import ZTronLPCore
+import ZTronLPInteriorPoint
+import ZTronLPSimplex
+import ZTronLPTestSupport
+
+@Suite struct ZZLeftVerdictProbe {
+    @Test func theSeedWhoseVerdictMoves() async throws {
+        typealias Reading = Presolve.Options.NearDuplicateColumns
+        let readings: [Reading] = [.acceptedInsideRange, .left]
+        var moved = 0
+        var infeasibleBy = [0, 0], infeasibleWithout = [0, 0]
+        for seed in UInt64(0)..<1500 {
+            let lp = ReviewPRE14GroupFamilies.lp(seed)
+            var words: [String] = []
+            var lines: [String] = []
+            for (r, reading) in readings.enumerated() {
+                let pre = Presolve.run(lp, options: Presolve.Options(nearDuplicateColumns: reading))
+                var word = "handed on"
+                if case .infeasible(let reason) = pre.outcome {
+                    word = reason.contains("multiples of one another") ? "infeasible by P7" : "infeasible otherwise"
+                    infeasibleBy[r] += 1
+                }
+                var without = ReviewPRE14GroupFamilies.withoutP7
+                without.nearDuplicateColumns = reading
+                let off = Presolve.run(lp, options: without)
+                var wordOff = "handed on"
+                if case .infeasible = off.outcome { wordOff = "infeasible"; infeasibleWithout[r] += 1 }
+                words.append("\(word) / \(wordOff)")
+                lines.append("\(reading): \(pre.outcome) | without P7: \(off.outcome)")
+            }
+            guard words[0] != words[1] else { continue }
+            moved += 1
+            print("VERDICT|seed \(seed)|m \(lp.m) n \(lp.n)|\(words[0]) -> \(words[1])")
+            print("VERDICT|seed \(seed)|\(lines.joined(separator: " || "))")
+            for reading in readings {
+                var dual = Simplex(.dual)
+                dual.presolveOptions.nearDuplicateColumns = reading
+                let a = try await dual.solve(lp)
+                var interior = InteriorPoint()
+                interior.presolveOptions.nearDuplicateColumns = reading
+                let b = try await interior.solve(lp)
+                print("VERDICT|seed \(seed)|\(reading)|dual simplex \(a.status) \(String(describing: a.objectiveValue)) warnings \(a.warnings)|interior point \(b.status) \(String(describing: b.objectiveValue))")
+            }
+            let plain = try await Simplex(.dual, presolve: false).solve(lp)
+            let plainPrimal = try await Simplex(.primal, presolve: false).solve(lp)
+            let plainInterior = try await InteriorPoint(presolve: false).solve(lp)
+            print("VERDICT|seed \(seed)|without presolve|dual simplex \(plain.status) \(String(describing: plain.objectiveValue))|primal simplex \(plainPrimal.status) \(String(describing: plainPrimal.objectiveValue))|interior point \(plainInterior.status) \(String(describing: plainInterior.objectiveValue))")
+            print("VERDICT|seed \(seed)|xl \(lp.xl) xu \(lp.xu) rl \(lp.rl) ru \(lp.ru) c \(lp.c)")
+            for j in 0..<lp.n {
+                var column: [String] = []
+                for p in lp.a.range(ofColumn: j) { column.append("\(lp.a.rowIndex[p]):\(lp.a.values[p])") }
+                print("VERDICT|seed \(seed)|column \(j): \(column.joined(separator: " "))")
+            }
+        }
+        print("VERDICT|seeds on which a presolve says something else under the two readings: \(moved); infeasible by the default rules \(infeasibleBy), without P7 \(infeasibleWithout)")
+    }
+}

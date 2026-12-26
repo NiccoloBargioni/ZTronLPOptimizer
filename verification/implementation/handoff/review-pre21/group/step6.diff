@@ -1,0 +1,680 @@
+diff --git a/Sources/ZTronLPBranchAndBound/BranchAndBound.swift b/Sources/ZTronLPBranchAndBound/BranchAndBound.swift
+index aa8c8f6e..0e3879c2 100644
+--- a/Sources/ZTronLPBranchAndBound/BranchAndBound.swift
++++ b/Sources/ZTronLPBranchAndBound/BranchAndBound.swift
+@@ -182,6 +182,13 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
+     /// engines, and what a probe computes does not depend on how many tasks share them.
+     public let deterministic: Bool
+     public let seed: UInt64
++    /// The rules of the root presolve, a run in mode `.boundsOnly` at the engine's tolerances:
++    /// `.all` by default, which holds bound tightening by activity (rule M1, specification
++    /// v0.2 §7.3) since PRE-21.6. A set without a rule gives the search the model as that
++    /// rule would have left it alone: for a comparison, or for a model whose situation a
++    /// rule would decide before the tree sees it. The cut loop and the tree read the bounds
++    /// this presolve leaves.
++    public let presolveRules: Presolve.Options.Rules
+ 
+     public init(
+         engine: Engine,
+@@ -197,7 +204,8 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
+         gap: Gap = Gap(relative: 1e-4, absolute: 1e-6),
+         nodeLimit: Int? = nil,
+         deterministic: Bool = false,
+-        seed: UInt64 = 0
++        seed: UInt64 = 0,
++        presolveRules: Presolve.Options.Rules = .all
+     ) {
+         self.engine = engine
+         self.branching = branching
+@@ -208,6 +216,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
+         self.nodeLimit = nodeLimit
+         self.deterministic = deterministic
+         self.seed = seed
++        self.presolveRules = presolveRules
+     }
+ 
+     public var engineName: String { "BranchAndBound<\(engine.engineName)>" }
+@@ -242,7 +251,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
+         // all live in the original column space (and the root analysis describes the
+         // problem as given). The presolve and the search use the engine's tolerances.
+         let tolerances = engine.searchTolerances
+-        let pre = Presolve.run(problem, tolerances: tolerances, mode: .boundsOnly)
++        let pre = Presolve.run(problem, tolerances: tolerances, mode: .boundsOnly, options: .init(rules: presolveRules))
+         var presolveInfeasible: String? = nil
+         if case .infeasible(let reason) = pre.outcome { presolveInfeasible = reason }
+         let lp = presolveInfeasible == nil ? pre.reduced : problem
+@@ -583,11 +592,13 @@ extension BranchAndBound where Engine == Simplex {
+         gap: Gap = Gap(relative: 1e-4, absolute: 1e-6),
+         nodeLimit: Int? = nil,
+         deterministic: Bool = false,
+-        seed: UInt64 = 0
++        seed: UInt64 = 0,
++        presolveRules: Presolve.Options.Rules = .all
+     ) {
+         self.init(
+             engine: Simplex(.primal), branching: branching, nodeSelection: nodeSelection, heuristics: heuristics,
+-            cuts: cuts, gap: gap, nodeLimit: nodeLimit, deterministic: deterministic, seed: seed)
++            cuts: cuts, gap: gap, nodeLimit: nodeLimit, deterministic: deterministic, seed: seed,
++            presolveRules: presolveRules)
+     }
+ }
+ 
+diff --git a/Sources/ZTronLPCore/Model/Presolve.swift b/Sources/ZTronLPCore/Model/Presolve.swift
+index 07c9e352..3cc3c071 100644
+--- a/Sources/ZTronLPCore/Model/Presolve.swift
++++ b/Sources/ZTronLPCore/Model/Presolve.swift
+@@ -88,7 +88,9 @@ public struct Presolve: Sendable {
+         /// LPs, bases and bound changes all live in the original column space. The activity
+         /// test of P1 runs here too when `Options.rules` goes beyond v0.1, and bound
+         /// tightening by activity (rule M1, `Rules.boundTightening`) when `Options.rules`
+-        /// names it: a rule of this mode alone, which records no step. A rule that
++        /// names it, which the default rules do since PRE-21.6: a rule of this mode alone,
++        /// which records no step. So branch and bound's root presolve, a default run in
++        /// this mode, tightens bounds by M1. A rule that
+         /// removes rows or columns (fixed columns, empty rows and columns, redundant rows,
+         /// forcing rows, dominated columns, slack columns, free column singletons) does
+         /// nothing.
+@@ -183,7 +185,9 @@ public struct Presolve: Sendable {
+             /// inward, and a bound only where it improves by more than 1e-3·max(1, range)
+             /// or becomes finite. Bounds that cross beyond the feasibility tolerance end
+             /// the run as infeasible. Mode `.boundsOnly` only: in mode `.full` the rule
+-            /// does nothing. Not among the default rules (`all`).
++            /// does nothing. Among the default rules (`all`) since PRE-21.6: the default
++            /// presolve of an LP (mode `.full`) does what it did, and branch and bound's
++            /// root presolve (mode `.boundsOnly`) tightens bounds by it.
+             public static let boundTightening = Rules(rawValue: 1 << 12)
+             /// Integer-row reductions (reserved).
+             public static let integerRows = Rules(rawValue: 1 << 13)
+@@ -196,13 +200,18 @@ public struct Presolve: Sendable {
+             public static let v01: Rules = [.fixedColumns, .singletonRows, .emptyRows, .emptyColumns, .integerRounding]
+             /// The rules of the default presolve: those of v0.1, redundant rows (P2),
+             /// forcing rows (P3), dominated columns (P4), slack columns (P5), free
+-            /// column singletons (P6), duplicate rows (P7, since PRE-14.6) and duplicate
+-            /// columns (P8, since PRE-16.6). A rule joins this set in the last step of
+-            /// its group, once its postsolve is complete. Since the set holds a member
+-            /// outside `v01`, the activity test of P1 runs by default.
++            /// column singletons (P6), duplicate rows (P7, since PRE-14.6), duplicate
++            /// columns (P8, since PRE-16.6) and bound tightening by activity (M1, §7.3,
++            /// since PRE-21.6). A rule joins this set in the last step of its group, once
++            /// its postsolve is complete; M1 has none to complete, since it runs in mode
++            /// `.boundsOnly` only, where no step is recorded: the default presolve of an
++            /// LP (mode `.full`) does what it did before M1 joined, and branch and
++            /// bound's root presolve (mode `.boundsOnly`) tightens bounds by M1. Since
++            /// the set holds a member outside `v01`, the activity test of P1 runs by
++            /// default.
+             public static let all: Rules = v01.union([
+                 .redundantRows, .forcingRows, .dominatedColumns, .slackColumns, .freeColumnSingletons,
+-                .duplicateRows, .duplicateColumns,
++                .duplicateRows, .duplicateColumns, .boundTightening,
+             ])
+         }
+ 
+@@ -313,8 +322,9 @@ public struct Presolve: Sendable {
+         public internal(set) var rowsRemoved = 0
+         /// Columns removed from the problem.
+         public internal(set) var columnsRemoved = 0
+-        /// Column bounds that were tightened: by a singleton row, by integer rounding. Counted
+-        /// in mode `.boundsOnly` too, where no step is recorded.
++        /// Column bounds that were tightened: by a singleton row, by integer rounding, by
++        /// bound tightening by activity (rule M1, mode `.boundsOnly` only). Counted in mode
++        /// `.boundsOnly` too, where no step is recorded.
+         public internal(set) var boundsTightened = 0
+         /// Row ends that a kept row took from the duplicate row merged into it (rule P7): the
+         /// ends of the intersection that come from the removed row. Read from the step
+diff --git a/Sources/ZTronLPCore/Model/PresolveWorkspace.swift b/Sources/ZTronLPCore/Model/PresolveWorkspace.swift
+index 567f5428..d217d48a 100644
+--- a/Sources/ZTronLPCore/Model/PresolveWorkspace.swift
++++ b/Sources/ZTronLPCore/Model/PresolveWorkspace.swift
+@@ -179,14 +179,17 @@ struct PresolveWorkspace: Sendable {
+     /// with its row (mode `.full` only); `.duplicateRows`, one row merged into the row it
+     /// is a multiple of and removed (mode `.full` only); `.duplicateColumns`, one column
+     /// removed: fixed at a bound (the domination) or merged into the column it is a
+-    /// multiple of (mode `.full` only).
++    /// multiple of (mode `.full` only); `.boundTightening`, one entry (a row and one of its
++    /// columns) at which at least one bound of the column was replaced (mode `.boundsOnly`
++    /// only; no step).
+     ///
+     /// What is counted where: rows and columns removed, from the step; column bounds
+     /// tightened (`Statistics.boundsTightened`), from `boundsTightened`, which the singleton
+-    /// rows and the integer rounding pass; the ends a kept row took from its duplicate
+-    /// (`Statistics.rowBoundsTightened`), from the flags of the step `.duplicateRow`, so rule
+-    /// P7 passes nothing. The merge of rule P8 counts no bound: the kept column takes the
+-    /// range of the merged variable, which is not a tighter range of its own.
++    /// rows, the integer rounding and the bound tightening by activity (M1) pass; the ends a
++    /// kept row took from its duplicate (`Statistics.rowBoundsTightened`), from the flags of
++    /// the step `.duplicateRow`, so rule P7 passes nothing. The merge of rule P8 counts no
++    /// bound: the kept column takes the range of the merged variable, which is not a tighter
++    /// range of its own.
+     mutating func record(_ step: Presolve.Step?, rule: Presolve.Options.Rules, boundsTightened: Int = 0) {
+         precondition(rule.rawValue.nonzeroBitCount == 1, "a firing belongs to exactly one rule")
+         if let step, removing { steps.append(step) }
+diff --git a/Tests/ZTronLPBranchAndBoundTests/BoundTighteningAnswerTests.swift b/Tests/ZTronLPBranchAndBoundTests/BoundTighteningAnswerTests.swift
+new file mode 100644
+index 00000000..95940164
+--- /dev/null
++++ b/Tests/ZTronLPBranchAndBoundTests/BoundTighteningAnswerTests.swift
+@@ -0,0 +1,80 @@
++import Testing
++import ZTronLPCore
++import ZTronLPNumerics
++import ZTronLPSimplex
++import ZTronLPTestSupport
++@testable import ZTronLPBranchAndBound
++
++// Bound tightening by activity (rule M1, specification v0.2 §7.3) as answers of branch and
++// bound, whose root presolve runs it since PRE-21.6 (2026-12-20): the repairs of §13.17 item 42
++// seen from the search, and the parameter `presolveRules`.
++
++private let inf = Double.infinity
++private let withoutM1 = Presolve.Options.Rules.all.subtracting(.boundTightening)
++
++@Suite struct BoundTighteningAnswerTests {
++    /// The finding of `ZTronLPCoreTests/BoundTighteningRoundingFindingTests` as an answer of the
++    /// solver (session, PRE-21, 2026-12-14): maximize x subject to `a·x + y ≤ ru`, x integer in
++    /// [0, 1e9], y in [yl, 10]. The optimum is x = 60 242 702 (exact arithmetic; HiGHS 1.16.1
++    /// answers it with and without its presolve). With the absolute snap of 1e-9 that row
++    /// PRE-21.2 had, the root presolve left x ≤ 60 242 701 and branch and bound answered one
++    /// less (seen in the rehearsal of 2026-12-15). Repaired on 2026-12-20, before the rule
++    /// joined the default rules.
++    @Test func branchAndBoundFindsTheOptimumOfTheRoundingModel() async throws {
++        let (k, a, yl, ru) = (60_242_702.0, 10.170741928084277, 0.0006026648185619293, 612712975.0930892)
++        let lp = CompiledLP(
++            a: SparseCSC.fromTriplets(rows: 1, cols: 2, [(0, 0, a), (0, 1, 1.0)]), c: [-1, 0],
++            sense: .maximize, xl: [0, yl], xu: [1e9, 10], rl: [-inf], ru: [ru], integerColumns: [0])
++        #expect(Presolve.run(lp, mode: .boundsOnly).statistics.fired(.boundTightening) > 0, "M1 does not fire: the test tests nothing")
++        for engine in [Simplex(.primal), Simplex(.dual)] {
++            let analysis = try await BranchAndBound(engine: engine).solve(lp)
++            #expect(analysis.status == .optimal)
++            #expect(analysis.objectiveValue == k, "branch and bound answers \(String(describing: analysis.objectiveValue)), the optimum is \(k)")
++        }
++    }
++
++    /// The parameter `presolveRules`: by default the root presolve runs M1, which rounds
++    /// x ≤ ½ to x ≤ 0 on `2x + y ≤ 1` with x binary, so the root LP is integral and one node
++    /// is processed; without M1 the root LP has x = ½ and the search branches. The answer is
++    /// the same, −0.1.
++    @Test(arguments: [Simplex.Method.primal, .dual])
++    func theParameterGivesTheSearchItsPresolveRules(_ method: Simplex.Method) async throws {
++        let lp = denseMIP(c: [-1, -0.1], rows: [[2, 1]], rl: [-inf], ru: [1], xu: [1, 1], integer: [0])
++        let byDefault = try await BranchAndBound(engine: Simplex(method), deterministic: true).solve(lp)
++        let without = try await BranchAndBound(
++            engine: Simplex(method), deterministic: true, presolveRules: withoutM1
++        ).solve(lp)
++        #expect(BranchAndBound(engine: Simplex(method)).presolveRules == .all)
++        #expect(BranchAndBound(presolveRules: withoutM1).presolveRules == withoutM1)
++        #expect(byDefault.status == .optimal && without.status == .optimal)
++        #expect(abs((byDefault.objectiveValue ?? .nan) + 0.1) < 1e-9 && abs((without.objectiveValue ?? .nan) + 0.1) < 1e-9)
++        #expect(byDefault.nodesProcessed == 1, "\(byDefault.nodesProcessed)")
++        #expect(without.nodesProcessed > 1, "\(without.nodesProcessed)")
++    }
++}
++
++/// A limit of the repair of 2026-12-20, kept red on purpose (specification §13.17 item 42):
++/// the snap of M1's rounding is the feasibility tolerance in the column's units, as in HiGHS,
++/// and the search admits a point by the tolerance in the row's units. Behind a coefficient
++/// below 1 the two differ.
++///
++/// min −x, x binary, y in [0, 1], `0.05·x + y ≤ 0.05 − 2e-8`. The point x = 1, y = 0 misses
++/// the row by 2e-8, less than the tolerance (1e-7). The implied bound on x is 1 − 4e-7, and
++/// `floor(1 − 4e-7 + 1e-7)` is 0. HiGHS 1.16.1 on the same model at its own tolerance (a miss
++/// of 5e-7 against 1e-6) answers 0 with its presolve and −1 without it
++/// (`handoff/redgreen-pre21/repair-2026-12-20/small-coefficient-model-highs-scale.lp`).
++@Suite struct BoundTighteningSmallCoefficientFindingTests {
++    @Test(arguments: [Simplex.Method.primal, .dual])
++    func theAnswerDoesNotDependOnM1BehindASmallCoefficient(_ method: Simplex.Method) async throws {
++        let lp = denseMIP(c: [-1, 0], rows: [[0.05, 1]], rl: [-inf], ru: [0.05 - 2e-8], xu: [1, 1], integer: [0])
++        let violation = lp.maxViolation(at: [1, 0])
++        #expect(violation.rows <= Tolerances.default.primalFeasibility && violation.bounds == 0)
++        let byDefault = try await BranchAndBound(engine: Simplex(method), heuristics: .none, deterministic: true).solve(lp)
++        let without = try await BranchAndBound(
++            engine: Simplex(method), heuristics: .none, deterministic: true, presolveRules: withoutM1
++        ).solve(lp)
++        print("PRE-21 small coefficient (\(method)): with M1 \(byDefault.status) \(String(describing: byDefault.objectiveValue)), without \(without.status) \(String(describing: without.objectiveValue))")
++        #expect(byDefault.status == without.status)
++        #expect(byDefault.objectiveValue == without.objectiveValue, "with M1 \(String(describing: byDefault.objectiveValue)), without \(String(describing: without.objectiveValue))")
++    }
++}
+diff --git a/Tests/ZTronLPBranchAndBoundTests/BranchAndBoundTests+Cuts.swift b/Tests/ZTronLPBranchAndBoundTests/BranchAndBoundTests+Cuts.swift
+index da1d0c93..5a60ec9e 100644
+--- a/Tests/ZTronLPBranchAndBoundTests/BranchAndBoundTests+Cuts.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/BranchAndBoundTests+Cuts.swift
+@@ -25,6 +25,13 @@ private let inf = Double.infinity
+ 
+     static func applied(_ summary: CutSummary) -> Int { summary.applied.values.reduce(0, +) }
+ 
++    /// The root presolve without bound tightening by activity (rule M1, among the default
++    /// rules since PRE-21.6, 2026-12-20), for the tests whose premise M1 changes: on their
++    /// models M1 tightens bounds at the root, so the loop finds nothing to cut, the tree has
++    /// one node, or the recorded counts of a search move. Their models and assertions are
++    /// unchanged.
++    static let withoutM1 = Presolve.Options.Rules.all.subtracting(.boundTightening)
++
+     // MARK: CUT-14.1: the loop runs at the root
+ 
+     /// Row CUT-14.1. With a family switched on the loop runs after the root LP of a model with
+@@ -194,13 +201,13 @@ private let inf = Double.infinity
+             #expect(bruteForce(lp) == nil)
+             for engine in Self.engines {
+                 let label = "model \(k), \(engine.method)"
+-                let on = try await BranchAndBound(engine: engine, cuts: .default).solve(lp)
++                let on = try await BranchAndBound(engine: engine, cuts: .default, presolveRules: Self.withoutM1).solve(lp)
+                 #expect(on.status == .infeasible && on.primal == nil && on.bound == nil, "\(label): \(on.status)")
+                 #expect(on.nodesProcessed == 0 && on.nodesOpen == 0 && on.lpIterations == 0, "\(label): \(on.nodesProcessed) nodes")
+                 #expect(on.cuts.rounds > 0 && on.cuts.kept == Self.applied(on.cuts), "\(label): \(on.cuts)")
+                 // The root analysis is of the relaxation as given, which has a point.
+                 #expect(on.root.status == .optimal && on.root.basis.basic.count == lp.m, "\(label)")
+-                let off = try await BranchAndBound(engine: engine, cuts: .none).solve(lp)
++                let off = try await BranchAndBound(engine: engine, cuts: .none, presolveRules: Self.withoutM1).solve(lp)
+                 #expect(off.status == .infeasible && off.nodesProcessed > 1, "\(label): \(off.nodesProcessed) nodes without cuts")
+             }
+         }
+@@ -316,8 +323,12 @@ private let inf = Double.infinity
+         for (name, lp) in models {
+             for engine in Self.engines {
+                 let label = "\(name), \(engine.method)"
+-                let off = try await BranchAndBound(engine: engine, cuts: .none, deterministic: true).solve(lp)
+-                let on = try await BranchAndBound(engine: engine, cuts: .default, deterministic: true).solve(lp)
++                let off = try await BranchAndBound(
++                    engine: engine, cuts: .none, deterministic: true, presolveRules: Self.withoutM1
++                ).solve(lp)
++                let on = try await BranchAndBound(
++                    engine: engine, cuts: .default, deterministic: true, presolveRules: Self.withoutM1
++                ).solve(lp)
+                 #expect(on.root.status == off.root.status && on.root.objectiveValue == off.root.objectiveValue, "\(label)")
+                 #expect(on.root.primal == off.root.primal && on.root.basis == off.root.basis, "\(label)")
+                 #expect(on.root.iterations == off.root.iterations && on.finalBasis == off.finalBasis, "\(label)")
+@@ -412,7 +423,10 @@ private let inf = Double.infinity
+     /// recorded on 2026-12-18 on the code before group CUT-14, with `deterministic: true`,
+     /// `seed: 7` and one thread; a deliberate change to the search without cuts has to record
+     /// them again. Each search runs twice, with the `cuts` parameter left out and with
+-    /// `cuts: .none` written out.
++    /// `cuts: .none` written out. (Since PRE-21.6, 2026-12-20, the default root presolve
++    /// tightens bounds by rule M1, a deliberate change to the search without cuts: the table
++    /// is compared with the search whose root presolve leaves M1 out, which is the search the
++    /// numbers were recorded on.)
+     @Test func aSearchWithoutCutsIsWhatItWasBeforeTheLoop() async throws {
+         struct Recorded {
+             let name: String
+@@ -451,8 +465,8 @@ private let inf = Double.infinity
+                 context.progress = tap.callback
+                 let search =
+                     written
+-                    ? BranchAndBound(engine: engine, cuts: .none, deterministic: true, seed: 7)
+-                    : BranchAndBound(engine: engine, deterministic: true, seed: 7)
++                    ? BranchAndBound(engine: engine, cuts: .none, deterministic: true, seed: 7, presolveRules: Self.withoutM1)
++                    : BranchAndBound(engine: engine, deterministic: true, seed: 7, presolveRules: Self.withoutM1)
+                 let analysis = try await search.solve(row.lp, context: context)
+                 let events = await tap.finish()
+                 #expect(analysis.status == row.status, "\(label): \(analysis.status)")
+diff --git a/Tests/ZTronLPBranchAndBoundTests/LPIterationCountTests.swift b/Tests/ZTronLPBranchAndBoundTests/LPIterationCountTests.swift
+index a5a03b54..bcfa0c29 100644
+--- a/Tests/ZTronLPBranchAndBoundTests/LPIterationCountTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/LPIterationCountTests.swift
+@@ -86,17 +86,18 @@ struct MeteredSimplex: NodeLPStrategy {
+     /// One deterministic search with `Simplex` and the same search with the metered engine.
+     static func search(
+         _ lp: CompiledLP, _ method: Simplex.Method, _ branching: BranchingRule, heuristics: Heuristics = .default,
+-        threads: Int = 1
++        threads: Int = 1, presolveRules: Presolve.Options.Rules = .all
+     ) async throws -> Counts {
+         var context = SolveContext()
+         context.threads = threads
+         let plain = try await BranchAndBound(
+-            engine: Simplex(method), branching: branching, heuristics: heuristics, deterministic: true
++            engine: Simplex(method), branching: branching, heuristics: heuristics, deterministic: true,
++            presolveRules: presolveRules
+         ).solve(lp, context: context)
+         let meter = PivotMeter()
+         let metered = try await BranchAndBound(
+             engine: MeteredSimplex(inner: Simplex(method), meter: meter), branching: branching, heuristics: heuristics,
+-            deterministic: true
++            deterministic: true, presolveRules: presolveRules
+         ).solve(lp, context: context)
+         // The meter does not change the search.
+         #expect(plain.status == .optimal && metered.status == .optimal)
+@@ -121,8 +122,12 @@ struct MeteredSimplex: NodeLPStrategy {
+     @Test func theCountIncludesThePivotsTheProbesMade() async throws {
+         var runs: [(label: String, counts: Counts)] = []
+         for method in [Simplex.Method.primal, .dual] {
+-            // The finding's model: one candidate at the root, two probes.
+-            let small = try await Self.search(Self.tiny, method, .strong(candidates: 1), heuristics: .none)
++            // The finding's model: one candidate at the root, two probes. Without bound tightening
++            // by activity (rule M1, among the default rules since PRE-21.6, 2026-12-20): M1 rounds
++            // x ≤ ½ to x ≤ 0 on `tiny`, the root is integral and no probe runs.
++            let small = try await Self.search(
++                Self.tiny, method, .strong(candidates: 1), heuristics: .none,
++                presolveRules: Presolve.Options.Rules.all.subtracting(.boundTightening))
+             #expect(small.probeRuns == 2)
+             runs.append(("\(method), strong(1)", small))
+             // Probes at many nodes; with four threads, some in child tasks.
+diff --git a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+index 0830dcf6..4a3bd994 100644
+--- a/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/MIRCutTests.swift
+@@ -3137,11 +3137,14 @@ extension MIRCutTests {
+     /// three binaries at 1. With `mir` alone the loop finds the cover `y₁ + y₂ + y₃ ≥ 3`
+     /// (relaxed by 4e-9), the root bound rises from 2.5 to 3 less that relaxation, and the
+     /// cuts applied are of the family `.mir` and no other. With every family off the summary
+-    /// is the empty one, as before the step.
++    /// is the empty one, as before the step. (Since PRE-21.6, 2026-12-20, the default root
++    /// presolve tightens bounds by rule M1 and the relaxation the loop starts from is no longer
++    /// the one with the optimum 2.5: the search is asked for the root presolve without M1.)
+     @Test func mirCutsRaiseTheRootBound() async throws {
+         let lp = Self.fixedChargeModel()
++        let withoutM1 = Presolve.Options.Rules.all.subtracting(.boundTightening)
+         for engine in [Simplex(.primal), Simplex(.dual)] {
+-            let on = try await BranchAndBound(engine: engine, cuts: Self.onlyMIR).solve(lp)
++            let on = try await BranchAndBound(engine: engine, cuts: Self.onlyMIR, presolveRules: withoutM1).solve(lp)
+             let label = "\(engine.method)"
+             #expect(on.status == .optimal && abs((on.objectiveValue ?? .nan) - 3) <= 1e-9, "\(label): \(on.status)")
+             let (before, after) = (on.cuts.rootBoundBefore ?? .nan, on.cuts.rootBoundAfter ?? .nan)
+diff --git a/Tests/ZTronLPBranchAndBoundTests/UnverifiedNodeClaimTests.swift b/Tests/ZTronLPBranchAndBoundTests/UnverifiedNodeClaimTests.swift
+index 4e30bc29..68d39b9d 100644
+--- a/Tests/ZTronLPBranchAndBoundTests/UnverifiedNodeClaimTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/UnverifiedNodeClaimTests.swift
+@@ -237,6 +237,12 @@ struct ClaimingNodes: NodeLPStrategy {
+     /// x = ½, so the search branches; the optimum is −0.1, at (0, 1).
+     static let branching = denseMIP(c: [-1, -0.1], rows: [[2, 1]], rl: [-inf], ru: [1], xu: [1, 1], integer: [0])
+ 
++    /// The root presolve without bound tightening by activity (rule M1, among the default
++    /// rules since PRE-21.6, 2026-12-20). M1 reads x ≤ ½ from the row and rounds it to x ≤ 0:
++    /// the root LP is then integral and the search never branches, which is what these tests
++    /// need it to do. The model and the assertions are unchanged.
++    static let withoutM1 = Presolve.Options.Rules.all.subtracting(.boundTightening)
++
+     static func isAFailure(_ status: SolveStatus) -> Bool {
+         if case .numericalFailure = status { return true }
+         return false
+@@ -257,7 +263,9 @@ struct ClaimingNodes: NodeLPStrategy {
+     /// What the model is, with the engine as it is: the search branches and finds −0.1.
+     @Test(arguments: [Simplex.Method.primal, .dual])
+     func theBranchingModelHasItsOptimum(_ method: Simplex.Method) async throws {
+-        let analysis = try await BranchAndBound(engine: Simplex(method), deterministic: true).solve(Self.branching)
++        let analysis = try await BranchAndBound(
++            engine: Simplex(method), deterministic: true, presolveRules: Self.withoutM1
++        ).solve(Self.branching)
+         #expect(analysis.status == .optimal, "\(analysis.status)")
+         #expect(abs((analysis.objectiveValue ?? .nan) + 0.1) < 1e-9, "\(String(describing: analysis.objectiveValue))")
+         #expect(analysis.nodesProcessed > 1, "\(analysis.nodesProcessed)")
+@@ -274,7 +282,7 @@ struct ClaimingNodes: NodeLPStrategy {
+     @Test(arguments: [Simplex.Method.primal, .dual])
+     func aNodeLPThatKeepsWithdrawingItsClaimEndsTheSearchAsAFailure(_ method: Simplex.Method) async throws {
+         let engine = ClaimingNodes(inner: Simplex(method), rejected: 2)
+-        let analysis = try await BranchAndBound(engine: engine, deterministic: true).solve(Self.branching)
++        let analysis = try await BranchAndBound(engine: engine, deterministic: true, presolveRules: Self.withoutM1).solve(Self.branching)
+         #expect(Self.isAFailure(analysis.status), "\(analysis.status)")
+         Self.theSearchClaimsNoProof(analysis.status, "\(method)")
+         withKnownIssue("a node LP's numerical failure is reported as an iteration limit, whatever its reason") {
+@@ -299,7 +307,7 @@ struct ClaimingNodes: NodeLPStrategy {
+     @Test(arguments: [Simplex.Method.primal, .dual])
+     func findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn(_ method: Simplex.Method) async throws {
+         let engine = ClaimingNodes(inner: Simplex(method), rejected: 0)
+-        let analysis = try await BranchAndBound(engine: engine, deterministic: true).solve(Self.branching)
++        let analysis = try await BranchAndBound(engine: engine, deterministic: true, presolveRules: Self.withoutM1).solve(Self.branching)
+         #expect(
+             analysis.warnings.contains { $0.contains("a node LP was unbounded although the root LP was not") },
+             "\(analysis.warnings)")
+diff --git a/Tests/ZTronLPBranchAndBoundTests/UnverifiedRootClaimTests.swift b/Tests/ZTronLPBranchAndBoundTests/UnverifiedRootClaimTests.swift
+index 592cf227..387468af 100644
+--- a/Tests/ZTronLPBranchAndBoundTests/UnverifiedRootClaimTests.swift
++++ b/Tests/ZTronLPBranchAndBoundTests/UnverifiedRootClaimTests.swift
+@@ -17,6 +17,13 @@ private let inf = Double.infinity
+ @Suite struct UnverifiedRootClaimTests {
+     static let unverified = "an unbounded ray could not be verified"
+ 
++    /// The root presolve without bound tightening by activity (rule M1, among the default
++    /// rules since PRE-21.6, 2026-12-20). M1 bounds the columns of `bounded` from its row, the
++    /// root LP then answers optimal, and the situation these tests are about (a root LP that
++    /// claims "unbounded" on a bounded problem) no longer arises. The model and the assertions
++    /// are unchanged.
++    static let withoutM1 = Presolve.Options.Rules.all.subtracting(.boundTightening)
++
+     /// P2 of section K of `verification/lean/RayCheck.lean`: min −y with x, y, w ≥ 0,
+     /// x + y/1000 + 2⁴⁰·w = 1 and y ≥ −5. Bounded: the optimum is −1000 (`k2a_bounded`).
+     static let bounded = denseMIP(
+@@ -28,7 +35,9 @@ private let inf = Double.infinity
+     /// Until STB-01.4 the answer of the search was `.unbounded`.
+     @Test(arguments: [Simplex.Method.primal, .dual])
+     func aBoundedProblemIsNotAnsweredUnbounded(_ method: Simplex.Method) async throws {
+-        let analysis = try await BranchAndBound(engine: Simplex(method, scaling: .equilibration)).solve(Self.bounded)
++        let analysis = try await BranchAndBound(
++            engine: Simplex(method, scaling: .equilibration), presolveRules: Self.withoutM1
++        ).solve(Self.bounded)
+         #expect(analysis.status != .unbounded, "\(analysis.status)")
+         #expect(analysis.root.status == .numericalFailure(Self.unverified), "\(analysis.root.status)")
+         #expect(analysis.primal == nil && analysis.objectiveValue == nil)
+@@ -52,7 +61,9 @@ private let inf = Double.infinity
+     /// happened; the answer of the search does not, and carries no warning of it.
+     @Test(arguments: [Simplex.Method.primal, .dual])
+     func findingTheReasonOfTheRootsFailureIsLost(_ method: Simplex.Method) async throws {
+-        let analysis = try await BranchAndBound(engine: Simplex(method, scaling: .equilibration)).solve(Self.bounded)
++        let analysis = try await BranchAndBound(
++            engine: Simplex(method, scaling: .equilibration), presolveRules: Self.withoutM1
++        ).solve(Self.bounded)
+         #expect(analysis.root.status == .numericalFailure(Self.unverified), "\(analysis.root.status)")
+         withKnownIssue("a root LP's numerical failure is reported as an iteration limit, whatever its reason") {
+             Self.theReasonIsTheRoots(analysis.status, "\(method)")
+diff --git a/Tests/ZTronLPCoreTests/PresolveMILPTests.swift b/Tests/ZTronLPCoreTests/PresolveMILPTests.swift
+index cfbdb800..8d3aca56 100644
+--- a/Tests/ZTronLPCoreTests/PresolveMILPTests.swift
++++ b/Tests/ZTronLPCoreTests/PresolveMILPTests.swift
+@@ -15,6 +15,9 @@ struct PresolveMILPTests {
+     typealias Rules = Presolve.Options.Rules
+     /// The default rules and M1, which is not among them before PRE-21.6.
+     static let withM1 = Rules.all.union(.boundTightening)
++    /// The default rules without M1: since PRE-21.6 `.all` holds the member, and the tests that
++    /// compare a run with the rule against a run without it name this set.
++    static let withoutM1 = Rules.all.subtracting(.boundTightening)
+ 
+     /// A workspace in mode `.boundsOnly` that has done nothing yet.
+     static func workspace(_ lp: CompiledLP, rules: Rules = withM1) -> PresolveWorkspace {
+@@ -53,7 +56,7 @@ struct PresolveMILPTests {
+     /// Without `.boundTightening` in the rules nothing changes.
+     @Test func tighteningIsGatedByItsRule() {
+         let lp = denseLP(rows: [[1, 1]], rl: [-inf], ru: [4], c: [0, 0], xl: [0, 1], xu: [10, inf])
+-        for rules in [Rules.all, Rules.v01, []] {
++        for rules in [Self.withoutM1, Rules.v01, []] {
+             var ws = Self.workspace(lp, rules: rules)
+             #expect(ws.tighten(row: 0, column: 0) == 0)
+             #expect(ws.tighten(row: 0, column: 0, coefficient: 1) == 0)
+@@ -298,7 +301,7 @@ struct PresolveMILPTests {
+     /// model through; M1 tightens x to [3, 2], which crosses by 1.
+     @Test func tighteningThatCrossesBoundsIsInfeasible() {
+         let lp = denseLP(rows: [[1, 1], [1, -1]], rl: [-inf, 3], ru: [2, inf], c: [0, 0], xl: [0, 0], xu: [10, 10])
+-        let without = Self.run(lp, rules: .all)
++        let without = Self.run(lp, rules: Self.withoutM1)
+         #expect(without.outcome == .reduced)
+         #expect(without.reduced.xl == [0, 0] && without.reduced.xu == [10, 10])
+         #expect(without.statistics.fired(.boundTightening) == 0 && without.statistics.boundsTightened == 0)
+@@ -313,7 +316,7 @@ struct PresolveMILPTests {
+         let whole = denseLP(
+             rows: [[2, 1], [2, 1]], rl: [5, -inf], ru: [inf, 5.5], c: [0, 0], xl: [0, 0], xu: [10, 0.5],
+             integer: [0])
+-        #expect(Self.run(whole, rules: .all).outcome == .reduced)
++        #expect(Self.run(whole, rules: Self.withoutM1).outcome == .reduced)
+         #expect(Self.infeasibleReason(Self.run(whole))?.contains("lower bound 3.0 above upper bound 2.0") == true)
+     }
+ 
+@@ -354,7 +357,7 @@ struct PresolveMILPTests {
+         #expect(both.statistics.fired(.boundTightening) == 1 && both.statistics.boundsTightened == 2)
+ 
+         // Without the member the run tightens nothing.
+-        let without = Self.run(lp, rules: .all)
++        let without = Self.run(lp, rules: Self.withoutM1)
+         #expect(without.reduced.xl == [0, 1] && without.reduced.xu == [10, 10])
+         #expect(without.statistics.fired(.boundTightening) == 0 && without.statistics.boundsTightened == 0)
+     }
+@@ -372,7 +375,7 @@ struct PresolveMILPTests {
+         ]
+         for (index, lp) in models.enumerated() {
+             let with = Self.run(lp, mode: .full)
+-            let without = Self.run(lp, mode: .full, rules: .all)
++            let without = Self.run(lp, mode: .full, rules: Self.withoutM1)
+             #expect(with.outcome == without.outcome, "model \(index)")
+             #expect(with.reduced == without.reduced, "model \(index)")
+             #expect(with.statistics == without.statistics, "model \(index)")
+@@ -417,7 +420,7 @@ struct PresolveMILPTests {
+         print(
+             "PRE-21.4 theBoundsOnlyModelWithM1Named: \(pre.outcome), xl \(pre.reduced.xl), xu \(pre.reduced.xu),",
+             "M1 fired \(pre.statistics.fired(.boundTightening)), bounds tightened \(pre.statistics.boundsTightened)")
+-        let without = Self.run(lp, rules: .all)
++        let without = Self.run(lp, rules: Self.withoutM1)
+         #expect(pre.outcome == .reduced)
+         #expect(pre.reduced.n == 3 && pre.reduced.m == 2 && pre.isIdentityMapping)
+         #expect(pre.reduced.xl == [1.5, 1, 4] && pre.reduced.xu == [inf, 2, 4])
+@@ -498,4 +501,36 @@ struct PresolveMILPTests {
+             "points per instance \(smallest) to \(largest), \(empty) instances without a point")
+         #expect(failed == 0)
+     }
++
++    // MARK: - PRE-21.6: M1 among the default rules
++
++    /// The default rules hold M1 since PRE-21.6: on the instances of PRE-21.5 the default
++    /// run in mode `.boundsOnly` (what branch and bound's root presolve is) tightens at
++    /// least one bound by M1 on more than half.
++    @Test func tighteningFindsSomethingOnMostInstances() {
++        var firedOn = 0
++        var tightened = 0
++        for seed in 0..<UInt64(Self.tighteningCount) {
++            let pre = Presolve.run(Self.tighteningInstance(seed), mode: .boundsOnly)
++            if pre.statistics.fired(.boundTightening) > 0 { firedOn += 1 }
++            tightened += pre.statistics.boundsTightened
++        }
++        print(
++            "PRE-21.6 tighteningFindsSomethingOnMostInstances: M1 fired on \(firedOn) of \(Self.tighteningCount)",
++            "instances in the default run of mode .boundsOnly, \(tightened) bounds tightened in all")
++        #expect(2 * firedOn > Self.tighteningCount, "\(firedOn) of \(Self.tighteningCount)")
++    }
++
++    /// The default run in mode `.full` (the presolve of an LP) is the run without the member:
++    /// M1 does nothing where rows and columns may be removed.
++    @Test func theDefaultRunInModeFullIsTheRunWithoutM1() {
++        for seed in 0..<UInt64(8) {
++            let lp = Self.tighteningInstance(seed)
++            let pre = Presolve.run(lp, mode: .full)
++            let without = Presolve.run(lp, mode: .full, options: .init(rules: Rules.all.subtracting(.boundTightening)))
++            #expect(pre.statistics.fired(.boundTightening) == 0, "seed \(seed)")
++            #expect(pre.outcome == without.outcome, "seed \(seed)")
++            #expect(pre.reduced == without.reduced, "seed \(seed)")
++        }
++    }
+ }
+diff --git a/Tests/ZTronLPCoreTests/PresolveTests.swift b/Tests/ZTronLPCoreTests/PresolveTests.swift
+index 594c8bb7..f4979cf4 100644
+--- a/Tests/ZTronLPCoreTests/PresolveTests.swift
++++ b/Tests/ZTronLPCoreTests/PresolveTests.swift
+@@ -1525,7 +1525,9 @@ struct PresolveTests {
+         typealias Rules = Presolve.Options.Rules
+         // (The set as PRE-14.6 leaves it: P4 joined it in PRE-09.6, P5 in PRE-10.6, P6 in PRE-11.6,
+         // P8 in PRE-16.6, and P7, the duplicate rows, in PRE-14.6, which was built after PRE-16.6.)
+-        #expect(Rules.all.contains(.forcingRows) && Rules.all == Rules.v01.union([.redundantRows, .forcingRows, .dominatedColumns, .slackColumns, .freeColumnSingletons, .duplicateRows, .duplicateColumns]))
++        // Since PRE-21.6 (2026-12-14) the set also holds M1, bound tightening by activity, which runs in
++        // mode `.boundsOnly` only.
++        #expect(Rules.all.contains(.forcingRows) && Rules.all == Rules.v01.union([.redundantRows, .forcingRows, .dominatedColumns, .slackColumns, .freeColumnSingletons, .duplicateRows, .duplicateColumns, .boundTightening]))
+         #expect(Presolve.Options().rules == .all)
+         // By default the forcing row of `aForcingRowFixesItsColumnsAndGoes` goes.
+         let lp = denseLP(
+diff --git a/Tests/ZTronLPCoreTests/ReviewPRE14GroupGapTests.swift b/Tests/ZTronLPCoreTests/ReviewPRE14GroupGapTests.swift
+index 04b052b2..44bb1225 100644
+--- a/Tests/ZTronLPCoreTests/ReviewPRE14GroupGapTests.swift
++++ b/Tests/ZTronLPCoreTests/ReviewPRE14GroupGapTests.swift
+@@ -16,7 +16,11 @@ import Testing
+         let moves = denseLP(rows: [[1, 2], [1, 2]], rl: [-inf, 1 + 5e-8], ru: [1, inf], c: [1, 1], xl: [0, 0], xu: [9, 9])
+         let disjoint = denseLP(rows: [[1, 2], [1, 2]], rl: [5, -inf], ru: [inf, 4], c: [1, 1], xl: [0, 0], xu: [9, 9])
+         for (name, lp) in [("merges", merges), ("moves", moves), ("disjoint", disjoint)] {
+-            for options in [Presolve.Options(), Self.alone] {
++            // (Brought up to date in PRE-21.6, 2026-12-14: the default rules hold M1 since then, and
++            // M1 with P1's test decides the disjoint pair in this mode. The claim on the
++            // duplicate-rows rule is tested with the default rules without M1; what the default
++            // run does now is asserted after the loop.)
++            for options in [Presolve.Options(rules: Presolve.Options.Rules.all.subtracting(.boundTightening)), Self.alone] {
+                 let pre = Presolve.run(lp, mode: .boundsOnly, options: options)
+                 #expect(pre.statistics.fired(.duplicateRows) == 0 && pre.reduced.m == 2 && pre.reduced.n == 2, "\(name)")
+                 #expect(pre.reduced.rl == lp.rl && pre.reduced.ru == lp.ru, "\(name): \(pre.reduced.rl), \(pre.reduced.ru)")
+@@ -25,6 +29,17 @@ import Testing
+             var workspace = PresolveWorkspace(lp, tolerances: .default, mode: .boundsOnly, options: Self.alone)
+             #expect(workspace.duplicateRows() == nil && workspace.rowActive == [true, true], "\(name)")
+         }
++        // The default rules as they stand since PRE-21.6: the pairs that merge or move are left as
++        // before, and the pair whose ranges do not meet (x + 2y ≥ 5 against x + 2y ≤ 4, a model
++        // without a feasible point) is decided, by M1 and P1's test, not by the duplicate-rows rule.
++        for (name, lp) in [("merges", merges), ("moves", moves)] {
++            let pre = Presolve.run(lp, mode: .boundsOnly)
++            #expect(pre.outcome == .reduced && pre.statistics.fired(.duplicateRows) == 0, "\(name)")
++            #expect(pre.reduced.m == 2 && pre.reduced.n == 2 && pre.reduced.rl == lp.rl && pre.reduced.ru == lp.ru, "\(name)")
++        }
++        if case .infeasible = Presolve.run(disjoint, mode: .boundsOnly).outcome {} else {
++            Issue.record("disjoint: the default rules in bounds only do not decide a model without a feasible point")
++        }
+         var full = PresolveWorkspace(merges, tolerances: .default, mode: .full, options: Self.alone)
+         #expect(full.duplicateRows() == nil && full.rowActive == [true, false] && full.rl[0] == 1 && full.ru[0] == 10)
+         full = PresolveWorkspace(moves, tolerances: .default, mode: .full, options: Self.alone)
+diff --git a/Tests/ZTronLPLivenessTests/L10CutLoopTests.swift b/Tests/ZTronLPLivenessTests/L10CutLoopTests.swift
+index 10c045c3..9a718c6a 100644
+--- a/Tests/ZTronLPLivenessTests/L10CutLoopTests.swift
++++ b/Tests/ZTronLPLivenessTests/L10CutLoopTests.swift
+@@ -8,15 +8,20 @@ import ZTronLPTestSupport
+ @Suite struct L10CutLoopTests {
+     @Test func finishedIsDeliveredOnceWhenTheStopLandsInTheLoop() async throws {
+         let mip = LivenessProblems.mip()
++        // Without bound tightening by activity (rule M1, among the default rules since PRE-21.6,
++        // 2026-12-20): with M1's bounds the root of this model no longer needs 5 rounds.
++        let withoutM1 = Presolve.Options.Rules.all.subtracting(.boundTightening)
+         // The model's root needs at least 5 rounds: left alone it makes them.
+         var limited = SolveContext()
+         limited.timeLimit = 1
+-        let whole = try await BranchAndBound(cuts: .default).solve(mip, context: limited)
++        let whole = try await BranchAndBound(cuts: .default, presolveRules: withoutM1).solve(mip, context: limited)
+         try #require(whole.cuts.rounds >= 5, "\(whole.cuts.rounds) rounds")
+         var inLoop = 0
+         for delay in [0.0, 0.0002, 0.0005, 0.001, 0.002, 0.004, 0.008, 0.016, 0.03, 0.06] {
+             let recorder = EventRecorder()
+-            let task = Task { try await BranchAndBound(cuts: .default).solve(mip, context: recorder.context) }
++            let task = Task {
++                try await BranchAndBound(cuts: .default, presolveRules: withoutM1).solve(mip, context: recorder.context)
++            }
+             try await Task.sleep(nanoseconds: UInt64(delay * 1e9))
+             task.cancel()
+             let status = try? await task.value.status
+diff --git a/Tests/ZTronLPSimplexTests/ReviewPRE18SimplexGapTests.swift b/Tests/ZTronLPSimplexTests/ReviewPRE18SimplexGapTests.swift
+index 8dd3ebdd..2f36c7cc 100644
+--- a/Tests/ZTronLPSimplexTests/ReviewPRE18SimplexGapTests.swift
++++ b/Tests/ZTronLPSimplexTests/ReviewPRE18SimplexGapTests.swift
+@@ -56,14 +56,21 @@ import ZTronLPTestSupport
+ 
+     /// Gap 3: why the infeasible plant survives presolve. `a + 2b ≤ 1` with a, b ≥ 0 implies
+     /// a ≤ 1 and b ≤ 1/2, and then `a + b ≤ 3/2 < 3`: one pass of bound tightening decides the
+-    /// plant. It survives because `Presolve.Options.Rules.boundTightening` is reserved and
+-    /// not among the default rules (and P1's activity test reads the bounds as given, where
+-    /// a + b is unbounded above). The day the rule joins `.all`, the tests of PRE-18.2 and
+-    /// 18.4 go through presolve's own "infeasible" instead of the rule they test; this test
+-    /// turns red first and says why. (The unbounded plant has no such dependence: its rows
+-    /// u − v ≤ 5, v − w ≤ 5, w − u ≤ 5 imply no finite bound on u, v or w.)
+-    @Test func theInfeasiblePlantSurvivesOnlyWithoutBoundTightening() {
+-        #expect(!Presolve.Options.Rules.all.contains(.boundTightening))
++    /// plant. It survives the presolve of an LP (mode `.full`) because bound tightening by
++    /// activity (rule M1, `Presolve.Options.Rules.boundTightening`) runs only in mode
++    /// `.boundsOnly`, where every row stays (and P1's activity test reads the bounds as
++    /// given, where a + b is unbounded above). Brought up to date in PRE-21.6, 2026-12-14:
++    /// until then the rule was reserved and not among the default rules, this test expected
++    /// `.all` without it and was written to turn red the day the rule joined, since the
++    /// tests of PRE-18.2 and 18.4 would then go through presolve's own "infeasible" instead
++    /// of the rule they test. The rule is among `.all` now and they do not: M1 does nothing
++    /// in mode `.full`, so the default run still answers `.reduced`. In mode `.boundsOnly`
++    /// the presolve does decide the plant (measured: infeasible, "row c10 cannot hold: its
++    /// activity is at most 1.5, below its lower bound 3.0"). (The unbounded plant has no
++    /// such dependence: its rows u − v ≤ 5, v − w ≤ 5, w − u ≤ 5 imply no finite bound on
++    /// u, v or w.)
++    @Test func theInfeasiblePlantSurvivesTheLPPresolveBecauseM1RunsOnlyWhereRowsStay() {
++        #expect(Presolve.Options.Rules.all.contains(.boundTightening))
+         let plant = InstanceGenerator.plantedInfeasible(InstanceGenerator.certificateBase(0), seed: 0)
+         let lp = plant.lp
+         let (a, b) = (plant.columns[0], plant.columns[1])
+@@ -80,5 +87,7 @@ import ZTronLPTestSupport
+         #expect(entry(first, a) == 1 && entry(first, b) == 1 && lp.rl[first] == 3)
+         #expect(impliedA + impliedB < lp.rl[first])
+         #expect(Presolve.run(lp).outcome == .reduced)
++        let boundsOnly = Presolve.run(lp, mode: .boundsOnly).outcome
++        if case .infeasible = boundsOnly {} else { Issue.record("mode .boundsOnly: \(boundsOnly), not infeasible") }
+     }
+ }

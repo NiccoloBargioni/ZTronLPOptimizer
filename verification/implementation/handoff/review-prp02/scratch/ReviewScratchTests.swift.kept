@@ -1,0 +1,304 @@
+// Review scratch for PRP-02 (temporary; removed before the report).
+import Foundation
+import Testing
+import ZTronLPTestSupport
+@testable import ZTronLPCore
+
+@Suite("ReviewScratch PRP-02")
+struct ReviewScratchTests {
+    static func problem(
+        _ rows: [[Double]], rl: [Double], ru: [Double], xl: [Double], xu: [Double], integerColumns: [Int32] = []
+    ) -> CompiledLP {
+        var entries: [(row: Int, col: Int, value: Double)] = []
+        for (i, row) in rows.enumerated() {
+            for (j, value) in row.enumerated() where value != 0 { entries.append((i, j, value)) }
+        }
+        return CompiledLP(
+            a: SparseCSC.fromTriplets(rows: rows.count, cols: xl.count, entries),
+            c: [Double](repeating: 0, count: xl.count), xl: xl, xu: xu, rl: rl, ru: ru,
+            integerColumns: integerColumns)
+    }
+
+    static func chain() -> CompiledLP {
+        let inf = Double.infinity
+        return problem(
+            [[1, -1, 0], [0, 1, -1], [1, 0, 0]], rl: [0, 0, -inf], ru: [inf, inf, 5], xl: [0, 0, 0],
+            xu: [100, 100, 100])
+    }
+
+    static func sameBits(_ a: [Double], _ b: [Double]) -> Bool {
+        a.count == b.count && zip(a, b).allSatisfy { $0.bitPattern == $1.bitPattern }
+    }
+
+    static func sameActivity(_ a: RowActivity, _ b: RowActivity) -> Bool {
+        a == b && sameBits(a.minFinite, b.minFinite) && sameBits(a.maxFinite, b.maxFinite)
+            && sameBits(a.minFiniteLow, b.minFiniteLow) && sameBits(a.maxFiniteLow, b.maxFiniteLow)
+            && sameBits(a.minFiniteError, b.minFiniteError) && sameBits(a.maxFiniteError, b.maxFiniteError)
+    }
+
+    // 1. A number in range that mark() never returned is accepted, and the queue is lost.
+    @Test func undoToANonMark() {
+        var fresh = LinearPropagator(Self.chain())
+        #expect(fresh.propagate(workLimit: .max) == .consistent)
+
+        var p = LinearPropagator(Self.chain())
+        #expect(p.propagate(workLimit: .max) == .consistent)
+        #expect(p.trail.count == 3)
+        p.undo(to: 1)  // never returned by mark()
+        print("RS1 after undo(to: 1): upper \(p.upper) queue \(p.queue.rows)")
+        let r = p.propagate(workLimit: .max)
+        print("RS1 propagate \(r) upper \(p.upper); fresh upper \(fresh.upper)")
+
+        // undo(to: trail.count) right after setBounds: the rows it queued are dropped.
+        var q = LinearPropagator(Self.chain())
+        #expect(q.propagate(workLimit: .max) == .consistent)
+        q.setBounds(column: 0, lower: 0, upper: 2)
+        print("RS1b queue after setBounds \(q.queue.rows) height \(q.trail.count)")
+        q.undo(to: q.trail.count)
+        let r2 = q.propagate(workLimit: .max)
+        var f2 = LinearPropagator(Self.chain())
+        f2.setBounds(column: 0, lower: 0, upper: 2)
+        _ = f2.propagate(workLimit: .max)
+        print("RS1b propagate \(r2) upper \(q.upper); fresh with a ≤ 2 gives \(f2.upper)")
+
+        // A spent mark in range: accepted.
+        var s = LinearPropagator(Self.chain())
+        #expect(s.propagate(workLimit: .max) == .consistent)
+        s.fix(column: 2, value: 1)
+        let spent = s.mark()  // 4
+        s.undo(to: 3)
+        s.fix(column: 1, value: 3)
+        _ = s.propagate(workLimit: .max)
+        print("RS1c height \(s.trail.count), undoing to the spent mark \(spent)")
+        s.undo(to: spent)
+        print("RS1c after: lower \(s.lower) upper \(s.upper) queue \(s.queue.rows)")
+    }
+
+    // 2. Two marks at one height around a .limit: the inner undo brings back the outer queue.
+    @Test func twoMarksAtOneHeight() {
+        var p = LinearPropagator(Self.chain())
+        let outer = p.mark()
+        #expect(p.propagate(workLimit: 0) == .limit)
+        let inner = p.mark()
+        let atInner = p.queue.rows
+        print("RS2 outer \(outer) inner \(inner) height \(p.trail.count) queue at inner \(atInner)")
+        let copy = p
+        p.fix(column: 2, value: 1)
+        _ = p.propagate(workLimit: .max)
+        p.undo(to: inner)
+        print("RS2 queue after undo(to: inner) \(p.queue.rows) (at the mark: \(atInner))")
+        var a = p
+        var b = copy
+        let w0a = a.work
+        let w0b = b.work
+        _ = a.propagate(workLimit: .max)
+        _ = b.propagate(workLimit: .max)
+        print("RS2 bounds same: \(Self.sameBits(a.upper, b.upper) && Self.sameBits(a.lower, b.lower)); work \(a.work - w0a) vs \(b.work - w0b)")
+    }
+
+    // 3. A crossed continuous column uncrossed by a one-ulp raise of its lower bound.
+    @Test func crossingRowAfterAnEdgeUncrossing() {
+        let l = 2.9802322387695314e-12
+        let lRaised = 2.9802322387695318e-12
+        let u = -1.999970197682053e-07
+        // columns: y, z (integers), x continuous crossed. row 0: 2y − z = 0; row 1: x ≤ 1.
+        let lp = Self.problem(
+            [[2, -1, 0], [0, 0, 1]], rl: [0, -.infinity], ru: [0, 1], xl: [0, 0, l], xu: [1, 2, u],
+            integerColumns: [0, 1])
+        var fresh = LinearPropagator(lp)
+        let freshResult = fresh.propagate(workLimit: .max)
+        var p = LinearPropagator(lp)
+        print("RS3 fresh: \(freshResult)")
+        #expect(p.propagate(workLimit: .max) == freshResult)
+        let m = p.mark()
+        p.setBounds(column: 2, lower: lRaised, upper: .infinity)
+        p.fix(column: 1, value: 1)
+        let mid = p.propagate(workLimit: .max)
+        print("RS3 after the raise and fix(z, 1): \(mid) lower \(p.lower) upper \(p.upper)")
+        p.undo(to: m)
+        print("RS3 bounds back: \(Self.sameBits(p.lower, fresh.lower) && Self.sameBits(p.upper, fresh.upper))")
+        let after = p.propagate(workLimit: .max)
+        print("RS3 after undo: \(after); a propagator that never made the changes: \(freshResult)")
+    }
+
+    // 4. Duplicate entries and stored zeros: saved rows stay aligned.
+    @Test func duplicatesAndStoredZeros() {
+        // column 0 holds row 0 twice (0.3 and 0.4) and a stored zero in row 1; column 1 empty;
+        // column 2 in rows 0 and 1.
+        let a = SparseCSC(
+            rows: 2, cols: 3, colStart: [0, 3, 3, 5], rowIndex: [0, 0, 1, 0, 1],
+            values: [0.3, 0.4, 0, 0.7, 1.1])
+        let lp = CompiledLP(
+            a: a, c: [0, 0, 0], xl: [0.1, 0, 0.2], xu: [3.3, 1, 2.9], rl: [-.infinity, 0.15], ru: [2.2, .infinity],
+            integerColumns: [])
+        var rng = SeededGenerator(seed: 7)
+        var bad = 0
+        for _ in 0..<500 {
+            var p = LinearPropagator(lp)
+            _ = p.propagate(workLimit: Int(rng.next() % 4) == 0 ? Int(rng.next() % 5) : .max)
+            let act = p.activity
+            let lo = p.lower
+            let up = p.upper
+            let m = p.mark()
+            for _ in 0..<3 {
+                let j = Int(rng.next() % 3)
+                let low = p.lower[j]
+                let high = p.upper[j]
+                p.fix(column: j, value: low + (high - low) * Double(rng.next() % 5) / 4)
+                _ = p.propagate(workLimit: .max)
+            }
+            p.undo(to: m)
+            if !(Self.sameActivity(p.activity, act) && Self.sameBits(p.lower, lo) && Self.sameBits(p.upper, up)) { bad += 1 }
+        }
+        print("RS4 duplicates/zeros: \(bad) of 500 sequences not restored")
+        #expect(bad == 0)
+    }
+
+    // 5. Cost: memory of a run that never undoes.
+    @Test func trailOfARunThatNeverUndoes() {
+        let creeping = Self.problem(
+            [[2, 2]], rl: [-9], ru: [-9], xl: [-.infinity, -2], xu: [4, .infinity], integerColumns: [0, 1])
+        var p = LinearPropagator(creeping)
+        let t0 = ContinuousClock.now
+        #expect(p.propagate(workLimit: .max) == .consistent)
+        let dt = ContinuousClock.now - t0
+        let saved = p.trail.reduce(0) { $0 + p.lp.a.range(ofColumn: Int($1.column)).count }
+        print(
+            "RS5 creeping: \(p.trail.count) trail entries (\(p.trail.count * MemoryLayout<(column: Int32, lower: Double, upper: Double)>.stride) bytes), \(saved) saved rows (\(saved * MemoryLayout<RowActivity.SavedRow>.stride) bytes), capacity \(p.trail.capacity); time \(dt)"
+        )
+    }
+
+    /// A random model of binaries: m rows of k entries, Σ a_j x_j ≤ b with a_j in 1...9.
+    static func binaryModel(n: Int, m: Int, k: Int, seed: UInt64, longColumn: Int = 0) -> CompiledLP {
+        var rng = SeededGenerator(seed: seed)
+        var entries: [(row: Int, col: Int, value: Double)] = []
+        var ru: [Double] = []
+        for i in 0..<m {
+            var cols = Set<Int>()
+            while cols.count < k { cols.insert(Int(rng.next() % UInt64(n))) }
+            var sum = 0.0
+            for j in cols.sorted() {
+                let v = Double(1 + rng.next() % 9)
+                sum += v
+                entries.append((i, j, v))
+            }
+            if longColumn > 0 && i < longColumn { entries.append((i, n, 1)) }
+            ru.append((sum * 0.4).rounded())
+        }
+        let cols = n + (longColumn > 0 ? 1 : 0)
+        return CompiledLP(
+            a: SparseCSC.fromTriplets(rows: m, cols: cols, entries), c: [Double](repeating: 0, count: cols),
+            xl: [Double](repeating: 0, count: cols), xu: [Double](repeating: 1, count: cols),
+            rl: [Double](repeating: -.infinity, count: m), ru: ru, integerColumns: (0..<cols).map { Int32($0) })
+    }
+
+    // 6. Cost: probing every binary at both values with mark / fix / propagate / undo, against
+    // the same done on a copy; and after a root propagation that ended .limit.
+    @Test func probingCost() {
+        for (n, m, k) in [(20_000, 10_000, 8), (100_000, 50_000, 8)] {
+            let lp = Self.binaryModel(n: n, m: m, k: k, seed: 3)
+            var p = LinearPropagator(lp)
+            let root = p.propagate(workLimit: .max)
+            let rootHeight = p.trail.count
+            var (tMark, tFix, tProp, tUndo) = (Duration.zero, Duration.zero, Duration.zero, Duration.zero)
+            var installs = 0
+            var savedRows = 0
+            var infeasible = 0
+            let workBefore = p.work
+            var undoWork = 0
+            let clock = ContinuousClock()
+            for j in 0..<lp.n {
+                for v in [0.0, 1.0] {
+                    var t = clock.now
+                    let mark = p.mark()
+                    tMark += clock.now - t
+                    t = clock.now
+                    p.fix(column: j, value: v)
+                    tFix += clock.now - t
+                    t = clock.now
+                    if case .infeasible = p.propagate(workLimit: 10 * lp.nnz) { infeasible += 1 }
+                    tProp += clock.now - t
+                    installs += p.trail.count - mark
+                    savedRows += p.trail[mark...].reduce(0) { $0 + lp.a.range(ofColumn: Int($1.column)).count }
+                    let w = p.work
+                    t = clock.now
+                    p.undo(to: mark)
+                    tUndo += clock.now - t
+                    undoWork += p.work - w
+                }
+            }
+            let probes = 2 * lp.n
+            func us(_ d: Duration) -> Double {
+                Double(d.components.seconds) * 1e6 / Double(probes) + Double(d.components.attoseconds) / 1e12 / Double(probes)
+            }
+            print(
+                "RS6 n=\(n) m=\(m) nnz=\(lp.nnz) root \(root) height \(rootHeight): per probe mark \(us(tMark)) µs, fix \(us(tFix)) µs, propagate \(us(tProp)) µs, undo \(us(tUndo)) µs; installs/probe \(Double(installs) / Double(probes)), saved rows/probe \(Double(savedRows) / Double(probes)), infeasible \(infeasible), work/probe \(Double(p.work - workBefore) / Double(probes)), of it undo \(Double(undoWork) / Double(probes))"
+            )
+            // The same probes on a copy, no undo.
+            var tCopy = Duration.zero
+            let base = p
+            for j in 0..<lp.n {
+                for v in [0.0, 1.0] {
+                    let t = clock.now
+                    var c = base
+                    c.fix(column: j, value: v)
+                    _ = c.propagate(workLimit: 10 * lp.nnz)
+                    tCopy += clock.now - t
+                }
+            }
+            print("RS6 n=\(n): per probe on a copy (fix + propagate + copy-on-write) \(us(tCopy)) µs")
+        }
+    }
+
+    // 7. Cost: a root that ended .limit: every undo re-queues the saved queue and every probe's
+    // propagation re-examines it first.
+    @Test func probingAfterALimitedRoot() {
+        let lp = Self.binaryModel(n: 20_000, m: 10_000, k: 8, seed: 3)
+        var p = LinearPropagator(lp)
+        let root = p.propagate(workLimit: 1_000)
+        print("RS7 root \(root), queued \(p.queue.count)")
+        let clock = ContinuousClock()
+        let t = clock.now
+        let w = p.work
+        var limits = 0
+        for j in 0..<200 {
+            let mark = p.mark()
+            p.fix(column: j, value: 1)
+            if p.propagate(workLimit: 10_000) == .limit { limits += 1 }
+            p.undo(to: mark)
+        }
+        print("RS7 200 probes: \(clock.now - t), work/probe \(Double(p.work - w) / 200), .limit \(limits) of 200, queue after \(p.queue.count)")
+    }
+
+    // 8. Cost: one long column changed and undone.
+    @Test func longColumn() {
+        let lp = Self.binaryModel(n: 1_000, m: 100_000, k: 3, seed: 5, longColumn: 100_000)
+        var p = LinearPropagator(lp)
+        _ = p.propagate(workLimit: .max)
+        let col = lp.n - 1
+        print("RS8 long column length \(lp.a.range(ofColumn: col).count)")
+        let clock = ContinuousClock()
+        var tFix = Duration.zero
+        var tUndo = Duration.zero
+        for _ in 0..<50 {
+            let mark = p.mark()
+            var t = clock.now
+            p.fix(column: col, value: 0)
+            tFix += clock.now - t
+            t = clock.now
+            p.undo(to: mark)
+            tUndo += clock.now - t
+        }
+        print("RS8 50× fix of the long column: \(tFix), undo: \(tUndo)")
+        // A copy with a long trail: the first change copies the trail.
+        var q = LinearPropagator(lp)
+        _ = q.propagate(workLimit: .max)
+        for j in 0..<lp.n - 2 { q.fix(column: j, value: 0) }
+        q.fix(column: col, value: 0)
+        let saved = q.trail.reduce(0) { $0 + lp.a.range(ofColumn: Int($1.column)).count }
+        let t = clock.now
+        var c = q
+        c.fix(column: lp.n - 2, value: 1)
+        print("RS8 copy with \(q.trail.count) entries, \(saved) saved rows (\(saved * 64) bytes): first change \(clock.now - t)")
+    }
+}

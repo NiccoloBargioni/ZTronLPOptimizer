@@ -1,0 +1,1 @@
+| SPX-04.4 | The same for a `.primal` node engine: the composite phase 1 starts from the kept basis. Check the limit and cutoff paths. | `aChildSolvedHotEqualsTheChildSolvedCold` passes with `.primal`; `L5LimitRetryTests` passes unchanged. | Fable 5.2 · xhigh | Opus 5.5 · high, this step |

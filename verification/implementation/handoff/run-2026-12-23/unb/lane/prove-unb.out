@@ -1,0 +1,86 @@
+prove-unb starts 02:15:18 UTC
+0. the lane is the checkout with the pass's six files
+built kit in 88 s [02:16:46]
+   warnings that name a file of the kit: 0
+findings-alone-1: ” Test run with 3 tests in 3 suites passed after 0.787 seconds. | red names 0 [6 s, 02:16:52]
+   red: 
+findings-alone-2: ” Test run with 3 tests in 3 suites passed after 0.849 seconds. | red names 0 [5 s, 02:17:00]
+   red: 
+findings-alone-3: ” Test run with 3 tests in 3 suites passed after 1.709 seconds. | red names 0 [5 s, 02:17:08]
+   red: 
+mine: ” Test run with 22 tests in 3 suites passed after 6.894 seconds. | red names 0 [11 s, 02:17:23]
+   red: 
+moved-alone-1: ” Test run with 4 tests in 3 suites passed after 1.519 seconds. | red names 0 [7 s, 02:17:35]
+   red: 
+moved-alone-2: ” Test run with 4 tests in 3 suites passed after 1.511 seconds. | red names 0 [6 s, 02:17:44]
+   red: 
+moved-alone-3: ” Test run with 4 tests in 3 suites passed after 1.512 seconds. | red names 0 [6 s, 02:17:53]
+   red: 
+det: ˜ Test run with 1 test in 1 suite failed after 1.325 seconds with 2 issues. | red names 1 [6 s, 02:18:03]
+   red (expected, the pass's finding): theDeterministicSearchEndsOnOneRowOfFiveColumns() 
+theDeterministicSearchEndsOnOneRowOfFiveColumns() recorded an issue at DeterministicSearchEndsFindingTests.swift:31:9: Expectation failed: answer.status == .optimal
+theDeterministicSearchEndsOnOneRowOfFiveColumns() recorded an issue at DeterministicSearchEndsFindingTests.swift:32:9: Expectation failed: answer.objectiveValue == 0
+parity-alone-1: ” Test run with 1 test in 1 suite passed after 0.017 seconds. | red names 0 [4 s, 02:18:07]
+   red: 
+parity-alone-2: ” Test run with 1 test in 1 suite passed after 0.019 seconds. | red names 0 [5 s, 02:18:15]
+   red: 
+bb-filter: ˜ Test run with 216 tests in 34 suites failed after 48.824 seconds with 140 issues. | red names 40 [53 s, 02:19:21]
+   search filter: before 40 names (the pass's run on the base) -> now 40
+   GONE: searchesWithAnUnresolvedLeafAgree() theReviewersTwoModelsUnderEachRepair() withCutsAPointNear1e15DoesNotMakeAnOrdinaryModelWithoutIntegerPointsUnbounded() 
+   NEW: aLimitOfTheCallerLeavesTheOldAnswer() nodeLimitsAndARestartOnThePathOfTheSearchForAPoint() whatACallerSeesOfASearchForAPointThatDoesNotEnd() 
+whole-bb1: ˜ Test run with 760 tests in 55 suites failed after 104.915 seconds with 160 issues. | red names 119 [109 s, 02:21:30]
+whole-bb2: ˜ Test run with 437 tests in 45 suites failed after 263.704 seconds with 115 issues. | red names 66 [268 s, 02:26:18]
+whole-bb3: ˜ Test run with 282 tests in 43 suites failed after 34.576 seconds with 184 issues (including 16 k | red names 30 [37 s, 02:27:15]
+whole-bb4: ˜ Test run with 107 tests in 25 suites failed after 90.407 seconds with 39 issues. | red names 32 [94 s, 02:29:09]
+whole-bb5: ˜ Test run with 306 tests in 65 suites failed after 101.088 seconds with 88 issues. | red names 58 [104 s, 02:31:13]
+whole-bb6: ˜ Test run with 36 tests in 11 suites failed after 1.190 seconds with 18 issues. | red names 5 [5 s, 02:31:38]
+whole-Optimizer: ˜ Test run with 199 tests in 51 suites failed after 142.760 seconds with 29 issues. | red names 14 [146 s, 02:34:24]
+whole-Integration: ˜ Test run with 50 tests in 12 suites failed after 186.470 seconds with 17 issues (including 2 kno | red names 5 [189 s, 02:37:53]
+whole-pins: ˜ Test run with 17 tests in 2 suites failed after 129.257 seconds with 2 issues. | red names 1 [132 s, 02:40:26]
+whole-Liveness: ” Test run with 27 tests in 12 suites passed after 130.386 seconds. | red names 0 [134 s, 02:43:00]
+whole-TestSupport: ” Test run with 43 tests in 5 suites passed after 10.092 seconds. | red names 0 [13 s, 02:43:33]
+LISTS DONE 02:43:53
+The pass's lane with the session's kit of the UNB-01 repair (lists of 2026-12-25, prove-unb.sh) against the checkout of 00:19 UTC, which is the kit's base in every file of the search (H/pre15c/lists).
+bb: before (307 names) -> with the kit (310)
+   GONE (5): aDeadlineEndsTheRun() searchesWithAnUnresolvedLeafAgree() theReviewersTwoModelsUnderEachRepair() theSearchForAPointFindsThePointOfParityModels() withCutsAPointNear1e15DoesNotMakeAnOrdinaryModelWithoutIntegerPointsUnbounded() 
+   NEW (8): aLimitOfTheCallerLeavesTheOldAnswer() aLongSearchHasWhatIsLeftOfTheCallersTime() theCallersTimeEndsALongSearch() theDeterministicSearchEndsOnOneRowOfFiveColumns() theReadmeNamesTheFinalCheckAmongTheNumericalFailures() theRowsOfTheSpecificationSayWhatTheRepairBuilt() theTheoremsTheCommentsOfCleanedNameExist() whatACallerSeesOfASearchForAPointThatDoesNotEnd() 
+bb1: before (118 names) -> with the kit (119)
+   GONE (0): 
+   NEW (1): theDeterministicSearchEndsOnOneRowOfFiveColumns() 
+bb2: before (67 names) -> with the kit (66)
+   GONE (1): aDeadlineEndsTheRun() 
+   NEW (0): 
+bb3: before (28 names) -> with the kit (30)
+   GONE (1): searchesWithAnUnresolvedLeafAgree() 
+   NEW (3): aLimitOfTheCallerLeavesTheOldAnswer() aLongSearchHasWhatIsLeftOfTheCallersTime() theCallersTimeEndsALongSearch() 
+bb4: before (31 names) -> with the kit (32)
+   GONE (0): 
+   NEW (1): theReadmeNamesTheFinalCheckAmongTheNumericalFailures() 
+bb5: before (58 names) -> with the kit (58)
+   GONE (3): theReviewersTwoModelsUnderEachRepair() theSearchForAPointFindsThePointOfParityModels() withCutsAPointNear1e15DoesNotMakeAnOrdinaryModelWithoutIntegerPointsUnbounded() 
+   NEW (3): theRowsOfTheSpecificationSayWhatTheRepairBuilt() theTheoremsTheCommentsOfCleanedNameExist() whatACallerSeesOfASearchForAPointThatDoesNotEnd() 
+bb6: before (5 names) -> with the kit (5)
+   GONE (0): 
+   NEW (0): 
+Optimizer: before (14 names) -> with the kit (14)
+   GONE (0): 
+   NEW (0): 
+Integration: before (2 names) -> with the kit (5)
+   GONE (0): 
+   NEW (3): aListOfFamiliesIsEchoed() cliqueIsANameOfTheList() eachNameTurnsOnItsOwnFamily() 
+pins: before (1 names) -> with the kit (1)
+   GONE (0): 
+   NEW (0): 
+Liveness: before (0 names) -> with the kit (0)
+   GONE (0): 
+   NEW (0): 
+TestSupport: before (0 names) -> with the kit (0)
+   GONE (0): 
+   NEW (0): 
+built mutant in 4 s [02:44:07]
+limit-mutant: ˜ Test run with 2 tests in 1 suite failed after 0.002 seconds with 2 issues. | red names 1 [4 s, 02:44:11]
+   red with a limit of 100,000 nodes on every search (the pass's kit as built): onlyAnOpenColumnGivesTheSearchALimitOfItsOwn() 
+onlyAnOpenColumnGivesTheSearchALimitOfItsOwn() recorded an issue at PointSearchLimitTests.swift:18:9: Expectation failed: long.firstRunNodesOfAPointSearch == nil
+onlyAnOpenColumnGivesTheSearchALimitOfItsOwn() recorded an issue at PointSearchLimitTests.swift:19:9: Expectation failed: PointSearchModels.parity().firstRunNodesOfAPointSearch == nil
+the lane has the kit's files again, 11 of 11 (its binaries are the mutant's: build before a run with --skip-build)
+done-prove-unb 02:44:11 UTC

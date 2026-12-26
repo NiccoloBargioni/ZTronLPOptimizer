@@ -15,17 +15,34 @@ final class NodeState<State: Sendable>: Sendable {
     let state: State
     /// The parent's LP objective (minimization form).
     let objective: Double
-    /// The parent's structural reduced costs, for reduced-cost fixing at the children.
+    /// The parent's structural reduced costs, for reduced-cost fixing at the children: those of
+    /// the multipliers behind `checkedBound` (`CompiledLP.checkedReducedCosts`), 0 for a
+    /// continuous column; empty where the parent's LP gave no such pair.
     let reducedCosts: [Double]
     /// The parent's structural LP values; fixing needs to know which bound a column sat on.
     let values: [Double]
+    /// A checked lower bound of the LP that gave `reducedCosts`, from the same multipliers, and
+    /// at most `objective`. `nil` where the search has none, and then nothing is fixed from the
+    /// state: an engine that does not report the reduced costs of the logicals. In the root's
+    /// state it is also at most the engine's own checked bound (`NodeLPResult.dualBound`), and
+    /// `nil` where the engine hands out none and after a finished round of the cut loop.
+    ///
+    /// It is what reduced-cost fixing starts from, at a node's children and into the global
+    /// bounds (row TRE-01.4): with
+    /// z at most the weak-duality bound of the multipliers behind the reduced costs the rule
+    /// is valid below its cutoff, and with the reported objective, or with a bound of other
+    /// multipliers, it cuts off the optimum (`verification/lean/NodePropagation.lean`,
+    /// `N5_safe_rule`, `N5_reported_rule_cuts_the_optimum`,
+    /// `N5_bound_of_other_multipliers_cuts_the_optimum`). Not counted in `approximateBytes`.
+    let checkedBound: Double?
     let approximateBytes: Int
 
-    init(state: State, objective: Double, reducedCosts: [Double], values: [Double]) {
+    init(state: State, objective: Double, reducedCosts: [Double], values: [Double], checkedBound: Double? = nil) {
         self.state = state
         self.objective = objective
         self.reducedCosts = reducedCosts
         self.values = values
+        self.checkedBound = checkedBound
         let stateBytes = (state as? any NodeStateSizing)?.approximateBytes ?? MemoryLayout<State>.stride
         approximateBytes = stateBytes + (reducedCosts.count + values.count) * MemoryLayout<Double>.stride + 64
     }
@@ -41,6 +58,15 @@ struct BranchRecord: Sendable, Hashable {
     /// The objective of the parent's LP, from which the node's gain is measured; `nil` falls
     /// back to the parent's state, and without one no gain is recorded.
     var parentObjective: Double? = nil
+}
+
+/// The first node of a path at which a row of the dual-proof pool moved a bound, as it came to
+/// its worker: with none of what such a row moves (`Node.proofOrigin`). A class, so that the nodes
+/// below it share one; immutable, like `NodeState`.
+final class ProofOrigin<State: Sendable>: Sendable {
+    let node: Node<State>
+
+    init(_ node: Node<State>) { self.node = node }
 }
 
 /// A node of the search tree.
@@ -64,7 +90,18 @@ struct Node<State: Sendable>: Sendable {
     /// 0 for a first attempt, 1 after one iteration-limit retry (budget × 4), 2 for the cold
     /// attempt from the root state (rule L5).
     let attempt: Int
+    /// Where the bounds in `changes` go back to a row of the dual-proof pool: the node to search
+    /// again without the pool if a leaf below it, or the emptiness of a node, cannot be settled
+    /// (`TreeSearch.searchedAgain(_:)`). Its box contains this node's. `nil` where no such row
+    /// moved a bound on the path, and so in every search but one with
+    /// `SearchOptions.nodePropagation` and `dualProofs`.
+    var proofOrigin: ProofOrigin<State>? = nil
+    /// Whether the node and all that comes of it leave the rows of the pool alone: they belong to
+    /// the second search of such an origin, and have none themselves.
+    var leavesProofsAlone = false
 
+    /// What the origin holds is not in it: the nodes below an origin share one, and a node that
+    /// gives up its parent's state gives up the origin's too (`SearchTree.checkMemory`).
     var approximateBytes: Int {
         changes.count * MemoryLayout<BoundChange>.stride + 96 + (parentState?.approximateBytes ?? 0)
     }
@@ -79,6 +116,12 @@ struct NodeDraft<State: Sendable>: Sendable {
     var parentState: NodeState<State>?
     var branch: BranchRecord?
     var attempt: Int = 0
+    /// `Node.proofOrigin` and `Node.leavesProofsAlone`.
+    var proofOrigin: ProofOrigin<State>? = nil
+    var leavesProofsAlone = false
+    /// On the draft of a second search, the id of the origin it searches again: the tree takes
+    /// the first such draft of an origin and drops the others (`SearchTree.absorb`).
+    var secondSearchOf: Int? = nil
 }
 
 /// Heap entry: nodes ordered by a two-part key chosen by the node selection rule.
@@ -100,11 +143,18 @@ struct OpenNode<State: Sendable>: Comparable, Sendable {
 struct Incumbent: Sendable {
     var objective: Double
     var x: [Double]?
+    /// Whether the final check's rule took the point where `IncumbentRule` refused it
+    /// (`TreeSearch.takenAsTheFinalCheckDoes`). What the search proves is of the points of the
+    /// narrower rule, so such a point is not shown to be the best of its own kind
+    /// (`BranchAndBound.nothingBetterPassesTheFinalCheck`).
+    var byFinalCheck = false
 }
 
 /// Why the tree stopped handing out nodes.
 enum CloseReason: Sendable, Equatable {
-    /// Every node was processed or pruned.
+    /// Every node was processed or pruned. For a search without a point that is the claim that
+    /// there is none: the summary of one that left a leaf unresolved gives a failure in its
+    /// place (`SearchTree.summary`).
     case complete
     /// The gap between the incumbent and the proven bound is within tolerance.
     case gapReached
@@ -113,6 +163,9 @@ enum CloseReason: Sendable, Equatable {
     case cancelled
     case memoryBudget
     case numericalFailure(String)
+    /// The search was asked to stop at its first incumbent and has it
+    /// (`SearchTree.stopAtFirstIncumbent`; specification v0.2 §9.5).
+    case firstIncumbent
 }
 
 /// One pseudocost table row: the average objective gain per unit of fractionality removed, in
@@ -150,6 +203,10 @@ actor SearchTree<State: Sendable> {
     /// −1 for a maximizing model: the tree is in the minimization form, and the numbers its
     /// warnings name are multiplied by `flip` to be in the model's sense.
     let flip: Double
+    /// The search wants one point and no optimum (specification v0.2 §9.5, the feasibility
+    /// search behind an unbounded relaxation): the first incumbent closes the tree with the
+    /// reason `.firstIncumbent`, and no later point is taken. False in every other search.
+    let stopAtFirstIncumbent: Bool
 
     // MARK: Shared, lock-free (rule C5)
 
@@ -166,12 +223,16 @@ actor SearchTree<State: Sendable> {
     private var waiters: [CheckedContinuation<Node<State>?, Never>] = []
     private var closed = false
     private(set) var closeReason: CloseReason? = nil
-    private(set) var incumbent = Incumbent(objective: .infinity, x: nil)
+    private(set) var incumbent: Incumbent
 
     private var nextID = 1
     private var openBytes = 0
     private var pseudocosts: [Pseudocost]
     private(set) var nodesProcessed = 0
+    /// How many of the nodes processed were closed by the propagation over their bounds,
+    /// before any LP (row TRE-01.5); they are counted in `nodesProcessed` too. 0 in a search
+    /// without `SearchOptions.nodePropagation`.
+    private(set) var nodesClosedByPropagation = 0
     private(set) var lpIterations = 0
     private(set) var incumbentHistory: [IncumbentEvent] = []
     private(set) var warnings: [String] = []
@@ -184,19 +245,98 @@ actor SearchTree<State: Sendable> {
     private var pendingEvents: [SolverEvent] = []
     private var draining = false
     /// The smallest bound of everything that left the search unexplored: nodes pruned here
-    /// at the cutoff and what the workers closed at the slack cutoff or left unexplored (the
-    /// `pruned` of `finish` and `begin`). The proven bound can never exceed it.
+    /// at the cutoff and what the workers closed at the slack cutoff, left unexplored or left
+    /// unresolved (the `pruned` of `finish` and `begin`). The proven bound can never exceed it.
     private var prunedBound = Double.infinity
+    /// The bounds of the leaves the search could not settle (`leaveUnresolved`), in the order
+    /// they came: 8 bytes for a leaf that cost a whole solve. What they mean for the proven
+    /// bound is in `prunedBound`; the list is for the answer (`summary`), which counts those
+    /// that the last incumbent does not answer for.
+    private var unresolvedBounds: [Double] = []
+    /// The least of `unresolvedBounds`, the first of equals, and the path of its leaf.
+    private var leastUnresolved: (bound: Double, path: String) = (.infinity, "")
+    /// The origins that are being searched again, or were (`NodeDraft.secondSearchOf`), by id.
+    private var searchedAgain: Set<Int> = []
+    /// The nodes given up because their LP claimed to be unbounded (`dropNode`), and the path of
+    /// the first.
+    private var droppedNodes: (count: Int, path: String) = (0, "")
     /// Set when `checkBound` refuses the bound of the parts (STB-03.6), for the rest of the
     /// search: nothing is proven from then on (closing review of group STB-03, finding 2).
     private var boundRefused = false
     private var boundRefusalWarned = false
 
+    // MARK: Global bounds (specification v0.2 §8.8)
+
+    /// The global lower bound of every column of the search problem, in its columns (under
+    /// `presolve: .reduce`, the reduced problem's). Where the search starts it is the
+    /// problem's own bound; `tightenGlobal(column:lower:upper:)` is the one thing that changes
+    /// it, and it only tightens. `-.infinity` for a column without one.
+    private(set) var globalLower: [Double]
+    /// The global upper bound of every column, as `globalLower`; `.infinity` without one.
+    private(set) var globalUpper: [Double]
+    /// How many calls of `tightenGlobal(column:lower:upper:)` have changed a bound: 0 for the
+    /// bounds the tree was made with.
+    private(set) var globalVersion = 0
+    /// The smallest cutoff under which a bound was written into the global bounds
+    /// (`tightenGlobal(_:below:)`); `+∞` while every write was valid for every point of the
+    /// problem (the bounds the tree was made with, the propagation at the root). Below it the
+    /// global bounds are valid: every point with an objective under it lies inside them. A
+    /// point at or above it can lie outside, the incumbent included, so the global bounds are
+    /// no test of feasibility (`verification/lean/NodePropagation.lean`, `N2_mixed`,
+    /// `N2_global_bounds_are_no_feasibility_test`).
+    private(set) var globalCutoff = Double.infinity
+
+    /// The dual-proof rows of this search (specification v0.2 §8.9; row TRE-02.4): written
+    /// through `addProof(_:node:)` and read by the workers as copies
+    /// (`proofs(ifNewerThan:)`). Empty, at version 0, in a search that adds none.
+    private(set) var proofPool = DualProofPool()
+    /// The rows the pool took (`addProof(_:node:)` returned true); 0 in a search without
+    /// `SearchOptions.dualProofs`.
+    private(set) var proofsAdded = 0
+    /// Those of `proofsAdded` that read the cutoff (row TRE-03.3; `DualProofRow.usesCutoff`).
+    private(set) var cutoffProofsAdded = 0
+    /// A test hook (row TRE-03.6): once `recordCutoffProofs()` was called, every row that
+    /// reads the cutoff, as the pool took it, with the cutoff that closed its node. `nil`
+    /// otherwise, and then nothing is kept. No decision of the search reads it.
+    private(set) var cutoffProofLog: [(row: DualProofRow, cutoff: Double)]? = nil
+    /// How many nodes the tree has handed out (row TRE-03.5: the pool is aged at every
+    /// `dualProofAgeingInterval`th).
+    private var handedOut = 0
+    /// In a deterministic tree: the rows offered for a node that is out, in the order they
+    /// were offered, until the node is finished (row TRE-03.5).
+    private var heldProofs: [Int: [(row: DualProofRow, cutoff: Double)]] = [:]
+    /// In a deterministic tree: the pooled rows that were of use at a node that is out
+    /// (`DualProofPool.ids`), until the node is finished.
+    private var heldMarks: [Int: [Int]] = [:]
+    /// The nodes closed before their LP at which a row that reads the cutoff had closed the
+    /// node or moved a bound (row TRE-03.4); they are among `nodesClosedByPropagation`.
+    private(set) var nodesClosedByCutoffProofs = 0
+    /// The rays of infeasible node LPs that did not pass `CompiledLP.farkasCheck` on their
+    /// node's problem (row TRE-02.6): counted, and nothing kept for them.
+    private(set) var proofRaysRejected = 0
+
+    /// - Parameters:
+    ///   - objectiveToBeat: An objective from outside the search. The tree starts with the cutoff
+    ///     of an incumbent that has it, and has no incumbent: what does not beat it by the gap,
+    ///     or under an objective step by the step, is pruned and is not taken.
+    ///   - lower, upper: The global bounds the tree starts from: the search problem's own
+    ///     column bounds, `columns` entries each. Left out, or of another length, every column
+    ///     starts without bounds.
     init(
         columns: Int, selection: NodeSelection, deterministic: Bool, gap: Gap, nodeLimit: Int?,
-        memoryBudget: Int, objectiveStep: Double, started: UInt64, flip: Double = 1
+        memoryBudget: Int, objectiveStep: Double, started: UInt64, flip: Double = 1,
+        stopAtFirstIncumbent: Bool = false, objectiveToBeat: Double? = nil, lower: [Double]? = nil,
+        upper: [Double]? = nil
     ) {
+        if let lower, let upper, lower.count == columns, upper.count == columns {
+            globalLower = lower
+            globalUpper = upper
+        } else {
+            globalLower = [Double](repeating: -.infinity, count: columns)
+            globalUpper = [Double](repeating: .infinity, count: columns)
+        }
         self.flip = flip
+        self.stopAtFirstIncumbent = stopAtFirstIncumbent
         self.selection = selection
         self.deterministic = deterministic
         self.gap = gap
@@ -204,7 +344,8 @@ actor SearchTree<State: Sendable> {
         self.memoryBudget = memoryBudget
         self.objectiveStep = objectiveStep
         self.started = started
-        incumbentBits = ManagedAtomic<UInt64>(Double.infinity.bitPattern)
+        incumbent = Incumbent(objective: objectiveToBeat ?? .infinity, x: nil)
+        incumbentBits = ManagedAtomic<UInt64>((objectiveToBeat ?? .infinity).bitPattern)
         stopFlag = StopFlag()
         pseudocosts = [Pseudocost](repeating: Pseudocost(), count: columns)
         lastNodeReport = started
@@ -218,6 +359,7 @@ actor SearchTree<State: Sendable> {
         if let n = pop() {
             inFlight += 1
             inFlightBounds[n.id] = n.bound
+            countHandedOut(n)
             return n
         }
         if inFlight == 0 || closed {
@@ -230,10 +372,20 @@ actor SearchTree<State: Sendable> {
     /// Called exactly once per `next()` that returned a node. Pushes the children and returns
     /// the one the worker should dive into, if plunging applies; that child stays in flight.
     func finish(
-        _ node: Node<State>, children: [NodeDraft<State>], iterations: Int, pruned: Double = .infinity
+        _ node: Node<State>, children: [NodeDraft<State>], iterations: Int, pruned: Double = .infinity,
+        closedByPropagation: Bool = false
     ) -> Node<State>? {
         inFlight -= 1
         inFlightBounds[node.id] = nil
+        if closedByPropagation { nodesClosedByPropagation += 1 }
+        // Row TRE-03.5: the marks and the rows a deterministic tree held for this node reach
+        // the pool now.
+        if let held = heldMarks.removeValue(forKey: node.id) {
+            proofPool.markActive(ids: held, node: node.id, at: handedOut)
+        }
+        if let held = heldProofs.removeValue(forKey: node.id) {
+            for entry in held { takeProof(entry.row, node: node.id, at: handedOut, cutoff: entry.cutoff) }
+        }
         return absorb(children: children, iterations: iterations, pruned: pruned)
     }
 
@@ -254,11 +406,15 @@ actor SearchTree<State: Sendable> {
         var created: [Node<State>] = []
         created.reserveCapacity(children.count)
         for draft in children {
+            // An origin is searched again once. A later leaf that asks for it has its box in the one
+            // that the first asked for, and that one is a part of the tree by now.
+            if let origin = draft.secondSearchOf, !searchedAgain.insert(origin).inserted { continue }
             created.append(
                 Node(
                     id: nextID, changes: draft.changes, bound: draft.bound, depth: draft.depth,
                     estimate: draft.estimate, parentState: draft.parentState, branch: draft.branch,
-                    attempt: draft.attempt))
+                    attempt: draft.attempt, proofOrigin: draft.proofOrigin,
+                    leavesProofsAlone: draft.leavesProofsAlone))
             nextID += 1
         }
 
@@ -271,6 +427,7 @@ actor SearchTree<State: Sendable> {
         if let dive {
             inFlight += 1
             inFlightBounds[dive.id] = dive.bound
+            countHandedOut(dive)
         }
         // The parts changed: this is where the proven bound is raised (STB-03.6).
         checkBound()
@@ -292,10 +449,31 @@ actor SearchTree<State: Sendable> {
         return dive
     }
 
+    /// Keeps a leaf that a worker closes without having settled it (`TreeSearch.leftUnresolved`:
+    /// the final check refuses its point too) for the answer. `bound` is its bound, below the
+    /// cutoff the worker read; it joins the other bounds of the tree when the worker hands the
+    /// node back, as its `pruned`.
+    func leaveUnresolved(bound: Double, path: String) {
+        unresolvedBounds.append(bound)
+        if bound < leastUnresolved.bound { leastUnresolved = (bound, path) }
+    }
+
+    /// Keeps a node that a worker gives up because its LP claims to be unbounded, which the root's
+    /// optimum contradicts: its points were not searched. Its bound joins the others when the
+    /// worker hands the node back, as its `pruned`; a search that ends without a point has not
+    /// shown that there is none (`summary`).
+    func dropNode(path: String) {
+        addWarning("a node LP was unbounded although the root LP was not; the node was dropped")
+        if droppedNodes.count == 0 { droppedNodes.path = path }
+        droppedNodes.count += 1
+    }
+
     /// Returns an interrupted node to the pool. Pairs with `next()` like `finish` does.
     func abandon(_ node: Node<State>, iterations: Int = 0) {
         inFlight -= 1
         inFlightBounds[node.id] = nil
+        heldProofs[node.id] = nil
+        heldMarks[node.id] = nil
         lpIterations += iterations
         push(node)
         wake()
@@ -328,6 +506,7 @@ actor SearchTree<State: Sendable> {
             if let n = pop() {
                 inFlight += 1
                 inFlightBounds[n.id] = n.bound
+                countHandedOut(n)
                 w.resume(returning: n)
             } else if inFlight == 0 || closed {
                 if !closed { close(.complete) }
@@ -555,9 +734,10 @@ actor SearchTree<State: Sendable> {
     /// incumbent. It closes a search that still has nodes (`checkGap`), and it is what a tree
     /// run empty is judged by (§4.4): outside the gap the incumbent is the best point found,
     /// not a proven optimum.
-    var boundWithinGap: Bool {
+    var boundWithinGap: Bool { isWithinGap(provenBound) }
+
+    private func isWithinGap(_ bound: Double) -> Bool {
         guard incumbent.objective < .infinity else { return false }
-        let bound = provenBound
         // Slack cutoff: "within the gap" is the pruning test itself, so a bound handed over by
         // a prune exactly at the cutoff counts as closed, without a second rounding.
         return objectiveStep > 0
@@ -577,9 +757,13 @@ actor SearchTree<State: Sendable> {
             let entry = entries[index]
             if entry.node.parentState != nil {
                 let node = entry.node
-                let stripped = Node<State>(
-                    id: node.id, changes: node.changes, bound: node.bound, depth: node.depth,
-                    estimate: node.estimate, parentState: nil, branch: node.branch, attempt: node.attempt)
+                func strip(_ node: Node<State>, origin: ProofOrigin<State>?) -> Node<State> {
+                    Node(
+                        id: node.id, changes: node.changes, bound: node.bound, depth: node.depth,
+                        estimate: node.estimate, parentState: nil, branch: node.branch, attempt: node.attempt,
+                        proofOrigin: origin, leavesProofsAlone: node.leavesProofsAlone)
+                }
+                let stripped = strip(node, origin: node.proofOrigin.map { ProofOrigin(strip($0.node, origin: nil)) })
                 bytes -= node.approximateBytes - stripped.approximateBytes
                 entries[index] = OpenNode(primary: entry.primary, secondary: entry.secondary, node: stripped)
                 dropped = true
@@ -598,17 +782,30 @@ actor SearchTree<State: Sendable> {
 
     /// Offers a feasible integral solution. Returns the events to report when it improves on
     /// the incumbent, or `nil` when it does not.
-    func offerIncumbent(objective: Double, x: [Double], node: Int, source: String, reportedObjective: Double) -> [SolverEvent]? {
+    ///
+    /// With `stopAtFirstIncumbent` the first point offered is the incumbent of the search and
+    /// closes the tree (`.firstIncumbent`); a point offered after it, a better one included,
+    /// is not taken: what is still running when the tree closes (the rest of a node's
+    /// heuristics, the other workers) cannot make a second incumbent of it.
+    ///
+    /// The first point of a tree that was given an objective to beat has to beat it (`cutoff`).
+    func offerIncumbent(
+        objective: Double, x: [Double], node: Int, source: String, reportedObjective: Double, byFinalCheck: Bool = false
+    ) -> [SolverEvent]? {
+        if stopAtFirstIncumbent, incumbent.x != nil { return nil }
+        if incumbent.x == nil, incumbent.objective < .infinity, !(objective < cutoff) { return nil }
         guard incumbent.x == nil || objective < incumbent.objective - 1e-9 * Swift.max(1, Swift.abs(objective)) else {
             return nil
         }
-        incumbent = Incumbent(objective: objective, x: x)
+        incumbent = Incumbent(objective: objective, x: x, byFinalCheck: byFinalCheck)
         incumbentBits.store(objective.bitPattern, ordering: .releasing)
         let seconds = secondsSince(started)
         incumbentHistory.append(IncumbentEvent(objective: reportedObjective, node: node, seconds: seconds, source: source))
         let events: [SolverEvent] = [.newIncumbent(objective: reportedObjective, node: node, source: source)]
         // Queued in the turn that accepts the solution; `deliver(to:)` hands it to the listener.
         pendingEvents.append(contentsOf: events)
+        // The first reason wins: a tree that a limit closed before this point came keeps it.
+        if stopAtFirstIncumbent { close(.firstIncumbent) }
         checkBound(incumbentArrived: true)
         if !closed { checkGapAndMemory() }
         wake()
@@ -617,6 +814,168 @@ actor SearchTree<State: Sendable> {
 
     /// The pruning threshold for the workers' own checks.
     var currentCutoff: Double { cutoff }
+
+    // MARK: - Global bounds (specification v0.2 §8.8)
+
+    /// Intersects the global bounds of one column with the given ones (row TRE-01.2): the
+    /// lower bound becomes the larger of the two lower bounds, the upper bound the smaller of
+    /// the two upper bounds. Returns whether a bound changed; a call that changed one raises
+    /// `globalVersion` by 1, whichever sides moved.
+    ///
+    /// A change is a bound tighter by any amount: there is no threshold and no rounding (the
+    /// tree does not know which columns are integer; whoever writes gives an integer column
+    /// whole bounds). A looser bound, the bound in place, a NaN (no comparison with it holds)
+    /// and a column the problem has not change nothing. Nothing is clamped and nothing is
+    /// refused: a bound that passes the column's other bound is set as it is, as
+    /// `LinearPropagator` sets one, and the tree does not end the search for it.
+    ///
+    /// What is written here has to be valid: every point of the search problem that is worth
+    /// having lies inside it (`verification/lean/NodePropagation.lean`, N1 and N2: the
+    /// intersection of valid boxes is valid).
+    @discardableResult
+    func tightenGlobal(column: Int, lower: Double, upper: Double) -> Bool {
+        guard column >= 0, column < globalLower.count else { return false }
+        var changed = false
+        // False for a NaN on either side: a NaN is no bound.
+        if lower > globalLower[column] {
+            globalLower[column] = lower
+            changed = true
+        }
+        if upper < globalUpper[column] {
+            globalUpper[column] = upper
+            changed = true
+        }
+        if changed { globalVersion += 1 }
+        return changed
+    }
+
+    /// The global bounds as they stand, when they are newer than `version` (row TRE-01.2):
+    /// `nil` for the current version, and for a number above it. A worker hands in the version
+    /// of the snapshot it holds, −1 for none. An older snapshot is a looser box and stays
+    /// valid (`NodePropagation.lean`, `N2_looser`).
+    func globalBounds(ifNewerThan version: Int) -> GlobalBounds? {
+        globalVersion > version
+            ? GlobalBounds(lower: globalLower, upper: globalUpper, version: globalVersion, cutoff: globalCutoff)
+            : nil
+    }
+
+    // MARK: - Dual proofs (§8.9)
+
+    /// Offers `row`, found at node `node`, to the pool (row TRE-02.4): `DualProofPool.add`.
+    /// True when the pool took it. The pool does not ask where the row holds: the caller
+    /// hands in a row that is valid for the whole search (`DualProofRow.fromRay`, cleaned at
+    /// bounds of every feasible point; or, row TRE-03.3, `DualProofRow.fromCutoff`, which is
+    /// read at the cutoff of the moment and holds for every point at or below it).
+    ///
+    /// **In a deterministic tree** (row TRE-03.5) a row offered for a node that is out is held
+    /// and enters the pool when that node is finished (`finish`), after the rows offered for
+    /// it before; the answer is then true, whatever the pool will say. The rows of a node
+    /// that is handed back unfinished (`abandon`) are dropped (`R8_any_subset`). The marks of
+    /// such a node wait with its rows (`markProofsActive`). So the pool changes only between
+    /// two nodes, in the order the nodes finish, and what a node reads of it does not depend
+    /// on when a worker's call arrives. A row for a node that is not out (the root) is taken
+    /// at once.
+    ///
+    /// `cutoff` is the cutoff that closed the node of a row that reads the cutoff; only the
+    /// test hook of row TRE-03.6 keeps it (`cutoffProofLog`).
+    @discardableResult
+    func addProof(_ row: DualProofRow, node: Int, cutoff: Double = .infinity) -> Bool {
+        if deterministic, inFlightBounds[node] != nil {
+            heldProofs[node, default: []].append((row, cutoff))
+            return true
+        }
+        return takeProof(row, node: node, at: useClock(of: node), cutoff: cutoff)
+    }
+
+    @discardableResult
+    private func takeProof(_ row: DualProofRow, node: Int, at clock: Int, cutoff: Double) -> Bool {
+        let taken = proofPool.add(row, node: node, at: clock)
+        if taken { proofsAdded += 1 }
+        if taken && row.usesCutoff {
+            cutoffProofsAdded += 1
+            cutoffProofLog?.append((row, cutoff))
+        }
+        return taken
+    }
+
+    /// Switches the test hook of row TRE-03.6 on: from now on `cutoffProofLog` records.
+    func recordCutoffProofs() {
+        if cutoffProofLog == nil { cutoffProofLog = [] }
+    }
+
+    /// Row TRE-03.5: counts a node the tree hands out, and at every
+    /// `dualProofAgeingInterval`th (100th) lets the pool's idle rows go
+    /// (`DualProofPool.age(now:)`). The count is the clock of the pool: the uses of its rows are
+    /// recorded in it (`useClock`), the nodes of §8.9 are counted in it, and a full pool lets
+    /// the row go that is idle longest in it. Nothing to do for an empty pool.
+    private func countHandedOut(_: Node<State>) {
+        handedOut += 1
+        if handedOut % BranchAndBoundConstants.dualProofAgeingInterval == 0 { proofPool.age(now: handedOut) }
+    }
+
+    /// The time of a use at node `node`: how many nodes have been handed out by now. A node
+    /// that is not out (the root; a test's) has its id for it where that is more.
+    private func useClock(of node: Int) -> Int {
+        inFlightBounds[node] != nil ? handedOut : Swift.max(handedOut, node)
+    }
+
+    /// Marks the rows named by `ids` (`DualProofPool.ids`) as of use at node `node`: they
+    /// closed it or tightened a bound at it (row TRE-02.7). `closedBelowCutoff` says that the
+    /// node was closed before its LP and that a row that reads the cutoff was among those of
+    /// use (row TRE-03.4): counted in `nodesClosedByCutoffProofs`. In a deterministic tree the
+    /// marks of a node that is out wait for its `finish`, before its rows, and are dropped if
+    /// it is handed back unfinished.
+    func markProofsActive(ids: [Int], node: Int, closedBelowCutoff: Bool = false) {
+        if deterministic, inFlightBounds[node] != nil {
+            heldMarks[node, default: []].append(contentsOf: ids)
+        } else {
+            proofPool.markActive(ids: ids, node: node, at: useClock(of: node))
+        }
+        if closedBelowCutoff { nodesClosedByCutoffProofs += 1 }
+    }
+
+    /// Counts a ray that failed the check on its node's problem (row TRE-02.6).
+    func countRejectedProofRay() {
+        proofRaysRejected += 1
+    }
+
+    /// The pool as it stands, when it is newer than `version`: `nil` for the current version
+    /// and for a number above it. A worker hands in the version of the copy it holds, and
+    /// starts from an empty pool at version 0. An older copy holds rows the pool held once:
+    /// each is valid for the whole search, in the pool or out of it
+    /// (`verification/lean/DualProofs.lean`, `R8_any_subset`).
+    func proofs(ifNewerThan version: Int) -> DualProofPool? {
+        proofPool.version > version ? proofPool : nil
+    }
+
+    /// Writes bounds that are valid only below `cutoff` into the global bounds (row
+    /// TRE-01.4: the fixings of the reduced-cost rule at the root under the cutoff of an
+    /// improving incumbent), each through `tightenGlobal(column:lower:upper:)`. Returns how
+    /// many of them changed a bound.
+    ///
+    /// When one did, the global bounds hold from now on only for points with an objective
+    /// below `cutoff` (`globalCutoff` keeps the smallest such cutoff), and everything they shut
+    /// out leaves the search unexplored. That part is handed over here, once, as a node cut
+    /// off by its LP bound is handed over: `prunedBound` falls to `cutoff` at most, so the
+    /// proven bound of the search never claims more for it. A node that a propagation over
+    /// the global bounds closes, and a node LP that runs inside them, prove "no point better
+    /// than the cutoff here" and not `+∞` (`verification/lean/NodePropagation.lean`,
+    /// `N6c_final_claim`, `N6c_claim_smaller_cutoff`, `N6c_infinity_overclaims`,
+    /// `N6_node_bound_with_G`). The number is the cutoff as given, also under an objective
+    /// step: `partsBound` reads it there as it reads every part at or above the cutoff.
+    @discardableResult
+    func tightenGlobal(_ fixings: [BoundChange], below cutoff: Double) -> Int {
+        var changed = 0
+        for fixing in fixings
+        where tightenGlobal(column: Int(fixing.column), lower: fixing.lower, upper: fixing.upper) {
+            changed += 1
+        }
+        if changed > 0 {
+            globalCutoff = Swift.min(globalCutoff, cutoff)
+            prunedBound = Swift.min(prunedBound, cutoff)
+        }
+        return changed
+    }
 
     // MARK: - Pseudocosts
 
@@ -712,13 +1071,80 @@ actor SearchTree<State: Sendable> {
         draining = false
     }
 
+    /// The risk defenses that fired in the search (specification v0.2 §13.0).
+    private(set) var defenseLog = DefenseLog()
+
+    /// Records one firing of a defense; repeats are merged.
+    func recordDefense(_ kind: DefenseEvent.Kind, _ detail: String) {
+        defenseLog.record(kind, detail)
+    }
+
     /// Everything the final analysis needs, read in one hop.
+    ///
+    /// The leaves left unresolved (`leaveUnresolved`) speak here. The incumbent answers for one
+    /// whose bound is at the cutoff or within the gap: it holds no point better by more than
+    /// that, whenever the incumbent came. The others get one warning together, with their number
+    /// and the least of their bounds in the model's sense; none of them is a proof, so with an
+    /// incumbent the proven bound stays outside the gap, and a tree run empty without a point
+    /// has not shown that there is none: its reason is then a failure and not `.complete`.
     func summary() -> TreeSummary {
-        TreeSummary(
-            closeReason: closeReason ?? .complete, incumbent: incumbent, provenBound: provenBound,
+        var reason = closeReason ?? .complete
+        var warnings = self.warnings
+        let unanswered = unresolvedBounds.filter { !($0 >= cutoff || isWithinGap($0)) }.count
+        if unanswered > 0 {
+            // The least of all the bounds is one of these: it is the last the incumbent answers for.
+            let (least, path) = leastUnresolved
+            warnings.append(Self.unresolvedWarning(count: unanswered, bound: flip * least, path: path))
+            if reason == .complete, incumbent.x == nil {
+                reason = .numericalFailure(SearchFailure.unresolvedPoint(path: path).message)
+            }
+        }
+        if droppedNodes.count > 0, reason == .complete, incumbent.x == nil {
+            reason = .numericalFailure(SearchFailure.droppedNodes(count: droppedNodes.count, path: droppedNodes.path).message)
+        }
+        return TreeSummary(
+            closeReason: reason, incumbent: incumbent, provenBound: provenBound,
             relativeGap: relativeGap, nodesProcessed: nodesProcessed, nodesOpen: nodesOpen,
             lpIterations: lpIterations, incumbentHistory: incumbentHistory, warnings: warnings,
-            waiters: waiters.count, boundWithinGap: boundWithinGap)
+            waiters: waiters.count, boundWithinGap: boundWithinGap,
+            nodesClosedByPropagation: nodesClosedByPropagation, proofsAdded: proofsAdded,
+            proofRaysRejected: proofRaysRejected, cutoffProofsAdded: cutoffProofsAdded,
+            nodesClosedByCutoffProofs: nodesClosedByCutoffProofs)
+    }
+
+    /// The warning for `count` unresolved leaves that no incumbent answers for; `bound` is the
+    /// least of their bounds, in the model's sense, and `path` that leaf's.
+    static func unresolvedWarning(count: Int, bound: Double, path: String) -> String {
+        let one = count == 1
+        let leaves = one ? "1 leaf of the search is unresolved" : "\(count) leaves of the search are unresolved"
+        let least = bound.isFinite
+            ? "\(one ? "its bound" : "the weakest of their bounds") is \(bound), and the search proves no better one"
+            : "\(one ? "it" : "one of them") has no bound, and neither has the search"
+        return "\(leaves): rounded to its integers the LP point violates the problem as given, no integer column "
+            + "is left to branch on, and solving the leaf once more as a problem of its own gave no point either; "
+            + "\(least); path: \(path)"
+    }
+}
+
+/// A snapshot of the tree's global bounds (`SearchTree.globalBounds(ifNewerThan:)`): both
+/// arrays as they stood at `version`, one entry for each column of the search problem. A value:
+/// what the tree tightens afterwards is not in it. The arrays share the tree's storage until
+/// the tree writes again, so a snapshot costs two references, and the first tightening after
+/// one costs the tree a copy of the array it writes (n doubles for each side written).
+struct GlobalBounds: Sendable, Equatable {
+    let lower: [Double]
+    let upper: [Double]
+    /// `SearchTree.globalVersion` when the snapshot was taken.
+    let version: Int
+    /// `SearchTree.globalCutoff` when the snapshot was taken: the bounds hold for every point
+    /// of the problem with an objective below it; `+∞` when they hold for every point.
+    let cutoff: Double
+
+    init(lower: [Double], upper: [Double], version: Int, cutoff: Double = .infinity) {
+        self.lower = lower
+        self.upper = upper
+        self.version = version
+        self.cutoff = cutoff
     }
 }
 
@@ -737,4 +1163,16 @@ struct TreeSummary: Sendable {
     let waiters: Int
     /// Whether `provenBound` confirms the incumbent within the gap (`SearchTree.boundWithinGap`).
     let boundWithinGap: Bool
+    /// `SearchTree.nodesClosedByPropagation`; 0 where a summary is made without a tree.
+    var nodesClosedByPropagation = 0
+    /// `SearchTree.proofsAdded`: the dual-proof rows the pool took (row TRE-02.6); 0 where a
+    /// summary is made without a tree.
+    var proofsAdded = 0
+    /// `SearchTree.proofRaysRejected`: the rays that failed the check on their node's problem.
+    var proofRaysRejected = 0
+    /// `SearchTree.cutoffProofsAdded`: those of `proofsAdded` that read the cutoff (row TRE-03.3).
+    var cutoffProofsAdded = 0
+    /// `SearchTree.nodesClosedByCutoffProofs`: the nodes closed before their LP with a row that
+    /// reads the cutoff (row TRE-03.4).
+    var nodesClosedByCutoffProofs = 0
 }

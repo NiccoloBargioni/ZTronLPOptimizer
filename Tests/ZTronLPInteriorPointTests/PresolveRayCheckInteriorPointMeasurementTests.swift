@@ -28,6 +28,9 @@ import ZTronLPTestSupport
             let answer = try await InteriorPoint().solve(planted.lp)
             if answer.warnings.contains(Simplex.refusedPresolveRay) { again.append(seed) }
         }
-        #expect(again == [2, 29, 37, 66], "\(again)")
+        // Read again on 2026-12-24 (finding C of the closing review of PRE-15, repaired): this was
+        // [2, 29, 37, 66], the seeds named above. Presolve records no column any more for a cost
+        // that is no more than what was rounded in its numbers, and none is solved twice.
+        #expect(again == [], "\(again)")
     }
 }

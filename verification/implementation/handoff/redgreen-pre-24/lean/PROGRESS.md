@@ -1,0 +1,1 @@
+PROGRESS (2026-12-22 08:30 CET): the whole file compiles, exit 0. T1 to T7 are all written and proved. T5 is refuted as worded when U < b, and T7 (b) is refuted as worded ("lost" should be "gained"). See REPORT.md. Nothing is left.

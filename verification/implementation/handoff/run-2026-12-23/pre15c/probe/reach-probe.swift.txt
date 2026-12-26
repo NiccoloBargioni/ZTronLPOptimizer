@@ -1,0 +1,35 @@
+// The temporary probe of the session that gave reach-probe.log (2026-12-25, 00:22 to 00:27 UTC, in the second lane
+// with the kit REP-C; the file stood in Tests/ZTronLPSimplexTests for the run and was taken out again).
+
+import Testing
+import ZTronLPTestSupport
+@testable import ZTronLPCore
+@testable import ZTronLPSimplex
+
+@Suite struct ZZReachProbeTests {
+    /// The 1,995 wide planted LPs of `WithinTheCheckTests.theWidePlantedModelsKeepTheirOptima`: how many reduced
+    /// costs of the optima name a bound that the column is not on, by the default solve (0), with the near
+    /// multiples left to the engine (1), without presolve (2), with rule P8 out of the rules (3).
+    @Test(arguments: [0, 1, 2, 3]) func probe(_ mode: Int) async throws {
+        var strategy = mode == 2 ? Simplex(.dual, presolve: false) : Simplex()
+        if mode == 1 { strategy.presolveOptions.nearDuplicateColumns = .left }
+        if mode == 3 { strategy.presolveOptions.rules.remove(.duplicateColumns) }
+        var optimal = 0, costs = 0
+        var models: [(Int, Int)] = []
+        var twice = 0
+        for k in 0..<3334 where (k / 5) % 5 >= 2 {
+            let planted = ReviewDEF01Group.healthy(k)
+            let answer = try await strategy.solve(planted.lp, context: SolveContext())
+            guard answer.status == .optimal else { continue }
+            optimal += 1
+            if answer.warnings.contains(Simplex.refusedPresolveRay) { twice += 1 }
+            let n = NearMultipleRepairSimplexTests.costsOnNoBound(planted.lp, x: answer.primal ?? [], y: answer.dual ?? [])
+            if n > 0 {
+                costs += n
+                models.append((k, n))
+            }
+        }
+        print("ZZREACH mode \(mode): optimal \(optimal), \(models.count) models, \(costs) costs, \(twice) refused rays; "
+            + models.map { "\($0.0):\($0.1)" }.joined(separator: " "))
+    }
+}

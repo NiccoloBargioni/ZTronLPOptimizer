@@ -61,9 +61,13 @@ import ZTronLPCore
         // B5-01 M2b: an equality is two rows, Σ ≤ U and −Σ ≤ −L.
         let equality = try CPModel(problem(rows: [([1, -1], p52 + 1, p52 + 1)], xl: [0, 0], xu: [p52 + 3, 10]))
         #expect(equality.linRHS == [4_503_599_627_370_497, -4_503_599_627_370_497])
-        // A5-01 (d): (2⁴⁰+1)·x ≤ 989560464999299968 is x ≤ 899999; 900000 exceeds the side by 32.
+        // A5-01 (d): (2⁴⁰+1)·x ≤ 989560464999299968. 900000 exceeds the side by 32, a quarter of the distance
+        // between two doubles there, and the side is read as 900000 steps since 2026-12-24 (it was [899_999], the last
+        // multiple within the side as stored; HiGHS 1.16.1 has 900000). 1,024 units further in it is 899999.
         let divided = try CPModel(problem(rows: [([1_099_511_627_777], -inf, 989_560_464_999_299_968)], xl: [0], xu: [1_000_000]))
-        #expect(divided.linRHS == [899_999])
+        #expect(divided.linRHS == [900_000])
+        let further = try CPModel(problem(rows: [([1_099_511_627_777], -inf, 989_560_464_999_298_944)], xl: [0], xu: [1_000_000]))
+        #expect(further.linRHS == [899_999])
     }
 
     private func checkSolvesInsideColumnBounds() async throws {

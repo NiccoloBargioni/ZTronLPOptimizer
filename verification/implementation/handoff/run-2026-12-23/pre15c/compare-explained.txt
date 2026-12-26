@@ -1,0 +1,44 @@
+Every name that moved between the whole-target lists without the kit REP-C (the lane with the switch, lists of
+`switch/lists`, 2026-12-24) and with it (lists of `pre15c/lists`, lane-c.sh, from 23:40 UTC on 2026-12-24 to 00:12 UTC on 2026-12-25), explained.
+The comparison itself: compare-with-before.txt. Targets not named here have the same names before and after
+(Optimizer 14, CP-SAT 3, Integration 2, the pinned searches 1, Numerics 27, Conditioning, Liveness and TestSupport 0).
+
+Simplex, 91 -> 92
+  GONE  theCountIsWhatItsDocumentationSays()   ReviewDEF01Step3Tests. Red since its review on planted seed 15, which was
+        solved a second time for a column recorded as improving forever (a false record, finding C). The sentence that
+        the test holds the count against was corrected in the meantime (`SimplexAnalysis.postsolveChecks`); with the kit
+        seed 15 is not solved twice and the count is 1. Red again with the fix taken out (c-mutant-names.txt).
+  NEW   aProblemWhosePointNeedsAllOfThreeNearMultiplesIsAnswered(_:)   comes with the kit: the pass's bare failing test
+        (the simplex without presolve on the model of finding A). Red without the kit's four sources as well (older.out).
+  NEW   noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(_:_:)   comes with the kit: the session's bare failing
+        test of finding B through the engine. Red without the kit's four sources as well (older.out).
+
+Core, 123 -> 121
+  GONE  noColumnOfAPlantedProblemIsRecordedAsImprovingForever()   the finding (PresolveReviewFindingTests), unedited.
+  GONE  aModelWithAnOptimumGetsNoColumnThatImprovesForever()   DoubletonFindingTests (MPR-04.4): planted instance 29
+        had the same false record.
+  GONE  aRecordedImprovingColumnAfterAMergeCarriesARay()   ReviewPRE163FindingTests: the same false record after a merge.
+        All three are red again with the fix taken out.
+  NEW   aNearMultipleThatWasMergedKeepsTheSignOfItsReducedCost(costOfM:)   comes with the kit: the pass's bare failing
+        test (finding B by the merge). Red without the kit's four sources as well (older.out).
+
+InteriorPoint, 14 -> 16
+  NEW   noReducedCostOfTheAnswerNamesABoundThatItsColumnIsNotOn(costOfM:)   comes with the kit: the session's bare
+        failing test of finding B through the interior point. Red without the kit's four sources as well (older.out).
+  NEW   theCertificateSolveKeepsTheTimeLimitOfTheFirst()   reads a clock. Red in the lists of apply-3, green by chance
+        in the whole run with the switch, red alone with the kit (older.out, clock-alone): its usual state.
+
+Branch and bound, 309 -> 307
+  GONE  aDeadlineReturnsTheCandidatesFoundSoFar(), theSearchForAPointHoldsOnMixedModelsAndWithSeveralWorkers(),
+        whatTheSecondSearchEndsWithDecidesTheWordOnly()   three of the four tests with a time limit of their own that
+        were red in the whole run with the switch and green alone (switch/compare-explained.txt).
+  GONE  theObservedEngineIsTheSearchOfSimplexItself(_:)   the known test that flips (§13.17 item 77 (i)).
+  NEW   aDeadlineEndsTheRun()   reads a clock. Red in the lists of apply-3, green by chance in the whole run with the
+        switch, red alone with the kit (older.out, clock-alone): its usual state.
+  NEW   theSearchForAPointFindsThePointOfParityModels()   a limit of 10 s: "parity, default: .undecided" in the whole
+        run (whole-bb5.log), green alone with the kit in 5 runs of 5, each under 0.02 s (older.out). The known witness
+        of §13.17 item 69 (the default search for a point depends on the order in which its workers take the nodes),
+        named so in items 89 (e), 95 and 102. A pure integer model; the kit's rules are of the LP presolve.
+
+No name is red with the kit that was green without it, other than the kit's own four bare failing tests, and each of
+those is red on the sources of before.

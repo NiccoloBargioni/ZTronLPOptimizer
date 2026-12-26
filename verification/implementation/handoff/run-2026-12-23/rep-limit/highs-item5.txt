@@ -1,0 +1,85 @@
+HiGHS 1.16.1 on the smallest model of the held piece of the checker's-limit pass (item 5: a point beside the vertex).
+Run by the session at 17:48 UTC on 2026-12-24, in a scratch folder. The model (pair(cost: 1) of SteppedPointTests):
+
+Minimize
+ obj: z
+Subject To
+ r1: 1099511627776 x - 1099511627776 y + z = -0.00001
+Bounds
+ 0 <= x <= 2
+ y = 1
+ 0 <= z <= 1
+End
+
+Answer in all four settings (presolve on/off, simplex/ipm): Model status Optimal, objective 0, at x = 1, y = 1, z = 0:
+the vertex, where the row is missed by 1e-5 (ten times the checker's limit; the exact optimum has x = 1 - 9.1e-18, z = 0).
+So HiGHS's pick is the vertex, which is what the package answers now (with a warning that the point misses the row).
+
+--- sol-off-ipm.txt
+Model status
+Optimal
+
+# Primal solution values
+Feasible
+Objective 0
+# Columns 3
+z 0
+x 1
+y 1
+# Rows 1
+r1 -1e-05
+
+# Dual solution values
+Feasible
+# Columns 3
+--- sol-off-simplex.txt
+Model status
+Optimal
+
+# Primal solution values
+Feasible
+Objective 0
+# Columns 3
+z 0
+x 1
+y 1
+# Rows 1
+r1 -1e-05
+
+# Dual solution values
+Feasible
+# Columns 3
+--- sol-on-ipm.txt
+Model status
+Optimal
+
+# Primal solution values
+Feasible
+Objective 0
+# Columns 3
+z 0
+x 1
+y 1
+# Rows 1
+r1 -1e-05
+
+# Dual solution values
+Feasible
+# Columns 3
+--- sol-on-simplex.txt
+Model status
+Optimal
+
+# Primal solution values
+Feasible
+Objective 0
+# Columns 3
+z 0
+x 1
+y 1
+# Rows 1
+r1 -1e-05
+
+# Dual solution values
+Feasible
+# Columns 3

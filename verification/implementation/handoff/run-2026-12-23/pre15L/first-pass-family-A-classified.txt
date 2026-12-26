@@ -1,0 +1,23 @@
+The first repair pass's own log of its family A (400 seeded LPs: one column and 2 to 12 near multiples of it,
+each entry 2e-11 to 9e-11 of itself off the multiple; rep-pre15/logs/familyA-co.log, the checkout of 2026-12-24
+before the repair of finding C), classified by the session on 2026-12-25. Nothing was run for this.
+  E      optimal, rows met to rounding (1e-12 of max(1, side)), no reduced cost on a bound its column is not on
+  T      optimal, rows met to 1e-7, no such reduced cost
+  Wrows  optimal with a row missed by more than 1e-7
+  Wsigns optimal with a reduced cost beyond 1e-7 (and its own rounding) on a bound its column is not on
+  F      no answer
+dual, primal, interior: with the default presolve; dual0, primal0: without presolve.
+  dual      E 63, T 141, Wrows 51, Wsigns 92, F 53
+  primal    E 59, T 141, Wrows 52, Wsigns 93, F 55
+  interior  E 110, T 127, Wrows 32, Wsigns 125, F 6
+  dual0     E 202, T 108, Wrows 12, Wsigns 3, F 75
+  primal0   E 198, T 107, Wrows 17, Wsigns 6, F 72
+An optimal answer whose objective is above that of an exact answer (class E) of the same model without presolve
+is not optimal (minimisation; beyond 1e-6 of the size):
+  dual: 42 of 193 comparable; above by 0.06% to 443.11% of the size, median 6.20%; models [7, 10, 12, 53, 67, 75, 78, 91, 92, 103, 118, 127, 149, 154, 161, 174, 175, 201, 211, 222, 224, 227, 229, 231, 246, 258, 260, 271, 275, 297, 314, 319, 320, 326, 335, 349, 361, 368, 381, 383, 384, 394]
+  primal: 43 of 191 comparable; above by 0.06% to 443.11% of the size, median 8.30%; models [7, 10, 12, 31, 67, 75, 78, 91, 92, 103, 113, 118, 127, 149, 154, 168, 174, 175, 201, 203, 224, 227, 229, 231, 246, 255, 258, 260, 275, 290, 314, 319, 320, 326, 335, 349, 360, 361, 368, 381, 383, 384, 394]
+  interior: 62 of 201 comparable; above by 0.00% to 443.11% of the size, median 4.02%; models [7, 10, 12, 28, 31, 41, 43, 53, 55, 58, 67, 75, 78, 91, 92, 100, 103, 108, 118, 127, 129, 141, 149, 154, 175, 201, 222, 224, 226, 227, 229, 230, 231, 238, 246, 249, 258, 260, 271, 275, 290, 297, 304, 314, 319, 320, 326, 328, 332, 335, 336, 345, 349, 352, 361, 368, 380, 381, 383, 384, 394, 395]
+dual, default: the wrong-sign reduced costs: median 0.738, largest 20.5; the rows missed: median 1.78e-07, largest 4.14e-07
+dual, (default, without presolve): E>E 54, E>F 8, E>Wrows 1, F>E 9, F>F 39, F>T 5, T>E 70, T>F 8, T>T 59, T>Wrows 1, T>Wsigns 3, Wrows>E 27, Wrows>F 2, Wrows>T 15, Wrows>Wrows 7, Wsigns>E 42, Wsigns>F 18, Wsigns>T 29, Wsigns>Wrows 3
+HiGHS 1.16.1 without presolve against the exact answers without presolve (199 models): the same objective on 58, HiGHS lower on 141, higher on 0
+(HiGHS's lower objectives are points that miss a row within its tolerance: the family's optimum is not continuous in the tolerance.)

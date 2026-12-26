@@ -1,0 +1,33 @@
+The names that moved between the checkout without the switch (lists of 2026-12-24, 19:45 to 20:12 UTC,
+handoff/run-2026-12-23/apply-3) and the scratch lane with it (lists of 22:26 to 23:07 UTC), each explained.
+Run again one after the other (`--no-parallel`) at 23:13 to 23:20 UTC: rerun-new.log (the lane), rerun-checkout.log,
+rerun-obs-lane-{1,2,3}.log, rerun-obs-checkout-{1,2,3}.log.
+
+NEW, red on purpose (1):
+  Optimizer  theOneThreadAnswerKeepsTheSearchsCountOfFinalChecks()   the finding in older code that the switch's
+             tests met (item 103 (j)); a new test, red where the facade runs with one thread.
+
+NEW in the list run, green when run alone: each reads a clock, and the list run has every test of the target at once (4):
+  bb  aDeadlineReturnsTheCandidatesFoundSoFar()                      `late <= allowed`; 11.9 s in the list, 7.5 s alone.
+  bb  theReviewersTwoModelsUnderEachRepair()                         `secondsSince(started) < 5`; 76.5 s in the list, 2.2 s alone.
+  bb  theSearchForAPointHoldsOnMixedModelsAndWithSeveralWorkers()    a 30 s limit with 8 workers: ".undecided"; 75.6 s in the
+                                                                     list, 0.2 s alone (72.8 s and green in the list of before).
+  bb  whatTheSecondSearchEndsWithDecidesTheWordOnly()                its case "time" has a limit of 1 s: ".noSolution(.timeLimit)";
+                                                                     4.8 s in the list, 1.0 s alone.
+
+NEW in the list run, red or green by chance with the switch and without it: the two known tests that flip
+(specification 13.17, item 88 (e) and the three named at "three that flip") (2):
+  bb  searchesWithAnUnresolvedLeafAgree()                            runs with two threads end at another objective: red alone in
+                                                                     the lane and red alone in the checkout without the switch.
+  bb  theObservedEngineIsTheSearchOfSimplexItself(_:)                one bound of the cut loop, 13.499992089779331 against
+                                                                     13.499992095424904, model "unit vertex cover 22/60 #1", .dual:
+                                                                     alone in the lane red, green, green; alone in the checkout
+                                                                     without the switch green, red, red.
+
+GONE in the list run, red again when run alone: each reads a clock (2):
+  bb             aDeadlineEndsTheRun()                               `late <= latencyBound`.
+  InteriorPoint  theCertificateSolveKeepsTheTimeLimitOfTheFirst()    `answer.status == .noSolution(stoppedBy: .timeLimit)`.
+
+No other name is new or gone in any target: Simplex 91 = 91, Core 123 = 123, InteriorPoint 15 -> 14 (the one above),
+the search 304 -> 309 (the seven above), Optimizer 13 -> 14 (the one above), CPSAT 3 = 3, Integration 2 = 2, the pinned
+searches 1 = 1, Numerics 27 = 27, Conditioning, Liveness and TestSupport 0 = 0.

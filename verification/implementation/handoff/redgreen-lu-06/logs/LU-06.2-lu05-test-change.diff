@@ -1,0 +1,40 @@
+2937,2939c2937,2939
+<     /// initializer throws `NumericalError.singular` with both lists empty (the placeholder
+<     /// until LU-06.2 names the positions and the rows), whatever left it short: the matrix,
+<     /// the singularity tolerance or a drop.
+---
+>     /// initializer throws `NumericalError.singular` with the positions and the rows that are
+>     /// left (since LU-06.2; both lists were empty until then, and the test's name is of that
+>     /// time), whatever left it short: the matrix, the singularity tolerance or a drop.
+2944d2943
+<         let empty = NumericalError.singular(positions: [], rows: [])
+2963c2962,2964
+<         #expect(throws: empty) { _ = try SparseLU(basic: square.basic, lp: square.lp, dropTolerance: 0.5) }
+---
+>         #expect(throws: NumericalError.singular(positions: [1], rows: [1])) {
+>             _ = try SparseLU(basic: square.basic, lp: square.lp, dropTolerance: 0.5)
+>         }
+2968c2969,2971
+<         #expect(throws: empty) { _ = try SparseLU(basic: diagonal.basic, lp: diagonal.lp, singularityTolerance: 0.5) }
+---
+>         #expect(throws: NumericalError.singular(positions: [1], rows: [1])) {
+>             _ = try SparseLU(basic: diagonal.basic, lp: diagonal.lp, singularityTolerance: 0.5)
+>         }
+2976c2979,2981
+<         #expect(throws: empty) { _ = try SparseLU(basic: twice, lp: lp) }
+---
+>         let named = thrownReport(basic: twice, lp: lp)
+>         #expect(named?.positions.count == 1 && named?.rows.count == 1, "a column named twice: \(String(describing: named))")
+>         #expect([3, 7].contains(named?.positions.first ?? -1), "a column named twice: \(String(describing: named))")
+2978c2983,2985
+<         #expect(throws: empty) { _ = try SparseLU(basic: repeated.basic, lp: repeated.lp) }
+---
+>         #expect(throws: NumericalError.singular(positions: [2], rows: [0])) {
+>             _ = try SparseLU(basic: repeated.basic, lp: repeated.lp)
+>         }
+2980c2987,2989
+<         #expect(throws: empty) { _ = try SparseLU(basic: zeroColumn.basic, lp: zeroColumn.lp) }
+---
+>         #expect(throws: NumericalError.singular(positions: [1], rows: [1])) {
+>             _ = try SparseLU(basic: zeroColumn.basic, lp: zeroColumn.lp)
+>         }

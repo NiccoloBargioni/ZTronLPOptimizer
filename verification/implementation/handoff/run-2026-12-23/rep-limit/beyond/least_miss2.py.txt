@@ -1,0 +1,86 @@
+"""least_miss2.py <models.log> <done.txt> <out> [<beyond.log>]: as least_miss.py, for the models that <done.txt> has no number for.
+For each: the least share by full enumeration of the integer columns (40 s); where that takes longer, an upper bound of
+it: the integer columns fixed at the whole values of a point HiGHS wrote (its search without presolve, else with it),
+and the least share over the continuous columns alone (an exact LP); first with the whole values of our own answers
+(the lines ZZB of <beyond.log>), then with HiGHS's. A bound of at most 1 shows a point that the
+checker accepts."""
+import sys, signal, collections, re
+S='/private/tmp/claude-501/s/149215044765/scratchpad/rep-mpr03g/authors/scratch'
+sys.path.insert(0,S)
+import judge, exactlp
+INF=float('inf')
+def allow(b): return 1e-6*max(1.0,abs(b))
+def relaxed(m, fixed=None):
+    n=m['n']; t=n
+    byrow=collections.defaultdict(list)
+    for r,c,v in m['a']: byrow[r].append((c,v))
+    new_a=[]; new_rl=[]; new_ru=[]
+    def add(cells,lower,upper):
+        i=len(new_rl)
+        for c,v in cells: new_a.append((i,c,v))
+        new_rl.append(lower); new_ru.append(upper)
+    for i in range(m['m']):
+        if m['ru'][i]!=INF: add(byrow[i]+[(t,-allow(m['ru'][i]))],-INF,m['ru'][i])
+        if m['rl'][i]!=-INF: add(byrow[i]+[(t,allow(m['rl'][i]))],m['rl'][i],INF)
+    xl=[]; xu=[]
+    for j in range(n):
+        if fixed is not None and j in fixed:
+            xl.append(fixed[j]); xu.append(fixed[j]); continue
+        if j in m['int']:
+            xl.append(m['xl'][j]); xu.append(m['xu'][j]); continue
+        if m['xu'][j]!=INF: add([(j,1.0),(t,-allow(m['xu'][j]))],-INF,m['xu'][j])
+        if m['xl'][j]!=-INF: add([(j,1.0),(t,allow(m['xl'][j]))],m['xl'][j],INF)
+        xl.append(-INF); xu.append(INF)
+    ints=[] if fixed is not None else list(m['int'])
+    return {'seed':m['seed'],'n':n+1,'m':len(new_rl),'c':[0.0]*n+[1.0],'xl':xl+[0.0],'xu':xu+[INF],'rl':new_rl,'ru':new_ru,'int':ints,'a':new_a}
+def bail(*a): raise TimeoutError()
+signal.signal(signal.SIGALRM,bail)
+def least(r, seconds):
+    exactlp.STORED=True; signal.alarm(seconds)
+    try:
+        e=exactlp.solve(r); return (e[0], float(e[1]) if e[0]=='optimal' else None)
+    except TimeoutError: return ('timeout',None)
+    except Exception as ex: return ('error:%s'%type(ex).__name__,None)
+    finally: signal.alarm(0)
+have=set()
+for l in open(sys.argv[2],errors='replace'):
+    mm=re.match(r'seed (\d+) .*: optimal least miss',l)
+    if mm: have.add(int(mm.group(1)))
+ours={}
+if len(sys.argv)>4:
+    for l in open(sys.argv[4],errors='replace'):
+        if not l.startswith('ZZB'): continue
+        sd=int(re.search(r'seed=(\d+)',l).group(1))
+        for key in ('soff','son'):
+            mm=re.search(r'fix-%s=(\S*)'%key,l)
+            if mm and mm.group(1):
+                ours.setdefault(sd,[]).append((key,{int(t.split(':')[0]):float(t.split(':')[1]) for t in mm.group(1).split(';')}))
+out=open(sys.argv[3],'w'); hist=collections.Counter()
+for l in open(sys.argv[1],errors='replace'):
+    if not l.startswith('@@M '): continue
+    m=judge.parse_model(l)
+    if m['seed'] in have: continue
+    st,t=least(relaxed(m),40); how='least share'
+    if t is None:
+        for key,fixed in ours.get(m['seed'],[]):
+            st2,t2=least(relaxed(m,fixed),120)
+            if t2 is not None and (t is None or t2<t):
+                st,t=st2,t2; how='upper bound, integer columns fixed at the whole values of our answer (%s) %r'%(key,sorted(fixed.items()))
+    if t is None:
+        how='upper bound, integer columns fixed at the values of a point of HiGHS'
+        x=None
+        for presolve in (False,True):
+            try: _,_,x=judge.highs(m,False,presolve)
+            except Exception: x=None
+            if x is not None: break
+        if x is None:
+            try: _,_,x=judge.highs(m,True,True)
+            except Exception: x=None
+        if x is not None:
+            fixed={j:float(round(x[j])) for j in m['int']}
+            st,t=least(relaxed(m,fixed),120)
+            how+=' %r'%(sorted(fixed.items()),)
+        else: st='no point to fix at'
+    out.write('seed %d integer columns %d: %s %s %r\n'%(m['seed'],len(m['int']),st,how,t)); out.flush()
+    hist['a point within the limit' if (t is not None and t<=1) else 'more than the allowance' if t is not None else st]+=1
+out.close(); print(dict(hist))

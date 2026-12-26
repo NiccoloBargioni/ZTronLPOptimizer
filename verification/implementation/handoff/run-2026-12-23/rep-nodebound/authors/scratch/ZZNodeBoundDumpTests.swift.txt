@@ -1,0 +1,100 @@
+// TEMPORARY, not in the kit: the evidence for the brief's question 1, and the nodes of some
+// searches as text for the exact solver outside the package.
+import Foundation
+import Testing
+import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+private final class Starts: @unchecked Sendable {
+    struct One { let changes: [BoundChange], parent: Basis, cutoff: Double?, limit: Int, result: NodeLPResult<Basis>, lp: CompiledLP }
+    let lock = NSLock()
+    var all: [One] = []
+    func add(_ one: One) { lock.lock(); all.append(one); lock.unlock() }
+}
+
+@Suite(.serialized) struct ZZNodeBoundDump {
+    typealias S = ReviewDEF01GroupSearches
+    static let folder = "/private/tmp/claude-501/s/149215044765/scratchpad/rep-nodebound/authors/scratch/dump"
+
+    fileprivate static func search(_ s: S.Search, _ record: NodeBoundRecord, _ starts: Starts? = nil) async throws -> BranchAndBoundAnalysis<SimplexAnalysis> {
+        var context = SolveContext()
+        context.threads = s.threads
+        context.timeLimit = 60
+        var engine = NodeBoundJudgedSimplex(inner: Simplex(s.method), record: record)
+        if let starts {
+            engine.watch = { starts.add(.init(changes: $0, parent: $1, cutoff: $2, limit: $3, result: $4, lp: $5)) }
+        }
+        return try await BranchAndBound(engine: engine, cuts: s.cuts ? .default : .none, nodeLimit: 60, deterministic: true)
+            .solve(s.lp, context: context)
+    }
+
+    static func describe(_ r: NodeLPResult<Basis>) -> String {
+        switch r.outcome {
+        case .optimal(let o, _, _): return "optimal \(o)"
+        case .cutoff: return "cutoff"
+        case .limit: return "limit"
+        case .infeasible: return "infeasible"
+        case .unbounded: return "unbounded"
+        }
+    }
+
+    @Test func theFlaggedNodesAlone() async throws {
+        for (kind, method, target) in [("parallel", Simplex.Method.primal, 185.50860271530678), ("both8Parallel", .dual, 222.2917979351312)] {
+            let starts = Starts(), record = NodeBoundRecord()
+            _ = try await Self.search(S.Search(kind: kind, seed: 35, hard: true, method: method, cuts: false, threads: 1), record, starts)
+            guard let one = starts.all.first(where: { $0.result.dualBound == target }) else {
+                print("DUMP alone: \(kind): no node hands over \(target) any more; bounds \(starts.all.compactMap(\.result.dualBound))")
+                continue
+            }
+            print("DUMP alone: \(kind) \(method): in the search \(Self.describe(one.result)), bound \(one.result.dualBound ?? .nan), iterations \(one.result.iterations), cutoff \(one.cutoff.map { "\($0)" } ?? "none"), limit \(one.limit), changes \(one.changes.count): \(one.changes.map { "x\($0.column + 1) in [\($0.lower), \($0.upper)]" })")
+            for other in [Simplex.Method.primal, .dual] {
+                for from in ["the parent's basis", "the all-logical basis"] {
+                    var worker = Simplex(other).makeWorker(lp: one.lp, context: SolveContext())
+                    var gate = WorkGate(deadline: .none)
+                    let start = from == "the parent's basis" ? one.parent : Basis.allLogical(for: one.lp)
+                    let r = try await Simplex(other).solveNode(
+                        &worker, changes: one.changes, parent: start, cutoff: nil, iterationLimit: one.limit, gate: &gate)
+                    let y = worker.lastOutcome?.y ?? []
+                    let node = one.lp.relaxed().applying(one.changes)
+                    let excess = r.dualBound.flatMap { NodeBoundProof.excess(of: $0, on: node, y: y) }
+                    var miss = ""
+                    if case .optimal(_, let x, _) = r.outcome { let m = NodeBoundProof.miss(of: x, on: node); miss = "misses \(m.at) by \(m.by)" }
+                    print("DUMP alone: \(kind) by \(other) from \(from): \(Self.describe(r)), bound \(r.dualBound.map { "\($0)" } ?? "none"), above what its multipliers prove by \(excess.map { "\($0)" } ?? "?"), largest multiplier \(y.map { abs($0) }.max() ?? 0), \(miss), iterations \(r.iterations), basic \(r.state.basic.map { Int($0) }.sorted())")
+                }
+            }
+            try? FileManager.default.createDirectory(atPath: Self.folder, withIntermediateDirectories: true)
+            try MPSFormat.write(one.lp.relaxed().applying(one.changes)).write(toFile: Self.folder + "/alone_\(kind).mps", atomically: true, encoding: .utf8)
+            let flagged = try #require(NodeBoundFlaggedNode.all.first { $0.handedOver == target })
+            print("DUMP alone: \(kind): the pinned node is the search's node: \(flagged.lp == one.lp.relaxed().applying(one.changes))")
+        }
+        // The other two flagged nodes, against their pins.
+        for (kind, method, target) in [("both8Parallel", Simplex.Method.dual, 222.69987187108967), ("both8Parallel", .primal, 223.91877566364388)] {
+            let starts = Starts()
+            _ = try await Self.search(S.Search(kind: kind, seed: 35, hard: true, method: method, cuts: false, threads: 1), NodeBoundRecord(), starts)
+            let one = starts.all.first { $0.result.dualBound == target }
+            let flagged = try #require(NodeBoundFlaggedNode.all.first { $0.handedOver == target })
+            print("DUMP alone: \(kind) \(method) \(target): found \(one != nil), the pinned node is the search's node: \(one.map { flagged.lp == $0.lp.relaxed().applying($0.changes) } ?? false)")
+        }
+    }
+
+    /// Lines for judge_dump.py: a file per search with the LP of its workers and one line per bound.
+    @Test func theNodesOfTheSearchesWithoutCuts() async throws {
+        try? FileManager.default.createDirectory(atPath: Self.folder, withIntermediateDirectories: true)
+        for s in S.all where !s.cuts && s.threads == 1 {
+            let record = NodeBoundRecord(keeps: true)
+            _ = try await Self.search(s, record)
+            guard let first = record.kept.first else { continue }
+            let name = "\(s.model)_\(s.method)"
+            try MPSFormat.write(first.lp.relaxed()).write(toFile: Self.folder + "/\(name).mps", atomically: true, encoding: .utf8)
+            var lines: [String] = []
+            for k in record.kept where k.lp.a == first.lp.a {
+                func text(_ v: [Double]) -> String { v.map { "\($0)" }.joined(separator: " ") }
+                lines.append("\(k.end)\t\(k.bound)\t\(k.objective.map { "\($0)" } ?? "-")\t\(k.excess.map { "\($0)" } ?? "-")\t\(text(k.lp.xl))\t\(text(k.lp.xu))\t\(text(k.y))\t\(k.lp.rl == first.lp.rl && k.lp.ru == first.lp.ru && k.lp.c == first.lp.c && k.lp.c0 == first.lp.c0)")
+            }
+            try lines.joined(separator: "\n").appending("\n").write(toFile: Self.folder + "/\(name).tsv", atomically: true, encoding: .utf8)
+        }
+    }
+}

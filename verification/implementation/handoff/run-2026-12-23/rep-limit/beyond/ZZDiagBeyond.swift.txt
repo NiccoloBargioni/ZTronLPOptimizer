@@ -1,0 +1,76 @@
+// TEMPORARY diagnostic of the session (2026-12-24), for a scratch lane only: on the 89 models of the family of
+// `ReviewMPR03GroupTests` where an answer is ".optimal" at a point that the checker's rule refuses (compensated
+// sums), what each answer says about it: status, value, miss, and whether a warning names the miss.
+
+import Foundation
+import Testing
+@testable import ZTronLPBranchAndBound
+@testable import ZTronLPCore
+import ZTronLPOptimizer
+@testable import ZTronLPSimplex
+import ZTronLPTestSupport
+
+@Suite struct ZZDiagBeyond {
+    typealias Support = ReviewMPR03Group
+    static let seeds: [UInt64] = [1504,1732,2260,4804,5344,5968,8068,12508,13660,15076,15268,15928,15940,16528,20596,22600,24856,26452,31840,32620,34012,36100,38452,40372,42424,42820,45376,46324,48712,49120,49216,49288,50764,56536,58660,59488,59860,61120,61384,64024,64540,65188,65380,68368,69556,70756,71596,71932,72172,72460,72556,72928,75148,76252,78496,81952,81976,83680,84220,85684,87136,87340,90148,90280,93304,93448,93460,94576,95836,97348,97972,99052,100504,102268,107584,108352,109420,110704,111640,112060,112096,112672,112720,112732,112744,114328,120616,120676,122116]
+
+    static func miss(_ x: [Double]?, _ model: Support.Model) -> Double {
+        guard let x, x.count == model.n else { return .nan }
+        var worst = Simplex.missByTheCheck(x, on: model.lp)
+        for j in model.integer {
+            let value = x[Int(j)]
+            worst = Swift.max(worst, Swift.abs(value - value.rounded()) / 1e-6)
+        }
+        return worst
+    }
+
+    static func said(_ warnings: [String]) -> String {
+        let names = warnings.filter { $0.contains("misses a bound or a row by") }
+        let checker = warnings.filter { $0.contains("checker") }
+        return "warnings=\(warnings.count) naming-the-miss=\(names.count) naming-the-checker=\(checker.count)"
+    }
+
+    @Test func whatTheAnswersBeyondTheLimitSay() async {
+        var lines: [String] = []
+        var shown = 0
+        for seed in Self.seeds {
+            let model = Support.model(seed)
+            var line = "ZZB seed=\(seed) n=\(model.n) integer=\(model.integer.count)"
+            var texts: [(String, [String])] = []
+            for (key, presolve) in [("soff", MILPPresolve.boundsOnly), ("son", .reduce)] {
+                do {
+                    let answer = try await BranchAndBound(
+                        engine: Simplex(.dual), presolve: presolve, gap: Gap(relative: 1e-9, absolute: 1e-9),
+                        deterministic: true
+                    ).solve(model.lp, context: Support.context())
+                    line += " | \(key) \(Support.word(answer.status)) \(answer.objectiveValue ?? .nan) miss \(Self.miss(answer.primal, model)) \(Self.said(answer.warnings))"
+                    if let point = answer.primal, point.count == model.n {
+                        // The whole values of the integer columns at this answer, for the exact computation beside it.
+                        line += " fix-\(key)=" + model.integer.map { "\($0):\(point[Int($0)].rounded())" }.joined(separator: ";")
+                    }
+                    texts.append((key, answer.warnings))
+                } catch { line += " | \(key) threw" }
+            }
+            for (key, presolve) in [("xdef", true), ("xno", false)] {
+                do {
+                    let answer = try await Simplex(.dual, presolve: presolve).solve(model.lp.relaxed(), context: Support.context())
+                    line += " | \(key) \(Support.word(answer.status)) \(answer.objectiveValue ?? .nan) miss \(Self.miss(answer.primal, model.relaxed)) \(Self.said(answer.warnings))"
+                    texts.append((key, answer.warnings))
+                } catch { line += " | \(key) threw" }
+            }
+            do {
+                let answer = try await Automatic().solve(model.lp, context: Support.context())
+                line += " | aut \(Support.word(answer.status)) \(answer.objectiveValue ?? .nan) miss \(Self.miss(answer.primal, model)) \(Self.said(answer.warnings))"
+                texts.append(("aut", answer.warnings))
+            } catch { line += " | aut threw" }
+            lines.append(line)
+            if shown < 6 {
+                shown += 1
+                for (key, warnings) in texts {
+                    for w in warnings { lines.append("ZZW seed=\(seed) \(key): \(w)") }
+                }
+            }
+        }
+        print(lines.joined(separator: "\n"))
+    }
+}

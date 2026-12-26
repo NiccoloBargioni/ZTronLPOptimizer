@@ -1,0 +1,207 @@
+prove-kit rep-thin/REP-final starts 00:27:16 UTC; load averages: 14.57 10.99 11.35
+the kit: 8 files (4 sources), 0 deleted
+the mutant A is the kit with these files changed: Sources/ZTronLPSimplex/Simplex.swift 
+built mutant-A in 31 s, warnings in the kit's files: 0 [00:27:47]
+mutant-A-filter: � Test run with 29 tests in 4 suites failed after 5.539 seconds with 23 issues. | red names 10 [93 s, 00:29:20; 13.82]
+   red under the mutant-A (10): aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) aFallPastTheToleranceIsNoOptimum(_:_:) aMaximizationThatRisesForEverIsNoOptimumEither(_:) aSearchWithInteriorPointNodesGivesNoBoundEither() mostThinFallsAreFound(_:) theFallOfThePairIsFoundBehindTheOptimalEnd(_:) theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) theThinFallsAreAWithdrawnClaimAgain(_:) withoutAProvedRayNothingIsCalledUnbounded() withoutPresolveAFallNoEngineSeesIsNoOptimum(_:) 
+   of the names that have to be red under the mutant-A, GREEN: (end)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:271:9: Expectation failed: !IncumbentRule.admits(point, on: lp, feasibility: 1e-7) && FinalCheck.isAcceptedByTheChecker(point, on: lp)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:273:9: Expectation failed: bound <= value && value < optimum && lp.objective(at: witness) < value
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:274:9: Expectation failed: answer.defenses.map(\.kind) == [.pointRulesDisagreed]
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:275:9: Expectation failed: answer.warnings.filter { $0.contains("the point is not called optimal") }.count == 1
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:276:9: Expectation failed: await engine.asked.roots == 2
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:269:9: Expectation failed: answer.status == .feasible(stoppedBy: .searchExhausted)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:271:9: Expectation failed: !IncumbentRule.admits(point, on: lp, feasibility: 1e-7) && FinalCheck.isAcceptedByTheChecker(point, on: lp)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:273:9: Expectation failed: bound <= value && value < optimum && lp.objective(at: witness) < value
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:274:9: Expectation failed: answer.defenses.map(\.kind) == [.pointRulesDisagreed]
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:275:9: Expectation failed: answer.warnings.filter { $0.contains("the point is not called optimal") }.count == 1
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:276:9: Expectation failed: await engine.asked.roots == 2
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:269:9: Expectation failed: answer.status == .feasible(stoppedBy: .searchExhausted)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:271:9: Expectation failed: !IncumbentRule.admits(point, on: lp, feasibility: 1e-7) && FinalCheck.isAcceptedByTheChecker(point, on: lp)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:274:9: Expectation failed: answer.defenses.map(\.kind) == [.pointRulesDisagreed]
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:275:9: Expectation failed: answer.warnings.filter { $0.contains("the point is not called optimal") }.count == 1
+aFallPastTheToleranceIsNoOptimum(_:_:) recorded an issue with 2 arguments which → 0, seeds → [2, 11, 52, 61] at ThinFallLeftFindingTests.swift:21:13: Expectation failed: answer.status != .optimal
+aFallPastTheToleranceIsNoOptimum(_:_:) recorded an issue with 2 arguments which → 1, seeds → [11, 29, 57, 105] at ThinFallLeftFindingTests.swift:21:13: Expectation failed: answer.status != .optimal
+aFallPastTheToleranceIsNoOptimum(_:_:) recorded an issue with 2 arguments which → 2, seeds → [11, 52, 101, 177] at ThinFallLeftFindingTests.swift:21:13: Expectation failed: answer.status != .optimal
+aFallPastTheToleranceIsNoOptimum(_:_:) recorded an issue with 2 arguments which → 3, seeds → [11, 69, 86] at ThinFallLeftFindingTests.swift:21:13: Expectation failed: answer.status != .optimal
+aSearchWithInteriorPointNodesGivesNoBoundEither() recorded an issue at ThinFallLeftSearchFindingTests.swift:19:9: Expectation failed: answer.status != .optimal
+aSearchWithInteriorPointNodesGivesNoBoundEither() recorded an issue at ThinFallLeftSearchFindingTests.swift:20:9: Expectation failed: (answer.bound ?? -.infinity) <= lp.objective(at: point)
+mostThinFallsAreFound(_:) recorded an issue with 1 argument which → 0 at ThinFallRepairTests.swift:218:9: Expectation failed: optimalPast <= 8 && byTheLook >= 20
+mostThinFallsAreFound(_:) recorded an issue with 1 argument which → 1 at ThinFallRepairTests.swift:218:9: Expectation failed: optimalPast <= 8 && byTheLook >= 20
+mostThinFallsAreFound(_:) recorded an issue with 1 argument which → 2 at ThinFallRepairTests.swift:218:9: Expectation failed: optimalPast <= 8 && byTheLook >= 20
+mostThinFallsAreFound(_:) recorded an issue with 1 argument which → 3 at ThinFallRepairTests.swift:218:9: Expectation failed: optimalPast <= 8 && byTheLook >= 20
+theFallOfThePairIsFoundBehindTheOptimalEnd(_:) recorded an issue with 1 argument method → .dual at ThinFallRepairTests.swift:117:9: Expectation failed: answer.primalRay == [1, 1, 0] && lp.rayCheck([1, 1, 0], tolerance: 0) == nil
+theFallOfThePairIsFoundBehindTheOptimalEnd(_:) recorded an issue with 1 argument method → .dual at ThinFallRepairTests.swift:118:9: Expectation failed: answer.warnings.contains(Simplex.fallsForEverWarning(by: 3 * 0x1p-22))
+theFallOfThePairIsFoundBehindTheOptimalEnd(_:) recorded an issue with 1 argument method → .dual at ThinFallRepairTests.swift:119:9: Expectation failed: answer.dual == nil && answer.reducedCosts == nil
+theFallOfThePairIsFoundBehindTheOptimalEnd(_:) recorded an issue with 1 argument method → .primal at ThinFallRepairTests.swift:116:9: Expectation failed: M.isProvedUnbounded(answer, on: lp)
+theFallOfThePairIsFoundBehindTheOptimalEnd(_:) recorded an issue with 1 argument method → .primal at ThinFallRepairTests.swift:117:9: Expectation failed: answer.primalRay == [1, 1, 0] && lp.rayCheck([1, 1, 0], tolerance: 0) == nil
+theFallOfThePairIsFoundBehindTheOptimalEnd(_:) recorded an issue with 1 argument method → .primal at ThinFallRepairTests.swift:118:9: Expectation failed: answer.warnings.contains(Simplex.fallsForEverWarning(by: 3 * 0x1p-22))
+theFallOfThePairIsFoundBehindTheOptimalEnd(_:) recorded an issue with 1 argument method → .primal at ThinFallRepairTests.swift:119:9: Expectation failed: answer.dual == nil && answer.reducedCosts == nil
+theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) recorded an issue with 5 arguments seed → 52, leaf → 16.421269864795953, methods → [ZTronLPSimplex.Simplex.Method.primal, ZTronLPSimplex.Simplex.Method.dual], rules → true, optimal → false at 
+theThinFallsAreAWithdrawnClaimAgain(_:) recorded an issue with 1 argument method → .dual at PresolveRayCheckMeasurementTests.swift:87:13: Expectation failed: with.status == .numericalFailure(Simplex.unverifiedRay)
+theThinFallsAreAWithdrawnClaimAgain(_:) recorded an issue with 1 argument method → .primal at PresolveRayCheckMeasurementTests.swift:87:13: Expectation failed: with.status == .numericalFailure(Simplex.unverifiedRay)
+withoutAProvedRayNothingIsCalledUnbounded() recorded an issue at SearchRepair4Tests.swift:203:13: Expectation failed: thin.status == .optimal
+withoutPresolveAFallNoEngineSeesIsNoOptimum(_:) recorded an issue with 1 argument method → .dual at CertifiedPostsolveRepairFindingTests.swift:40:9: Expectation failed: answer.status != .optimal
+withoutPresolveAFallNoEngineSeesIsNoOptimum(_:) recorded an issue with 1 argument method → .primal at CertifiedPostsolveRepairFindingTests.swift:40:9: Expectation failed: answer.status != .optimal
+the mutant B is the kit with these files changed: Sources/ZTronLPBranchAndBound/BranchAndBound.swift 
+built mutant-B in 18 s, warnings in the kit's files: 0 [00:29:38]
+mutant-B-filter: � Test run with 29 tests in 4 suites failed after 5.223 seconds with 28 issues. | red names 8 [72 s, 00:30:50; 9.58]
+   red under the mutant-B (8): aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) aFallPastTheToleranceIsNoOptimum(_:_:) aModelThatFallsForEverIsNotGivenABound(_:) aSearchWithInteriorPointNodesGivesNoBoundEither() nothingIsCalledUnboundedWithoutARayThatHolds(_:) theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) theLoopIsUnboundedWithAPointAndARay(_:) theThinFallsAreAWithdrawnClaimAgain(_:) 
+   of the names that have to be red under the mutant-B, GREEN: (end)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:271:9: Expectation failed: !IncumbentRule.admits(point, on: lp, feasibility: 1e-7) && FinalCheck.isAcceptedByTheChecker(point, on: lp)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:273:9: Expectation failed: bound <= value && value < optimum && lp.objective(at: witness) < value
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:274:9: Expectation failed: answer.defenses.map(\.kind) == [.pointRulesDisagreed]
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:275:9: Expectation failed: answer.warnings.filter { $0.contains("the point is not called optimal") }.count == 1
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:276:9: Expectation failed: await engine.asked.roots == 2
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:269:9: Expectation failed: answer.status == .feasible(stoppedBy: .searchExhausted)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:271:9: Expectation failed: !IncumbentRule.admits(point, on: lp, feasibility: 1e-7) && FinalCheck.isAcceptedByTheChecker(point, on: lp)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:273:9: Expectation failed: bound <= value && value < optimum && lp.objective(at: witness) < value
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:274:9: Expectation failed: answer.defenses.map(\.kind) == [.pointRulesDisagreed]
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:275:9: Expectation failed: answer.warnings.filter { $0.contains("the point is not called optimal") }.count == 1
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:276:9: Expectation failed: await engine.asked.roots == 2
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:269:9: Expectation failed: answer.status == .feasible(stoppedBy: .searchExhausted)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:271:9: Expectation failed: !IncumbentRule.admits(point, on: lp, feasibility: 1e-7) && FinalCheck.isAcceptedByTheChecker(point, on: lp)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:274:9: Expectation failed: answer.defenses.map(\.kind) == [.pointRulesDisagreed]
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:275:9: Expectation failed: answer.warnings.filter { $0.contains("the point is not called optimal") }.count == 1
+aFallPastTheToleranceIsNoOptimum(_:_:) recorded an issue with 2 arguments which → 0, seeds → [2, 11, 52, 61] at ThinFallLeftFindingTests.swift:21:13: Expectation failed: answer.status != .optimal
+aFallPastTheToleranceIsNoOptimum(_:_:) recorded an issue with 2 arguments which → 1, seeds → [11, 29, 57, 105] at ThinFallLeftFindingTests.swift:21:13: Expectation failed: answer.status != .optimal
+aFallPastTheToleranceIsNoOptimum(_:_:) recorded an issue with 2 arguments which → 2, seeds → [11, 52, 101, 177] at ThinFallLeftFindingTests.swift:21:13: Expectation failed: answer.status != .optimal
+aFallPastTheToleranceIsNoOptimum(_:_:) recorded an issue with 2 arguments which → 3, seeds → [11, 69, 86] at ThinFallLeftFindingTests.swift:21:13: Expectation failed: answer.status != .optimal
+aModelThatFallsForEverIsNotGivenABound(_:) recorded an issue with 1 argument entry → 1.0 at ThinFallSearchFindingTests.swift:27:9: Expectation failed: answer.status != .optimal
+aModelThatFallsForEverIsNotGivenABound(_:) recorded an issue with 1 argument entry → 1.0 at ThinFallSearchFindingTests.swift:28:9: Expectation failed: (answer.bound ?? -.infinity) <= value
+aSearchWithInteriorPointNodesGivesNoBoundEither() recorded an issue at ThinFallLeftSearchFindingTests.swift:19:9: Expectation failed: answer.status != .optimal
+aSearchWithInteriorPointNodesGivesNoBoundEither() recorded an issue at ThinFallLeftSearchFindingTests.swift:20:9: Expectation failed: (answer.bound ?? -.infinity) <= lp.objective(at: point)
+nothingIsCalledUnboundedWithoutARayThatHolds(_:) recorded an issue with 1 argument method → .dual at ThinFallSearchRepairTests.swift:63:9: Expectation failed: thin.status == .unbounded
+nothingIsCalledUnboundedWithoutARayThatHolds(_:) recorded an issue with 1 argument method → .primal at ThinFallSearchRepairTests.swift:63:9: Expectation failed: thin.status == .unbounded
+theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) recorded an issue with 5 arguments seed → 52, leaf → 16.421269864795953, methods → [ZTronLPSimplex.Simplex.Method.primal, ZTronLPSimplex.Simplex.Method.dual], rules → true, optimal → false at 
+theLoopIsUnboundedWithAPointAndARay(_:) recorded an issue with 1 argument entry → 1.0 at ThinFallSearchRepairTests.swift:27:9: Expectation failed: answer.status == .unbounded
+theLoopIsUnboundedWithAPointAndARay(_:) recorded an issue with 1 argument entry → 1.0 at ThinFallSearchRepairTests.swift:28:9: Expectation failed: answer.objectiveValue == nil && (answer.bound ?? -Self.inf) == -Self.inf
+theLoopIsUnboundedWithAPointAndARay(_:) recorded an issue with 1 argument entry → 1.0 at ThinFallSearchRepairTests.swift:31:23: Expectation failed: answer.root.primalRay
+theThinFallsAreAWithdrawnClaimAgain(_:) recorded an issue with 1 argument method → .dual at PresolveRayCheckMeasurementTests.swift:87:13: Expectation failed: with.status == .numericalFailure(Simplex.unverifiedRay)
+theThinFallsAreAWithdrawnClaimAgain(_:) recorded an issue with 1 argument method → .primal at PresolveRayCheckMeasurementTests.swift:87:13: Expectation failed: with.status == .numericalFailure(Simplex.unverifiedRay)
+the mutant C is the kit with these files changed: Sources/ZTronLPSimplex/Simplex+UnboundedClaims.swift 
+built mutant-C in 18 s, warnings in the kit's files: 0 [00:31:08]
+mutant-C-filter: � Test run with 29 tests in 4 suites failed after 4.584 seconds with 25 issues. | red names 6 [9 s, 00:31:17; 8.25]
+   red under the mutant-C (6): aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) aFallWithinTheToleranceIsStillAnOptimum(_:) aSearchWithInteriorPointNodesGivesNoBoundEither() aSolveKeepsTheAnswerThatTheSearchDoesNot() theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) withoutAProvedRayNothingIsCalledUnbounded() 
+   of the names that have to be red under the mutant-C, GREEN: (end)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:271:9: Expectation failed: !IncumbentRule.admits(point, on: lp, feasibility: 1e-7) && FinalCheck.isAcceptedByTheChecker(point, on: lp)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:273:9: Expectation failed: bound <= value && value < optimum && lp.objective(at: witness) < value
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:274:9: Expectation failed: answer.defenses.map(\.kind) == [.pointRulesDisagreed]
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:275:9: Expectation failed: answer.warnings.filter { $0.contains("the point is not called optimal") }.count == 1
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:276:9: Expectation failed: await engine.asked.roots == 2
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:269:9: Expectation failed: answer.status == .feasible(stoppedBy: .searchExhausted)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:271:9: Expectation failed: !IncumbentRule.admits(point, on: lp, feasibility: 1e-7) && FinalCheck.isAcceptedByTheChecker(point, on: lp)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:273:9: Expectation failed: bound <= value && value < optimum && lp.objective(at: witness) < value
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:274:9: Expectation failed: answer.defenses.map(\.kind) == [.pointRulesDisagreed]
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:275:9: Expectation failed: answer.warnings.filter { $0.contains("the point is not called optimal") }.count == 1
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:276:9: Expectation failed: await engine.asked.roots == 2
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:269:9: Expectation failed: answer.status == .feasible(stoppedBy: .searchExhausted)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:271:9: Expectation failed: !IncumbentRule.admits(point, on: lp, feasibility: 1e-7) && FinalCheck.isAcceptedByTheChecker(point, on: lp)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:274:9: Expectation failed: answer.defenses.map(\.kind) == [.pointRulesDisagreed]
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:275:9: Expectation failed: answer.warnings.filter { $0.contains("the point is not called optimal") }.count == 1
+aFallWithinTheToleranceIsStillAnOptimum(_:) recorded an issue with 1 argument method → .dual at ThinFallRepairTests.swift:147:17: Expectation failed: answer.status == .optimal && answer.objectiveValue == objective
+aFallWithinTheToleranceIsStillAnOptimum(_:) recorded an issue with 1 argument method → .primal at ThinFallRepairTests.swift:147:17: Expectation failed: answer.status == .optimal && answer.objectiveValue == objective
+aSearchWithInteriorPointNodesGivesNoBoundEither() recorded an issue at ThinFallLeftSearchFindingTests.swift:19:9: Expectation failed: answer.status != .optimal
+aSearchWithInteriorPointNodesGivesNoBoundEither() recorded an issue at ThinFallLeftSearchFindingTests.swift:20:9: Expectation failed: (answer.bound ?? -.infinity) <= lp.objective(at: point)
+aSolveKeepsTheAnswerThatTheSearchDoesNot() recorded an issue at ThinFallSearchRepairTests.swift:74:13: Expectation failed: answer.status == .optimal && answer.objectiveValue == -3 * 0x1p-26
+theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) recorded an issue with 5 arguments seed → 52, leaf → 16.421269864795953, methods → [ZTronLPSimplex.Simplex.Method.primal, ZTronLPSimplex.Simplex.Method.dual], rules → true, optimal → false at 
+withoutAProvedRayNothingIsCalledUnbounded() recorded an issue at SearchRepair4Tests.swift:203:13: Expectation failed: thin.status == .optimal
+error: Process '/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/libexec/swift/pm/swiftpm-testing-helper --test-bundle-path /private/tmp/claude-501/s/642156962994/scratchpad/lu/pkg/.build/out/Products/Debug/ZTronLPSimplexTests.xctest/Contents/MacOS/ZTronLPSimplexTes
+Swift/ContiguousArrayBuffer.swift:695: Fatal error: Index out of range
+Swift/ContiguousArrayBuffer.swift:695: Fatal error: Index out of range
+the lane differs from the checkout in the kit's files and in no other
+built kit in 13 s, warnings in the kit's files: 0 [00:31:30]
+kit-filter: � Test run with 29 tests in 4 suites failed after 4.800 seconds with 23 issues. | red names 6 [64 s, 00:32:34; 7.37]
+   red with the kit (6): aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) aFallPastTheToleranceIsNoOptimum(_:_:) aSearchWithInteriorPointNodesGivesNoBoundEither() theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) theThinFallsAreAWithdrawnClaimAgain(_:) withoutAProvedRayNothingIsCalledUnbounded() 
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:271:9: Expectation failed: !IncumbentRule.admits(point, on: lp, feasibility: 1e-7) && FinalCheck.isAcceptedByTheChecker(point, on: lp)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:273:9: Expectation failed: bound <= value && value < optimum && lp.objective(at: witness) < value
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:274:9: Expectation failed: answer.defenses.map(\.kind) == [.pointRulesDisagreed]
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:275:9: Expectation failed: answer.warnings.filter { $0.contains("the point is not called optimal") }.count == 1
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 128, method → .primal at SearchRepair4Tests.swift:276:9: Expectation failed: await engine.asked.roots == 2
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:269:9: Expectation failed: answer.status == .feasible(stoppedBy: .searchExhausted)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:271:9: Expectation failed: !IncumbentRule.admits(point, on: lp, feasibility: 1e-7) && FinalCheck.isAcceptedByTheChecker(point, on: lp)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:273:9: Expectation failed: bound <= value && value < optimum && lp.objective(at: witness) < value
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:274:9: Expectation failed: answer.defenses.map(\.kind) == [.pointRulesDisagreed]
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:275:9: Expectation failed: answer.warnings.filter { $0.contains("the point is not called optimal") }.count == 1
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .dual at SearchRepair4Tests.swift:276:9: Expectation failed: await engine.asked.roots == 2
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:269:9: Expectation failed: answer.status == .feasible(stoppedBy: .searchExhausted)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:271:9: Expectation failed: !IncumbentRule.admits(point, on: lp, feasibility: 1e-7) && FinalCheck.isAcceptedByTheChecker(point, on: lp)
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:274:9: Expectation failed: answer.defenses.map(\.kind) == [.pointRulesDisagreed]
+aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) recorded an issue with 2 arguments number → 34, method → .primal at SearchRepair4Tests.swift:275:9: Expectation failed: answer.warnings.filter { $0.contains("the point is not called optimal") }.count == 1
+aFallPastTheToleranceIsNoOptimum(_:_:) recorded an issue with 2 arguments which → 0, seeds → [2, 11, 52, 61] at ThinFallLeftFindingTests.swift:21:13: Expectation failed: answer.status != .optimal
+aFallPastTheToleranceIsNoOptimum(_:_:) recorded an issue with 2 arguments which → 1, seeds → [11, 29, 57, 105] at ThinFallLeftFindingTests.swift:21:13: Expectation failed: answer.status != .optimal
+aFallPastTheToleranceIsNoOptimum(_:_:) recorded an issue with 2 arguments which → 2, seeds → [11, 52, 101, 177] at ThinFallLeftFindingTests.swift:21:13: Expectation failed: answer.status != .optimal
+aFallPastTheToleranceIsNoOptimum(_:_:) recorded an issue with 2 arguments which → 3, seeds → [11, 69, 86] at ThinFallLeftFindingTests.swift:21:13: Expectation failed: answer.status != .optimal
+aSearchWithInteriorPointNodesGivesNoBoundEither() recorded an issue at ThinFallLeftSearchFindingTests.swift:19:9: Expectation failed: answer.status != .optimal
+aSearchWithInteriorPointNodesGivesNoBoundEither() recorded an issue at ThinFallLeftSearchFindingTests.swift:20:9: Expectation failed: (answer.bound ?? -.infinity) <= lp.objective(at: point)
+theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) recorded an issue with 5 arguments seed → 52, leaf → 16.421269864795953, methods → [ZTronLPSimplex.Simplex.Method.primal, ZTronLPSimplex.Simplex.Method.dual], rules → true, optimal → false at 
+withoutAProvedRayNothingIsCalledUnbounded() recorded an issue at SearchRepair4Tests.swift:203:13: Expectation failed: thin.status == .optimal
+   red under mutant-A and not with the kit: aMaximizationThatRisesForEverIsNoOptimumEither(_:) mostThinFallsAreFound(_:) theFallOfThePairIsFoundBehindTheOptimalEnd(_:) withoutPresolveAFallNoEngineSeesIsNoOptimum(_:) 
+   red with the kit and not under mutant-A: 
+   red under mutant-B and not with the kit: aModelThatFallsForEverIsNotGivenABound(_:) nothingIsCalledUnboundedWithoutARayThatHolds(_:) theLoopIsUnboundedWithAPointAndARay(_:) 
+   red with the kit and not under mutant-B: withoutAProvedRayNothingIsCalledUnbounded() 
+   red under mutant-C and not with the kit: aFallWithinTheToleranceIsStillAnOptimum(_:) aSolveKeepsTheAnswerThatTheSearchDoesNot() 
+   red with the kit and not under mutant-C: aFallPastTheToleranceIsNoOptimum(_:_:) theThinFallsAreAWithdrawnClaimAgain(_:) 
+   red with the kit beyond the names that are red on purpose: aBetterPointOfTheWiderRuleTakesTheWordAwayAndLeavesThePoint(_:_:) theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) theThinFallsAreAWithdrawnClaimAgain(_:) ; of those, green: none
+STOPPED BEFORE THE LISTS: the kit has a red test that is not expected
+   (GOON is set: the lists are run all the same)
+whole-Simplex: � Test run with 1042 tests in 180 suites failed after 345.680 seconds with 342 issues (including 3 | red names 93 [349 s, 00:38:33; 13.86]
+whole-Core: � Test run with 1646 tests in 175 suites failed after 88.200 seconds with 203 issues (including 18 | red names 123 [91 s, 00:40:19; 12.07]
+whole-InteriorPoint: � Test run with 189 tests in 68 suites failed after 39.499 seconds with 31 issues. | red names 15 [42 s, 00:41:16; 10.04]
+whole-bb1: � Test run with 768 tests in 56 suites failed after 100.163 seconds with 158 issues. | red names 118 [103 s, 00:43:14; 12.41]
+whole-bb2: � Test run with 443 tests in 48 suites failed after 294.700 seconds with 128 issues. | red names 69 [298 s, 00:48:27; 23.81]
+whole-bb3: � Test run with 298 tests in 49 suites failed after 69.236 seconds with 217 issues (including 16 k | red names 32 [73 s, 00:49:55; 24.81]
+whole-bb4: � Test run with 107 tests in 25 suites failed after 106.229 seconds with 39 issues. | red names 32 [110 s, 00:52:00; 20.40]
+whole-bb5: � Test run with 306 tests in 65 suites failed after 147.703 seconds with 106 issues. | red names 56 [151 s, 00:54:46; 19.73]
+whole-bb6: � Test run with 57 tests in 14 suites failed after 7.469 seconds with 36 issues. | red names 6 [11 s, 00:55:12; 18.64]
+whole-Optimizer: � Test run with 209 tests in 55 suites failed after 138.844 seconds with 113 issues. | red names 17 [143 s, 00:57:50; 18.50]
+whole-CPSAT: � Test run with 139 tests in 22 suites failed after 32.960 seconds with 4 issues. | red names 3 [36 s, 00:58:41; 16.21]
+whole-Integration: � Test run with 50 tests in 12 suites failed after 195.723 seconds with 5 issues (including 2 know | red names 2 [198 s, 01:02:14; 14.75]
+whole-pins: � Test run with 17 tests in 2 suites failed after 121.671 seconds with 2 issues. | red names 1 [125 s, 01:04:34; 4.71]
+whole-Conditioning: � Test run with 37 tests in 3 suites passed after 1.769 seconds. | red names 0 [4 s, 01:04:53; 4.16]
+whole-Liveness: � Test run with 27 tests in 12 suites passed after 131.154 seconds. | red names 0 [135 s, 01:07:23; 13.59]
+whole-Numerics: � Test run with 357 tests in 40 suites failed after 34.542 seconds with 29 issues. | red names 27 [38 s, 01:08:16; 16.48]
+whole-TestSupport: � Test run with 43 tests in 5 suites passed after 17.340 seconds. | red names 0 [21 s, 01:08:52; 18.54]
+LISTS DONE 01:09:07
+The lane with the kit rep-thin/REP-final (lists of 2026-12-26, prove-kit.sh) against the lists of before (/Users/admin/Documents/ZTronLPOptimizer/verification/implementation/handoff/run-2026-12-23/rep-row16/prove).
+Simplex: before (93 names) -> with the kit (93)
+   GONE since before (1): withoutPresolveAFallNoEngineSeesIsNoOptimum(_:) 
+   NEW since before (1): aFallPastTheToleranceIsNoOptimum(_:_:) 
+Core: before (123 names) -> with the kit (123)
+   GONE since before (0): 
+   NEW since before (0): 
+InteriorPoint: before (15 names) -> with the kit (15)
+   GONE since before (0): 
+   NEW since before (0): 
+bb: before (311 names) -> with the kit (313)
+   GONE since before (2): aModelThatFallsForEverIsNotGivenABound(_:) theSearchForAPointFindsThePointOfParityModels() 
+   NEW since before (4): aSearchWithInteriorPointNodesGivesNoBoundEither() searchesWithAnUnresolvedLeafAgree() theObservedEngineIsTheSearchOfSimplexItself(_:) withoutAProvedRayNothingIsCalledUnbounded() 
+Optimizer: before (16 names) -> with the kit (17)
+   GONE since before (0): 
+   NEW since before (1): theReducedSearchFindsThePointOfSeed78427() 
+CPSAT: before (3 names) -> with the kit (3)
+   GONE since before (0): 
+   NEW since before (0): 
+Integration: before (2 names) -> with the kit (2)
+   GONE since before (0): 
+   NEW since before (0): 
+pins: before (1 names) -> with the kit (1)
+   GONE since before (0): 
+   NEW since before (0): 
+Conditioning: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+Liveness: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+Numerics: before (27 names) -> with the kit (27)
+   GONE since before (0): 
+   NEW since before (0): 
+TestSupport: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+alone-new: � Test run with 2 tests in 2 suites failed after 4.067 seconds with 1 issue. | red names 2 [7 s, 01:09:14; 14.23]
+   the names that are new in a list, asked alone, red: searchesWithAnUnresolvedLeafAgree() theReducedSearchFindsThePointOfSeed78427() (end)
+the lane keeps the kit; done prove-kit 01:09:14 UTC; load averages: 14.23 13.07 14.27
+exit 0
+01:09:14

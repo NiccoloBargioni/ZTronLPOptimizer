@@ -1,0 +1,31 @@
+120a121,126
+>     ///
+>     /// Since PRE-23 (2026-12-22) the default root presolve decides `integerInfeasible` itself
+>     /// (rule M3: 2x − 2y is even, 1 is odd), and this test was red for another reason, the
+>     /// status `.infeasible`. The defect is not repaired: the model is now the same one behind
+>     /// a continuous column (`infeasibleBehindAContinuousColumn`, 2x − 2y + s = 1, s in
+>     /// [0, ½]), which M3 leaves alone and on which no search for a point ends.
+122c128
+<         let lp = UnboundedRelaxationTests.integerInfeasible
+---
+>         let lp = UnboundedRelaxationTests.infeasibleBehindAContinuousColumn
+211c217,219
+<     /// 1.5 s (the mutant: near 2.5 s), with the old answer and its warning alone.
+---
+>     /// 1.5 s (the mutant: near 2.5 s), with the old answer and its warning alone. (Since
+>     /// PRE-23 the root presolve decides `integerInfeasible`, rule M3; the model is the same
+>     /// one behind a continuous column, on which no search ends.)
+213c221
+<         let lp = UnboundedRelaxationTests.integerInfeasible
+---
+>         let lp = UnboundedRelaxationTests.infeasibleBehindAContinuousColumn
+227c235,237
+<     /// the outer search). A time limit of 10 s is the test's own guard.
+---
+>     /// the outer search). A time limit of 10 s is the test's own guard. (Since PRE-23 the
+>     /// root presolve decides `integerInfeasible`, rule M3; the model is the same one behind a
+>     /// continuous column, on which no search ends.)
+229c239
+<         let lp = UnboundedRelaxationTests.integerInfeasible
+---
+>         let lp = UnboundedRelaxationTests.infeasibleBehindAContinuousColumn

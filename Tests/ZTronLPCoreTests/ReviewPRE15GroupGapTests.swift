@@ -8,9 +8,12 @@ import Testing
 
 @Suite struct ReviewPRE15GroupGapTests {
     private static let onlyP8 = Presolve.Options(rules: [.duplicateColumns])
+    /// Rule P8 alone under the reading that has the range test (the default until 2026-12-25,
+    /// specification §13.17 item 106).
+    private static let insideRange = Presolve.Options(rules: [.duplicateColumns], nearDuplicateColumns: .acceptedInsideRange)
 
-    private static func run(_ lp: CompiledLP) -> (pre: Presolve, workspace: PresolveWorkspace)? {
-        var workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: onlyP8)
+    private static func run(_ lp: CompiledLP, options: Presolve.Options = onlyP8) -> (pre: Presolve, workspace: PresolveWorkspace)? {
+        var workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: options)
         guard workspace.runPasses(stop: { false }) == nil else { return nil }
         return (workspace.assemble(), workspace)
     }
@@ -28,16 +31,17 @@ import Testing
     /// (999 < 1000·1), λ = 1000, j is fixed at 1. The residual in row 1 is 9e-8; moving j
     /// over its range of 10 moves row 1 by 9e-8·10/1000 = 9e-10, within the row's removal
     /// tolerance of 1e-7: fixed. Without the division the test reads 9e-7 and leaves the
-    /// pair.
+    /// pair. (The range test is the reading `.acceptedInsideRange`, which this test names
+    /// since 2026-12-25; until then options that name no reading were that reading.)
     @Test func aNearMultipleWithAFixedKeptColumnIsJudgedPerUnitOfZ() throws {
         let lp = denseLP(
             rows: [[1, 1000], [1, 1000 * (1 + 9e-11)]], rl: [-50, -inf], ru: [inf, 1e6],
             c: [1, 999], xl: [1, 0], xu: [11, inf])
-        let workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: Self.onlyP8)
+        let workspace = PresolveWorkspace(lp, tolerances: .default, mode: .full, options: Self.insideRange)
         let test = try #require(workspace.dominationResiduals(kept: 0, removed: 1, ratio: 1000))
         #expect(!test.rounded && test.residuals.count == 1, "\(test)")
         #expect(workspace.removalTolerance(row: 1) == 1e-7)
-        let result = try #require(Self.run(lp))
+        let result = try #require(Self.run(lp, options: Self.insideRange))
         let steps = Self.fixings(result.workspace.steps)
         #expect(steps.count == 1 && steps.first?.column == 0 && steps.first?.value == 1, "steps \(steps)")
     }

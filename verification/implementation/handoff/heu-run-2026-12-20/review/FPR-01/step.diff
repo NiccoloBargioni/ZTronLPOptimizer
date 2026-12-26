@@ -1,0 +1,847 @@
+diff -ruN before/Sources/ZTronLPBranchAndBound/Constants.swift after/Sources/ZTronLPBranchAndBound/Constants.swift
+--- before/Sources/ZTronLPBranchAndBound/Constants.swift	1970-01-01 01:00:00
++++ after/Sources/ZTronLPBranchAndBound/Constants.swift	2026-12-20 12:46:33
+@@ -0,0 +1,273 @@
++// The named constants of the ZTronLPBranchAndBound target (specification v0.2 §13.14, DEF-14), in
++// one place, each with what it protects. The names the code uses (`Cut.gomoryRelaxation`,
++// `IncumbentRule.roundoff`, …) read their values from here; their own comments say how they are
++// used. These are the ones DEF-14.4 and DEF-14.5 found; the group's review found
++// `Cut.exactProductFloor` (2⁻⁹¹⁸, `Cuts/Cut.swift`) left out, and it is still where it was. A
++// `Protects:` line that the code's own comments do not state is marked as an inference.
++//
++// `Scripts/lint.sh` allows a floating literal with a negative exponent (`1e-9`) in `Sources/` only
++// in a file named `Constants.swift`, in a file-scope `struct Tolerances` or `extension Tolerances`,
++// or as many times per file as `Scripts/tolerance-allowlist.txt` still lists. The allowlist only
++// shrinks: its write mode refuses to grow it.
++
++enum BranchAndBoundConstants {
++    // MARK: - Incumbents and cutoffs
++
++    /// `IncumbentRule.roundoff`: the allowance for rounding, relative to the magnitudes a value
++    /// is computed from: 1e4 units in the last place, 2.2e-12.
++    /// Protects: a feasible point with large values from being refused for the rounding of
++    /// A·x or of the LP solve behind it, while staying below one unit of integer data up to
++    /// 4.5e11.
++    static let roundoff = 1e4 * Double.ulpOfOne
++
++    /// `BranchAndBound.costLatticeTolerance`: how far a cost may be from a multiple of the
++    /// objective step, relative to the cost at the scale tested: 8 units in the last place.
++    /// Protects: the cutoff by a whole objective step from being taken on costs that are not
++    /// on the lattice up to rounding.
++    static let costLatticeTolerance = 8 * Double.ulpOfOne
++
++    // MARK: - Strong branching
++
++    /// `TreeSearch.probeIterationLimit`: the simplex iterations of one strong-branching probe
++    /// (§9.5).
++    /// Protects: a node from spending without bound on its probes.
++    static let probeIterationLimit = 50
++
++    /// `TreeSearch.maxProbedCandidates`: the unreliable candidates strong-branched at one node.
++    /// Protects: as `probeIterationLimit`, over the candidates of a node.
++    static let maxProbedCandidates = 8
++
++    // MARK: - Gomory cuts (§6.5)
++
++    /// `GomoryCuts.minFraction`: the smallest fraction f₀ of a row's right-hand side a cut is
++    /// derived from.
++    /// Protects: a cut from rounding errors of its row multiplied by more than 100, and from a
++    /// right-hand side that is an integer with noise on it.
++    static let minFraction = 0.01
++
++    /// `GomoryCuts.maxFraction`: the largest such fraction.
++    /// Protects: the same at the other end, where coefficients are divided by 1 − f₀.
++    static let maxFraction = 0.99
++
++    /// `GomoryCuts.fractionSlack`: the allowance with which the ends of [minFraction,
++    /// maxFraction] are compared. Not a tolerance of §6.5.
++    /// Protects: the range from being closed for some integer parts and open for others, for
++    /// values below 2²⁴ in magnitude.
++    /// Read also by `MIRCuts.startRows` (CUT-21.1), as the unit in which two rows are equally
++    /// fractional: a change here reorders the rows that the MIR cuts start from.
++    static let fractionSlack = 1e-9
++
++    /// `GomoryCuts.termFloor`: the fraction of the largest coefficient of a Gomory cut's row
++    /// below which a term is dropped, raised to that fraction or, on a structural column
++    /// without a range, left to §6.7 (§6.5 step 3, "small terms"): 2 / `maxDynamism`, which
++    /// is fl(2 / 1e6), a little below 2e-6.
++    /// Protects: a cut from being rejected for the spread of its coefficients (§6.7) on the
++    /// account of its noise terms, those of the basic columns, which are 1e-16 of the
++    /// others: after the small terms every coefficient is at this fraction of the largest,
++    /// rounded to nearest, or above, but those of structural columns without a range, which
++    /// keep their own and are settled by §6.7 after the logicals are substituted (CUT-06).
++    /// Over the others the largest is a little more than 5e5 times the smallest, about half
++    /// of `maxDynamism`.
++    static let termFloor = 2 / maxDynamism
++
++    // MARK: - Cuts (§6.7)
++
++    /// `Cut.floorRatio`: the fraction of a cut's largest coefficient magnitude below which a
++    /// coefficient is dropped or raised to that fraction (§6.7): 2 / `maxDynamism`, which is
++    /// fl(2 / 1e6), a little below 2e-6. The number of `termFloor`, used on the cut in the
++    /// space of the structural columns.
++    /// Protects: a cut from being rejected for the spread of its coefficients on the account
++    /// of a small one, and the LP from a row whose entries span more than `maxDynamism`:
++    /// after the cleaning the largest coefficient is a little more than 5e5 times the
++    /// smallest, about half of `maxDynamism`.
++    static let floorRatio = 2 / maxDynamism
++
++    /// `Cut.maxDynamism`: the largest ratio of a cut's largest to its smallest coefficient
++    /// magnitude.
++    /// Protects: the basis from the ill-conditioning of a row with that spread.
++    static let maxDynamism = 1e6
++
++    /// `Cut.gomoryRelaxation`: how much the right-hand side of a Gomory cut is lowered, times
++    /// 1 + |lower|.
++    /// Protects: an integer point on the cut's boundary from being cut off by the rounding of
++    /// a factorized basis.
++    static let gomoryRelaxation = 1e-9
++
++    /// `Cut.supportFloor`: a cut may have max(supportFloor, n / 2) terms.
++    /// Protects: later factorizations and pricing passes from cuts denser than they gain.
++    static let supportFloor = 100
++
++    // MARK: - Knapsack cover cuts (§6.6)
++
++    /// `KnapsackCoverCuts.minViolation`: what a cover cut's violation at the point it is
++    /// separated from, `lower − a·x*`, must exceed for the cut to be kept (§6.6 step 3).
++    /// Protects: a round from keeping a cover cut that the point violates by no more than
++    /// the feasibility tolerance of the LP solve behind it, which the next solve would not
++    /// have to repair (an inference: §6.6 gives the number and not its reason).
++    static let coverMinViolation = 1e-6
++
++    /// `KnapsackCoverCuts.oracleFeasibility`: f₀, the feasibility tolerance of the enumeration
++    /// oracle of the tests (`IntegerEnumeration.feasibilityTolerance`, which a test holds it
++    /// equal to): a column within 1e-9 of its bounds, a row within 1e-9·max(1, Σ|a·x|, |bound|).
++    /// Protects: a cover cut from removing a point that oracle lists; with the search's own
++    /// tolerances it makes the margin of the admitted knapsack row (`T10e_oracle`, for the
++    /// rule as it is computed, then `T8_oracle` of `verification/lean/KnapsackTolerance.lean`).
++    static let coverOracleFeasibility = 1e-9
++
++    // MARK: - Mixed-integer rounding cuts (§6.10)
++
++    /// `MIRCuts.vubTightness`: how near to its variable upper bound `u·y` a continuous column
++    /// must be at the point, in absolute value, for that bound to be the one it is measured
++    /// from in the bound substitution (§6.10 step 1, "tight at x*").
++    /// Protects: nothing of a cut's validity, which holds for either bound; it decides which
++    /// columns are substituted through their binary: those within this distance of `u·y`, in
++    /// the column's own unit. It is not the tolerance of the LP solve behind the point: a row
++    /// missed by τ puts the column τ over the size of its coefficient from `u·y`, and where
++    /// `u·y` is above 2³³ one unit in the last place is more than this number. A column that
++    /// misses the test is measured from a simple bound, which costs the cut strength alone.
++    /// (§6.10 gives the number and not its reason.)
++    static let mirVubTightness = 1e-6
++
++    /// `MIRCuts.minFraction` and `MIRCuts.maxFraction`: the window of the fraction f of
++    /// `b′/δ` in which a row is rounded for the divisor δ, `mirMinFraction ≤ f ≤
++    /// mirMaxFraction` (§6.10 step 3).
++    /// Protects: nothing of a cut's validity, which holds for every f in [0, 1); the numbers
++    /// of the cut at the two ends of the formula (an inference: §6.10 gives the window and
++    /// not its reason). The coefficients are divided by `1 − f`: within the window by 0.05
++    /// at least, so that a cut's coefficients are at most 20 times those of the row divided
++    /// by δ and what that row carries of rounding grows by no more; nearer to 1 they grow
++    /// without bound. Near 0 the cut takes at most f off the right-hand side.
++    static let mirMinFraction = 0.05
++    static let mirMaxFraction = 0.95
++
++    /// `MIRCuts.maxDivisors`: the most divisors a row is rounded for before the parts of the
++    /// best one (§6.10 step 4).
++    /// Protects: the time of a row. Each divisor is one rounding of the whole row, and the
++    /// complementation pass asks for the list once per integer term strictly between its
++    /// bounds.
++    static let mirMaxDivisors = 6
++
++    /// `MIRCuts.divisorTolerance`: how far two coefficients may be apart, relative to the
++    /// larger, and be one divisor (§6.10 step 4, "distinct").
++    /// Protects: the list of at most `mirMaxDivisors` from holding one divisor several times
++    /// in coefficients that differ by rounding alone, each of which would give the same row
++    /// again (an inference: the specification's row gives the number and not its reason).
++    static let mirDivisorTolerance = 1e-9
++
++    /// `MIRCuts.halvings`: what the best divisor is divided by for three rows more (§6.10
++    /// step 4).
++    /// Protects: nothing; it is the rule. A divisor that is a part of a coefficient makes
++    /// that coefficient a whole number of divisors and can leave the right-hand side a
++    /// fraction where the divisor itself left it none.
++    static let mirHalvings: [Double] = [2, 4, 8]
++
++    /// `MIRCuts.complementationGain`: by how much, in absolute value, the efficacy of the
++    /// best rounding must rise for an integer term to stay complemented the other way (§6.10
++    /// step 4).
++    /// Protects: the pass from keeping a change for the rounding of an efficacy, which is a
++    /// quotient computed to nearest: a term complemented either way can give the same cut,
++    /// and two computations of its efficacy can differ in the last place (an inference: the
++    /// specification's row gives the number and not its reason).
++    static let mirComplementationGain = 1e-9
++
++    /// `MIRCuts.rowTightness`: how much slack a side of a row may have at the point, relative
++    /// to `max(1, |rhs|)`, and count as tight: for the rows an aggregation starts from and
++    /// for the rows it adds (§6.10, "Aggregation").
++    /// Protects: nothing of a cut's validity (a sum of rows of the problem holds whether they
++    /// are tight or not); the search for a violated cut from rows that the point has slack
++    /// on, whose aggregate has that slack too and is the harder to violate for it (an
++    /// inference: §6.10 has "tight at x*" and the specification's rows give the number and
++    /// not its reason). It is relative to the right-hand side alone: a row whose terms are
++    /// large beside its side is read more strictly than the solver that produced the point
++    /// reads it.
++    static let mirRowTightness = 1e-6
++
++    /// `MIRCuts.minFractionality`: how far from an integer the value of an integer column
++    /// must be at the point for a row that holds it to be one an aggregation starts from
++    /// (§6.10, "holds an integer column with a fractional value").
++    /// Protects: nothing of a cut's validity; the rounds from starting at rows whose integer
++    /// columns the search takes as integral (the number is the default of
++    /// `Tolerances.integrality`; the specification's row gives none).
++    static let mirMinFractionality = 1e-6
++
++    /// `MIRCuts.boundDistance`: how far from both of its bounds, in absolute value, a
++    /// continuous column must be at the point for the aggregation to cancel it with another
++    /// row (§6.10, "strictly between its bounds").
++    /// Protects: nothing of a cut's validity; the aggregation from spending one of its
++    /// `mirMaxAggregation` rows on a column that the bound substitution takes care of: a
++    /// column at a bound is the distance 0 from it and leaves the cut's violation as it is,
++    /// and one that a solver left within its tolerance of a bound is such a column (an
++    /// inference: the specification's row gives the number and not its reason). Absolute, in
++    /// the column's own unit, as `mirVubTightness` is.
++    static let mirBoundDistance = 1e-6
++
++    /// `MIRCuts.maxAggregation`: the most rows an aggregation adds to the row it starts from
++    /// (§6.10, "Aggregation").
++    /// Protects: the time of a start row, which is one `mirCut` per row added and one for
++    /// the start, each on a base as long as the rows used together; and the cuts from the
++    /// length of such a base (an inference: §6.10 gives the number and not its reason).
++    static let mirMaxAggregation = 4
++
++    /// `MIRCuts.minViolation`: by how much, in absolute value on the structural columns, the
++    /// point must violate a cut of an aggregation for the cut to be returned.
++    /// Protects: the cut loop from cuts that the point violates by a rounding of the way
++    /// back alone (in the substituted space the violation was above 0; the cut's own is that
++    /// up to rounding); the least efficacy of `Cut.clean` is asked later and is relative to
++    /// the cut's norm (an inference: the specification's row gives the number and not its
++    /// reason).
++    static let mirMinViolation = 1e-6
++
++    // MARK: - Selection (§6.7)
++
++    /// `CutPool.identityTolerance`: how far two coefficients or two right-hand sides may be
++    /// apart, relative to the larger, in two cuts of a round that are stored as one.
++    /// Protects: a round from counting one inequality twice, in two cuts that differ by
++    /// rounding alone. (What keeps such a pair out of the LP is the parallelism filter of the
++    /// selection; this does so where that filter is off.)
++    static let cutIdentityTolerance = 1e-9
++
++    // MARK: - The bound of a node and of a re-solve (§4.4, §6.3)
++
++    /// `CutLoop.boundBox`, and the reach of the engines a search makes (`Simplex.makeNodeEngine`):
++    /// where a column has no bound on one side, and for a node none that the rows imply, a dual
++    /// bound reads one this many times as far from 0 as the point of the solve (or as 1, where
++    /// the point is nearer).
++    /// Protects: the search from a bound above the optimum. It is right while an optimal
++    /// solution lies in that box (`L4` of `verification/lean/LoopBound.lean`; `N3` of
++    /// `NodeReach.lean`). Of 4,831 re-solves of wide scale the engine's bound failed on 66 (10
++    /// above a point of the LP, 56 missing); a factor of 10 leaves 7 above, 1,000 leaves 3 and
++    /// 1,000,000 leaves 1. The price, on netlib: 1e-11 of the bound at 1,000, 1e-8 at 1,000,000.
++    static let boundBox = 1_000.0
++
++    // MARK: - The cut loop (§6.3)
++
++    /// `CutLoop.resolveNodeBudgets`: the iterations one re-solve of the cut loop may take, in
++    /// budgets of a node LP (max(1,000, 10·(m + n))).
++    /// Protects: the search from a cut loop that spends without bound on one LP, while a round
++    /// of up to a hundred rows gets more pivots than the one bound change of a node (the
++    /// second half an inference: §6.3 gives the number and not its reason).
++    static let resolveNodeBudgets = 4
++
++    /// `CutLoop.propagationPasses`: the passes over the matrix that the propagation of the
++    /// column bounds for the Gomory cuts may take (§6.5 step 2).
++    /// Protects: the root from rows whose bounds creep. The number of §8.8 for a node and of
++    /// `CoreConstants.impliedBoundPasses`; that it suits the root as well is an inference.
++    static let cutPropagationPasses = 10
++
++    /// `CutLoop.stallTolerance`: how little a round may move the bound, relative to
++    /// max(1, |the bound after it|), to count as stalled (§6.3).
++    /// Protects: the root from rounds that add rows to every later LP and gain nothing.
++    static let cutStallTolerance = 1e-4
++
++    /// `CutLoop.stalledRounds`: how many stalled rounds in a row end the loop (§6.3).
++    /// Protects: the loop from ending on one round that only prepares the next (an inference:
++    /// §6.3 gives the number and not its reason).
++    static let cutStalledRounds = 3
++
++    // MARK: - Tableau rows
++
++    /// `Tableau.smallestCertifiedProduct`: 2⁻⁹⁶⁸, the magnitude below which a product is not
++    /// taken for exact on the word of its remainder.
++    /// Protects: a row's error from a remainder that rounded to 0 and so proved nothing.
++    static let smallestCertifiedProduct = 0x1p-968
++}
+diff -ruN before/Sources/ZTronLPBranchAndBound/Heuristics/FixPropagateRepair.swift after/Sources/ZTronLPBranchAndBound/Heuristics/FixPropagateRepair.swift
+--- before/Sources/ZTronLPBranchAndBound/Heuristics/FixPropagateRepair.swift	1970-01-01 01:00:00
++++ after/Sources/ZTronLPBranchAndBound/Heuristics/FixPropagateRepair.swift	2026-12-20 12:46:33
+@@ -0,0 +1,229 @@
++// Fix, propagate, repair: the orders of the integer columns and the dive (specification §8.4).
++
++import ZTronLPCore
++
++/// How a dive chooses the next integer column and the bound it fixes the column at (§8.4,
++/// step 1).
++enum FixStrategy {
++    /// The column with the fewest locks in its preferred direction first; its bound in the
++    /// direction with fewer locks.
++    case locks
++    /// The column with the largest abs(c_j) first; the bound the objective prefers.
++    case objective
++    /// Binary columns first, then the column with the smallest domain; the bound nearer to
++    /// zero.
++    case domain
++}
++
++/// The fix-and-propagate heuristic of §8.4 on one problem: the orders in which the integer
++/// columns are fixed, the bound each is fixed at, and the dive that fixes them one by one
++/// with a propagation after each.
++///
++/// A value type that never changes after `init`: every function is a function of its
++/// arguments and the problem.
++struct FixPropagateRepair {
++    /// The problem. Its matrix, objective, bounds and integer columns are read; it is never
++    /// changed.
++    let lp: CompiledLP
++    /// Per column: the entries that stand in the way of lowering it (`CompiledLP.lockCounts()`).
++    private let downLocks: [Int32]
++    /// Per column: the entries that stand in the way of raising it.
++    private let upLocks: [Int32]
++    /// A propagator over the problem's own bounds on which nothing has been propagated yet:
++    /// every row is queued and its work is 0. Its bounds of an integer column are integers,
++    /// read as the incumbent rule reads the problem's (`LinearPropagator.init`).
++    private let propagator: LinearPropagator
++
++    /// The heuristic on `lp`. O(nonzeros + m + n): the lock counts and a propagator are built,
++    /// nothing is propagated.
++    ///
++    /// - Parameters:
++    ///   - lp: The problem.
++    ///   - tolerances: The tolerances of the propagator.
++    init(lp: CompiledLP, tolerances: Tolerances = .default) {
++        self.lp = lp
++        let locks = lp.lockCounts()
++        downLocks = locks.down
++        upLocks = locks.up
++        propagator = LinearPropagator(lp, tolerances: tolerances)
++    }
++
++    /// Whether `strategy` fixes `column` at its lower bound (`true`) or at its upper bound
++    /// (§8.4, step 1):
++    /// - `.locks`: the direction with fewer locks, down when they are equal;
++    /// - `.objective`: down when c_j ≥ 0 in the minimization form, the direction in which
++    ///   the objective does not grow;
++    /// - `.domain`: the bound nearer to zero, down when both are as near. The bounds are the
++    ///   propagator's before any propagation: the problem's own, read as the incumbent rule
++    ///   reads them.
++    ///
++    /// - Parameter column: A column of the problem, `0 ≤ column < lp.n`.
++    func preferredDown(column: Int, strategy: FixStrategy) -> Bool {
++        switch strategy {
++        case .locks:
++            return downLocks[column] <= upLocks[column]
++        case .objective:
++            return lp.c[column] >= 0
++        case .domain:
++            return Swift.abs(propagator.lower[column]) <= Swift.abs(propagator.upper[column])
++        }
++    }
++
++    /// The integer columns in the order in which `strategy` fixes them (§8.4, step 1):
++    /// - `.locks`: the fewest locks in the preferred direction first (the smaller of the
++    ///   column's two counts);
++    /// - `.objective`: the largest abs(c_j) first;
++    /// - `.domain`: the binary columns first (bounds 0 and 1), then the smallest domain, the
++    ///   upper bound less the lower one, with the bounds `preferredDown` reads. A column
++    ///   without a bound on a side comes last.
++    ///
++    /// Columns that are equal in that go by ascending column when `attempt` is 0, and by
++    /// ascending `mix(seed ^ UInt64(column))` in every other attempt: a permutation of the
++    /// ties that depends on the seed alone. Two columns whose mixed words were equal would
++    /// go by ascending column. The order is a function of the problem and the arguments,
++    /// and holds every integer column once.
++    ///
++    /// - Parameters:
++    ///   - attempt: Which attempt of the strategy the order is for; 0 is the first.
++    ///   - seed: The seed of the attempts after the first; not read when `attempt` is 0.
++    func order(strategy: FixStrategy, attempt: Int, seed: UInt64) -> [Int32] {
++        // The sort key of every integer column: the smaller key goes first. A key that is
++        // not a number (a cost or a bound that is NaN) goes last, so that the keys order
++        // the columns whatever the data.
++        var key = [Double](repeating: 0, count: lp.n)
++        for column in lp.integerColumns {
++            let j = Int(column)
++            let value: Double
++            switch strategy {
++            case .locks:
++                value = Double(Swift.min(downLocks[j], upLocks[j]))
++            case .objective:
++                value = -Swift.abs(lp.c[j])
++            case .domain:
++                let binary = propagator.lower[j] == 0 && propagator.upper[j] == 1
++                value = binary ? -.infinity : propagator.upper[j] - propagator.lower[j]
++            }
++            key[j] = value.isNaN ? .infinity : value
++        }
++        // What decides between equal keys: the column itself, or its mixed word.
++        var tie = [UInt64](repeating: 0, count: lp.n)
++        for column in lp.integerColumns {
++            let word = UInt64(column)
++            tie[Int(column)] = attempt == 0 ? word : Self.mix(seed ^ word)
++        }
++        return lp.integerColumns.sorted { first, second in
++            let a = key[Int(first)]
++            let b = key[Int(second)]
++            if a != b { return a < b }
++            let c = tie[Int(first)]
++            let d = tie[Int(second)]
++            return c != d ? c < d : first < second
++        }
++    }
++
++    /// The finalizer of SplitMix64 (Steele, Lea and Flood, 2014): the word by which `order`
++    /// arranges the columns with equal keys in the attempts after the first.
++    private static func mix(_ word: UInt64) -> UInt64 {
++        var z = word &+ 0x9E37_79B9_7F4A_7C15
++        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
++        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
++        return z ^ (z >> 31)
++    }
++
++    /// One dive of `strategy` (§8.4, step 2): the rows are propagated once, and then every
++    /// column of `order(strategy:attempt:seed:)` that the propagation has not fixed yet is
++    /// fixed at its bound in the preferred direction (`preferredDown`), each fixing followed
++    /// by a propagation. The bound is the propagator's at that moment, so a column is fixed
++    /// inside whatever the fixings before it have left; where the column has no bound in
++    /// that direction it is its other bound, and 0 where it has none at all.
++    ///
++    /// **A fixing that fails.** When the propagation shows that no point is left within the
++    /// bounds, the fixing and what followed from it are taken back, and the column is fixed
++    /// at its other bound and propagated once more. When that fails too it is taken back
++    /// as well, and the dive goes on in repair mode. A column that has no other bound to
++    /// try (it has none on that side, or its first value was that bound already) has
++    /// failed with its first value.
++    ///
++    /// **Repair mode** (§8.4, step 2) is the state in which columns are set without
++    /// propagation. The dive goes into it when a column has failed at both bounds, when
++    /// the first propagation, before any fixing, does not end `.consistent`, and when the
++    /// work limit ends a propagation or leaves nothing for the next. From there on nothing
++    /// is fixed or propagated: every integer column that is not fixed, the one that failed
++    /// included, gets its bound in the preferred direction, read from the bounds as they
++    /// then stand. What was fixed before stays as it is.
++    ///
++    /// **The limit.** `workLimit` bounds the propagator's work of the whole dive, counted in
++    /// matrix nonzeros (`LinearPropagator.work`: fixings, propagations and what an undo puts
++    /// back). Each propagation is handed what is left of it, and no column is fixed once
++    /// nothing is left. It can be passed by the fixing of one column and by the row a
++    /// propagation was at when it passed it (`LinearPropagator.propagate(workLimit:)`).
++    ///
++    /// The dive changes nothing in `self` and is a function of the problem and its
++    /// arguments. Out of repair mode the propagation found nothing wrong with the fixings;
++    /// that is not a statement that the rows hold at the assignment.
++    ///
++    /// - Parameters:
++    ///   - strategy: The order and the direction of the fixings.
++    ///   - attempt: Which attempt of the strategy it is (`order(strategy:attempt:seed:)`).
++    ///   - seed: The seed of the attempts after the first.
++    ///   - workLimit: The propagation work the dive may do.
++    /// - Returns: `assignment` has `lp.n` entries, every one finite. An integer column
++    ///   holds the integer it was fixed at, by the dive or by a propagation, or the one it
++    ///   was set to in repair mode. A continuous column holds a value from the bounds the
++    ///   dive ended with, the lower one when it is finite, else the upper one, else 0: a
++    ///   place to start from and not a solution, which the caller has to find for the
++    ///   continuous columns. `repairMode` says whether the dive ended in repair mode.
++    func dive(
++        strategy: FixStrategy, attempt: Int, seed: UInt64, workLimit: Int
++    ) -> (assignment: [Double], repairMode: Bool) {
++        var working = propagator
++        let workAtStart = working.work
++        // Before the first mark, so that no mark is taken with rows queued: they would be
++        // queued again by every undo to it.
++        var repairMode = working.propagate(workLimit: workLimit) != .consistent
++        for column in order(strategy: strategy, attempt: attempt, seed: seed) {
++            if repairMode { break }
++            let j = Int(column)
++            if working.lower[j] == working.upper[j] { continue }
++            if working.work - workAtStart >= workLimit {
++                repairMode = true
++                break
++            }
++            let mark = working.mark()
++            let down = preferredDown(column: j, strategy: strategy)
++            let first = Self.bound(down: down, lower: working.lower[j], upper: working.upper[j])
++            working.fix(column: j, value: first)
++            var result = working.propagate(workLimit: workLimit - (working.work - workAtStart))
++            if case .infeasible = result {
++                working.undo(to: mark)
++                let other = down ? working.upper[j] : working.lower[j]
++                if other.isFinite && other != first {
++                    working.fix(column: j, value: other)
++                    result = working.propagate(workLimit: workLimit - (working.work - workAtStart))
++                    if case .infeasible = result { working.undo(to: mark) }
++                }
++            }
++            if result != .consistent { repairMode = true }
++        }
++        var assignment = [Double](repeating: 0, count: lp.n)
++        for j in 0..<lp.n {
++            assignment[j] = Self.bound(down: true, lower: working.lower[j], upper: working.upper[j])
++        }
++        for column in lp.integerColumns {
++            let j = Int(column)
++            let down = preferredDown(column: j, strategy: strategy)
++            assignment[j] = Self.bound(down: down, lower: working.lower[j], upper: working.upper[j])
++        }
++        return (assignment, repairMode)
++    }
++
++    /// The bound of a column in one direction, as a value the column can be given: `lower`
++    /// when `down`, else `upper`; the other of the two when that one is not finite; 0 when
++    /// neither is.
++    private static func bound(down: Bool, lower: Double, upper: Double) -> Double {
++        let preferred = down ? lower : upper
++        if preferred.isFinite { return preferred }
++        let other = down ? upper : lower
++        return other.isFinite ? other : 0
++    }
++}
+diff -ruN before/Tests/ZTronLPBranchAndBoundTests/FixPropagateRepairFindingTests.swift after/Tests/ZTronLPBranchAndBoundTests/FixPropagateRepairFindingTests.swift
+--- before/Tests/ZTronLPBranchAndBoundTests/FixPropagateRepairFindingTests.swift	1970-01-01 01:00:00
++++ after/Tests/ZTronLPBranchAndBoundTests/FixPropagateRepairFindingTests.swift	2026-12-20 12:46:33
+@@ -0,0 +1,24 @@
++import Testing
++import ZTronLPCore
++@testable import ZTronLPBranchAndBound
++
++/// Findings on the fix-and-propagate dive (specification §8.4). Each test says what should
++/// hold and fails on the code as it stands.
++@Suite struct FixPropagateRepairFindingTests {
++    // Seen in `FixPropagateRepair.dive`
++    // (Sources/ZTronLPBranchAndBound/Heuristics/FixPropagateRepair.swift, line 188: the test
++    // `working.work - workAtStart >= workLimit` before a column is fixed): the dive goes into
++    // repair mode as soon as the work done equals the limit, also where fixing the columns
++    // that are left costs no work. Input: three binary columns that enter no row, with the
++    // limit of §8.4, 100·nnz, which is 0 here. Nothing needs propagating, the whole dive
++    // would cost 0 work, which is within the limit, and `repairMode` comes back true: on a
++    // problem without nonzeros every dive at the limit of §8.4 asks for a repair.
++    @Test func aDiveThatNeedsNoWorkStaysOutOfRepairMode() {
++        let lp = CompiledLP(
++            a: SparseCSC.fromTriplets(rows: 0, cols: 3, []),
++            c: [1, 1, 1], xl: [0, 0, 0], xu: [1, 1, 1], rl: [], ru: [], integerColumns: [0, 1, 2])
++        let dive = FixPropagateRepair(lp: lp)
++            .dive(strategy: .objective, attempt: 0, seed: 1, workLimit: 100 * lp.nnz)
++        #expect(dive.repairMode == false)
++    }
++}
+diff -ruN before/Tests/ZTronLPBranchAndBoundTests/FixPropagateRepairTests.swift after/Tests/ZTronLPBranchAndBoundTests/FixPropagateRepairTests.swift
+--- before/Tests/ZTronLPBranchAndBoundTests/FixPropagateRepairTests.swift	1970-01-01 01:00:00
++++ after/Tests/ZTronLPBranchAndBoundTests/FixPropagateRepairTests.swift	2026-12-20 12:46:33
+@@ -0,0 +1,305 @@
++import Testing
++import ZTronLPCore
++import ZTronLPTestSupport
++@testable import ZTronLPBranchAndBound
++
++/// Fix, propagate, repair: the orders and the dive (specification §8.4).
++@Suite struct FixPropagateRepairTests {
++    /// One row of a hand-built model: its entries as (column, coefficient) and its two sides.
++    private typealias Row = (entries: [(column: Int, value: Double)], lower: Double, upper: Double)
++
++    /// A minimization problem with the given rows, costs and column bounds.
++    private static func model(
++        rows: [Row], cost: [Double], lower: [Double], upper: [Double], integer: [Int32]
++    ) -> CompiledLP {
++        var triplets: [(row: Int, col: Int, value: Double)] = []
++        for (i, row) in rows.enumerated() {
++            for entry in row.entries { triplets.append((i, entry.column, entry.value)) }
++        }
++        return CompiledLP(
++            a: SparseCSC.fromTriplets(rows: rows.count, cols: cost.count, triplets),
++            c: cost, xl: lower, xu: upper,
++            rl: rows.map(\.lower), ru: rows.map(\.upper), integerColumns: integer)
++    }
++
++    @Test func preferredDirectionsFollowTheTable() {
++        // Columns 0 and 1 stand in x0 − x1 ≤ 0: raising x0 or lowering x1 can violate it, so
++        // x0 has one up-lock and x1 one down-lock. Columns 2 and 3 have costs 2 and −2.
++        // Columns 4 and 5 have the bounds [−1, 5] and [−5, 1]. Column 6 stands alone in an
++        // equality row: one lock each way.
++        let lp = Self.model(
++            rows: [
++                (entries: [(0, 1), (1, -1)], lower: -.infinity, upper: 0),
++                (entries: [(6, 1)], lower: 1, upper: 1),
++            ],
++            cost: [0, 0, 2, -2, 0, 0, 0],
++            lower: [0, 0, 0, 0, -1, -5, 0],
++            upper: [1, 1, 1, 1, 5, 1, 1],
++            integer: [0, 1, 2, 3, 4, 5, 6])
++        let heuristic = FixPropagateRepair(lp: lp)
++
++        // Locks: the direction with fewer locks.
++        #expect(heuristic.preferredDown(column: 0, strategy: .locks) == true)
++        #expect(heuristic.preferredDown(column: 1, strategy: .locks) == false)
++        // Objective: down when the cost is not negative.
++        #expect(heuristic.preferredDown(column: 2, strategy: .objective) == true)
++        #expect(heuristic.preferredDown(column: 3, strategy: .objective) == false)
++        // Domain: the bound nearer zero.
++        #expect(heuristic.preferredDown(column: 4, strategy: .domain) == true)
++        #expect(heuristic.preferredDown(column: 5, strategy: .domain) == false)
++
++        // The ties the table names go down: equal locks, and a cost of zero.
++        #expect(heuristic.preferredDown(column: 6, strategy: .locks) == true)
++        #expect(heuristic.preferredDown(column: 6, strategy: .objective) == true)
++    }
++
++    @Test func ordersFollowTheTable() {
++        // Five integer columns and a continuous one (column 2), which no order holds.
++        // Locks (down, up): the equalities x0 + x1 + x4 = 3 and x1 + x2 = 2 give each of their
++        // columns one of each kind an entry, and x0 + x3 + x5 ≤ 5 an up-lock each. So x0 has
++        // (1, 2), x1 (2, 2), x3 (0, 1), x4 (1, 1), x5 (0, 1), and the locks in the preferred
++        // direction are 1, 2, 0, 1, 0.
++        let lp = Self.model(
++            rows: [
++                (entries: [(0, 1), (1, 1), (4, 1)], lower: 3, upper: 3),
++                (entries: [(1, 1), (2, 1)], lower: 2, upper: 2),
++                (entries: [(0, 1), (3, 1), (5, 1)], lower: -.infinity, upper: 5),
++            ],
++            cost: [1, -5, 9, 3, 3, 0],
++            lower: [0, 0, 0, 0, 2, 0],
++            upper: [1, 3, 1, 1, 3, 10],
++            integer: [0, 1, 3, 4, 5])
++        let heuristic = FixPropagateRepair(lp: lp)
++
++        // Fewest locks in the preferred direction: x3 and x5 (0), x0 and x4 (1), x1 (2).
++        #expect(heuristic.order(strategy: .locks, attempt: 0, seed: 7) == [3, 5, 0, 4, 1])
++        // Largest abs(c): x1 (5), x3 and x4 (3), x0 (1), x5 (0).
++        #expect(heuristic.order(strategy: .objective, attempt: 0, seed: 7) == [1, 3, 4, 0, 5])
++        // Binaries (x0, x3), then the smallest domain: x4 (1), x1 (3), x5 (10).
++        #expect(heuristic.order(strategy: .domain, attempt: 0, seed: 7) == [0, 3, 4, 1, 5])
++    }
++
++    @Test func theSecondAttemptBreaksTiesBySeed() {
++        // Twelve binary columns with no row and no cost: every key of every strategy is equal.
++        let n = 12
++        let lp = Self.model(
++            rows: [], cost: [Double](repeating: 0, count: n),
++            lower: [Double](repeating: 0, count: n), upper: [Double](repeating: 1, count: n),
++            integer: (0..<n).map { Int32($0) })
++        let heuristic = FixPropagateRepair(lp: lp)
++        let ascending = (0..<n).map { Int32($0) }
++
++        for strategy in [FixStrategy.locks, .objective, .domain] {
++            let first = heuristic.order(strategy: strategy, attempt: 0, seed: 2026)
++            let second = heuristic.order(strategy: strategy, attempt: 1, seed: 2026)
++            let again = heuristic.order(strategy: strategy, attempt: 1, seed: 2026)
++            #expect(first == ascending)
++            // A permutation of the integer columns, another one than the first attempt's ...
++            #expect(second.sorted() == ascending)
++            #expect(second != first)
++            // ... and the same one for the same seed.
++            #expect(again == second)
++        }
++    }
++
++    /// A set-covering model: binary columns with positive costs, and rows that each ask for
++    /// at least one of two to five of the columns.
++    private static func coveringModel(seed: UInt64) -> CompiledLP {
++        var generator = SeededGenerator(seed: seed)
++        let n = generator.integer(in: 12...30)
++        let m = generator.integer(in: 8...24)
++        var rows: [Row] = []
++        for _ in 0..<m {
++            let size = generator.integer(in: 2...5)
++            var members: [Int] = []
++            while members.count < size {
++                let column = generator.integer(in: 0...(n - 1))
++                if !members.contains(column) { members.append(column) }
++            }
++            rows.append((entries: members.sorted().map { ($0, 1) }, lower: 1, upper: .infinity))
++        }
++        return model(
++            rows: rows, cost: (0..<n).map { _ in Double(generator.integer(in: 1...9)) },
++            lower: [Double](repeating: 0, count: n), upper: [Double](repeating: 1, count: n),
++            integer: (0..<n).map { Int32($0) })
++    }
++
++    /// Whether every integer column of `lp` has, in `assignment`, an integer inside the
++    /// column's bounds as the incumbent rule accepts them.
++    private static func integerColumnsAreInside(_ assignment: [Double], of lp: CompiledLP) -> Bool {
++        guard assignment.count == lp.n else { return false }
++        let feasibility = Tolerances.default.primalFeasibility
++        return lp.integerColumns.allSatisfy { column in
++            let j = Int(column)
++            let v = assignment[j]
++            return v == v.rounded()
++                && v >= lp.xl[j] - (feasibility + IncumbentRule.roundoff * Swift.abs(lp.xl[j]))
++                && v <= lp.xu[j] + (feasibility + IncumbentRule.roundoff * Swift.abs(lp.xu[j]))
++        }
++    }
++
++    @Test func aDiveOnACoveringModelAssignsEveryColumn() {
++        #if DEBUG
++        let models = 10
++        #else
++        let models = 50
++        #endif
++        for index in 0..<models {
++            let lp = Self.coveringModel(seed: UInt64(index) + 1)
++            let heuristic = FixPropagateRepair(lp: lp)
++            for strategy in [FixStrategy.locks, .objective, .domain] {
++                for attempt in 0...1 {
++                    let dive = heuristic.dive(
++                        strategy: strategy, attempt: attempt, seed: 11, workLimit: 100 * lp.nnz)
++                    let what: Comment = "model \(index), \(strategy), attempt \(attempt)"
++                    #expect(dive.repairMode == false, what)
++                    #expect(Self.integerColumnsAreInside(dive.assignment, of: lp), what)
++                    // Every column of these models is an integer column, so the assignment
++                    // is a whole point. Measured here: a dive that propagated to its end
++                    // leaves no row uncovered.
++                    #expect(
++                        IncumbentRule.admits(
++                            dive.assignment, on: lp, feasibility: Tolerances.default.primalFeasibility),
++                        what)
++                }
++            }
++        }
++    }
++
++    @Test func aDoubleFailureEntersRepairMode() {
++        // Five binary columns w, u, x, y, z, fixed in this order at 0 by the domain strategy.
++        // w + u ≥ 1 makes u = 1 once w = 0. Then x: at 0, x + y ≥ 1 and x − y ≥ 0 ask for
++        // y = 1 and y = 0; at 1, x + z ≤ 1 and x − z ≤ 0 ask for z = 0 and z = 1. No row
++        // shows either before x is fixed.
++        let lowerFails: [Row] = [
++            (entries: [(0, 1), (1, 1)], lower: 1, upper: .infinity),
++            (entries: [(2, 1), (3, 1)], lower: 1, upper: .infinity),
++            (entries: [(2, 1), (3, -1)], lower: 0, upper: .infinity),
++        ]
++        let upperFails: [Row] = [
++            (entries: [(2, 1), (4, 1)], lower: -.infinity, upper: 1),
++            (entries: [(2, 1), (4, -1)], lower: -.infinity, upper: 0),
++        ]
++        func binaries(rows: [Row]) -> CompiledLP {
++            Self.model(
++                rows: rows, cost: [0, 0, 0, 0, 0], lower: [0, 0, 0, 0, 0], upper: [1, 1, 1, 1, 1],
++                integer: [0, 1, 2, 3, 4])
++        }
++
++        let both = binaries(rows: lowerFails + upperFails)
++        let failed = FixPropagateRepair(lp: both)
++            .dive(strategy: .domain, attempt: 0, seed: 3, workLimit: 100 * both.nnz)
++        #expect(failed.repairMode == true)
++        #expect(Self.integerColumnsAreInside(failed.assignment, of: both))
++        // What was fixed before the failure is kept: the undo goes to x's mark, not further.
++        #expect(Array(failed.assignment.prefix(2)) == [0, 1])
++
++        // Without the two rows that fail x = 1, the other bound holds: x is 1 and the dive
++        // stays out of repair mode.
++        let one = binaries(rows: lowerFails)
++        let passed = FixPropagateRepair(lp: one)
++            .dive(strategy: .domain, attempt: 0, seed: 3, workLimit: 100 * one.nnz)
++        #expect(passed.repairMode == false)
++        #expect(passed.assignment == [0, 1, 1, 0, 0])
++    }
++
++    /// A model with integer columns of three kinds (binary, 0 to 4, and −2 to 3), a few
++    /// continuous columns, equality rows that a planted integer point satisfies, knapsack rows
++    /// with a capacity above the planted point's weight, and covering rows. The costs have
++    /// both signs and repeat, so that the strategies order the columns differently and the
++    /// ties are many.
++    private static func mixedModel(seed: UInt64) -> CompiledLP {
++        var generator = SeededGenerator(seed: seed)
++        let integers = generator.integer(in: 8...16)
++        let continuous = generator.integer(in: 1...3)
++        let n = integers + continuous
++        var lower = [Double](repeating: 0, count: n)
++        var upper = [Double](repeating: 1, count: n)
++        var planted = [Double](repeating: 0, count: n)
++        for j in 0..<integers {
++            switch generator.integer(in: 0...2) {
++            case 0: break
++            case 1: upper[j] = 4
++            default:
++                lower[j] = -2
++                upper[j] = 3
++            }
++            planted[j] = Double(generator.integer(in: Int(lower[j])...Int(upper[j])))
++        }
++        for j in integers..<n {
++            upper[j] = 5
++            planted[j] = Double(generator.integer(in: 0...5))
++        }
++        func members(_ count: Int, among range: Int) -> [Int] {
++            var found: [Int] = []
++            while found.count < count {
++                let column = generator.integer(in: 0...(range - 1))
++                if !found.contains(column) { found.append(column) }
++            }
++            return found.sorted()
++        }
++        var rows: [Row] = []
++        // Equality rows over integer columns (and a continuous one now and then).
++        for _ in 0..<generator.integer(in: 2...4) {
++            let among = generator.chance(0.5) ? n : integers
++            let entries = members(generator.integer(in: 2...4), among: among)
++                .map { (column: $0, value: Double(generator.integer(in: 1...3))) }
++            let rhs = entries.reduce(0.0) { $0 + $1.value * planted[$1.column] }
++            rows.append((entries: entries, lower: rhs, upper: rhs))
++        }
++        // Knapsack rows: positive weights, a capacity above the planted weight.
++        for _ in 0..<generator.integer(in: 2...4) {
++            let entries = members(generator.integer(in: 3...6), among: integers)
++                .map { (column: $0, value: Double(generator.integer(in: 1...5))) }
++            let weight = entries.reduce(0.0) { $0 + $1.value * Swift.max(planted[$1.column], 0) }
++            rows.append((entries: entries, lower: -.infinity, upper: weight + 1))
++        }
++        // Covering rows over the integer columns, loose enough for the planted point.
++        for _ in 0..<generator.integer(in: 1...3) {
++            let entries = members(generator.integer(in: 2...4), among: integers)
++                .map { (column: $0, value: 1.0) }
++            let sum = entries.reduce(0.0) { $0 + planted[$1.column] }
++            rows.append((entries: entries, lower: Swift.min(sum, 1), upper: .infinity))
++        }
++        return model(
++            rows: rows, cost: (0..<n).map { _ in Double(generator.integer(in: -3...3)) },
++            lower: lower, upper: upper, integer: (0..<integers).map { Int32($0) })
++    }
++
++    // The 30 models: seeds 1 to 12 are covering models (binary columns only, positive costs),
++    // seeds 13 to 30 are mixed models (binary, 0 to 4 and −2 to 3 integer columns, 1 to 3
++    // continuous columns, equality, knapsack and covering rows, costs of both signs). On each,
++    // every strategy and both attempts are run, with two seeds, so that the dives differ
++    // from one another and a leak of anything but the arguments into a dive would show.
++    @Test func divesAreDeterministic() {
++        for index in 0..<30 {
++            let lp = index < 12
++                ? Self.coveringModel(seed: UInt64(index) + 1)
++                : Self.mixedModel(seed: UInt64(index) + 1)
++            for strategy in [FixStrategy.locks, .objective, .domain] {
++                for attempt in 0...1 {
++                    for seed in [UInt64(11), 0xDEAD_BEEF_0000_0007] {
++                        let what: Comment =
++                            "model \(index), \(strategy), attempt \(attempt), seed \(seed)"
++                        // Two separate values built from the same problem.
++                        let first = FixPropagateRepair(lp: lp).dive(
++                            strategy: strategy, attempt: attempt, seed: seed,
++                            workLimit: 100 * lp.nnz)
++                        let second = FixPropagateRepair(lp: lp).dive(
++                            strategy: strategy, attempt: attempt, seed: seed,
++                            workLimit: 100 * lp.nnz)
++                        #expect(first.assignment.map(\.bitPattern) == second.assignment.map(\.bitPattern), what)
++                        #expect(first.repairMode == second.repairMode, what)
++
++                        // A work limit of 1 still gives a complete assignment.
++                        let limited = FixPropagateRepair(lp: lp).dive(
++                            strategy: strategy, attempt: attempt, seed: seed, workLimit: 1)
++                        #expect(limited.assignment.count == lp.n, what)
++                        #expect(limited.assignment.allSatisfy { $0.isFinite }, what)
++                        #expect(Self.integerColumnsAreInside(limited.assignment, of: lp), what)
++                    }
++                }
++            }
++        }
++    }
++}

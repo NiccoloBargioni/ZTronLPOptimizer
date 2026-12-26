@@ -11,8 +11,11 @@
 //     units in the last place of one (`scaledInteger`); otherwise the model is rejected.
 //     Nothing is rounded silently;
 //   * column bounds and row sides that are integers are taken exactly; a fraction rounds
-//     inward, except one within 1e-9 of the next integer (`scaledFloor`). An empty integer
-//     domain is infeasibility, a result;
+//     inward, except where the rule that admits an incumbent in branch and bound lets a point
+//     at the next integer pass: 1e-7 beyond a column's bound (`wholeBound`), 1e-6 or two units in the
+//     last place beyond a row's side (`wholeSide`), at the default tolerances. An empty integer
+//     domain is infeasibility, a result, and so is a row whose sides leave no whole activity
+//     between them;
 //   * activity bounds of every row must fit in Int64 (checked with overflow-reporting
 //     arithmetic at load); otherwise rejected. The check keeps two bits of headroom — the
 //     activities must lie within ±2⁶¹ — so that slacks and the thresholds of explanations,
@@ -171,8 +174,87 @@ struct CPModel: Sendable {
     /// absolute, in the integer units of the row before its common divisor is removed (for a
     /// column bound, in the units of the column). It absorbs the noise of a computed bound
     /// such as 2.9999999999 and is a hundredth of `Tolerances.primalFeasibility`. It is never
-    /// relative: an integer bound is never moved, whatever its magnitude.
+    /// relative: an integer bound is never moved, whatever its magnitude. It belongs to the
+    /// arithmetic of `scaledFloor`; how far a side of a model reaches is `sideAllowance`, and a
+    /// column's bound `boundAllowance`.
     static let boundSnap = CPSATConstants.boundSnap
+
+    /// How far beyond a side a whole activity may lie and still count as within it, in the
+    /// integer units of the row before its common divisor is removed; `activity` is that whole
+    /// activity in those units, `scale` the power of 10 that made the row whole, `largest` the
+    /// largest magnitude among its coefficients as given and `divisor` that common divisor.
+    ///
+    /// It is `SideReading.reach`, which the rule for an incumbent of branch and bound
+    /// (`IncumbentRule.admits`, `IntegerRow.reading`) and rule M3 of the presolve ask too: 1e-6 ·
+    /// min(1, largest) in the units of the row as given, or two units in the last place of the activity
+    /// where that is more, and less than half of what whole points move the activity by, `divisor` here.
+    ///
+    /// So a side that is a whole multiple of the divisor is never moved, whatever its magnitude. In
+    /// exact arithmetic (`verification/lean/SideReading.lean`): such a side stays (`a_multiple_stays`),
+    /// one computed a unit in the last place short of a multiple is read as it
+    /// (`a_computed_side_is_read_as_its_multiple`), and a whole point is within the side as read exactly
+    /// where the rule for incumbents takes it (`taken_iff_read`).
+    static func sideAllowance(at activity: Double, scale: Double, largest: Double, divisor: Int64 = 1) -> Double {
+        SideReading.reach(
+            at: activity / scale, step: Double(divisor) / scale, scale: scale, largest: largest,
+            feasibility: Tolerances.default.primalFeasibility) * scale
+    }
+
+    /// The integer right-hand side that `Σ aᵢxᵢ ≤ bound` of a model is read as, in multiples of
+    /// `divisor`: the last multiple within the bound (`scaledFloor`), or the next one where that lies
+    /// within `sideAllowance` of the bound. A side that saturates is `scaledFloor` alone. The one reading
+    /// of a side in this target: the rows of the search, those of its relaxation and
+    /// `CPSAT.withWholeSides` take it. The lower side is `-wholeSide(-bound, …)`.
+    static func wholeSide(_ bound: Double, scale: Double, largest: Double, divisor: Int64 = 1) -> Int64 {
+        let floor = scaledFloor(bound, scale: scale)
+        guard floor != .max, floor != .min else { return floor }
+        let quotient = floorDivided(floor, by: divisor)
+        let (next, overflow) = (quotient + 1).multipliedReportingOverflow(by: divisor)
+        guard !overflow else { return quotient }
+        // Counted from the floor, in whole numbers: from 2⁵³ on a Double misses `next` by as much as the
+        // side does, and has no fraction.
+        let product = bound * scale
+        let fraction = Swift.abs(product) < exactIntegerLimit ? product - Double(floor) : 0
+        let miss = Double(next - floor) - fraction
+        let allowance = sideAllowance(at: Double(next), scale: scale, largest: largest, divisor: divisor)
+        return miss <= allowance ? quotient + 1 : quotient
+    }
+
+    /// How far beyond its bound a whole value of a column may lie and still count as within it: what the
+    /// rule for incumbents lets a point miss a bound by there, the feasibility tolerance and for rounding
+    /// `CPSATConstants.roundoff` of the value, up to the integrality tolerance. At most 1e-6, so an
+    /// integer bound is never moved (`verification/lean/WholeSides.lean`, `a_whole_side_stays`,
+    /// `admitted_iff_read`). A column's bound is not read as a row's side is (`sideAllowance`), here as in
+    /// branch and bound, whose presolve rounds it inward at the feasibility tolerance.
+    static func boundAllowance(at value: Double) -> Double {
+        let tolerances = Tolerances.default
+        let feasibility = tolerances.primalFeasibility
+        return Swift.max(
+            feasibility, Swift.min(feasibility + CPSATConstants.roundoff * Swift.abs(value), tolerances.integrality))
+    }
+
+    /// The whole number that the upper bound `bound` of a column is read as: the last one within it, or
+    /// the next one where that lies within `boundAllowance` of it. The lower bound is
+    /// `-wholeBound(-bound)`.
+    static func wholeBound(_ bound: Double) -> Int64 {
+        let floor = scaledFloor(bound, scale: 1)
+        guard Swift.abs(bound) < exactIntegerLimit else { return floor }
+        let next = Double(floor + 1)
+        return next - bound <= boundAllowance(at: next) ? floor + 1 : floor
+    }
+
+    /// ⌊a / divisor⌋ for a divisor > 0.
+    private static func floorDivided(_ a: Int64, by divisor: Int64) -> Int64 {
+        let quotient = a / divisor
+        return a % divisor < 0 ? quotient - 1 : quotient
+    }
+
+    /// The largest magnitude among the coefficients at `range`; 1 where there is none that is
+    /// not zero, the unit of an empty row in the rule for incumbents.
+    static func largestMagnitude(_ values: [Double], _ range: Range<Int>) -> Double {
+        let largest = range.reduce(0.0) { Swift.max($0, Swift.abs(values[$1])) }
+        return largest > 0 ? largest : 1
+    }
 
     /// The integer right-hand side of `Σ aᵢxᵢ ≤ bound` once the coefficients were multiplied
     /// by `scale` (a power of 10) and divided by `divisor` > 0: the largest `T` with
@@ -201,8 +283,7 @@ struct CPModel: Sendable {
             if overflowSum { return .max }
             a = sum
         }
-        let quotient = a / divisor
-        return a % divisor < 0 ? quotient - 1 : quotient
+        return floorDivided(a, by: divisor)
     }
 
     /// The greatest common divisor of the magnitudes; 1 for an empty list.
@@ -242,8 +323,8 @@ struct CPModel: Sendable {
                 throw SolverError.unsupported(
                     "the bounds of column \(lp.names.column(j)) are too large for exact integer arithmetic")
             }
-            let lowerBound = -Self.scaledFloor(-lp.xl[j], scale: 1)
-            let upperBound = Self.scaledFloor(lp.xu[j], scale: 1)
+            let lowerBound = -Self.wholeBound(-lp.xl[j])
+            let upperBound = Self.wholeBound(lp.xu[j])
             lower[j] = lowerBound
             upper[j] = upperBound
             if lowerBound > upperBound && infeasible == nil {
@@ -346,6 +427,9 @@ struct CPModel: Sendable {
 
         // Rows.
         let aT = lp.aT
+        // A row without variables has the activity 0: the rule for incumbents allows it to miss
+        // a side by the feasibility tolerance.
+        let feasibility = Tolerances.default.primalFeasibility
         var rowVars: [Int32] = []
         var rowCoefs: [Int64] = []
         for i in 0..<m {
@@ -353,7 +437,7 @@ struct CPModel: Sendable {
             let rl = lp.rl[i]
             let ru = lp.ru[i]
             if range.isEmpty {
-                if (rl > 1e-9 || ru < -1e-9) && infeasible == nil {
+                if (rl > feasibility || ru < -feasibility) && infeasible == nil {
                     infeasible = "row \(lp.names.row(i)) has no variables and its bounds exclude zero"
                 }
                 continue
@@ -373,7 +457,7 @@ struct CPModel: Sendable {
                 rowCoefs.append(a)
             }
             if rowVars.isEmpty {
-                if (rl > 1e-9 || ru < -1e-9) && infeasible == nil {
+                if (rl > feasibility || ru < -feasibility) && infeasible == nil {
                     infeasible = "row \(lp.names.row(i)) has no variables and its bounds exclude zero"
                 }
                 continue
@@ -388,19 +472,29 @@ struct CPModel: Sendable {
             guard let bounds = activityBounds(rowVars, rowCoefs) else {
                 throw SolverError.unsupported("the activity bounds of row \(lp.names.row(i)) do not fit in Int64")
             }
-            // The activity is an integer, so fractional row bounds round inward, exactly
-            // (`scaledFloor`). `addLessEqual` drops a side that no activity reaches and
-            // reports one that no activity satisfies. A NaN side fails both comparisons.
+            // The activity is an integer, so fractional row bounds round inward, but for what
+            // the rule for incumbents allows (`wholeSide`). `addLessEqual` drops a side that no
+            // activity reaches and reports one that no activity satisfies. A NaN side fails
+            // both comparisons.
+            let largest = Self.largestMagnitude(aT.values, range)
+            var upperSide = Int64.max
             if ru < .infinity {
-                let rhs = Self.scaledFloor(ru, scale: scale, divisor: divisor)
-                addLessEqual(rowVars, rowCoefs, rhs: rhs, bounds: bounds, row: i)
+                upperSide = Self.wholeSide(ru, scale: scale, largest: largest, divisor: divisor)
+                addLessEqual(rowVars, rowCoefs, rhs: upperSide, bounds: bounds, row: i)
             }
             if rl > -.infinity {
                 // Σ a·x ≥ L  ⇔  Σ (−a)·x ≤ −L, and −⌈L⌉ = ⌊−L⌋.
-                let rhs = Self.scaledFloor(-rl, scale: scale, divisor: divisor)
+                let rhs = Self.wholeSide(-rl, scale: scale, largest: largest, divisor: divisor)
                 addLessEqual(
                     rowVars, rowCoefs.map { -$0 }, rhs: rhs,
                     bounds: (-bounds.max, -bounds.min, bounds.maxTerm), row: i)
+                // No whole activity between the two sides: found here, where it is one
+                // comparison (`nothing_between_the_sides` in `verification/lean/WholeSides.lean`).
+                // The search has to refute the two rows against each other, which it does not
+                // do within 2 s for 2·Σ xᵢ = 41 over 40 binaries.
+                if rhs > .min, upperSide < -rhs, infeasible == nil {
+                    infeasible = "row \(lp.names.row(i)) has no whole activity between its sides"
+                }
             }
         }
 

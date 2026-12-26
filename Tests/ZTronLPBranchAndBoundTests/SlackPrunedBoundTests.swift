@@ -98,7 +98,8 @@ func expectBracket(_ run: BoundRun) {
         var worker = engine.makeWorker(lp: lp, context: SolveContext())
         var gate = WorkGate(deadline: .none)
         let root = try await engine.solveRoot(&worker, gate: &gate)
-        let rootState = NodeState(state: root.state, objective: 1.5, reducedCosts: [0, 1], values: [1.5, 0])
+        let rootState = NodeState(
+            state: root.state, objective: 1.5, reducedCosts: [0, 1], values: [1.5, 0], checkedBound: 1.5)
         return TreeSearch(
             engine: engine, lp: lp, isInteger: lp.integerMask(), branching: .mostFractional, heuristics: .none,
             gap: gap, objectiveStep: objectiveStep, integrality: 1e-6, feasibility: 1e-7, nodeIterationLimit: 100,

@@ -1,0 +1,390 @@
+// Feasibility Jump (specification v0.2 §8.3): a local search for a feasible point that solves
+// no LP, after Luteberget and Sartor (2023).
+
+import ZTronLPCore
+
+/// The state of one run of Feasibility Jump on a problem: a value for every column, inside its
+/// bounds and integral on the integer columns.
+struct FeasibilityJump: Sendable {
+    /// The problem the run works on.
+    let lp: CompiledLP
+    /// The tolerances the run measures with.
+    let tolerances: Tolerances
+    /// Whether column j is an integer column.
+    let isInteger: [Bool]
+    /// The current value of every column.
+    private(set) var values: [Double]
+    /// The activity a_i·x of every row at the current values.
+    private(set) var activity: [Double]
+    /// The weight of every row. Whoever changes a weight keeps `weightedViolation` current, or
+    /// calls `refreshTotals()` afterwards.
+    var weights: [Double]
+    /// The rows that are violated at the current values, those whose violation is above the
+    /// feasibility tolerance, in no particular order. That no row is violated is read from
+    /// here (`violatedRows.isEmpty`), not from `weightedViolation`.
+    private(set) var violatedRows: [Int]
+    /// Where row i stands in `violatedRows`; -1 when it is not violated.
+    private(set) var violatedPosition: [Int]
+    /// The work done so far, in stored entries of the matrix visited.
+    private(set) var work: Int
+    /// Σ w_i·violation_i over every row, at the current values and weights, each violation
+    /// as it is. It need not be 0 when no row is violated: a row within the feasibility
+    /// tolerance of its sides is not violated and still adds its distance.
+    private(set) var weightedViolation: Double
+    /// c·x at the current values, in the minimization form and without the constant.
+    private(set) var objective: Double
+    /// The weight of the objective beside the rows' violations.
+    var objectiveWeight: Double
+    /// What a violated row's weight grows by at the next local minimum.
+    var increment: Double
+    /// The run's generator: every random choice of the run is drawn from it.
+    var generator: SplitMix64
+    /// The breakpoints of the column `breakpoints(column:)` was last called for, in no
+    /// particular order until a jump value sorts them. The buffer has room for two ends of
+    /// every entry of the longest column from the start, so filling it allocates nothing.
+    private(set) var breakpointBuffer: [Breakpoint]
+    /// The slope of that column's function to the left of all its breakpoints.
+    private(set) var baseSlope: Double
+
+    /// A run on `lp`, the one of index `run` under `seed`: its generator starts from
+    /// `seed ^ (run &* 0x9E37_79B9_7F4A_7C15)`, so equal seeds and indices draw equal numbers.
+    /// Each column starts at its entry of `start` moved into the column's bounds,
+    /// or, when `start` is `nil` or the entry is not a finite number, at the bound nearer zero
+    /// (the lower one when both are as near; 0 for a free column). The value of an integer
+    /// column is then rounded to the nearest integer and moved between the integers next inside
+    /// its bounds; when no integer lies between the bounds it is the one below the upper bound.
+    ///
+    /// - Precondition: a given `start` has one entry for each column.
+    init(lp: CompiledLP, tolerances: Tolerances, seed: UInt64, run: Int, start: [Double]? = nil) {
+        precondition(start == nil || start?.count == lp.n, "a start point must have one entry for each column")
+        self.lp = lp
+        self.tolerances = tolerances
+        isInteger = lp.integerMask()
+        var values = [Double](repeating: 0, count: lp.n)
+        for j in 0..<lp.n {
+            let lower = lp.xl[j]
+            let upper = lp.xu[j]
+            var value = Self.boundNearerZero(lower, upper)
+            if let given = start?[j], given.isFinite { value = Swift.min(Swift.max(given, lower), upper) }
+            if isInteger[j] {
+                value = Swift.min(Swift.max(value.rounded(), lower.rounded(.up)), upper.rounded(.down))
+            }
+            values[j] = value
+        }
+        self.values = values
+        // Row i of the matrix is column i of the transpose, its columns ascending.
+        let rows = lp.aT
+        var activity = [Double](repeating: 0, count: lp.m)
+        for i in 0..<lp.m {
+            var sum = 0.0
+            for p in rows.colStart[i]..<rows.colStart[i + 1] { sum += rows.values[p] * values[Int(rows.rowIndex[p])] }
+            activity[i] = sum
+        }
+        self.activity = activity
+        weights = [Double](repeating: 1, count: lp.m)
+        violatedRows = []
+        violatedPosition = [Int](repeating: -1, count: lp.m)
+        work = lp.nnz
+        weightedViolation = 0
+        objective = 0
+        objectiveWeight = 0
+        increment = 1
+        generator = SplitMix64(state: seed ^ (UInt64(truncatingIfNeeded: run) &* SplitMix64.step))
+        var longest = 0
+        for j in 0..<lp.n { longest = Swift.max(longest, lp.a.count(inColumn: j)) }
+        breakpointBuffer = []
+        breakpointBuffer.reserveCapacity(2 * longest)
+        baseSlope = 0
+        for i in 0..<lp.m { noteViolation(row: i) }
+        refreshTotals()
+    }
+
+    /// Computes `weightedViolation` and `objective` anew from the values, the activities and
+    /// the weights: the first over every row, violated or not, the second over every column.
+    mutating func refreshTotals() {
+        var violation = 0.0
+        for i in 0..<lp.m { violation += weights[i] * self.violation(row: i) }
+        weightedViolation = violation
+        var cost = 0.0
+        for j in 0..<lp.n { cost += lp.c[j] * values[j] }
+        objective = cost
+    }
+
+    /// Gives column `column` the value `value` and brings the activities, the list of violated
+    /// rows and the two totals up to date along the column: the activity of each of its rows
+    /// changes by the entry times the change of the value, `weightedViolation` by the row's
+    /// weight times the change of its violation, and `objective` by the cost times the change
+    /// of the value. `work` grows by the column's stored entries. The value is taken as it is:
+    /// keeping it inside the bounds, and integral on an integer column, is the caller's part.
+    mutating func move(column: Int, to value: Double) {
+        let delta = value - values[column]
+        values[column] = value
+        objective += lp.c[column] * delta
+        let entries = lp.a.range(ofColumn: column)
+        for p in entries {
+            let row = Int(lp.a.rowIndex[p])
+            let before = violation(row: row)
+            activity[row] += lp.a.values[p] * delta
+            weightedViolation += weights[row] * (violation(row: row) - before)
+            noteViolation(row: row)
+        }
+        work += entries.count
+    }
+
+    /// How far the activity of row `row` is outside the row's sides at the current values:
+    /// max(rl − activity, activity − ru, 0), as it is. In a column's value it is the larger
+    /// of three affine functions, so it is convex. A row is violated, and in `violatedRows`,
+    /// exactly when this is above the feasibility tolerance.
+    func violation(row: Int) -> Double {
+        Swift.max(lp.rl[row] - activity[row], activity[row] - lp.ru[row], 0)
+    }
+
+    /// The values of a column for which row `row` holds while every other column keeps its
+    /// value, as the two ends of a closed interval; an end is infinite where the row has no
+    /// side to give it. `entry` is the place of the column's entry in the row as `lp.aT`
+    /// stores it. With `rest` the row's activity without the column and a the entry, the ends
+    /// are (rl − rest)/a and (ru − rest)/a, in this order for a positive entry and swapped for
+    /// a negative one (`verification/lean/FeasibilityJump.lean`, `A_interval`).
+    func rowInterval(row: Int, entry: Int) -> (lo: Double, hi: Double) {
+        interval(row: row, coefficient: lp.aT.values[entry], column: Int(lp.aT.rowIndex[entry]))
+    }
+
+    /// The interval of `rowInterval(row:entry:)` for the entry `coefficient` of column `column`
+    /// in row `row`. An entry that is 0 leaves the row as it is whatever the column's value:
+    /// the interval is then the whole line when the row holds and the empty one, (+∞, −∞),
+    /// when it does not, and has no finite end either way.
+    private func interval(row: Int, coefficient: Double, column: Int) -> (lo: Double, hi: Double) {
+        let rest = activity[row] - coefficient * values[column]
+        if coefficient > 0 { return ((lp.rl[row] - rest) / coefficient, (lp.ru[row] - rest) / coefficient) }
+        if coefficient < 0 { return ((lp.ru[row] - rest) / coefficient, (lp.rl[row] - rest) / coefficient) }
+        return lp.rl[row] <= rest && rest <= lp.ru[row] ? (-.infinity, .infinity) : (.infinity, -.infinity)
+    }
+
+    /// Collects the breakpoints of column `column` into `breakpointBuffer`, replacing what it
+    /// held, and sets `baseSlope`. The column's function is that of its value v alone,
+    /// objectiveWeight·c·v + Σ w_i·violation_i(v) over the column's rows, every other column
+    /// staying where it is. Row i adds w_i·abs(a_i) times the distance of v from the row's
+    /// interval, so the slope rises by w_i·abs(a_i) at each finite end of that interval, and to
+    /// the left of every end it is objectiveWeight·c minus those products over the rows with
+    /// a finite lower end (`verification/lean/FeasibilityJump.lean`, `B_model`, `B_jump` and
+    /// `C3_base`). That holds for a row whose sides are in order. A row with its lower side
+    /// above its upper one gives its two ends like any other, the lower end above the upper
+    /// one, and is then counted by the sum of the distances from its two ends, which is not
+    /// its violation between them.
+    mutating func breakpoints(column: Int) {
+        breakpointBuffer.removeAll(keepingCapacity: true)
+        var slope = objectiveWeight * lp.c[column]
+        for p in lp.a.range(ofColumn: column) {
+            let row = Int(lp.a.rowIndex[p])
+            let coefficient = lp.a.values[p]
+            let ends = interval(row: row, coefficient: coefficient, column: column)
+            let change = weights[row] * abs(coefficient)
+            if ends.lo.isFinite {
+                slope -= change
+                breakpointBuffer.append(Breakpoint(value: ends.lo, slope: change))
+            }
+            if ends.hi.isFinite { breakpointBuffer.append(Breakpoint(value: ends.hi, slope: change)) }
+        }
+        baseSlope = slope
+    }
+
+    /// The value of column `column` between its bounds at which the column's function (the one
+    /// of `breakpoints(column:)`) is least, the column taken as continuous. The bounds are
+    /// those of `bounds(ofColumn:)`. The breakpoints are sorted and the slope is followed
+    /// from the lower bound upward: the value is the first point, the lower bound or a
+    /// breakpoint, to the right of which the slope is not negative, and the upper bound when
+    /// there is none below it (`verification/lean/FeasibilityJump.lean`, `C2_min`, `C4_gap`
+    /// and `C4_walk`).
+    ///
+    /// When the function has no least value, because it falls without end toward a bound that
+    /// is infinite, the value is the breakpoint inside the bounds nearest that side, the other
+    /// bound when there is no such breakpoint, and the current value when that bound is
+    /// infinite too. The result is always finite.
+    ///
+    /// `breakpointBuffer` is left holding the column's breakpoints in ascending order. The
+    /// sort is in place and takes on the order of k·log₂ k comparisons for k breakpoints;
+    /// it is not counted in `work`.
+    mutating func jumpValue(continuous column: Int) -> Double {
+        breakpoints(column: column)
+        sortBreakpoints()
+        let (lower, upper) = bounds(ofColumn: column)
+        let count = breakpointBuffer.count
+        var slope = baseSlope
+        var next = 0
+        // The slope to the right of the lower bound: every end at or below the bound is in it.
+        while next < count && breakpointBuffer[next].value <= lower {
+            slope += breakpointBuffer[next].slope
+            next += 1
+        }
+        // `point` is where the slope last changed, `slope` the slope to the right of it.
+        var point = lower
+        while slope < 0 && next < count && breakpointBuffer[next].value < upper {
+            point = breakpointBuffer[next].value
+            while next < count && breakpointBuffer[next].value == point {
+                slope += breakpointBuffer[next].slope
+                next += 1
+            }
+        }
+        var value = point
+        if slope < 0 {
+            // The function falls as far as the upper bound, or without end.
+            if upper.isFinite { value = upper }
+        } else if !point.isFinite {
+            // The function does not fall from −∞ on: it has no first point.
+            value = next < count && breakpointBuffer[next].value < upper ? breakpointBuffer[next].value : upper
+        }
+        if !value.isFinite { value = values[column] }
+        return Swift.min(value, upper)
+    }
+
+    /// The integer between the bounds of column `column` at which the column's function is
+    /// least. With p the value of `jumpValue(continuous:)` between the integers next inside
+    /// the bounds, it is the better of the two integers around p, ⌊p⌋ and ⌈p⌉, each judged by
+    /// the function itself: the function is convex, so no other integer is better
+    /// (`verification/lean/FeasibilityJump.lean`, `E_jump`). When the function has no least
+    /// value, p and the two integers are still inside the bounds.
+    mutating func jumpValue(integer column: Int) -> Double {
+        integerJump(column: column).value
+    }
+
+    /// The value of `jumpValue(integer:)` for column `column`, and what the total would
+    /// change by if the column moved there (`change(column:to:)`).
+    private mutating func integerJump(column: Int) -> (value: Double, change: Double) {
+        let point = jumpValue(continuous: column)
+        let below = point.rounded(.down)
+        let above = point.rounded(.up)
+        let changeBelow = change(column: column, to: below)
+        if below == above { return (below, changeBelow) }
+        let changeAbove = change(column: column, to: above)
+        return changeAbove < changeBelow ? (above, changeAbove) : (below, changeBelow)
+    }
+
+    /// What `weightedViolation + objectiveWeight·objective` would change by if column
+    /// `column` moved to `value`: the column's function at `value` less the function at the
+    /// current value. Every term is computed as `move(column:to:)` computes it, so the
+    /// result agrees with the change of the two totals around that move to rounding. It is
+    /// exactly 0 for the current value.
+    private func change(column: Int, to value: Double) -> Double {
+        let delta = value - values[column]
+        var change = objectiveWeight * lp.c[column] * delta
+        for p in lp.a.range(ofColumn: column) {
+            let row = Int(lp.a.rowIndex[p])
+            let moved = activity[row] + lp.a.values[p] * delta
+            change += weights[row] * (Swift.max(lp.rl[row] - moved, moved - lp.ru[row], 0) - violation(row: row))
+        }
+        return change
+    }
+
+    /// The bounds a jump value of column `column` stays between: the column's own, and for an
+    /// integer column the integers next inside them, as the start point takes them. When the
+    /// lower one is above the upper one, a jump value is the upper one.
+    private func bounds(ofColumn column: Int) -> (lower: Double, upper: Double) {
+        isInteger[column]
+            ? (lp.xl[column].rounded(.up), lp.xu[column].rounded(.down)) : (lp.xl[column], lp.xu[column])
+    }
+
+    /// Puts the breakpoints of the buffer in ascending order of their values, in place and
+    /// without allocating: a heap sort. Breakpoints of equal value end in an order that
+    /// depends on the buffer's contents alone.
+    private mutating func sortBreakpoints() {
+        let count = breakpointBuffer.count
+        var root = count / 2
+        while root > 0 {
+            root -= 1
+            siftBreakpointDown(from: root, below: count)
+        }
+        var end = count
+        while end > 1 {
+            end -= 1
+            breakpointBuffer.swapAt(0, end)
+            siftBreakpointDown(from: 0, below: end)
+        }
+    }
+
+    /// Moves the breakpoint at `start` down the heap that the buffer's first `end` places
+    /// hold, the largest value on top, until neither of its children is larger.
+    private mutating func siftBreakpointDown(from start: Int, below end: Int) {
+        var parent = start
+        while true {
+            var child = 2 * parent + 1
+            guard child < end else { return }
+            if child + 1 < end && breakpointBuffer[child].value < breakpointBuffer[child + 1].value { child += 1 }
+            guard breakpointBuffer[parent].value < breakpointBuffer[child].value else { return }
+            breakpointBuffer.swapAt(parent, child)
+            parent = child
+        }
+    }
+
+    /// Puts row `row` into the list of violated rows when it is violated and not listed, and
+    /// takes it out when it is listed and not violated, in constant time: a row taken out
+    /// gives its place to the last one of the list.
+    private mutating func noteViolation(row: Int) {
+        let position = violatedPosition[row]
+        if violation(row: row) > tolerances.primalFeasibility {
+            guard position < 0 else { return }
+            violatedPosition[row] = violatedRows.count
+            violatedRows.append(row)
+        } else if position >= 0 {
+            let last = violatedRows[violatedRows.count - 1]
+            violatedRows[position] = last
+            violatedPosition[last] = position
+            violatedRows.removeLast()
+            violatedPosition[row] = -1
+        }
+    }
+
+    /// The finite bound of smaller magnitude, the lower one when both are as near; 0 when
+    /// neither is finite.
+    private static func boundNearerZero(_ lower: Double, _ upper: Double) -> Double {
+        if lower.isFinite && upper.isFinite { return abs(upper) < abs(lower) ? upper : lower }
+        if lower.isFinite { return lower }
+        if upper.isFinite { return upper }
+        return 0
+    }
+}
+
+/// A value of a column at which the slope of the column's function changes: the end of a
+/// row's interval, and what the slope rises by there.
+struct Breakpoint: Sendable, Equatable {
+    /// The value of the column.
+    var value: Double
+    /// What the slope rises by at the value: the row's weight times the magnitude of its entry.
+    var slope: Double
+}
+
+/// The SplitMix64 generator (Steele, Lea and Flood, 2014): a stream of numbers that depends on
+/// the state it starts from and on nothing else.
+struct SplitMix64: Sendable {
+    /// What the state grows by at every draw.
+    static let step: UInt64 = 0x9E37_79B9_7F4A_7C15
+
+    /// The state; each draw advances it by `step`.
+    private(set) var state: UInt64
+
+    /// A generator that starts from `state`.
+    init(state: UInt64) {
+        self.state = state
+    }
+
+    /// The next 64 bits.
+    mutating func next() -> UInt64 {
+        state &+= Self.step
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+        return z ^ (z >> 31)
+    }
+
+    /// The next number uniform in [0, 1): the upper 53 bits of a draw, as a multiple of 2⁻⁵³.
+    mutating func nextUniform() -> Double {
+        Double(next() >> 11) * (1.0 / 9_007_199_254_740_992.0)
+    }
+
+    /// The next index in `0..<bound`: a draw's remainder by `bound`.
+    ///
+    /// - Precondition: `bound` is positive.
+    mutating func nextIndex(below bound: Int) -> Int {
+        precondition(bound > 0, "an index is drawn below a positive bound")
+        return Int(next() % UInt64(bound))
+    }
+}

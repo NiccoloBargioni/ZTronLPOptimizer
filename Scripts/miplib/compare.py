@@ -7,10 +7,13 @@
 Reads .corpora/miplib2017/panel/<label>.jsonl (written by run-panel.py). Prints, per
 (instance, strategy), both statuses, both times and their ratio B/A; then the regressions:
 solved (or a bound, for an LP engine on an integer model) in A and neither in B, a ✗ verdict in
-B (listed once, not also as "not solved"), or more than 1.5 times slower with both times above
-1 s, compared only between two runs that both ended with an answer (a run stopped by its limit or
-killed has no time to compare). Exit code 1 when that list is not empty, 0 when it is empty, 2 on a missing
-file or a bad label. Verdicts and buckets are those of run-panel.py (the sweep's tables.py rules).
+B (listed once, not also as "not solved"), a conflict with the reference that A does not have (a
+relaxation's optimum worse than the reference's value: one of the two is not exact; where it is the
+reference, the right answer has the conflict in every run, so one that both have is not listed), or
+more than 1.5 times slower with both times above 1 s, compared only between two runs that both ended
+with an answer (a run stopped by its limit or killed has no time to compare). Exit code 1 when that
+list is not empty, 0 when it is empty, 2 on a missing file or a bad label. Verdicts and buckets are
+those of run-panel.py (the sweep's tables.py rules).
 
 `--same-answers` (DEF-14, the sensitivity run of §13.14) asks only whether the two runs gave the
 same answers: one line per (instance, strategy) with both statuses and both objectives, then a
@@ -135,6 +138,9 @@ def main(argv):
             bucket_a, bucket_b = rp.bucket(ra, vcat_a, lp, integers), rp.bucket(rb, vcat_b, lp, integers)
             if bucket_b == "wrong":
                 regressions.append(f"{name} {short}: ✗ in B ({text_b})")
+            elif bucket_b == "conflict":
+                if bucket_a != "conflict":
+                    regressions.append(f"{name} {short}: only in B: {text_b}")
             elif bucket_a in ("solved", "bound") and bucket_b not in ("solved", "bound"):
                 regressions.append(f"{name} {short}: {bucket_a} in A, not in B ({short_status(rb)})")
             both_answered = bucket_a in ("solved", "bound") and bucket_b in ("solved", "bound")

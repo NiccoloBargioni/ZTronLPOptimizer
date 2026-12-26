@@ -92,9 +92,10 @@ struct RelaxationData: Sendable {
                 // The activity is an integer, so the bounds round inward — with the function
                 // `CPModel` uses, so that both hold the same integer rows. An infinite, NaN or
                 // out-of-range side saturates and keeps the "no bound" value.
-                let upper = CPModel.scaledFloor(problem.ru[row], scale: scale, divisor: divisor)
+                let largest = CPModel.largestMagnitude(aT.values, range)
+                let upper = CPModel.wholeSide(problem.ru[row], scale: scale, largest: largest, divisor: divisor)
                 if upper.magnitude < limit { rowUpper[i] = upper }
-                let lower = CPModel.scaledFloor(-problem.rl[row], scale: scale, divisor: divisor)
+                let lower = CPModel.wholeSide(-problem.rl[row], scale: scale, largest: largest, divisor: divisor)
                 if lower.magnitude < limit { rowLower[i] = -lower }
             }
             rowStart.append(Int32(rowVar.count))
@@ -202,6 +203,8 @@ struct RelaxationState {
     var skip = 0
     var failures = 0
     var solves = 0
+    /// The simplex iterations of those solves.
+    var iterations = 0
     var conflicts = 0
     var tightenings = 0
     var solutions = 0
@@ -316,6 +319,7 @@ extension CPWorker {
         }
         swap(&changes, &relaxation.changes)
         relaxation.solves += 1
+        relaxation.iterations += outcome.iterations
         relaxation.basis = outcome.basis
         // The engine ticked the gate while it ran; what follows is a pass over the rows.
         try await gate.tick()

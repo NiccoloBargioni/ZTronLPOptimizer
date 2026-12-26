@@ -219,6 +219,11 @@ public struct LinearPropagator: Sendable {
     /// it was taken at: ascending in height, at most one a height. `undo(to:)` puts the one
     /// of its mark back.
     private var savedQueues: [(height: Int, rows: [Int])] = []
+    /// The heights of the marks that can still be undone to, ascending and each once:
+    /// `mark()` notes its height, `undo(to:)` takes only one of them and forgets those above
+    /// it. A mark whose height the trail has been undone below is spent (the review of the
+    /// group, finding 1, repaired 2026-12-22).
+    private var liveMarks: [Int] = []
     /// What `activity` held for the rows of a changed column before the change (PRP-02.3):
     /// beside each entry of the trail, one saved row for each stored entry of its column, in
     /// the column's order. `undo(to:)` writes them back, the last first.
@@ -538,25 +543,31 @@ public struct LinearPropagator: Sendable {
         }
     }
 
+    /// The sums of an allowance before any entry is put in: the row's unit u_i and the factors
+    /// of a row of `count` entries at the feasibility tolerance `tau`.
+    private static func emptySums(unit: Double, storedEntries count: Int, tau: Double) -> AllowanceSums {
+        let gamma = Self.gamma(storedEntries: count)
+        // For τ < 0 the factor 1 − 3r − γ_i, rounded down, so that the negative product
+        // rounds up; 1 + 3r + γ_i would make the negative τ more negative still.
+        let factor =
+            tau < 0
+            ? Rounded.difference(oneMinusThreeRoundoff, gamma, up: false)
+            : Rounded.sum(onePlusThreeRoundoff, gamma, up: true)
+        return AllowanceSums(
+            continuous: unit, atMinimum: 0, countedAtMinimum: 0, atMaximum: 0, countedAtMaximum: 0,
+            continuousRoom: !(tau < 0), tauFactor: Rounded.product(factor, tau, up: true), vanishingTolerance: tau == 0,
+            magnitudeFactor: Rounded.sum(threeRoundoff, gamma, up: true),
+            widening: Rounded.sum(twoRoundoff, gamma, up: true),
+            absolute: Double(count + 3) * Double.leastNonzeroMagnitude)
+    }
+
     /// The sums of `row`'s allowance over the working bounds, every stored entry but
     /// `excluded`, in one pass in the row's order, and the row's factors (n_i and γ_i count
     /// every stored entry).
     private func allowanceSums(row: Int, without excluded: Int?) -> AllowanceSums {
         let entries = lp.aT.range(ofColumn: row)
-        let gamma = Self.gamma(storedEntries: entries.count)
-        let tau = tolerances.primalFeasibility
-        // For τ < 0 the factor 1 − 3r − γ_i, rounded down, so that the negative product
-        // rounds up; 1 + 3r + γ_i would make the negative τ more negative still.
-        let factor =
-            tau < 0
-            ? Rounded.difference(Self.oneMinusThreeRoundoff, gamma, up: false)
-            : Rounded.sum(Self.onePlusThreeRoundoff, gamma, up: true)
-        var sums = AllowanceSums(
-            continuous: rowUnits[row], atMinimum: 0, countedAtMinimum: 0, atMaximum: 0, countedAtMaximum: 0,
-            continuousRoom: !(tau < 0), tauFactor: Rounded.product(factor, tau, up: true), vanishingTolerance: tau == 0,
-            magnitudeFactor: Rounded.sum(Self.threeRoundoff, gamma, up: true),
-            widening: Rounded.sum(Self.twoRoundoff, gamma, up: true),
-            absolute: Double(entries.count + 3) * Double.leastNonzeroMagnitude)
+        var sums = Self.emptySums(
+            unit: rowUnits[row], storedEntries: entries.count, tau: tolerances.primalFeasibility)
         for entry in entries where entry != excluded {
             let a = lp.aT.values[entry]
             if a == 0 { continue }
@@ -1246,7 +1257,8 @@ public struct LinearPropagator: Sendable {
     /// looked at with the bounds of this height (a new propagator, a column set or fixed
     /// since the last propagation, a propagation that ended `.limit` or `.infeasible`), and
     /// `undo(to:)` has to leave them queued. That is why the function is mutating. With an
-    /// empty queue, the case after `.consistent`, nothing is saved and nothing changes. Of
+    /// empty queue, the case after `.consistent`, no queue is saved. Either way the height is
+    /// noted as a live mark, which is what `undo(to:)` asks for. Of
     /// two marks at one height the queue of the first is kept: at one height rows only leave
     /// the queue, so it holds the queue of the second. A propagation that ends `.consistent`
     /// at the height of a saved queue drops it: its rows have been looked at.
@@ -1260,6 +1272,7 @@ public struct LinearPropagator: Sendable {
     /// - Returns: `trail.count`.
     public mutating func mark() -> Int {
         let height = trail.count
+        if liveMarks.last != height { liveMarks.append(height) }
         if !queue.isEmpty && savedQueues.last?.height != height {
             savedQueues.append((height, queue.rows))
         }
@@ -1283,13 +1296,20 @@ public struct LinearPropagator: Sendable {
     /// `propagate(workLimit:)` reported is forgotten when no column is crossed any more.
     /// `work` grows by the stored entries of each column put back.
     ///
-    /// - Parameter mark: A value that `mark()` returned and that is not above the height of
-    ///   the trail (a mark is spent once the trail has been undone below it). Anything else
-    ///   stops the process: it is a mistake of the caller's that no answer would repair.
+    /// - Parameter mark: A value that `mark()` returned and that is still live: a mark is
+    ///   spent once the trail has been undone below its height. The propagator keeps the
+    ///   heights of the live marks, and anything else stops the process, also a height of
+    ///   the trail at which no mark was taken: it is a mistake of the caller's that no answer
+    ///   would repair, and an undo to such a number would lose the rows that were queued
+    ///   there. The mark itself stays live, and so do the marks below it.
     public mutating func undo(to mark: Int) {
-        precondition(
-            mark >= 0 && mark <= trail.count,
-            "LinearPropagator.undo: \(mark) is not a mark of this trail (its height is \(trail.count))")
+        // The live marks ascend, and the one asked for is the last or close to it: the
+        // search starts at the end.
+        guard let index = liveMarks.lastIndex(of: mark) else {
+            preconditionFailure(
+                "LinearPropagator.undo: \(mark) is not a live mark of this trail (its height is \(trail.count))")
+        }
+        liveMarks.removeSubrange((index + 1)...)
         while trail.count > mark {
             let entry = trail.removeLast()
             let column = Int(entry.column)
@@ -1380,6 +1400,167 @@ public struct LinearPropagator: Sendable {
         for p in entries {
             queue.enqueue(Int(lp.a.rowIndex[p]))
         }
+    }
+
+    /// Tightens the working bounds by one row the matrix has not,
+    /// `Σ coefficients[t]·x[columns[t]] ≥ atLeast` (specification v0.2 §8.9; row TRE-02.5):
+    /// one pass of the rule of `tighten(row:)` over the row's terms, once, with the allowance
+    /// a row of the matrix gets.
+    ///
+    /// **The rule** (`verification/lean/DualProofs.lean`, `R5a_closes`, `R5b_lower`,
+    /// `R5b_upper` and `R5b_integer`; with the tolerances `verification/lean/RowTolerance.lean`,
+    /// `T3_propagators_allowance`, `T4_lower` and `T4_upper`). The largest activity U of the
+    /// row over the working bounds takes each term at the bound of its sign: the upper bound
+    /// for a positive coefficient, the lower bound for a negative one. E is the allowance of
+    /// that activity, the sum of `rowAllowance(row:atMinimum:without:)` over the terms given:
+    /// τ in the row's unit (the smaller of 1 and the largest coefficient in absolute value), τ
+    /// for each continuous column times its coefficient, and 3r times the size of the terms,
+    /// with what doubles add. τ is max(`tolerances.primalFeasibility`, 0).
+    /// - **False** when every term has its bound and U < atLeast − E. False as well when a
+    ///   column is crossed, before the call or by it.
+    /// - Otherwise each term is bounded by what the others can reach at most:
+    ///   `a_t·x_t ≥ atLeast − E′ − U′`, U′ the largest activity and E′ the allowance of the
+    ///   other terms, the right side widened by 2r of its size for the term's own share. That
+    ///   is a lower bound of the column for a positive coefficient and an upper bound for a
+    ///   negative one. The bound goes through `accepted(new:old:range:integer:lowerSide:)`
+    ///   and `setBounds(column:lower:upper:)`: an integer column's is rounded inward, a bound
+    ///   that improves too little is not taken, the change is on the trail (`undo(to:)` takes
+    ///   it back), and the rows of the column are queued for `propagate(workLimit:)`.
+    /// - **A term without its bound** (`R5d_nothing_follows`): with one such term U′ is
+    ///   infinite for every other term and they get nothing, but that term's own U′ is the
+    ///   sum of the others and it gets its bound. With two or more the row gives nothing.
+    ///
+    /// **What is kept.** The promise of the type, with this row among the rows of the
+    /// problem: a point the incumbent rule would admit then, inside the working bounds up to
+    /// the rule's room for them, is within the bounds after the call, up to that room, and the
+    /// answer is true when there is one. U, E and each U′ and E′ are summed upward and the
+    /// bounds are rounded outward (`Rounded`), so the arithmetic of this function loses none.
+    ///
+    /// **A sum of rows of the problem** (a row of the dual-proof pool) has no tolerance of its
+    /// own: an admitted point misses `Σ y_i·(row i)` by up to Σ abs(y_i) times what it may miss
+    /// each row by (`T1_sum_of_rows`). E pays for the part of that which is a share of the
+    /// size of this row's own terms (`T8_the_factors_of_the_code`). The rest, τ·Σ abs(y_i)·u_i
+    /// first of all, no number given here shows, and the caller takes it from `atLeast`
+    /// (`DualProofRow.cleaned`).
+    ///
+    /// **What is no row.** True, with nothing changed, when the two arrays differ in length,
+    /// a column is not one of the problem, a coefficient is not finite or `atLeast` is not
+    /// finite. A coefficient of zero is no term. A row without a term is false when
+    /// 0 < atLeast − E, E then about τ. Where U or E is not finite, a sum of large terms having
+    /// overflowed either way, the row says nothing.
+    ///
+    /// The number of terms is added to `work`, and what `setBounds` counts for each bound
+    /// set. After an answer of false the working bounds are of no further use: undo.
+    ///
+    /// - Parameters:
+    ///   - columns: The structural columns of the terms. A column given twice is two terms.
+    ///   - coefficients: `coefficients[t]` multiplies `x[columns[t]]`.
+    ///   - atLeast: The constant the activity is to reach.
+    /// - Returns: False when no point within the working bounds reaches `atLeast − E`.
+    /// - Complexity: O(terms), and the stored entries of the columns whose bounds were set. E
+    ///   is summed only for a row that could do something without it: U < atLeast, or a term
+    ///   whose range times its coefficient is more than U − atLeast.
+    public mutating func tightenExtra(columns: [Int32], coefficients: [Double], atLeast: Double) -> Bool {
+        guard columns.count == coefficients.count, atLeast.isFinite else { return true }
+        let n = lower.count
+        var largest = 0.0
+        for t in columns.indices {
+            guard columns[t] >= 0, Int(columns[t]) < n, coefficients[t].isFinite else { return true }
+            largest = Swift.max(largest, Swift.abs(coefficients[t]))
+        }
+        work += columns.count
+        if crossedColumns > 0 { return false }
+
+        // U over the terms that have their bound, summed upward, and the most that one of them
+        // can fall; the terms without their bound are counted.
+        var total = 0.0
+        var most = 0.0
+        var missing = 0
+        var missingTerm = 0
+        for t in columns.indices {
+            let a = coefficients[t]
+            if a == 0 { continue }
+            let column = Int(columns[t])
+            let bound = a > 0 ? upper[column] : lower[column]
+            if !bound.isFinite {
+                missing += 1
+                missingTerm = t
+                continue
+            }
+            total = Rounded.sum(total, Rounded.product(a, bound, up: true), up: true)
+            most = Swift.max(most, reach(ofTerm: a, column: column))
+        }
+        // An upward sum that overflowed says nothing.
+        guard !total.isNaN, total < .infinity else { return true }
+        if missing > 1 { return true }
+        // Most rows of a pool end here. A row with U ≥ atLeast closes nothing, and the bound it
+        // gives a column lies (U − atLeast)/abs(a) or more from the one U reads: no better
+        // than the one the column has, unless its term falls by more than U − atLeast on the
+        // way there (`T10_closes_nothing`, `T10_lower_is_no_better`, `T10_upper_is_no_better`).
+        // E would only weaken both.
+        let spare = Rounded.difference(total, atLeast, up: false)
+        if missing == 0 && most <= spare { return true }
+
+        // The sums of E over all the terms, summed upward.
+        var sums = Self.emptySums(
+            unit: largest > 0 ? Swift.min(1, largest) : 1, storedEntries: columns.count,
+            tau: Swift.max(tolerances.primalFeasibility, 0))
+        for t in columns.indices where coefficients[t] != 0 {
+            let column = Int(columns[t])
+            sums.add(coefficients[t], integer: isInteger[column], lower: lower[column], upper: upper[column])
+        }
+        // A U that overflowed downward comes with an infinite E, and nothing is below
+        // atLeast − ∞.
+        if missing == 0 && total < Rounded.difference(atLeast, sums.allowance(atMinimum: false), up: false) {
+            return false
+        }
+
+        let terms = missing == 1 ? missingTerm..<(missingTerm + 1) : columns.indices
+        for t in terms {
+            let a = coefficients[t]
+            if a == 0 { continue }
+            let column = Int(columns[t])
+            if missing == 0 && reach(ofTerm: a, column: column) <= spare { continue }
+            // U′ and E′: with a missing term the sum of the others is `total`; else `total`
+            // less the term's own part, which is taken out rounded down. The second term of a
+            // column given twice is taken out at the bound the first one has set, of U and of
+            // the sums alike, which leaves U′ + E′ no smaller
+            // (`T4_term_taken_out_at_the_new_bound`).
+            let residual =
+                missing == 1
+                ? total
+                : Rounded.difference(
+                    total, Rounded.product(a, a > 0 ? upper[column] : lower[column], up: false), up: true)
+            let allowance = sums.allowance(
+                atMinimum: false, less: a, integer: isInteger[column], lower: lower[column], upper: upper[column])
+            var least = Rounded.difference(Rounded.difference(atLeast, allowance, up: false), residual, up: false)
+            guard least.isFinite else { continue }
+            least = Rounded.difference(least, Rounded.product(sums.widening, Swift.abs(least), up: true), up: false)
+            let range = upper[column] - lower[column]
+            if a > 0 {
+                let implied = Rounded.quotient(least, a, up: false)
+                if let bound = accepted(
+                    new: implied, old: lower[column], range: range, integer: isInteger[column], lowerSide: true)
+                {
+                    setBounds(column: column, lower: bound, upper: .infinity)
+                }
+            } else {
+                let implied = Rounded.quotient(least, a, up: true)
+                if let bound = accepted(
+                    new: implied, old: upper[column], range: range, integer: isInteger[column], lowerSide: false)
+                {
+                    setBounds(column: column, lower: -.infinity, upper: bound)
+                }
+            }
+        }
+        return crossedColumns == 0
+    }
+
+    /// How far a term of `tightenExtra` can fall from its largest value over the working bounds
+    /// of `column`: abs(a)·(upper − lower) or a little more, `+∞` where a bound is missing. Four
+    /// units in the last place pay for the roundings to nearest, the step up for an underflow.
+    private func reach(ofTerm a: Double, column: Int) -> Double {
+        (Swift.abs(a) * (upper[column] - lower[column]) * (1 + 4 * Double.ulpOfOne)).nextUp
     }
 
     /// Fixes one column at `value`, as far as its working bounds allow:

@@ -223,7 +223,15 @@ extension CutLoop {
 
     /// The cuts of the families that `options` switches on, at the point `x` of `basis` on `lp`:
     /// the Gomory cuts first, then the covers, then the mixed-integer rounding cuts (§6.10; row
-    /// CUT-22.2).
+    /// CUT-22.2), then the clique cuts (§6.11; row CUT-23.5).
+    ///
+    /// The clique cuts are `CliqueCuts.cliqueCuts` with `options.maxCutsPerRound` as the most
+    /// cuts it returns, each cleaned like every cut (§6.7: `Cut.clean` against `lp` with
+    /// `options.minEfficacy`, which sets its efficacy and does not relax the family). They are
+    /// read from `cliques`, a clique table in the column indices of `lp` that is valid for its
+    /// mixed-integer points; with none handed in, from the table of the rows of `lp` as it
+    /// stands (`rowCliques(of:)`), built for this call. With `clique` off no table is built
+    /// and `cliques` is not read. A clique that gives no cut is not counted.
     ///
     /// The mixed-integer rounding cuts are `MIRCuts.mirCuts` with `options.maxCutsPerRound` as
     /// the most start rows it tries (§6.10: "per round at most `maxCutsPerRound` starting rows")
@@ -239,12 +247,12 @@ extension CutLoop {
     ///   bounds of `lp`.
     static func separate(
         lp: CompiledLP, x: [Double], basis: Basis, propagated: (lower: [Double], upper: [Double])?, options: Cuts,
-        tolerances: Tolerances
+        tolerances: Tolerances, cliques: CliqueTable? = nil
     ) -> Separation {
         var gate = WorkGate(deadline: .none)
         return separate(
             lp: lp, x: x, basis: basis, propagated: propagated, options: options, tolerances: tolerances,
-            gate: &gate)
+            gate: &gate, cliques: cliques)
     }
 
     /// `separate` under a gate (row CUT-16.1): a stop that the gate reports ends the separation
@@ -252,7 +260,7 @@ extension CutLoop {
     /// tried. The loop's next check throws the stop.
     static func separate(
         lp: CompiledLP, x: [Double], basis: Basis, propagated: (lower: [Double], upper: [Double])?, options: Cuts,
-        tolerances: Tolerances, gate: inout WorkGate
+        tolerances: Tolerances, gate: inout WorkGate, cliques: CliqueTable? = nil
     ) -> Separation {
         var found: Separation = ([], [])
         if options.isOn(.gomory) {
@@ -270,7 +278,23 @@ extension CutLoop {
             found.cuts += MIRCuts.mirCuts(
                 lp: lp, x: x, limit: options.maxCutsPerRound, minEfficacy: options.minEfficacy, gate: &gate)
         }
+        if options.isOn(.clique), gate.pendingStop == nil {
+            let table = cliques ?? rowCliques(of: lp)
+            for cut in CliqueCuts.cliqueCuts(lp: lp, x: x, table: table, limit: options.maxCutsPerRound) {
+                if let kept = cut.clean(against: lp, minEfficacy: options.minEfficacy, at: x) { found.cuts.append(kept) }
+            }
+        }
         return found
+    }
+
+    /// The clique table of the rows of `lp` (`CliqueTable.addRows(of:)`): what the loop reads
+    /// its clique cuts from where no table is handed in (row CUT-23.5). Its literals are on
+    /// columns that are binary in `lp`, and each clique is a row of `lp`, so it is valid for
+    /// `lp` and for `lp` with cuts as rows.
+    static func rowCliques(of lp: CompiledLP) -> CliqueTable {
+        var table = CliqueTable()
+        table.addRows(of: lp)
+        return table
     }
 
     /// The cut loop of §6.3: rounds of separation, selection (`CutPool`) and a re-solve on the
@@ -345,17 +369,27 @@ extension CutLoop {
     ///     integer point of `lp`.
     ///   - keepingSlackCuts: `true` hands back every cut of the rounds, for a test that reads
     ///     them; `kept` is then `applied`.
+    ///   - cliques: the clique table the clique cuts are read from (§6.11), in the column
+    ///     indices of `lp` and valid for its mixed-integer points: the search hands in the
+    ///     presolve's where it has one (`Presolve.cliqueTable`, under `presolve: .reduce`).
+    ///     With `nil` the loop builds the table of the rows of `lp` (`rowCliques(of:)`) once,
+    ///     before its first round, from the problem as handed in, without any cut row, and
+    ///     reads it in every round. With `options.clique` off no table is built and this one
+    ///     is not read.
     static func runCutLoop(
         lp: CompiledLP, x: [Double], basis: Basis, objective: Double, options: Cuts, tolerances: Tolerances,
         context: SolveContext, iterationLimit: Int? = nil,
         separator: (@Sendable (CutLoopResult) -> Separation)? = nil, keepingSlackCuts: Bool = false,
-        gate: inout WorkGate
+        gate: inout WorkGate, cliques: CliqueTable? = nil
     ) async throws -> CutLoopResult {
         let options = options.normalized
         let started = Deadline.now
         var result = CutLoopResult(
             lp: lp, x: x, basis: basis, bound: objective, cuts: [], summary: .empty, infeasible: false)
         var propagated: (lower: [Double], upper: [Double])?
+        // The clique table of the rounds: the one handed in, or that of the rows of `lp`,
+        // built once. Stays `nil` while `clique` is off.
+        var table: CliqueTable?
         var stalled = 0
 
         /// One round; `false` when the loop ends with it.
@@ -368,9 +402,10 @@ extension CutLoop {
                 if propagated == nil && options.isOn(.gomory) {
                     propagated = propagatedBounds(of: lp, tolerances: tolerances)
                 }
+                if table == nil && options.isOn(.clique) { table = cliques ?? rowCliques(of: lp) }
                 found = separate(
                     lp: result.lp, x: result.x, basis: result.basis, propagated: propagated, options: options,
-                    tolerances: tolerances, gate: &gate)
+                    tolerances: tolerances, gate: &gate, cliques: table)
             }
             var pool = CutPool()
             for cut in found.cuts { pool.add(cut) }

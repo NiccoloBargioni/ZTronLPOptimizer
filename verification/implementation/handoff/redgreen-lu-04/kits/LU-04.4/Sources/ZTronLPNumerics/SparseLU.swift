@@ -1,0 +1,620 @@
+// Specification v0.2 §5.2: the sparse LU factorization of a simplex basis. Group LU-01 builds
+// only the workspace the elimination will run on: the basis matrix B (the columns `basic` of
+// [A −I]) copied into rows of (position, value) with, for each basis position, the rows that
+// hold an entry in it. Group LU-02 adds the pivots that need no elimination (phase 1, the
+// singletons) and the records every pivot writes: the pivot, its eta of L and its row of U.
+// Group LU-03 adds the choice of a pivot in what the singletons leave (phase 2, the nucleus);
+// it eliminates nothing. Group LU-04 adds the elimination step: the pivot row spread out by
+// position, the multipliers, and the update of the other rows with its fill and its drops.
+// No engine uses the type yet.
+
+import ZTronLPCore
+
+/// The sparse LU factorization of an m × m basis matrix (§5.2). For now it only knows its order.
+struct SparseLU: Sendable {
+    /// The order of the basis matrix: the rows of the problem.
+    let m: Int
+
+    /// The active matrix of the elimination (§5.2, "Active matrix"): row i is a list of
+    /// (basis position, value), and each basis position has the list of the rows that hold an
+    /// entry in it (the pattern only).
+    ///
+    /// The invariant between two pivots (group LU-02; `expectConsistent` of the tests):
+    /// - `rows[i]` holds the active entries of row i and nothing else: it is empty once row i
+    ///   is pivoted (the row has moved to `uRows`), and an entry in a position that is pivoted
+    ///   is removed from its row at once. So `denseMatrix()` is the active matrix, zero in
+    ///   every pivoted row and position.
+    /// - `rowCount[i] == rows[i].count`, and `colCount[p]` is the number of rows that hold an
+    ///   entry in p; both are 0 for what is pivoted.
+    /// - `positionRows[p]` is kept lazily: it names every row that holds an entry in p and
+    ///   may name rows that are no longer active or that lost the entry. Whoever reads a
+    ///   position passes over the first kind by `rowActive` and finds the second kind missing
+    ///   in `rows`. Fill (group LU-04) appends the row to the list without a search, so a
+    ///   row that the list still names after it lost its entry in p, and that gets an entry
+    ///   in p again, is named twice. A second naming is not a second entry: a row holds at
+    ///   most one entry in a position, the counts count entries, and every reader of a list
+    ///   (`columnMax`, `choosePivot`, the eta of a pivot, the position singleton) reads the
+    ///   row's one entry or finds it gone.
+    /// - `pivots[t]`, `lEtas[t]` and `uRows[t]` belong together; `uRows[t]` holds the pivot's
+    ///   own entry (`pivots[t].value` in `pivots[t].position`) among the row's others.
+    /// - `scatter` and `scatterMark` are all zero and all false, and `scatterLoaded` is empty
+    ///   (group LU-04): a row is loaded only inside an elimination step.
+    struct Workspace: Sendable {
+        /// One entry of a row: the basis position it stands in and its value.
+        struct Entry: Sendable {
+            var position: Int32
+            var value: Double
+        }
+
+        /// The order of the matrix.
+        let m: Int
+        /// `rows[i]`: the entries of row i.
+        var rows: [[Entry]]
+        /// `positionRows[p]`: the rows that hold an entry in basis position p.
+        var positionRows: [[Int32]]
+        /// `rowCount[i]`: the active entries of row i.
+        var rowCount: [Int]
+        /// `colCount[p]`: the active entries of basis position p.
+        var colCount: [Int]
+        /// The largest magnitude of an entry of B; 0 for a matrix with no entry.
+        var largest: Double
+
+        /// One pivot of the elimination: its row, its basis position and the pivot value.
+        struct Pivot: Sendable {
+            var row: Int32
+            var position: Int32
+            var value: Double
+        }
+
+        /// One column of L: the pivot row and, for each other row that held an entry in the
+        /// pivot's position, the multiplier (that entry divided by the pivot): `multipliers[s]`
+        /// belongs to `rows[s]`.
+        struct Eta: Sendable {
+            var pivotRow: Int32
+            var rows: [Int32]
+            var multipliers: [Double]
+        }
+
+        /// The pivots taken so far, in the order they were taken.
+        var pivots: [Pivot]
+        /// `rowActive[i]`: row i has not been pivoted.
+        var rowActive: [Bool]
+        /// `positionActive[p]`: basis position p has not been pivoted.
+        var positionActive: [Bool]
+        /// L: `lEtas[t]` is the eta of `pivots[t]` (empty when the pivot eliminated nothing).
+        var lEtas: [Eta]
+        /// U: `uRows[t]` is the row of `pivots[t]` as it stood at the pivot: the pivot's own
+        /// entry and the row's other active entries.
+        var uRows: [[Entry]]
+        /// The positions that may hold one active entry, in the order `runSingletons` takes
+        /// them: what `seedSingletonQueues()` found, ascending, then what later pivots queued,
+        /// in the order they queued it. An entry can be stale (its position pivoted meanwhile).
+        var positionQueue: [Int32]
+        /// The rows that may hold one active entry: as `positionQueue`.
+        var rowQueue: [Int32]
+        /// The pivot row of an elimination step spread out by basis position
+        /// (`loadPivotRow`, group LU-04): `scatter[p]` is the value of the loaded row in
+        /// position p, and 0 where it holds no entry. Sized m once, at the build.
+        var scatter: [Double]
+        /// `scatterMark[p]`: the loaded row holds an entry in position p (its value can be a
+        /// stored zero). Sized m once, at the build.
+        var scatterMark: [Bool]
+        /// The positions that are loaded, each once, in the order of the row's entries: what
+        /// `clearPivotRow()` walks, so that clearing costs the row and not m.
+        var scatterLoaded: [Int32]
+
+        /// An m × m workspace with no entry.
+        init(m: Int) {
+            self.m = m
+            scatter = [Double](repeating: 0, count: m)
+            scatterMark = [Bool](repeating: false, count: m)
+            scatterLoaded = []
+            positionQueue = []
+            rowQueue = []
+            pivots = []
+            rowActive = [Bool](repeating: true, count: m)
+            positionActive = [Bool](repeating: true, count: m)
+            lEtas = []
+            uRows = []
+            rowCount = [Int](repeating: 0, count: m)
+            colCount = [Int](repeating: 0, count: m)
+            largest = 0
+            rows = [[Entry]](repeating: [], count: m)
+            positionRows = [[Int32]](repeating: [], count: m)
+        }
+
+        /// The basis matrix B: the columns `basic` of [A −I], `basic.count == m`.
+        ///
+        /// The positions are walked in ascending order and `lp.a` keeps the rows of a column
+        /// sorted, so `rows[i]` is in ascending position and `positionRows[p]` in ascending
+        /// row. A zero that `lp.a` stores is not an entry. A column that `basic` names twice
+        /// is copied into both positions: the matrix is singular, and saying so is the
+        /// elimination's work.
+        init(basic: [Int32], lp: CompiledLP) {
+            precondition(basic.count == lp.m, "the basis must have m columns")
+            self.init(m: lp.m)
+            let n = lp.n
+            let a = lp.a
+            for (p, column) in basic.enumerated() {
+                let j = Int(column)
+                if j >= n {
+                    // A logical column of [A −I]: the single entry −1 in its own row.
+                    let i = j - n
+                    rows[i].append(Entry(position: Int32(p), value: -1))
+                    positionRows[p].append(Int32(i))
+                    continue
+                }
+                for k in a.colStart[j]..<a.colStart[j + 1] {
+                    let value = a.values[k]
+                    if value == 0 { continue }
+                    let i = a.rowIndex[k]
+                    rows[Int(i)].append(Entry(position: Int32(p), value: value))
+                    positionRows[p].append(i)
+                }
+            }
+            // Everything is active at the start: the counts are the lengths of the lists.
+            for i in 0..<m {
+                rowCount[i] = rows[i].count
+                for entry in rows[i] { largest = max(largest, entry.value.magnitude) }
+            }
+            for p in 0..<m { colCount[p] = positionRows[p].count }
+        }
+
+        /// The matrix as dense rows: `denseMatrix()[i][p]` is the value of row i in basis
+        /// position p, zero where the row has no entry. It reads `rows` alone, and `rows` holds
+        /// the active entries alone (the invariant above): after pivots this is the active
+        /// matrix. Entries of a row that name the same position add up. For tests.
+        func denseMatrix() -> [[Double]] {
+            var dense = [[Double]](repeating: [Double](repeating: 0, count: m), count: m)
+            for i in 0..<m {
+                for entry in rows[i] { dense[i][Int(entry.position)] += entry.value }
+            }
+            return dense
+        }
+    }
+}
+
+// MARK: - Phase 1: the singleton pivots (§5.2, group LU-02)
+
+extension SparseLU.Workspace {
+    /// Fills both queues from the counts: every active position with one active entry and
+    /// every active row with one active entry, each list ascending. What the queues held
+    /// before is replaced.
+    mutating func seedSingletonQueues() {
+        positionQueue.removeAll(keepingCapacity: true)
+        rowQueue.removeAll(keepingCapacity: true)
+        for p in 0..<m where positionActive[p] && colCount[p] == 1 { positionQueue.append(Int32(p)) }
+        for i in 0..<m where rowActive[i] && rowCount[i] == 1 { rowQueue.append(Int32(i)) }
+    }
+
+    /// Whether an entry of this value may be a pivot: it is not zero (a pivot of value 0
+    /// eliminates nothing and leaves a zero on the diagonal of U) and its magnitude is not
+    /// below `floor`. A NaN is not a pivot.
+    static func canBePivot(_ value: Double, floor: Double) -> Bool {
+        let magnitude = value.magnitude
+        return magnitude > 0 && magnitude >= floor
+    }
+
+    /// Pivots on the one active entry of position p (§5.2, phase 1): its row i goes to
+    /// `uRows` as it stands (the pivot's entry and the row's other active entries, in the
+    /// row's order), the eta is empty, i and p are no longer active, `colCount` falls by one
+    /// along row i and the positions left with one entry are appended to `positionQueue`.
+    /// No other row changes: there is no fill.
+    ///
+    /// Returns false, and changes nothing, when p is not an active position with
+    /// `colCount == 1` or when its entry cannot be a pivot (`canBePivot`, with `floor` the
+    /// smallest magnitude accepted): the position stays active for the pivot search.
+    @discardableResult
+    mutating func pivotPositionSingleton(_ p: Int32, floor: Double = 0) -> Bool {
+        let position = Int(p)
+        guard positionActive[position], colCount[position] == 1 else { return false }
+        // The list of p is a pattern kept lazily: pass over the rows that are no longer
+        // active and those that lost their entry in p.
+        var found: (row: Int, slot: Int)?
+        for k in positionRows[position] where rowActive[Int(k)] {
+            if let slot = rows[Int(k)].firstIndex(where: { $0.position == p }) {
+                found = (Int(k), slot)
+                break
+            }
+        }
+        guard let (row, slot) = found else { return false }
+        let value = rows[row][slot].value
+        guard Self.canBePivot(value, floor: floor) else { return false }
+        pivots.append(Pivot(row: Int32(row), position: p, value: value))
+        lEtas.append(Eta(pivotRow: Int32(row), rows: [], multipliers: []))
+        rowActive[row] = false
+        positionActive[position] = false
+        for entry in rows[row] {
+            let q = Int(entry.position)
+            colCount[q] -= 1
+            if colCount[q] == 1 && positionActive[q] { positionQueue.append(entry.position) }
+        }
+        uRows.append(rows[row])
+        rows[row] = []
+        rowCount[row] = 0
+        return true
+    }
+
+    /// Pivots on the one active entry (p, v) of row i (§5.2, phase 1): every other active row
+    /// k with an entry in p gets the multiplier `a_kp / v` in the eta and loses that entry at
+    /// once (`rows[k]` and both counts; the list of p keeps naming it); the rows left with
+    /// one entry are appended to `rowQueue`; the U row is the pivot alone; i and p are no
+    /// longer active. No other entry changes. The pivot is taken whatever the other entries
+    /// of p are: the threshold of the pivot search does not apply here, so a multiplier is
+    /// not bounded. The multipliers stand in the order of the list of p.
+    ///
+    /// Returns false, and changes nothing, when i is not an active row with `rowCount == 1`
+    /// or when its entry cannot be a pivot (`canBePivot`): the row stays active for the
+    /// pivot search.
+    @discardableResult
+    mutating func pivotRowSingleton(_ i: Int32, floor: Double = 0) -> Bool {
+        let row = Int(i)
+        guard rowActive[row], rowCount[row] == 1, rows[row].count == 1 else { return false }
+        let pivot = rows[row][0]
+        guard positionActive[Int(pivot.position)], Self.canBePivot(pivot.value, floor: floor) else { return false }
+        takePivot(row: row, slot: 0)
+        // The rows left with one entry, in the order of the eta (the order of the list of p).
+        for k in lEtas[lEtas.count - 1].rows where rowCount[Int(k)] == 1 { rowQueue.append(k) }
+        return true
+    }
+
+    /// What a pivot on the entry in `slot` of the active row `row` does to the workspace,
+    /// whatever the length of the row: all of a row singleton's pivot, and the first half of
+    /// an elimination step (group LU-04), in one place. Every other active row k with an
+    /// entry in the pivot's position p gets the multiplier `a_kp / v` in the eta, in the
+    /// order of the list of p, and loses that entry at once (`rows[k]` and both counts; the
+    /// list keeps naming it). The pivot and the eta are recorded; the row goes to `uRows` as
+    /// it stands (the pivot's entry among the row's other active entries, in the row's
+    /// order); the row and p are no longer active; `colCount` falls by one along the row and
+    /// the row's own count is 0. It queues nothing: the caller does, once the counts are
+    /// final. The caller has checked that the row and the position are active and that the
+    /// entry can be a pivot.
+    private mutating func takePivot(row: Int, slot: Int) {
+        let pivot = rows[row][slot]
+        let position = Int(pivot.position)
+        var eta = Eta(pivotRow: Int32(row), rows: [], multipliers: [])
+        for k in positionRows[position] where Int(k) != row && rowActive[Int(k)] {
+            let other = Int(k)
+            // The value is in the row: the list of p holds the pattern only. A row the
+            // list names without an entry, or names a second time, has none to give.
+            guard let held = rows[other].firstIndex(where: { $0.position == pivot.position }) else { continue }
+            eta.rows.append(k)
+            eta.multipliers.append(rows[other][held].value / pivot.value)
+            rows[other].remove(at: held)
+            rowCount[other] -= 1
+            colCount[position] -= 1
+        }
+        pivots.append(Pivot(row: Int32(row), position: pivot.position, value: pivot.value))
+        lEtas.append(eta)
+        uRows.append(rows[row])
+        rowActive[row] = false
+        positionActive[position] = false
+        for entry in rows[row] { colCount[Int(entry.position)] -= 1 }
+        rows[row] = []
+        rowCount[row] = 0
+    }
+
+    /// Drains both queues and returns the pivots taken (§5.2, phase 1). It does not seed
+    /// them: `seedSingletonQueues()` is called once before the first run, and later pivots
+    /// append what they leave with one entry.
+    ///
+    /// The order: while the position queue has an entry left, the next one is taken, before
+    /// any row; each queue is taken in the order it was filled (the seeded part ascending,
+    /// then what the pivots queued, in the order they queued it), so the pivots do not
+    /// depend on anything but the workspace. An entry that is stale (its position or row no
+    /// longer active, or no longer with one entry) is passed over, and so is a singleton
+    /// whose entry is zero or below `singularityTolerance · largest` in magnitude: it stays
+    /// active, with its count, for the pivot search. Both queues are empty at the end.
+    mutating func runSingletons(
+        singularityTolerance: Double = NumericsConstants.sparseLUSingularityTolerance
+    ) -> Int {
+        let floor = singularityTolerance * largest
+        var taken = 0
+        var nextPosition = 0
+        var nextRow = 0
+        while true {
+            if nextPosition < positionQueue.count {
+                let p = positionQueue[nextPosition]
+                nextPosition += 1
+                if pivotPositionSingleton(p, floor: floor) { taken += 1 }
+            } else if nextRow < rowQueue.count {
+                let i = rowQueue[nextRow]
+                nextRow += 1
+                if pivotRowSingleton(i, floor: floor) { taken += 1 }
+            } else {
+                break
+            }
+        }
+        positionQueue.removeAll(keepingCapacity: true)
+        rowQueue.removeAll(keepingCapacity: true)
+        return taken
+    }
+}
+
+// MARK: - Phase 2: the pivot search with a threshold (§5.2, group LU-03)
+
+extension SparseLU.Workspace {
+    /// The active positions with the fewest active entries, at most `limit` of them, by
+    /// ascending count and, among equal counts, ascending index (§5.2, phase 2: "the four
+    /// active positions with the fewest entries (ties to the lower index)").
+    ///
+    /// One pass over the positions: the `limit` best seen so far are kept in order, and a
+    /// position enters only when its count is below the last one kept (a tie stays with the
+    /// lower index, which was seen first). O(m · limit), no sort of the positions.
+    ///
+    /// An active position with no active entry is not among them: it can never be pivoted.
+    /// Fewer than `limit` are returned when fewer are there; none for a `limit` below 1.
+    ///
+    /// With a `floor`, only the positions that can be pivoted are counted (§5.2,
+    /// "Singularity"): those whose largest active entry (`columnMax`) is not zero and not
+    /// below `floor` in magnitude (`canBePivot`). So the sparsest positions are the sparsest
+    /// usable ones, and the list is empty only when no usable position is left. The largest
+    /// entry is looked up only for a position that would enter the list by its count; at
+    /// worst (the counts falling along the index, or many unusable positions) that is every
+    /// active position once, each at the cost of its rows' lengths.
+    func sparsestPositions(
+        limit: Int = NumericsConstants.sparseLUSearchPositions, floor: Double? = nil
+    ) -> [Int32] {
+        guard limit > 0 else { return [] }
+        var kept: [Int32] = []
+        kept.reserveCapacity(limit)
+        for p in 0..<m where positionActive[p] && colCount[p] > 0 {
+            let count = colCount[p]
+            if kept.count == limit && count >= colCount[Int(kept[limit - 1])] { continue }
+            if let floor, !Self.canBePivot(columnMax(Int32(p)), floor: floor) { continue }
+            if kept.count == limit { kept.removeLast() }
+            var slot = kept.count
+            while slot > 0 && colCount[Int(kept[slot - 1])] > count { slot -= 1 }
+            kept.insert(Int32(p), at: slot)
+        }
+        return kept
+    }
+}
+
+extension SparseLU.Workspace {
+    /// The value of the active entry of row `row` in basis position `position`. `nil` when
+    /// the row holds no entry there (it never had one, or lost it to a pivot or a drop,
+    /// whatever the position's lazy list still names) and when the row or the position is no
+    /// longer active, whatever the row's list still holds. A stored zero is an entry: its 0
+    /// is returned. Of two entries of a row in one position the first would be returned.
+    func entry(row: Int32, position: Int32) -> Double? {
+        guard rowActive[Int(row)], positionActive[Int(position)] else { return nil }
+        for held in rows[Int(row)] where held.position == position { return held.value }
+        return nil
+    }
+
+    /// The largest magnitude among the active entries of position p: the entries of the
+    /// active rows that still hold one in p (`entry(row:position:)`; the rows the lazy list
+    /// names without an entry, and the rows no longer active, are passed over). 0 when the
+    /// position has no active entry or is itself no longer active. A NaN is passed over: it
+    /// is never the largest and hides no other entry.
+    func columnMax(_ p: Int32) -> Double {
+        var largestSeen = 0.0
+        guard positionActive[Int(p)] else { return largestSeen }
+        for k in positionRows[Int(p)] {
+            guard let value = entry(row: k, position: p) else { continue }
+            // A comparison with a NaN is false, so a NaN never replaces what is held.
+            if value.magnitude > largestSeen { largestSeen = value.magnitude }
+        }
+        return largestSeen
+    }
+}
+
+extension SparseLU.Workspace {
+    /// The pivot of the next elimination step (§5.2, phase 2), or `nil` when there is none.
+    /// It only chooses: the workspace does not change.
+    ///
+    /// Over the sparsest usable positions (`sparsestPositions(floor:)`: four of them), every
+    /// active entry whose magnitude is at least `pivotThreshold` times the largest of its
+    /// position (`columnMax`) is a candidate, and the candidate with the smallest Markowitz count
+    /// `(rowCount − 1)·(colCount − 1)` wins: that count bounds the fill of the step, and the
+    /// threshold bounds its multipliers by `1 / pivotThreshold`
+    /// (`verification/lean/SparseLUElimination.lean`, E5 and E6). The largest entry of a
+    /// position always passes a threshold of at most 1.
+    ///
+    /// Singularity (§5.2): with the floor `singularityTolerance · largest` (`largest` is the
+    /// largest magnitude of B, fixed at the build), a position whose largest active entry is
+    /// below the floor is not usable and is not one of the four: the search goes on to the
+    /// next sparsest, so `nil` says that no usable position is left, never that the four
+    /// sparsest happened to be unusable. An entry that cannot be a pivot (`canBePivot`: a
+    /// stored zero, a NaN, a magnitude below the floor) is never a candidate, whatever the
+    /// threshold; the singleton phase refuses the same entries. A usable position always has
+    /// a candidate: its largest entry.
+    ///
+    /// Among candidates of equal count the larger magnitude wins, then the lower row, then
+    /// (two entries of one row) the lower position. The four keys order the candidates
+    /// totally, so the choice does not depend on the order in which the positions, a
+    /// position's list or a row's list are walked.
+    func choosePivot(
+        pivotThreshold: Double = NumericsConstants.sparseLUPivotThreshold, singularityTolerance: Double
+    ) -> (row: Int32, position: Int32)? {
+        let floor = singularityTolerance * largest
+        var best: (row: Int32, position: Int32, count: Int, magnitude: Double)?
+        for p in sparsestPositions(floor: floor) {
+            let bar = pivotThreshold * columnMax(p)
+            let others = colCount[Int(p)] - 1
+            for k in positionRows[Int(p)] {
+                // The list of p is lazy: `entry` is `nil` for a row that is no longer active
+                // or that lost its entry in p.
+                guard let value = entry(row: k, position: p) else { continue }
+                let magnitude = value.magnitude
+                guard Self.canBePivot(value, floor: floor), magnitude >= bar else { continue }
+                let count = (rowCount[Int(k)] - 1) * others
+                if let held = best {
+                    let better: Bool
+                    if count != held.count {
+                        better = count < held.count
+                    } else if magnitude != held.magnitude {
+                        better = magnitude > held.magnitude
+                    } else if k != held.row {
+                        better = k < held.row
+                    } else {
+                        better = p < held.position
+                    }
+                    if !better { continue }
+                }
+                best = (k, p, count, magnitude)
+            }
+        }
+        guard let best else { return nil }
+        return (best.row, best.position)
+    }
+}
+
+// MARK: - Elimination and fill (§5.2, group LU-04)
+
+extension SparseLU.Workspace {
+    /// Spreads the entries of row i over `scatter` and marks their positions: the pivot row
+    /// of an elimination step, which the update of another row then reads by position. It
+    /// walks the row's entries, never the m positions. What was loaded before is cleared
+    /// first, so the arrays hold one row. A row that is pivoted holds no entry and loads
+    /// nothing. Entries of the row that name one position add up, as in `denseMatrix()`,
+    /// and the position is listed once (neither the build from a matrix without a doubled
+    /// entry nor the elimination makes such a row).
+    mutating func loadPivotRow(_ i: Int32) {
+        clearPivotRow()
+        for entry in rows[Int(i)] {
+            let p = Int(entry.position)
+            if !scatterMark[p] {
+                scatterMark[p] = true
+                scatterLoaded.append(entry.position)
+            }
+            scatter[p] += entry.value
+        }
+    }
+
+    /// Puts both arrays back to zero and false by walking the positions that were loaded,
+    /// not m. It changes nothing when no row is loaded.
+    mutating func clearPivotRow() {
+        for p in scatterLoaded {
+            scatter[Int(p)] = 0
+            scatterMark[Int(p)] = false
+        }
+        scatterLoaded.removeAll(keepingCapacity: true)
+    }
+
+    /// One elimination step on the pivot (row, position) (§5.2, "Elimination").
+    ///
+    /// The first half: the pivot is recorded, the row goes to `uRows` as it stands, every
+    /// other active row k with an entry in the position gets the multiplier `a_kj / a_ij`
+    /// in the eta and loses that entry, the row and the position are no longer active and
+    /// the counts follow: `takePivot`, the code of a row singleton's pivot. So on a row with
+    /// one entry the step is `pivotRowSingleton`, and on the one entry of a position it is
+    /// `pivotPositionSingleton`, value for value
+    /// (`verification/lean/SparseLUElimination.lean`, E4 and E3).
+    ///
+    /// The second half: row k ← row k − multiplier · row i for every row k of the eta
+    /// (`subtractPivotRow`), read from the pivot row spread out by position
+    /// (`loadPivotRow`, before the first half moves the row to U; cleared at the end). What
+    /// is left active is the Schur complement, and every row of B is still its reduced row
+    /// plus its multipliers times the U rows (E1). An entry changes only in a row of the eta
+    /// and in a position where the pivot row holds an entry, and the step gains at most
+    /// (rows of the eta) · (entries of the pivot row − 1) entries (E5). With a pivot the
+    /// search chose, every multiplier is at most `1 / pivotThreshold` in magnitude (E6); the
+    /// step itself does not ask for that.
+    ///
+    /// Drops: a value the second half computes whose magnitude is below `dropTolerance`
+    /// (strictly; the tolerance is absolute), or that is exactly zero, is not kept
+    /// (`isDropped`): an updated entry leaves its row with both counts, a fill is not
+    /// appended. A dropped entry is an error of exactly its value in the row that the
+    /// factors give back: they reconstruct B only up to the drops (E8 (c)).
+    ///
+    /// What the step leaves with one entry is queued for the singleton phase: the positions
+    /// of the pivot row, in the row's order, then the rows of the eta, in its order. The
+    /// counts are read at the end of the step, after the fill and the drops. A row or a
+    /// position left with no entry stays active and is not queued: the matrix is singular
+    /// (E8 (a)), or the drops made it so.
+    ///
+    /// Returns false, and changes nothing, when the row or the position is no longer
+    /// active, when the row holds no entry in the position, and when that entry cannot be a
+    /// pivot as the singleton pivots judge it (`canBePivot`: a stored zero, which
+    /// eliminates nothing (E8 (d)); a NaN; a magnitude below `floor`).
+    @discardableResult
+    mutating func eliminate(
+        row i: Int32, position j: Int32, floor: Double = 0,
+        dropTolerance: Double = NumericsConstants.sparseLUDropTolerance
+    ) -> Bool {
+        let row = Int(i)
+        guard rowActive[row], positionActive[Int(j)] else { return false }
+        guard let slot = rows[row].firstIndex(where: { $0.position == j }) else { return false }
+        guard Self.canBePivot(rows[row][slot].value, floor: floor) else { return false }
+        // The pivot row by position, read before the first half moves it to U.
+        loadPivotRow(i)
+        takePivot(row: row, slot: slot)
+        let t = pivots.count - 1
+        let eta = lEtas[t]
+        for (k, multiplier) in zip(eta.rows, eta.multipliers) {
+            subtractPivotRow(from: Int(k), multiplier: multiplier, pivotPosition: j, dropTolerance: dropTolerance)
+        }
+        // The counts are final: what the step leaves with one entry.
+        for entry in uRows[t] where positionActive[Int(entry.position)] && colCount[Int(entry.position)] == 1 {
+            positionQueue.append(entry.position)
+        }
+        for k in eta.rows where rowCount[Int(k)] == 1 { rowQueue.append(k) }
+        clearPivotRow()
+        return true
+    }
+
+    /// Row k ← row k − multiplier · (the loaded pivot row), over the positions of the pivot
+    /// row other than the pivot's own, where row k holds no entry any more. An entry that
+    /// row k holds in such a position changes in place and keeps its slot. Where row k
+    /// holds none, the product is fill: it is appended to the row, in the order of the pivot
+    /// row's entries, and k to the position's list, with both counts. The list is not
+    /// searched first: see the invariant on `Workspace` for a row it already names.
+    ///
+    /// A value the step computes that is dropped (`isDropped`) is not kept: an updated entry
+    /// is taken out of the row, the entries after it moving up in their order, with both
+    /// counts (the position's list keeps naming the row); a product that would be fill is
+    /// not appended. An entry of row k in a position where the pivot row holds none is not
+    /// computed and is not looked at, whatever its size.
+    ///
+    /// The marks tell fill from an update: the mark of a position is taken off when row k
+    /// is found to hold an entry there, so what is still marked after the walk over row k
+    /// is fill, and the walk over the loaded positions puts every mark back. The cost is
+    /// the length of row k plus the length of the pivot row.
+    private mutating func subtractPivotRow(
+        from k: Int, multiplier: Double, pivotPosition: Int32, dropTolerance: Double
+    ) {
+        var kept = 0
+        for slot in rows[k].indices {
+            var entry = rows[k][slot]
+            let p = Int(entry.position)
+            if scatterMark[p] {
+                scatterMark[p] = false
+                entry.value -= multiplier * scatter[p]
+                if Self.isDropped(entry.value, dropTolerance: dropTolerance) {
+                    rowCount[k] -= 1
+                    colCount[p] -= 1
+                    continue
+                }
+            }
+            rows[k][kept] = entry
+            kept += 1
+        }
+        rows[k].removeLast(rows[k].count - kept)
+        for q in scatterLoaded {
+            let p = Int(q)
+            guard scatterMark[p] else {
+                scatterMark[p] = true
+                continue
+            }
+            if q == pivotPosition { continue }
+            let value = -multiplier * scatter[p]
+            if Self.isDropped(value, dropTolerance: dropTolerance) { continue }
+            rows[k].append(Entry(position: q, value: value))
+            positionRows[p].append(Int32(k))
+            rowCount[k] += 1
+            colCount[p] += 1
+        }
+    }
+
+    /// Whether a value that an elimination step computes is left out of the active matrix
+    /// (§5.2: "entries below `dropTolerance` dropped"): its magnitude is below the
+    /// tolerance, strictly, or it is exactly zero, whatever the tolerance (also 0): an
+    /// update that cancels exactly leaves no stored zero, as the build keeps none. The
+    /// tolerance is absolute. A NaN and an infinity are not dropped: they stay in the row,
+    /// where the pivot search passes over them.
+    static func isDropped(_ value: Double, dropTolerance: Double) -> Bool {
+        value == 0 || value.magnitude < dropTolerance
+    }
+}

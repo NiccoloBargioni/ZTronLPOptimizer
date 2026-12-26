@@ -188,6 +188,14 @@ public struct SolveContext: Sendable {
     public var progress: (@Sendable (SolverEvent) -> Void)? = nil
     /// Optional candidate-kernel provider (the GPU tier); `nil` keeps every kernel on the CPU.
     public var accelerator: (any SolveAccelerator)? = nil
+    /// The audits that are on in this solve.
+    public var audit: AuditOptions = []
+    /// A feasible point of the problem as given, when one is known; the audits test against it.
+    public var referenceSolution: [Double]? = nil
+    /// What the answer of this solve is called where the solve ends at an optimum whose point the
+    /// independent checker of specification v0.2 §13.4 refuses: `.optimal` with a warning, the
+    /// default, or a status of its own (`BeyondTheCheck`).
+    public var beyondTheCheck: BeyondTheCheck = .optimalWithWarning
 
     public init() {}
 
@@ -214,6 +222,20 @@ public struct SolveContext: Sendable {
         }
         return stream
     }
+}
+
+// MARK: - Audits (specification v0.2 §13.0)
+
+/// Which expensive checks of a solve are on (`SolveContext.audit`); none by default.
+public struct AuditOptions: OptionSet, Sendable, Hashable {
+    public let rawValue: UInt8
+    public init(rawValue: UInt8) { self.rawValue = rawValue }
+
+    public static let presolve = AuditOptions(rawValue: 1 << 0)
+    public static let cuts = AuditOptions(rawValue: 1 << 1)
+    public static let hotStart = AuditOptions(rawValue: 1 << 2)
+    public static let prunes = AuditOptions(rawValue: 1 << 3)
+    public static let all: AuditOptions = [.presolve, .cuts, .hotStart, .prunes]
 }
 
 // MARK: - The strategy protocol

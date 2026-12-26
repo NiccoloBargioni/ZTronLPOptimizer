@@ -760,11 +760,14 @@ struct SolvedLP {
 
 /// `count` LPs of 3 to 8 rows and 4 to 12 columns from the constructed suite (one in ten
 /// degenerate, with free columns, with range rows, a maximization), each solved to optimality
-/// by the simplex with the presolve off: the basis is then a basis of the LP as given.
-func solvedLPs(_ count: Int, seed: UInt64) async throws -> [SolvedLP] {
+/// by the simplex with the presolve off: the basis is then a basis of the LP as given. The
+/// simplex concludes as `conclusion` says: the default's way unless a test names the other.
+func solvedLPs(
+    _ count: Int, seed: UInt64, conclusion: Simplex.Conclusion = Simplex().conclusion
+) async throws -> [SolvedLP] {
     var solved: [SolvedLP] = []
     for instance in InstanceGenerator.constructedSuite(count: count, seed: seed, minSize: (3, 4), maxSize: (8, 12)) {
-        let analysis = try await Simplex(presolve: false).solve(instance.lp)
+        let analysis = try await Simplex(presolve: false, conclusion: conclusion).solve(instance.lp)
         try #require(analysis.status == .optimal, "seed \(instance.seed)")
         solved.append(SolvedLP(lp: instance.lp, basis: analysis.basis, x: try #require(analysis.primal)))
     }
@@ -817,12 +820,15 @@ func denseTableau(lp: CompiledLP, basis: Basis) -> [[Double]] {
 /// `count` relaxations of random MILPs of 3 to 6 knapsack rows over 6 to 10 integer columns
 /// in [0, 3] (maximizations), each solved to optimality by the simplex with the presolve off.
 /// `lp` keeps its integer columns: the basis and the point are those of its LP relaxation,
-/// where integer columns are basic at fractional values (the Gomory tests need those).
-func solvedRelaxations(_ count: Int, seed: UInt64) async throws -> [SolvedLP] {
+/// where integer columns are basic at fractional values (the Gomory tests need those). The
+/// simplex concludes as `conclusion` says: the default's way unless a test names the other.
+func solvedRelaxations(
+    _ count: Int, seed: UInt64, conclusion: Simplex.Conclusion = Simplex().conclusion
+) async throws -> [SolvedLP] {
     var solved: [SolvedLP] = []
     for k in 0..<count {
         let lp = InstanceGenerator.randomMILP(rows: 3 + k % 4, columns: 6 + k % 5, seed: seed &+ UInt64(k), upper: 3)
-        let analysis = try await Simplex(presolve: false).solve(lp)
+        let analysis = try await Simplex(presolve: false, conclusion: conclusion).solve(lp)
         try #require(analysis.status == .optimal, "instance \(k)")
         solved.append(SolvedLP(lp: lp, basis: analysis.basis, x: try #require(analysis.primal)))
     }
@@ -5836,9 +5842,12 @@ extension CutTests {
     /// The 70 solved problems of the suite's helpers, in this order:
     /// `solvedLPs(30, seed: 0x7AB4)` (0 to 29), `solvedLPs(30, seed: 0x7AB3)` (30 to 59) and
     /// `solvedRelaxations(10, seed: 0x7AB5)` (60 to 69), generated in the process: no file is
-    /// read.
+    /// read. Each solved by a simplex that concludes after a factorization built afresh
+    /// (`.afterRefactoring`): the measurement recorded of them was read from such solves.
     private func theSeventySolvedProblems() async throws -> [SolvedLP] {
-        try await solvedLPs(30, seed: 0x7AB4) + solvedLPs(30, seed: 0x7AB3) + solvedRelaxations(10, seed: 0x7AB5)
+        try await solvedLPs(30, seed: 0x7AB4, conclusion: .afterRefactoring)
+            + solvedLPs(30, seed: 0x7AB3, conclusion: .afterRefactoring)
+            + solvedRelaxations(10, seed: 0x7AB5, conclusion: .afterRefactoring)
     }
 
     /// What the small terms cost on solved problems: the row of every basic structural
@@ -6015,12 +6024,14 @@ extension CutTests {
 
     /// The 13 netlib LPs bundled with the test support (`NetlibFixtures`), in the order of
     /// `ReferenceValues.netlib`, each solved to its published optimum by the simplex with the
-    /// presolve off: the basis is then a basis of the LP as given.
+    /// presolve off: the basis is then a basis of the LP as given. The simplex concludes
+    /// after a factorization built afresh (`.afterRefactoring`): the counts that the tests
+    /// record of these problems were read from the bases and the points of such solves.
     private func solvedNetlibProblems() async throws -> [SolvedLP] {
         var solved: [SolvedLP] = []
         for instance in ReferenceValues.netlib {
             let lp = try NetlibFixtures.load(instance.name)
-            let analysis = try await Simplex(presolve: false).solve(lp)
+            let analysis = try await Simplex(presolve: false, conclusion: .afterRefactoring).solve(lp)
             try #require(analysis.status == .optimal, "\(instance.name)")
             let error = ReferenceValues.relativeError(
                 try #require(analysis.objectiveValue), reference: instance.optimalObjective)

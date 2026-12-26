@@ -104,14 +104,16 @@ extension CutTests {
     /// (so there is one) under random costs: a step to another point of the LP. An entry below
     /// 1e-6, relative to x* with a floor of 1, is 0. `nil` when ten draws of the costs all end
     /// at x*, as they do on an LP whose one point is x*.
-    func loopStep(from solved: SolvedLP, using rng: inout SeededGenerator) async throws -> [Double]? {
+    func loopStep(
+        from solved: SolvedLP, using rng: inout SeededGenerator, conclusion: Simplex.Conclusion = Simplex().conclusion
+    ) async throws -> [Double]? {
         let (lp, x) = (solved.lp, solved.x)
         for _ in 0..<10 {
             let other = CompiledLP(
                 a: lp.a, c: x.map { _ in rng.uniform(in: -1...1) }, c0: 0, sense: .minimize,
                 xl: zip(lp.xl, x).map { max($0, $1 - 10) }, xu: zip(lp.xu, x).map { min($0, $1 + 10) },
                 rl: lp.rl, ru: lp.ru)
-            let analysis = try await Simplex(.primal, presolve: false).solve(other)
+            let analysis = try await Simplex(.primal, presolve: false, conclusion: conclusion).solve(other)
             guard analysis.status == .optimal, let z = analysis.primal else { continue }
             let step = zip(z, x).map { abs($0 - $1) > 1e-6 * max(1, abs($1)) ? $0 - $1 : 0 }
             if step.contains(where: { abs($0) > 0.1 }) { return step }
@@ -432,13 +434,20 @@ extension CutTests {
         }
     }
 
-    /// On the LPs of wide scale of 13 seeds (150 in release; a seed can have none) the re-solve
+    /// On the LPs of wide scale of 30 seeds (150 in release; a seed can have none) the re-solve
     /// says what a cold solve says, `.infeasible` among them, with one objective to 1e-7, and
     /// the same to the last bit with one thread as with all. (The review had 679 re-solves and
     /// the session 2,652 without a false `.infeasible`.)
+    ///
+    /// The seeds were 0 to 12 until step SPX-04.9. The one `.infeasible` among them was seed
+    /// 12, and with the conclusion on kept factors, the default, seed 12 has no LP: the solves
+    /// of `loopStep` find it no row (with `rows: .afterRefactoring` its LP is the one of
+    /// before, and its re-solve ends `.infeasible` under both conclusions, as a cold solve
+    /// does). The first seed whose re-solve ends `.infeasible` under the default is 29, so the
+    /// seeds go on to there; what is asserted is unchanged.
     @Test func wideScaleResolvesSayWhatColdSolvesSay() async throws {
         #if DEBUG
-            let seeds: Range<UInt64> = 0..<13
+            let seeds: Range<UInt64> = 0..<30
         #else
             let seeds: Range<UInt64> = 0..<150
         #endif
@@ -663,8 +672,16 @@ extension CutTests {
 
     /// An LP of 4 to 18 rows and 4 to 24 columns, its rows and columns scaled by up to 10^±6,
     /// solved, with 1, 3 or 8 violated rows whose coefficients are scaled by 10^±3, all from
-    /// `seed`. `nil` where the simplex finds no optimum or there is no other point.
-    func loopWideCase(seed: UInt64) async throws -> (solved: SolvedLP, cuts: [Cut])? {
+    /// `seed`. `nil` where the simplex finds no optimum or there is no other point. The LP is
+    /// solved by a simplex that concludes after a factorization built afresh
+    /// (`.afterRefactoring`): the seeds the tests name were chosen on the rows such a solve
+    /// gives, and the rows are made from its point. `rows` is the conclusion of the solves
+    /// that make the steps the rows are laid across (`loopStep`), the engine's default unless
+    /// named: with `.afterRefactoring` every solve in here concludes as it did when the seeds
+    /// were chosen, and the LPs are those of that time.
+    func loopWideCase(
+        seed: UInt64, rows: Simplex.Conclusion = Simplex().conclusion
+    ) async throws -> (solved: SolvedLP, cuts: [Cut])? {
         var rng = SeededGenerator(seed: seed)
         let m = rng.integer(in: 4...18)
         let n = rng.integer(in: max(4, m / 2)...24)
@@ -678,12 +695,12 @@ extension CutTests {
         default: break
         }
         let lp = InstanceGenerator.constructedOptimum(rows: m, columns: n, seed: rng.next(), options: options).lp
-        let analysis = try await Simplex(.dual, presolve: false).solve(lp)
+        let analysis = try await Simplex(.dual, presolve: false, conclusion: .afterRefactoring).solve(lp)
         guard analysis.status == .optimal, let x = analysis.primal else { return nil }
         let solved = SolvedLP(lp: lp, basis: analysis.basis, x: x)
         var cuts: [Cut] = []
         for _ in 0..<[1, 3, 8][rng.integer(in: 0...2)] {
-            guard let step = try await loopStep(from: solved, using: &rng) else { continue }
+            guard let step = try await loopStep(from: solved, using: &rng, conclusion: rows) else { continue }
             cuts.append(loopRow(of: solved, half: step, along: step.map { $0 * pow(10, rng.uniform(in: -3...3)) }))
         }
         return cuts.isEmpty ? nil : (solved, cuts)

@@ -82,21 +82,29 @@ public enum RestartPolicy: Sendable, Hashable {
 ///     the finding worker had seen, its `source` is `cpsat[<worker>]`), `.boundImproved` and
 ///     `.finished`.
 ///
-/// The search stops as soon as the incumbent is within the relative MIP gap of the proven
-/// bound — incumbent − bound ≤ 1e-4·|incumbent|, `Tolerances.mipRelativeGap` — and reports
-/// `.optimal`, with the proven bound in `bound`. The absolute gap of §6.5 is not applied:
-/// objective values and bounds are exact multiples of a fixed step (1 for integral costs,
-/// 10⁻ᵈ times their common divisor for costs with d decimals), with no round-off to forgive.
-/// So this is an exact proof, and `bound` equals `objectiveValue`, whenever 1e-4·|objective|
-/// is smaller than that step: while the objective is below 10⁴ steps — for integral costs,
-/// below 10⁴.
+/// The search is over when the incumbent meets the proven bound; `.optimal` is then exact and
+/// `bound` equals `objectiveValue`. An incumbent within the relative MIP gap of the bound —
+/// incumbent − bound ≤ 1e-4·|incumbent|, `Tolerances.mipRelativeGap` — is `.optimal` too, with
+/// the proven bound in `bound`, but it does not end the search at once: each worker goes on
+/// for the steps in between, for at most as much work again as it had done, or 100,000
+/// propagations and 1,000 simplex iterations where that is more. A limit or a cancellation
+/// that comes in this part ends it, and the answer is `.optimal` as well. The absolute gap of
+/// §6.5 is not applied: objective values and bounds are exact multiples of a fixed step (1 for
+/// integral costs, 10⁻ᵈ times their common divisor for costs with d decimals), with no
+/// round-off to forgive. So the proof is exact whenever 1e-4·|objective| is smaller than that
+/// step: while the objective is below 10⁴ steps — for integral costs, below 10⁴.
 ///
 /// The objective is improved by linear search, one incumbent at a time (§10.2). That is
 /// thorough but not fast when good solutions are far from where the decisions start: a
 /// single lower-bound-first worker without the LP propagator — `deterministic: true` with
-/// `lpPropagator: false` — climbs a wide integer range one step per incumbent. The
-/// relaxation's optimum, and the portfolio's objective-directed workers, do not have that
-/// problem; core-based and LB-tree objective search are post-v1 (§10.4).
+/// `lpPropagator: false` — climbs a wide integer range one step per incumbent, until it is
+/// within the relative gap. The relaxation's optimum, and the portfolio's objective-directed
+/// workers, do not have that problem; core-based and LB-tree objective search are post-v1
+/// (§10.4).
+///
+/// A column bound or a row side that is not a whole number is read as the whole activity that
+/// the rule for an incumbent of branch and bound admits (`CPModel.wholeSide`, `CPModel.wholeBound`):
+/// x + y ≤ 5 − 5e-7 is x + y ≤ 5, x + y ≤ 5 − 2e-6 is x + y ≤ 4.
 public struct CPSAT: SolverStrategy {
     /// The number of portfolio workers; `nil` → `context.threads`.
     public let workers: Int?
@@ -146,6 +154,25 @@ public struct CPSAT: SolverStrategy {
         self.deterministic = deterministic
     }
 
+    /// Whether `problem` is in the model class of §10.1: `true` when the loader of `solve`
+    /// loads it, `false` when the loader throws `SolverError.unsupported` — a continuous
+    /// column, an integer column without finite bounds, data that no power of 10 up to 1e6
+    /// makes integral, activity bounds that do not fit in Int64. The loader is the one test
+    /// of the class (specification v0.2 §9.4), so `solve` throws `unsupported` exactly where
+    /// this answers `false`. Any other error of the loader is answered `false` too.
+    ///
+    /// A model that the loader finds infeasible (a column without a whole value between its
+    /// bounds, a row that the column bounds cannot satisfy) is accepted: `solve` answers
+    /// `.infeasible` for it. The cost is one load of the model, which `solve` repeats.
+    public static func accepts(_ problem: CompiledLP) -> Bool {
+        do {
+            _ = try CPModel(problem)
+            return true
+        } catch {
+            return false
+        }
+    }
+
     /// Solves a pure integer problem.
     ///
     /// Throws `SolverError.unsupported` for a model outside §10.1 — a continuous column, an
@@ -180,7 +207,8 @@ public struct CPSAT: SolverStrategy {
         let shared = SharedSearchState()
         let tolerances = Tolerances.default
         let store = IncumbentStore(
-            model: model, shared: shared, sink: sink, relativeGap: tolerances.mipRelativeGap)
+            model: model, shared: shared, sink: sink, relativeGap: tolerances.mipRelativeGap,
+            searchesOnWithinTheGap: true)
         let sharing = clauseSharing && workerCount > 1
         let exchange: ClauseExchange? = sharing ? ClauseExchange() : nil
         // Rule L7: the model is shared by every worker; what is left of the budget is split.
@@ -266,6 +294,7 @@ public struct CPSAT: SolverStrategy {
             // No solution better than the store's best exists; with an empty store, none at all.
             status = best.values != nil ? .optimal : .infeasible
         } else if best.values != nil, best.gapReached || reports.contains(where: { $0.outcome == .satisfied }) {
+            // Within the gap, whatever ended the search for the rest of it.
             status = .optimal
         } else {
             let reason: StopReason
@@ -319,8 +348,11 @@ public struct CPSAT: SolverStrategy {
 
         let seconds = secondsSince(started)
         let warnings = await sink.warnings
+        // What an optimum beyond the check is called (`BeyondTheCheck`); the bound above is the
+        // one of the status the search ended with.
+        let named = Self.named(status, context.beyondTheCheck, at: primal, on: problem)
         let record = SolveRecord(
-            status: status, objectiveValue: objectiveValue, bound: bound, primal: primal, dual: nil,
+            status: named, objectiveValue: objectiveValue, bound: bound, primal: primal, dual: nil,
             reducedCosts: nil, seconds: seconds, warnings: warnings,
             violation: primal.map { Violation(of: $0, on: problem) })
         let analysis = CPSATAnalysis(
@@ -333,7 +365,7 @@ public struct CPSAT: SolverStrategy {
             workers: workerCount,
             winningWorker: Self.winningWorker(reports: reports, incumbentWorker: best.worker),
             lpSolves: reports.reduce(0) { $0 + $1.lpSolves })
-        await sink.finish(status: status, seconds: seconds)
+        await sink.finish(status: named, seconds: seconds)
         return (analysis, model, reports)
     }
 
@@ -371,10 +403,11 @@ public struct CPSAT: SolverStrategy {
 /// `objectiveValue` and `bound` are in the model's own sense. `bound` is the proven bound on
 /// the optimum: a lower bound when minimizing, an upper bound when maximizing. On `.optimal`
 /// it equals `objectiveValue` when a worker completed the proof, and whenever
-/// 1e-4·|objectiveValue| is below one objective step (see `CPSAT`); when the search stopped
-/// within the relative gap it is the proven bound, at most 1e-4·|objectiveValue| beyond
-/// `objectiveValue`. On `.feasible` and `.noSolution` it is the best bound proven before the
-/// stop; on `.infeasible` it is `nil`. The counters are totals over all workers.
+/// 1e-4·|objectiveValue| is below one objective step (see `CPSAT`); when the search ended
+/// within the relative gap without closing it, it is the proven bound, at most
+/// 1e-4·|objectiveValue| beyond `objectiveValue`. On `.feasible` and `.noSolution` it is the
+/// best bound proven before the stop; on `.infeasible` it is `nil`. The counters are totals
+/// over all workers.
 public struct CPSATAnalysis: AnalysisDecorator {
     public let base: SolveRecord
     public let conflicts: Int

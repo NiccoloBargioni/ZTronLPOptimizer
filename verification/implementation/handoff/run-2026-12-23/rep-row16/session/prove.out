@@ -1,0 +1,192 @@
+prove-kit rep-row16/REP-final starts 21:57:21 UTC; load averages: 1.66 2.41 4.21
+the kit: 11 files (5 sources), 0 deleted
+the mutant M1 is the kit with these files changed: Sources/ZTronLPCore/Model/PresolveWorkspace.swift 
+built mutant-M1 in 16 s, warnings in the kit's files: 0 [21:57:37]
+mutant-M1-filter: � Test run with 232 tests in 5 suites failed after 18.435 seconds with 9 issues. | red names 13 [23 s, 21:58:00; 5.41]
+   red under the mutant-M1 (13): aCoarseEndBesideAGoodOneKeepsNeitherFromBeingRight(_:_:) aCostlyColumnThatStaysHasTheValueItsNumbersGive() aLinearProgramIsNotAskedForWholeValues() aReducedSearchHasNoValueThatNoPointHas(_:_:) aReducedSearchHasTheOptimumOfTheNumbers(_:_:) aRunWithoutProbingIsWhatItWasBeforeTheGroup() behindLargeSidesNoAnswerIsLost() theFingerprintOfProbingsFamiliesWithTheDoubletonRule() theFingerprintOfTheCliqueTablesFamiliesWithTheDoubletonRule() theFingerprintOfTheLinearProgramsWithTheDoubletonRule() theLimitComparesAWrittenCoefficientWithTheEntriesOfItsRow() thePrimalNodesFindThePointBehindLargeSidesToo() theRestOfAResultIsWhatItWasBeforeTheGroup() 
+   of the names that have to be red under the mutant-M1, GREEN: (end)
+aCoarseEndBesideAGoodOneKeepsNeitherFromBeingRight(_:_:) recorded an issue with 2 arguments seed → 5911, optimum → -6.041666666666667 at ReducedEndsTests.swift:167:9: Expectation failed: abs(answer.objective - (optimum - 9.3)) <= 1e-3
+aCoarseEndBesideAGoodOneKeepsNeitherFromBeingRight(_:_:) recorded an issue with 2 arguments seed → 94423, optimum → -23309999993.5625 at ReducedEndsTests.swift:167:9: Expectation failed: abs(answer.objective - (optimum - 9.3)) <= 1e-3
+aCostlyColumnThatStaysHasTheValueItsNumbersGive() recorded an issue at ReducedEndsTests.swift:211:13: Expectation failed: distance <= made.allowance
+aLinearProgramIsNotAskedForWholeValues() recorded an issue at PresolveMILPTests.swift:2400:9: Expectation failed: hash == 1_872_376_764_310_312_957
+aReducedSearchHasNoValueThatNoPointHas(_:_:) recorded an issue with 2 arguments seed → 39270, optimum → -11.6625 at PlainEndsRepairTests.swift:345:9: Expectation failed: abs(answer.objective - optimum) <= 1e-4 * Swift.max(1, abs(optimum))
+aReducedSearchHasNoValueThatNoPointHas(_:_:) recorded an issue with 2 arguments seed → 47958, optimum → -9.3 at PlainEndsRepairTests.swift:345:9: Expectation failed: abs(answer.objective - optimum) <= 1e-4 * Swift.max(1, abs(optimum))
+aReducedSearchHasNoValueThatNoPointHas(_:_:) recorded an issue with 2 arguments seed → 62202, optimum → -2.525 at PlainEndsRepairTests.swift:345:9: Expectation failed: abs(answer.objective - optimum) <= 1e-4 * Swift.max(1, abs(optimum))
+aReducedSearchHasNoValueThatNoPointHas(_:_:) recorded an issue with 2 arguments seed → 69414, optimum → -74994.69 at PlainEndsRepairTests.swift:345:9: Expectation failed: abs(answer.objective - optimum) <= 1e-4 * Swift.max(1, abs(optimum))
+aReducedSearchHasNoValueThatNoPointHas(_:_:) recorded an issue with 2 arguments seed → 69954, optimum → -3.2666666666666666 at PlainEndsRepairTests.swift:345:9: Expectation failed: abs(answer.objective - optimum) <= 1e-4 * Swift.max(1, abs(optimum))
+aReducedSearchHasNoValueThatNoPointHas(_:_:) recorded an issue with 2 arguments seed → 73350, optimum → 1.93125 at PlainEndsRepairTests.swift:345:9: Expectation failed: abs(answer.objective - optimum) <= 1e-4 * Swift.max(1, abs(optimum))
+aReducedSearchHasNoValueThatNoPointHas(_:_:) recorded an issue with 2 arguments seed → 7758, optimum → 1.941911764705883 at PlainEndsRepairTests.swift:345:9: Expectation failed: abs(answer.objective - optimum) <= 1e-4 * Swift.max(1, abs(optimum))
+aReducedSearchHasTheOptimumOfTheNumbers(_:_:) recorded an issue with 2 arguments seed → 109626, optimum → 12244.05 at ReducedEndsTests.swift:232:13: Expectation failed: abs(answer.objective - optimum) <= 1e-9 * Swift.max(1, abs(optimum))
+aReducedSearchHasTheOptimumOfTheNumbers(_:_:) recorded an issue with 2 arguments seed → 116886, optimum → -1314.7125 at ReducedEndsTests.swift:232:13: Expectation failed: abs(answer.objective - optimum) <= 1e-9 * Swift.max(1, abs(optimum))
+aReducedSearchHasTheOptimumOfTheNumbers(_:_:) recorded an issue with 2 arguments seed → 119682, optimum → -0.9 at ReducedEndsTests.swift:232:13: Expectation failed: abs(answer.objective - optimum) <= 1e-9 * Swift.max(1, abs(optimum))
+aReducedSearchHasTheOptimumOfTheNumbers(_:_:) recorded an issue with 2 arguments seed → 39270, optimum → -11.6625 at ReducedEndsTests.swift:232:13: Expectation failed: abs(answer.objective - optimum) <= 1e-9 * Swift.max(1, abs(optimum))
+aReducedSearchHasTheOptimumOfTheNumbers(_:_:) recorded an issue with 2 arguments seed → 43855, optimum → -19.0 at ReducedEndsTests.swift:232:13: Expectation failed: abs(answer.objective - optimum) <= 1e-9 * Swift.max(1, abs(optimum))
+aReducedSearchHasTheOptimumOfTheNumbers(_:_:) recorded an issue with 2 arguments seed → 47958, optimum → -9.3 at ReducedEndsTests.swift:232:13: Expectation failed: abs(answer.objective - optimum) <= 1e-9 * Swift.max(1, abs(optimum))
+aReducedSearchHasTheOptimumOfTheNumbers(_:_:) recorded an issue with 2 arguments seed → 53106, optimum → 1.225 at ReducedEndsTests.swift:232:13: Expectation failed: abs(answer.objective - optimum) <= 1e-9 * Swift.max(1, abs(optimum))
+aReducedSearchHasTheOptimumOfTheNumbers(_:_:) recorded an issue with 2 arguments seed → 56310, optimum → 6.42 at ReducedEndsTests.swift:232:13: Expectation failed: abs(answer.objective - optimum) <= 1e-9 * Swift.max(1, abs(optimum))
+aReducedSearchHasTheOptimumOfTheNumbers(_:_:) recorded an issue with 2 arguments seed → 62202, optimum → -2.525 at ReducedEndsTests.swift:232:13: Expectation failed: abs(answer.objective - optimum) <= 1e-9 * Swift.max(1, abs(optimum))
+aReducedSearchHasTheOptimumOfTheNumbers(_:_:) recorded an issue with 2 arguments seed → 69282, optimum → 3.1520408163265308 at ReducedEndsTests.swift:232:13: Expectation failed: abs(answer.objective - optimum) <= 1e-9 * Swift.max(1, abs(optimum))
+aReducedSearchHasTheOptimumOfTheNumbers(_:_:) recorded an issue with 2 arguments seed → 69414, optimum → -74994.69 at ReducedEndsTests.swift:232:13: Expectation failed: abs(answer.objective - optimum) <= 1e-9 * Swift.max(1, abs(optimum))
+aReducedSearchHasTheOptimumOfTheNumbers(_:_:) recorded an issue with 2 arguments seed → 69954, optimum → -3.2666666666666666 at ReducedEndsTests.swift:232:13: Expectation failed: abs(answer.objective - optimum) <= 1e-9 * Swift.max(1, abs(optimum))
+aReducedSearchHasTheOptimumOfTheNumbers(_:_:) recorded an issue with 2 arguments seed → 73350, optimum → 1.93125 at ReducedEndsTests.swift:232:13: Expectation failed: abs(answer.objective - optimum) <= 1e-9 * Swift.max(1, abs(optimum))
+aReducedSearchHasTheOptimumOfTheNumbers(_:_:) recorded an issue with 2 arguments seed → 7758, optimum → 1.941911764705883 at ReducedEndsTests.swift:232:13: Expectation failed: abs(answer.objective - optimum) <= 1e-9 * Swift.max(1, abs(optimum))
+aReducedSearchHasTheOptimumOfTheNumbers(_:_:) recorded an issue with 2 arguments seed → 94650, optimum → -13.1 at ReducedEndsTests.swift:232:13: Expectation failed: abs(answer.objective - optimum) <= 1e-9 * Swift.max(1, abs(optimum))
+aRunWithoutProbingIsWhatItWasBeforeTheGroup() recorded an issue at ProbingTests.swift:157:9: Expectation failed: hash == 15_309_957_819_030_651_793
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:269:13: Expectation failed: answer.status == "optimal"
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:270:13: Expectation failed: abs(answer.objective - made.optimum) <= made.allowance
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:273:13: Expectation failed: answer.miss <= 1
+theFingerprintOfProbingsFamiliesWithTheDoubletonRule() recorded an issue at PresolveMILPTests+Doubleton.swift:2095:9: Expectation failed: hash == 4_296_720_008_025_087_306
+theFingerprintOfProbingsFamiliesWithTheDoubletonRule() recorded an issue at PresolveMILPTests+Doubleton.swift:2096:9: Expectation failed: hashInsideRange == 17_782_591_771_409_109_908
+theFingerprintOfTheCliqueTablesFamiliesWithTheDoubletonRule() recorded an issue at PresolveMILPTests+Doubleton.swift:2159:9: Expectation failed: hash == 3_632_339_522_255_764_268
+theFingerprintOfTheLinearProgramsWithTheDoubletonRule() recorded an issue at PresolveMILPTests+Doubleton.swift:1957:9: Expectation failed: hash == 12_041_487_053_824_390_094
+theFingerprintOfTheLinearProgramsWithTheDoubletonRule() recorded an issue at PresolveMILPTests+Doubleton.swift:1958:9: Expectation failed: hashInsideRange == 5_725_806_287_567_443_230
+theLimitComparesAWrittenCoefficientWithTheEntriesOfItsRow() recorded an issue at PresolveMILPTests+Doubleton.swift:1262:9: Expectation failed: atTheLimit.0 == .substituted && !atTheLimit.unchanged
+thePrimalNodesFindThePointBehindLargeSidesToo() recorded an issue at ReducedEndsTests.swift:248:9: Expectation failed: answer.status == "optimal"
+theRestOfAResultIsWhatItWasBeforeTheGroup() recorded an issue at CliqueTableTests.swift:678:9: Expectation failed: hash == 15_140_982_731_647_966_694
+the mutant M2 is the kit with these files changed: Sources/ZTronLPCore/Model/PresolveWorkspace.swift 
+built mutant-M2 in 13 s, warnings in the kit's files: 0 [21:58:13]
+mutant-M2-filter: � Test run with 232 tests in 5 suites failed after 19.844 seconds with 9 issues. | red names 8 [24 s, 21:58:37; 6.62]
+   red under the mutant-M2 (8): aCoarseEndBesideAGoodOneKeepsNeitherFromBeingRight(_:_:) anEndIsHandedOnAsFarInAsItIsKnown() anEndThatIsKnownTooCoarselyIsNotHandedOnAsComputed(_:_:) behindLargeSidesNoAnswerIsLost() everyOptimalReducedBasisExpandsToAnOptimalBasis(exact:) theLimitComparesAWrittenCoefficientWithTheEntriesOfItsRow() thePrimalNodesFindThePointBehindLargeSidesToo() whatAnEndIsKnownToGoesOnToTheNextOne(_:_:) 
+   of the names that have to be red under the mutant-M2, GREEN: (end)
+aCoarseEndBesideAGoodOneKeepsNeitherFromBeingRight(_:_:) recorded an issue with 2 arguments seed → 5911, optimum → -6.041666666666667 at ReducedEndsTests.swift:166:9: Expectation failed: answer.status == "optimal"
+aCoarseEndBesideAGoodOneKeepsNeitherFromBeingRight(_:_:) recorded an issue with 2 arguments seed → 94423, optimum → -23309999993.5625 at ReducedEndsTests.swift:166:9: Expectation failed: answer.status == "optimal"
+aCoarseEndBesideAGoodOneKeepsNeitherFromBeingRight(_:_:) recorded an issue with 2 arguments seed → 94423, optimum → -23309999993.5625 at ReducedEndsTests.swift:167:9: Expectation failed: abs(answer.objective - (optimum - 9.3)) <= 1e-3
+aCoarseEndBesideAGoodOneKeepsNeitherFromBeingRight(_:_:) recorded an issue with 2 arguments seed → 94423, optimum → -23309999993.5625 at ReducedEndsTests.swift:168:9: Expectation failed: answer.miss <= 1
+anEndIsHandedOnAsFarInAsItIsKnown() recorded an issue at ReducedEndsPartsTests.swift:35:9: Expectation failed: upper > 3 + 1e-9 && upper < 3 + 1.02e-9
+anEndIsHandedOnAsFarInAsItIsKnown() recorded an issue at ReducedEndsPartsTests.swift:41:9: Expectation failed: lower < 1 && lower > 1 - 1.01e-9 && ws.handedOnEnd(column: 1, atUpper: true) == 3
+anEndIsHandedOnAsFarInAsItIsKnown() recorded an issue at ReducedEndsPartsTests.swift:46:9: Expectation failed: ws.handedOnEnd(column: 2, atUpper: false) == 1 - 1e-6
+anEndIsHandedOnAsFarInAsItIsKnown() recorded an issue at ReducedEndsPartsTests.swift:51:9: Expectation failed: ws.handedOnEnd(column: 0, atUpper: false) == 1 - 1e-6
+anEndIsHandedOnAsFarInAsItIsKnown() recorded an issue at ReducedEndsPartsTests.swift:57:9: Expectation failed: ws.handedOnEnd(column: 2, atUpper: false) < 2
+anEndIsHandedOnAsFarInAsItIsKnown() recorded an issue at ReducedEndsPartsTests.swift:60:9: Expectation failed: ws.xl[0] == 1 - 1e-6 && ws.xu[0] == upper && ws.xl[1] == lower && ws.xu[1] == 3
+anEndThatIsKnownTooCoarselyIsNotHandedOnAsComputed(_:_:) recorded an issue with 2 arguments seed → 5911, optimum → -6.041666666666667 at ReducedEndsTests.swift:152:9: Expectation failed: answer.status == "optimal"
+anEndThatIsKnownTooCoarselyIsNotHandedOnAsComputed(_:_:) recorded an issue with 2 arguments seed → 94423, optimum → -23309999993.5625 at ReducedEndsTests.swift:152:9: Expectation failed: answer.status == "optimal"
+anEndThatIsKnownTooCoarselyIsNotHandedOnAsComputed(_:_:) recorded an issue with 2 arguments seed → 94423, optimum → -23309999993.5625 at ReducedEndsTests.swift:153:9: Expectation failed: abs(answer.objective - optimum) <= 1e-7 * Swift.max(1, abs(optimum))
+anEndThatIsKnownTooCoarselyIsNotHandedOnAsComputed(_:_:) recorded an issue with 2 arguments seed → 94423, optimum → -23309999993.5625 at ReducedEndsTests.swift:154:9: Expectation failed: answer.miss <= 1
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:269:13: Expectation failed: answer.status == "optimal"
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:270:13: Expectation failed: abs(answer.objective - made.optimum) <= made.allowance
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:273:13: Expectation failed: answer.miss <= 1
+everyOptimalReducedBasisExpandsToAnOptimalBasis(exact:) recorded an issue with 1 argument exact → false at ReviewMPR04Step3Tests.swift:561:30: Expectation failed: tally.withoutDualsOffOutsideTheFixedCase == 0
+theLimitComparesAWrittenCoefficientWithTheEntriesOfItsRow() recorded an issue at PresolveMILPTests+Doubleton.swift:1262:9: Expectation failed: atTheLimit.0 == .substituted && !atTheLimit.unchanged
+thePrimalNodesFindThePointBehindLargeSidesToo() recorded an issue at ReducedEndsTests.swift:248:9: Expectation failed: answer.status == "optimal"
+whatAnEndIsKnownToGoesOnToTheNextOne(_:_:) recorded an issue with 2 arguments known → 1e-07, exact → false at ReducedEndsPartsTests.swift:105:9: Expectation failed: (ws.handedOnEnd(column: 1, atUpper: false) == 200) == exact
+the mutant M3 is the kit with these files changed: Sources/ZTronLPCore/Model/PresolveWorkspace.swift 
+built mutant-M3 in 13 s, warnings in the kit's files: 0 [21:58:50]
+mutant-M3-filter: � Test run with 232 tests in 5 suites failed after 28.788 seconds with 4 issues. | red names 5 [34 s, 21:59:24; 11.90]
+   red under the mutant-M3 (5): anEndIsHandedOnAsFarInAsItIsKnown() behindLargeSidesNoAnswerIsLost() everyOptimalReducedBasisExpandsToAnOptimalBasis(exact:) theLimitComparesAWrittenCoefficientWithTheEntriesOfItsRow() thePrimalNodesFindThePointBehindLargeSidesToo() 
+   of the names that have to be red under the mutant-M3, GREEN: (end)
+anEndIsHandedOnAsFarInAsItIsKnown() recorded an issue at ReducedEndsPartsTests.swift:35:9: Expectation failed: upper > 3 + 1e-9 && upper < 3 + 1.02e-9
+anEndIsHandedOnAsFarInAsItIsKnown() recorded an issue at ReducedEndsPartsTests.swift:41:9: Expectation failed: lower < 1 && lower > 1 - 1.01e-9 && ws.handedOnEnd(column: 1, atUpper: true) == 3
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:269:13: Expectation failed: answer.status == "optimal"
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:270:13: Expectation failed: abs(answer.objective - made.optimum) <= made.allowance
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:273:13: Expectation failed: answer.miss <= 1
+everyOptimalReducedBasisExpandsToAnOptimalBasis(exact:) recorded an issue with 1 argument exact → false at ReviewMPR04Step3Tests.swift:561:30: Expectation failed: tally.withoutDualsOffOutsideTheFixedCase == 0
+theLimitComparesAWrittenCoefficientWithTheEntriesOfItsRow() recorded an issue at PresolveMILPTests+Doubleton.swift:1262:9: Expectation failed: atTheLimit.0 == .substituted && !atTheLimit.unchanged
+thePrimalNodesFindThePointBehindLargeSidesToo() recorded an issue at ReducedEndsTests.swift:248:9: Expectation failed: answer.status == "optimal"
+the mutant M4 is the kit with these files changed: Sources/ZTronLPCore/Model/PresolveWorkspace.swift 
+built mutant-M4 in 15 s, warnings in the kit's files: 1 [21:59:39]
+mutant-M4-filter: � Test run with 232 tests in 5 suites failed after 22.636 seconds with 4 issues. | red names 5 [28 s, 22:00:07; 11.07]
+   red under the mutant-M4 (5): anEndIsHandedOnAsFarInAsItIsKnown() behindLargeSidesNoAnswerIsLost() everyOptimalReducedBasisExpandsToAnOptimalBasis(exact:) theLimitComparesAWrittenCoefficientWithTheEntriesOfItsRow() thePrimalNodesFindThePointBehindLargeSidesToo() 
+   of the names that have to be red under the mutant-M4, GREEN: (end)
+anEndIsHandedOnAsFarInAsItIsKnown() recorded an issue at ReducedEndsPartsTests.swift:41:9: Expectation failed: lower < 1 && lower > 1 - 1.01e-9 && ws.handedOnEnd(column: 1, atUpper: true) == 3
+anEndIsHandedOnAsFarInAsItIsKnown() recorded an issue at ReducedEndsPartsTests.swift:57:9: Expectation failed: ws.handedOnEnd(column: 2, atUpper: false) < 2
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:269:13: Expectation failed: answer.status == "optimal"
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:270:13: Expectation failed: abs(answer.objective - made.optimum) <= made.allowance
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:273:13: Expectation failed: answer.miss <= 1
+everyOptimalReducedBasisExpandsToAnOptimalBasis(exact:) recorded an issue with 1 argument exact → false at ReviewMPR04Step3Tests.swift:561:30: Expectation failed: tally.withoutDualsOffOutsideTheFixedCase == 0
+theLimitComparesAWrittenCoefficientWithTheEntriesOfItsRow() recorded an issue at PresolveMILPTests+Doubleton.swift:1262:9: Expectation failed: atTheLimit.0 == .substituted && !atTheLimit.unchanged
+thePrimalNodesFindThePointBehindLargeSidesToo() recorded an issue at ReducedEndsTests.swift:248:9: Expectation failed: answer.status == "optimal"
+the mutant M5 is the kit with these files changed: Sources/ZTronLPCore/Model/PresolveWorkspace.swift 
+built mutant-M5 in 15 s, warnings in the kit's files: 0 [22:00:22]
+mutant-M5-filter: � Test run with 232 tests in 5 suites failed after 30.761 seconds with 3 issues. | red names 6 [36 s, 22:00:59; 10.34]
+   red under the mutant-M5 (6): anEndThatTheRunDidNotTakeIsNotHandedOn() anEndThatWasNotTakenStaysWithTheRun() behindLargeSidesNoAnswerIsLost() everyOptimalReducedBasisExpandsToAnOptimalBasis(exact:) theLimitComparesAWrittenCoefficientWithTheEntriesOfItsRow() thePrimalNodesFindThePointBehindLargeSidesToo() 
+   of the names that have to be red under the mutant-M5, GREEN: (end)
+anEndThatTheRunDidNotTakeIsNotHandedOn() recorded an issue at ReducedEndsTests.swift:183:13: Expectation failed: abs(answer.objective - 0.4191919191919192) <= 1e-9
+anEndThatWasNotTakenStaysWithTheRun() recorded an issue at ReducedEndsPartsTests.swift:72:9: Expectation failed: ws.handedOnEnd(column: 0, atUpper: false) == 1
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:269:13: Expectation failed: answer.status == "optimal"
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:270:13: Expectation failed: abs(answer.objective - made.optimum) <= made.allowance
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:273:13: Expectation failed: answer.miss <= 1
+everyOptimalReducedBasisExpandsToAnOptimalBasis(exact:) recorded an issue with 1 argument exact → false at ReviewMPR04Step3Tests.swift:561:30: Expectation failed: tally.withoutDualsOffOutsideTheFixedCase == 0
+theLimitComparesAWrittenCoefficientWithTheEntriesOfItsRow() recorded an issue at PresolveMILPTests+Doubleton.swift:1262:9: Expectation failed: atTheLimit.0 == .substituted && !atTheLimit.unchanged
+thePrimalNodesFindThePointBehindLargeSidesToo() recorded an issue at ReducedEndsTests.swift:248:9: Expectation failed: answer.status == "optimal"
+the lane differs from the checkout in the kit's files and in no other
+built kit in 24 s, warnings in the kit's files: 0 [22:01:23]
+kit-filter: � Test run with 232 tests in 5 suites failed after 40.308 seconds with 2 issues. | red names 4 [48 s, 22:02:11; 17.60]
+   red with the kit (4): behindLargeSidesNoAnswerIsLost() everyOptimalReducedBasisExpandsToAnOptimalBasis(exact:) theLimitComparesAWrittenCoefficientWithTheEntriesOfItsRow() thePrimalNodesFindThePointBehindLargeSidesToo() 
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:269:13: Expectation failed: answer.status == "optimal"
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:270:13: Expectation failed: abs(answer.objective - made.optimum) <= made.allowance
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:273:13: Expectation failed: answer.miss <= 1
+everyOptimalReducedBasisExpandsToAnOptimalBasis(exact:) recorded an issue with 1 argument exact → false at ReviewMPR04Step3Tests.swift:561:30: Expectation failed: tally.withoutDualsOffOutsideTheFixedCase == 0
+theLimitComparesAWrittenCoefficientWithTheEntriesOfItsRow() recorded an issue at PresolveMILPTests+Doubleton.swift:1262:9: Expectation failed: atTheLimit.0 == .substituted && !atTheLimit.unchanged
+thePrimalNodesFindThePointBehindLargeSidesToo() recorded an issue at ReducedEndsTests.swift:248:9: Expectation failed: answer.status == "optimal"
+   red under mutant-M1 and not with the kit: aCoarseEndBesideAGoodOneKeepsNeitherFromBeingRight(_:_:) aCostlyColumnThatStaysHasTheValueItsNumbersGive() aLinearProgramIsNotAskedForWholeValues() aReducedSearchHasNoValueThatNoPointHas(_:_:) aReducedSearchHasTheOptimumOfTheNumbers(_:_:) aRunWithoutProbingIsWhatItWasBeforeTheGroup() theFingerprintOfProbingsFamiliesWithTheDoubletonRule() theFingerprintOfTheCliqueTablesFamiliesWithTheDoubletonRule() theFingerprintOfTheLinearProgramsWithTheDoubletonRule() theRestOfAResultIsWhatItWasBeforeTheGroup() 
+   red with the kit and not under mutant-M1: everyOptimalReducedBasisExpandsToAnOptimalBasis(exact:) 
+   red under mutant-M2 and not with the kit: aCoarseEndBesideAGoodOneKeepsNeitherFromBeingRight(_:_:) anEndIsHandedOnAsFarInAsItIsKnown() anEndThatIsKnownTooCoarselyIsNotHandedOnAsComputed(_:_:) whatAnEndIsKnownToGoesOnToTheNextOne(_:_:) 
+   red with the kit and not under mutant-M2: 
+   red under mutant-M3 and not with the kit: anEndIsHandedOnAsFarInAsItIsKnown() 
+   red with the kit and not under mutant-M3: 
+   red under mutant-M4 and not with the kit: anEndIsHandedOnAsFarInAsItIsKnown() 
+   red with the kit and not under mutant-M4: 
+   red under mutant-M5 and not with the kit: anEndThatTheRunDidNotTakeIsNotHandedOn() anEndThatWasNotTakenStaysWithTheRun() 
+   red with the kit and not under mutant-M5: 
+   red with the kit beyond the names that are red on purpose: theLimitComparesAWrittenCoefficientWithTheEntriesOfItsRow() ; of those, green: none
+STOPPED BEFORE THE LISTS: the kit has a red test that is not expected
+   (GOON is set: the lists are run all the same)
+whole-Simplex: � Test run with 1032 tests in 178 suites failed after 302.657 seconds with 329 issues (including 3 | red names 93 [307 s, 22:07:28; 14.89]
+whole-Core: � Test run with 1646 tests in 175 suites failed after 88.112 seconds with 203 issues (including 18 | red names 123 [93 s, 22:09:16; 14.47]
+whole-InteriorPoint: � Test run with 189 tests in 68 suites failed after 56.903 seconds with 31 issues. | red names 15 [60 s, 22:10:31; 17.80]
+whole-bb1: � Test run with 768 tests in 56 suites failed after 128.480 seconds with 158 issues. | red names 118 [133 s, 22:12:59; 18.09]
+whole-bb2: � Test run with 443 tests in 48 suites failed after 249.808 seconds with 127 issues. | red names 68 [253 s, 22:17:27; 16.76]
+whole-bb3: � Test run with 292 tests in 47 suites failed after 39.947 seconds with 213 issues (including 16 k | red names 30 [43 s, 22:18:25; 14.52]
+whole-bb4: � Test run with 107 tests in 25 suites failed after 91.606 seconds with 39 issues. | red names 32 [94 s, 22:20:14; 10.19]
+whole-bb5: � Test run with 306 tests in 65 suites failed after 136.218 seconds with 107 issues. | red names 57 [141 s, 22:22:50; 18.05]
+whole-bb6: � Test run with 57 tests in 14 suites failed after 4.649 seconds with 36 issues. | red names 6 [7 s, 22:23:12; 19.26]
+whole-Optimizer: � Test run with 208 tests in 55 suites failed after 139.291 seconds with 113 issues. | red names 16 [142 s, 22:25:49; 20.37]
+whole-CPSAT: � Test run with 139 tests in 22 suites failed after 23.232 seconds with 4 issues. | red names 3 [26 s, 22:26:30; 12.79]
+whole-Integration: � Test run with 50 tests in 12 suites failed after 194.062 seconds with 5 issues (including 2 know | red names 2 [197 s, 22:30:02; 9.62]
+whole-pins: � Test run with 17 tests in 2 suites failed after 114.962 seconds with 2 issues. | red names 1 [117 s, 22:32:14; 2.76]
+whole-Conditioning: � Test run with 37 tests in 3 suites passed after 1.687 seconds. | red names 0 [4 s, 22:32:33; 2.41]
+whole-Liveness: � Test run with 27 tests in 12 suites passed after 129.855 seconds. | red names 0 [133 s, 22:35:01; 6.82]
+whole-Numerics: � Test run with 357 tests in 40 suites failed after 21.589 seconds with 29 issues. | red names 27 [24 s, 22:35:40; 7.52]
+whole-TestSupport: � Test run with 43 tests in 5 suites passed after 12.756 seconds. | red names 0 [16 s, 22:36:11; 9.48]
+LISTS DONE 22:36:26
+The lane with the kit rep-row16/REP-final (lists of 2026-12-25, prove-kit.sh) against the lists of before (/Users/admin/Documents/ZTronLPOptimizer/verification/implementation/handoff/run-2026-12-23/rep-tre01f/prove).
+Simplex: before (93 names) -> with the kit (93)
+   GONE since before (0): 
+   NEW since before (0): 
+Core: before (122 names) -> with the kit (123)
+   GONE since before (0): 
+   NEW since before (1): everyOptimalReducedBasisExpandsToAnOptimalBasis(exact:) 
+InteriorPoint: before (15 names) -> with the kit (15)
+   GONE since before (0): 
+   NEW since before (0): 
+bb: before (309 names) -> with the kit (311)
+   GONE since before (0): 
+   NEW since before (2): propagationChangesNoAnswerOnTheReviewsFamily() theSearchForAPointFindsThePointOfParityModels() 
+Optimizer: before (14 names) -> with the kit (16)
+   GONE since before (1): aReducedSearchHasNoValueThatNoPointHas(_:_:) 
+   NEW since before (3): behindLargeSidesNoAnswerIsLost() theLoadOfTheChoiceIsInsideTheLimitAndCancellable() thePrimalNodesFindThePointBehindLargeSidesToo() 
+CPSAT: before (3 names) -> with the kit (3)
+   GONE since before (0): 
+   NEW since before (0): 
+Integration: before (4 names) -> with the kit (2)
+   GONE since before (2): keptCutsHoldAtTheKnownOptimum(_:) keptDualRootCutsHoldAtTheKnownOptimum(_:) 
+   NEW since before (0): 
+pins: before (1 names) -> with the kit (1)
+   GONE since before (0): 
+   NEW since before (0): 
+Conditioning: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+Liveness: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+Numerics: before (27 names) -> with the kit (27)
+   GONE since before (0): 
+   NEW since before (0): 
+TestSupport: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+alone-new: � Test run with 2 tests in 2 suites passed after 0.683 seconds. | red names 1 [11 s, 22:36:37; 7.19]
+   the names that are new in a list, asked alone, red: theLoadOfTheChoiceIsInsideTheLimitAndCancellable() (end)
+the lane keeps the kit; done prove-kit 22:36:37 UTC; load averages: 7.19 7.83 10.60
+exit 0

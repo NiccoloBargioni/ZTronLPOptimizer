@@ -107,9 +107,10 @@ func isIntegralAndFeasible(_ lp: CompiledLP, _ x: [Double]) -> Bool {
         let analysis = try await BranchAndBound().solve(empty)
         #expect(analysis.status == .infeasible)
         #expect(analysis.root.status == .infeasible && analysis.root.dualRay != nil)
-        // Unbounded relaxation.
+        // Unbounded relaxation, and the model has a point: unbounded (decided since group
+        // UNB-01, specification v0.2 §9.5; until then `.infeasibleOrUnbounded`).
         let open = denseMIP(c: [-1, -1], rows: [[1, -1]], rl: [-inf], ru: [1], integer: [0, 1])
-        #expect(try await BranchAndBound().solve(open).status == .infeasibleOrUnbounded)
+        #expect(try await BranchAndBound().solve(open).status == .unbounded)
         // An integer column whose bounds contain no integer.
         let gap = denseMIP(c: [1, 1], rows: [[1, 1]], rl: [1], ru: [inf], xl: [0.2, 0], xu: [0.8, 5], integer: [0])
         #expect(try await BranchAndBound().solve(gap).status == .infeasible)
@@ -374,7 +375,8 @@ func isIntegralAndFeasible(_ lp: CompiledLP, _ x: [Double]) -> Bool {
         for family in CutFamily.allCases {
             #expect(!Cuts.none.isOn(family))
             // MIR cuts are off until a measurement decides their default (CUT-20.6, gate G11).
-            #expect(Cuts.default.isOn(family) == (family != .mir))
+            // Clique cuts are off as well (CUT-23.1, gate G11).
+            #expect(Cuts.default.isOn(family) == (family != .mir && family != .clique))
         }
         #expect(!Cuts.none.anyFamilyOn && Cuts.default.anyFamilyOn)
         #expect(Cuts(gomory: false, knapsackCover: false, maxRounds: 5) != .none)

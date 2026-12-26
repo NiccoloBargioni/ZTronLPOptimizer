@@ -1,0 +1,52 @@
+# judge_probe.py <log>: the lines "ZZL model" and "ZZL answer" of the probe ZZProbeLimit, judged in exact
+# arithmetic (fractions of the doubles as stored): the miss of each point by the checker's rule (each bound or
+# side over 1e-6 * max(1, |b|)), the worst row or bound, and the exact objective.
+import re, struct, sys
+from fractions import Fraction as F
+
+def val(h):
+    return struct.unpack('>d', bytes.fromhex(h.rjust(16, '0')))[0]
+
+def lst(s):
+    return [val(h) for h in s.split(',')] if s else []
+
+models = {}
+for line in open(sys.argv[1], encoding='utf-8', errors='replace'):
+    line = line.strip()
+    if line.startswith('ZZL model'):
+        f = dict(p.split('=', 1) for p in line.split()[2:])
+        m = {'n': int(f['n']), 'm': int(f['m'])}
+        for k in ('c', 'xl', 'xu', 'rl', 'ru'):
+            m[k] = lst(f[k])
+        m['a'] = [(int(r), int(c), val(v)) for r, c, v in (cell.split(':') for cell in f['a'].split(','))]
+        models[f['seed']] = m
+    elif line.startswith('ZZL answer') and ' x=' in line:
+        head, xs = line.split(' x=')
+        parts = head.split()
+        seed, name, which = parts[2].split('=')[1], parts[3], parts[4]
+        f = dict(p.split('=', 1) for p in parts[5:])
+        x = lst(xs)
+        m = models[seed]
+        inf = float('inf')
+        def allow(b):
+            return F(1, 10**6) * max(F(1), abs(F(b)))
+        worst, where = F(0), 'nothing'
+        def take(value, lower, upper, what):
+            global worst, where
+            for miss, side in ((F(lower) - value, lower) if lower > -inf else None, (value - F(upper), upper) if upper < inf else None):
+                pass
+        act = [F(0)] * m['m']
+        for r, c, v in m['a']:
+            act[r] += F(v) * F(x[c])
+        cands = []
+        for j in range(m['n']):
+            if m['xl'][j] > -inf: cands.append(((F(m['xl'][j]) - F(x[j])) / allow(m['xl'][j]), 'lower bound of column %d' % j))
+            if m['xu'][j] < inf: cands.append(((F(x[j]) - F(m['xu'][j])) / allow(m['xu'][j]), 'upper bound of column %d' % j))
+        for i in range(m['m']):
+            if m['rl'][i] > -inf: cands.append(((F(m['rl'][i]) - act[i]) / allow(m['rl'][i]), 'lower side of row %d' % i))
+            if m['ru'][i] < inf: cands.append(((act[i] - F(m['ru'][i])) / allow(m['ru'][i]), 'upper side of row %d' % i))
+        worst, where = max(cands, key=lambda t: t[0]) if cands else (F(0), 'nothing')
+        obj = sum(F(cj) * F(xj) for cj, xj in zip(m['c'], x))
+        size = max((abs(F(v) * F(x[c])) for r, c, v in m['a']), default=F(0))
+        print('seed %s %-4s %-6s %s | exact miss %.6g of the limit (%s) | plain %s, compensated %s | exact objective %.6f | largest term of a row %.3g'
+              % (seed, name, which, f['status'], float(max(worst, F(0))), where, f['plain'], f['compensated'], float(obj), float(size)))

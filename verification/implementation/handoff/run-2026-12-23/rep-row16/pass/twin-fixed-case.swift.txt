@@ -1,0 +1,45 @@
+// NOT IN THE KIT, NEVER COMPILED (no build was left). The proposed twin of
+// `ReviewMPR04Step3ConfirmationTests.everyOptimalReducedBasisExpandsToAnOptimalBasis(exact: false)`, whose
+// helper (`BasisOracle.ask`) reads "the fixed case" from the record of the step alone. For
+// `ReducedEndsPartsTests` in Tests/ZTronLPCoreTests/ReducedEndsPartsTests.swift.
+
+    /// Outside the fixed case a basis needs no duals to be expanded to an optimal one, with the fixed
+    /// case as `expandBasis(_:duals:)` has it: the box of the kept column after the step is one value,
+    /// or its status is `.fixed`. The two are not the same since 2026-12-25: the record has the ends
+    /// that the run worked with, and two of them a few units in the last place apart can be one value
+    /// in the reduced problem, which has the ends as they were computed. No status names an end of such
+    /// a box, and the form without duals takes one of the two. (The form with duals, which is the one
+    /// that a search behind `presolve: .reduce` calls, gives an optimal basis for each of them:
+    /// `everyOptimalReducedBasisExpandsToAnOptimalBasis` has no defect.)
+    @Test func outsideTheFixedCaseABasisNeedsNoDuals() {
+        var rng = SeededGenerator(seed: 2)
+        var asked = 0
+        var oneValueOnlyAsComputed = 0
+        var off: [String] = []
+        for seed in 0..<UInt64(700) {
+            let lp = BasisOracle.instance(seed, exact: false)
+            guard let (pre, all) = PresolveTests.doubletonRun(lp, rules: [.doubletonEquations]),
+                pre.unboundedColumn == nil
+            else { continue }
+            let steps = PresolveTests.doubletonSteps(all)
+            if steps.isEmpty { continue }
+            let given = BasisOracle.Dense(lp)
+            let kept = Set(steps.map { $0.kept })
+            let oneValueInTheRecord = steps.contains { $0.record.keptLowerAfter == $0.record.keptUpperAfter }
+            for status in BasisOracle.bases(BasisOracle.Dense(pre.reduced), costs: true, limit: 12, rng: &rng) {
+                let isFixed = pre.columnOrigin.indices.contains {
+                    kept.contains(Int(pre.columnOrigin[$0])) && status[$0] == .fixed
+                }
+                if oneValueInTheRecord { continue }
+                if isFixed {
+                    oneValueOnlyAsComputed += 1
+                    continue
+                }
+                asked += 1
+                let verdict = BasisOracle.judge(given, pre.expandBasis(BasisOracle.basis(status)).status)
+                if verdict.basics != lp.m || !verdict.optimal() { off.append("seed \(seed), \(status): \(verdict.text)") }
+            }
+        }
+        #expect(off.isEmpty, "\(off.count) of \(asked): \(off.prefix(3))")
+        #expect(asked > 0 && oneValueOnlyAsComputed > 0, "\(asked) asked, \(oneValueOnlyAsComputed) one value only as computed")
+    }

@@ -1,0 +1,43 @@
+--- a/Sources/ZTronLPBranchAndBound/TreeSearch.swift
++++ b/Sources/ZTronLPBranchAndBound/TreeSearch.swift
+@@ -326,27 +326,32 @@
+     ///    engine certified on its own scaled copy, and the two can disagree on a multiplier
+     ///    that is negligible in one of them. A ray of another length than the rows of `lp`
+     ///    fails here.
+-    /// 3. `DualProofRow.fromRay(_:lp:)` on `lp`, the problem the worker solves, cut rows
+-    ///    included: the row holds at every point that satisfies those rows
++    /// 3. `DualProofRow.fromRay(_:lp:feasibility:)` on `lp`, the problem the worker solves, cut
++    ///    rows included: the row holds at every point that satisfies those rows
+     ///    (`verification/lean/DualProofs.lean`, `R1_row`), hence at every feasible point of
+-    ///    the search (`R3_with_cuts`), whatever the bounds of the node were: bounds the
++    ///    the search (`R3b_with_cuts`), whatever the bounds of the node were: bounds the
+     ///    propagation tightened, or reduced-cost fixing set below the cutoff, enter the check
+-    ///    and not the row.
++    ///    and not the row. It is made with this search's feasibility tolerance, so that it
++    ///    also keeps the points `isFeasible(_:)` takes that satisfy those rows only within it
++    ///    (`RowTolerance.lean`, `T1_sum_of_rows`).
+     /// 4. `cleaned` at the bounds of `lp` itself, which hold at every feasible point; not at
+     ///    the tree's global bounds, which hold only below their cutoff once an incumbent has
+-    ///    tightened them (`R4d_cutoff_bounds_fail`). A row that is refused there is dropped.
++    ///    tightened them (`R4e_cutoff_bound_breaks_enumeration`). A row that is refused there
++    ///    is dropped.
+     /// 5. `SearchTree.addProof`. The pool refuses a row it holds.
+     ///
+     /// That the ray passed the check is not a claim about the row kept: cleaned, it may no
+-    /// longer exclude the node's box (`R4h_cleaned_may_not_close`), and nothing here needs it
+-    /// to. O(nonzeros + m + n) for an infeasible node, and one or no call of the tree.
++    /// longer exclude the node's box (`R4g_cleaned_row_may_not_close`), and nothing here needs
++    /// it to. O(nonzeros + m + n) for an infeasible node, and one or no call of the tree.
+     func keepProof(ray: [Double]?, node: Int, changes: [BoundChange]) async {
+         guard let ray else { return }
+         guard lp.applying(changes).farkasCheck(ray).certifies else {
+             await tree.countRejectedProofRay()
+             return
+         }
+-        guard let row = DualProofRow.fromRay(ray, lp: lp)?.cleaned(globalLower: lp.xl, globalUpper: lp.xu, n: lp.n)
++        guard
++            let row = DualProofRow.fromRay(ray, lp: lp, feasibility: feasibility)?
++                .cleaned(globalLower: lp.xl, globalUpper: lp.xu, n: lp.n)
+         else { return }
+         await tree.addProof(row, node: node)
+     }

@@ -1,0 +1,342 @@
+import Testing
+import ZTronLPCore
+import ZTronLPTestSupport
+@testable import ZTronLPBranchAndBound
+
+/// A random model of the suite with its matrix as dense rows, for the direct computations.
+private struct RandomModel {
+    let lp: CompiledLP
+    let rows: [[Double]]
+}
+
+/// A model with every kind of column and row: boxed, lower-only, upper-only and free columns,
+/// each kind both integer and continuous, with bounds that are not integers; ranged, upper-only,
+/// lower-only and equality rows; integer and fractional coefficients of both signs.
+private func randomModel(seed: UInt64) -> RandomModel {
+    var rng = SeededGenerator(seed: seed)
+    let m = rng.integer(in: 8...14)
+    let n = rng.integer(in: 8...16)
+    var rows = [[Double]](repeating: [Double](repeating: 0, count: n), count: m)
+    var entries: [(row: Int, col: Int, value: Double)] = []
+    for i in 0..<m {
+        for j in 0..<n where rng.chance(0.4) || j == i % n {
+            var value = rng.chance(0.5) ? Double(rng.integer(in: -9...9)) : rng.uniform(in: -5...5)
+            if value == 0 { value = 1 }
+            rows[i][j] = value
+            entries.append((i, j, value))
+        }
+    }
+    var xl = [Double](repeating: -.infinity, count: n)
+    var xu = [Double](repeating: .infinity, count: n)
+    var integerColumns: [Int32] = []
+    for j in 0..<n {
+        let lower = rng.uniform(in: -8...6)
+        let width = rng.uniform(in: 1.5...9)
+        switch j % 4 {
+        case 0: (xl[j], xu[j]) = (lower, lower + width)
+        case 1: xl[j] = lower
+        case 2: xu[j] = lower
+        default: break
+        }
+        if (j / 4) % 2 == 0 { integerColumns.append(Int32(j)) }
+    }
+    var rl = [Double](repeating: -.infinity, count: m)
+    var ru = [Double](repeating: .infinity, count: m)
+    for i in 0..<m {
+        let side = rng.uniform(in: -12...12)
+        switch i % 4 {
+        case 0: (rl[i], ru[i]) = (side, side + rng.uniform(in: 0.5...6))
+        case 1: ru[i] = side
+        case 2: rl[i] = side
+        default: (rl[i], ru[i]) = (side, side)
+        }
+    }
+    let c = (0..<n).map { _ in rng.uniform(in: -4...4) }
+    let lp = CompiledLP(
+        a: SparseCSC.fromTriplets(rows: m, cols: n, entries), c: c, xl: xl, xu: xu, rl: rl, ru: ru,
+        integerColumns: integerColumns)
+    return RandomModel(lp: lp, rows: rows)
+}
+
+/// The bound nearer zero, 0 for a free column.
+private func boundNearerZero(_ lower: Double, _ upper: Double) -> Double {
+    if lower.isFinite && upper.isFinite { return abs(upper) < abs(lower) ? upper : lower }
+    if lower.isFinite { return lower }
+    if upper.isFinite { return upper }
+    return 0
+}
+
+/// Σ_j a_ij·x_j for every row, from the dense rows.
+private func directActivities(_ model: RandomModel, at x: [Double]) -> [Double] {
+    model.rows.map { row in
+        var sum = 0.0
+        for j in row.indices where row[j] != 0 { sum += row[j] * x[j] }
+        return sum
+    }
+}
+
+/// max(rl − activity, activity − ru, 0), as it is. The row is violated when this is above the
+/// feasibility tolerance.
+private func directViolation(_ lp: CompiledLP, row i: Int, activity: Double) -> Double {
+    max(lp.rl[i] - activity, activity - lp.ru[i], 0)
+}
+
+/// A start point for the model: values around its bounds, inside and outside.
+private func randomStart(_ lp: CompiledLP, using rng: inout SeededGenerator) -> [Double] {
+    (0..<lp.n).map { _ in rng.uniform(in: -12...12) }
+}
+
+/// The violated rows as the engine lists them agree with `expected`, and the position array
+/// says where each one is.
+private func expectViolatedRows(_ engine: FeasibilityJump, are expected: Set<Int>, _ label: String) {
+    #expect(Set(engine.violatedRows) == expected, "\(label): the violated rows")
+    #expect(engine.violatedRows.count == expected.count, "\(label): a row is listed twice")
+    #expect(engine.violatedPosition.count == engine.lp.m, "\(label): one position for each row")
+    for (k, row) in engine.violatedRows.enumerated() where row < engine.violatedPosition.count {
+        #expect(engine.violatedPosition[row] == k, "\(label): row \(row) is at \(k)")
+    }
+    for row in 0..<min(engine.lp.m, engine.violatedPosition.count) where !expected.contains(row) {
+        #expect(engine.violatedPosition[row] == -1, "\(label): row \(row) has a position and is not violated")
+    }
+}
+
+/// A value column `j` may take: inside its bounds, no further than 15 from zero where a bound
+/// is missing, and an integer for an integer column.
+private func randomValue(_ lp: CompiledLP, column j: Int, integer: Bool, using rng: inout SeededGenerator) -> Double {
+    let lower = max(lp.xl[j], min(-15, lp.xu[j] - 10))
+    let upper = min(lp.xu[j], max(15, lp.xl[j] + 10))
+    let value = rng.uniform(in: lower...upper)
+    return integer ? min(max(value.rounded(), lower.rounded(.up)), upper.rounded(.down)) : value
+}
+
+@Suite struct FeasibilityJumpTests {
+    @Test func theStartPointIsInsideTheBounds() {
+        for seed in 1...20 {
+            let model = randomModel(seed: UInt64(seed))
+            let lp = model.lp
+            let integer = lp.integerMask()
+            var rng = SeededGenerator(seed: UInt64(1_000 + seed))
+
+            let byDefault = FeasibilityJump(lp: lp, tolerances: .default, seed: UInt64(seed), run: 0)
+            #expect(byDefault.values.count == lp.n, "model \(seed)")
+            for j in 0..<min(lp.n, byDefault.values.count) {
+                let value = byDefault.values[j]
+                let nearer = boundNearerZero(lp.xl[j], lp.xu[j])
+                #expect(lp.xl[j] <= value && value <= lp.xu[j], "model \(seed), column \(j): \(value)")
+                if integer[j] {
+                    #expect(value == value.rounded(), "model \(seed), integer column \(j): \(value)")
+                    #expect(abs(value - nearer) < 1, "model \(seed), integer column \(j): \(value) for \(nearer)")
+                } else {
+                    #expect(value == nearer, "model \(seed), column \(j): \(value) for \(nearer)")
+                }
+            }
+
+            // A start far outside and inside the bounds, not integral; two entries are not numbers.
+            var start = (0..<lp.n).map { _ in rng.uniform(in: -20...20) }
+            start[0] = .nan
+            start[3] = .infinity
+            let given = FeasibilityJump(lp: lp, tolerances: .default, seed: UInt64(seed), run: 0, start: start)
+            #expect(given.values.count == lp.n, "model \(seed), given start")
+            for j in 0..<min(lp.n, given.values.count) {
+                let value = given.values[j]
+                let wanted = start[j].isFinite ? start[j] : boundNearerZero(lp.xl[j], lp.xu[j])
+                let clamped = min(max(wanted, lp.xl[j]), lp.xu[j])
+                #expect(lp.xl[j] <= value && value <= lp.xu[j], "model \(seed), given, column \(j): \(value)")
+                if integer[j] {
+                    #expect(value == value.rounded(), "model \(seed), given, integer column \(j): \(value)")
+                    #expect(abs(value - clamped) < 1, "model \(seed), given, integer column \(j): \(value) for \(clamped)")
+                } else {
+                    #expect(value == clamped, "model \(seed), given, column \(j): \(value) for \(clamped)")
+                }
+            }
+
+            // A start that is already a start point is kept as it is.
+            let again = FeasibilityJump(lp: lp, tolerances: .default, seed: UInt64(seed), run: 0, start: given.values)
+            #expect(again.values == given.values, "model \(seed): a start inside the bounds moved")
+        }
+    }
+
+    @Test func activitiesAndViolatedRowsMatchDirectComputation() {
+        let tolerance = Tolerances.default.primalFeasibility
+        var violatedSeen = 0
+        var satisfiedSeen = 0
+        for seed in 1...20 {
+            let model = randomModel(seed: UInt64(seed))
+            let lp = model.lp
+            var rng = SeededGenerator(seed: UInt64(2_000 + seed))
+            let starts: [[Double]?] = [nil, randomStart(lp, using: &rng)]
+            for (index, start) in starts.enumerated() {
+                let label = "model \(seed), start \(index)"
+                let engine = FeasibilityJump(lp: lp, tolerances: .default, seed: UInt64(seed), run: 0, start: start)
+                let direct = directActivities(model, at: engine.values)
+                #expect(engine.activity.count == lp.m, "\(label)")
+                #expect(engine.weights == [Double](repeating: 1, count: lp.m), "\(label): the weights")
+                var expected = Set<Int>()
+                for i in 0..<min(lp.m, engine.activity.count) {
+                    #expect(abs(engine.activity[i] - direct[i]) <= 1e-12, "\(label), row \(i): \(engine.activity[i]) for \(direct[i])")
+                    let violation = directViolation(lp, row: i, activity: direct[i])
+                    #expect(abs(engine.violation(row: i) - violation) <= 1e-12, "\(label), row \(i): violation \(engine.violation(row: i)) for \(violation)")
+                    if violation > tolerance { expected.insert(i) }
+                }
+                expectViolatedRows(engine, are: expected, label)
+                violatedSeen += expected.count
+                satisfiedSeen += lp.m - expected.count
+            }
+        }
+        #expect(violatedSeen >= 40 && satisfiedSeen >= 40, "the models have \(violatedSeen) violated and \(satisfiedSeen) satisfied rows")
+
+        // x ≤ 1 and x ≥ 1 on a continuous x: a row within the feasibility tolerance keeps its
+        // violation as it is and is not among the violated rows.
+        let lp = denseMIP(c: [0], rows: [[1], [1]], rl: [-.infinity, 1], ru: [1, .infinity], xl: [0], xu: [2], integer: [])
+        let inside = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: [1 + tolerance / 2])
+        #expect(inside.violation(row: 0) == (1 + tolerance / 2) - 1 && inside.violation(row: 1) == 0)
+        #expect(inside.violation(row: 0) > 0 && inside.violation(row: 0) <= tolerance)
+        #expect(inside.violatedRows.isEmpty && inside.violatedPosition == [-1, -1])
+        let above = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: [1 + 2 * tolerance])
+        #expect(above.violation(row: 0) == (1 + 2 * tolerance) - 1 && above.violation(row: 1) == 0)
+        #expect(above.violatedRows == [0])
+        let below = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: [0.25])
+        #expect(below.violation(row: 0) == 0 && below.violation(row: 1) == 0.75)
+        #expect(below.violatedRows == [1])
+    }
+
+    @Test func movesKeepActivitiesCurrent() {
+        let tolerance = Tolerances.default.primalFeasibility
+        for seed in 1...20 {
+            let model = randomModel(seed: UInt64(seed))
+            let lp = model.lp
+            let integer = lp.integerMask()
+            var rng = SeededGenerator(seed: UInt64(3_000 + seed))
+            var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: UInt64(seed), run: 0)
+            #expect(engine.work == lp.nnz, "model \(seed): the work of the start")
+            var work = lp.nnz
+            var entered = 0
+            var left = 0
+            for move in 1...1_000 {
+                let j = rng.integer(in: 0...(lp.n - 1))
+                let value = randomValue(lp, column: j, integer: integer[j], using: &rng)
+                let before = Set(engine.violatedRows)
+                engine.move(column: j, to: value)
+                work += lp.a.count(inColumn: j)
+                let after = Set(engine.violatedRows)
+                entered += after.subtracting(before).count
+                left += before.subtracting(after).count
+                if engine.values[j] != value {
+                    Issue.record("model \(seed), move \(move): column \(j) is \(engine.values[j]) after a move to \(value)")
+                }
+                guard move % 50 == 0 else { continue }
+                let label = "model \(seed) after \(move) moves"
+                let direct = directActivities(model, at: engine.values)
+                var expected = Set<Int>()
+                for i in 0..<lp.m {
+                    #expect(abs(engine.activity[i] - direct[i]) <= 1e-9, "\(label), row \(i): \(engine.activity[i]) for \(direct[i])")
+                    if directViolation(lp, row: i, activity: direct[i]) > tolerance { expected.insert(i) }
+                }
+                expectViolatedRows(engine, are: expected, label)
+                #expect(engine.work == work, "\(label): work \(engine.work) for \(work)")
+            }
+            #expect(entered >= 50 && left >= 50, "model \(seed): \(entered) rows became violated and \(left) stopped being so")
+        }
+    }
+
+    @Test func totalsStayCurrent() {
+        /// Σ w_i·violation_i over every row and c·x, both from the values alone.
+        func directTotals(_ model: RandomModel, _ engine: FeasibilityJump) -> (violation: Double, objective: Double) {
+            let direct = directActivities(model, at: engine.values)
+            var violation = 0.0
+            for i in 0..<model.lp.m {
+                violation += engine.weights[i] * directViolation(model.lp, row: i, activity: direct[i])
+            }
+            var objective = 0.0
+            for j in 0..<model.lp.n { objective += model.lp.c[j] * engine.values[j] }
+            return (violation, objective)
+        }
+        func expectTotals(_ model: RandomModel, _ engine: FeasibilityJump, _ label: String) {
+            let direct = directTotals(model, engine)
+            #expect(
+                abs(engine.weightedViolation - direct.violation) <= 1e-7 * max(1, abs(direct.violation)),
+                "\(label): weighted violation \(engine.weightedViolation) for \(direct.violation)")
+            #expect(
+                abs(engine.objective - direct.objective) <= 1e-7 * max(1, abs(direct.objective)),
+                "\(label): objective \(engine.objective) for \(direct.objective)")
+        }
+        for seed in 1...20 {
+            let model = randomModel(seed: UInt64(seed))
+            let lp = model.lp
+            let integer = lp.integerMask()
+            var rng = SeededGenerator(seed: UInt64(4_000 + seed))
+            var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: UInt64(seed), run: 0)
+            #expect(engine.objectiveWeight == 0 && engine.increment == 1, "model \(seed)")
+            expectTotals(model, engine, "model \(seed) at the start")
+            #expect(engine.weightedViolation > 0, "model \(seed): no row is violated at the start")
+
+            // Weights that differ from row to row, so that a total without them is seen.
+            engine.weights = (0..<lp.m).map { _ in rng.uniform(in: 0.5...8) }
+            engine.refreshTotals()
+            expectTotals(model, engine, "model \(seed) with its weights")
+            for move in 1...1_000 {
+                let j = rng.integer(in: 0...(lp.n - 1))
+                engine.move(column: j, to: randomValue(lp, column: j, integer: integer[j], using: &rng))
+                if move % 50 == 0 { expectTotals(model, engine, "model \(seed) after \(move) moves") }
+            }
+        }
+
+        // The total counts every row's violation as it is: on x ≤ 1 (weight 3) and x ≥ 1 a point
+        // inside the feasibility tolerance has no violated row and a total above 0, at the
+        // start, after a move there, and computed anew.
+        let tolerance = Tolerances.default.primalFeasibility
+        let lp = denseMIP(c: [0], rows: [[1], [1]], rl: [-.infinity, 1], ru: [1, .infinity], xl: [0], xu: [2], integer: [])
+        let inside = 1 + tolerance / 2
+        var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: [inside])
+        #expect(engine.violatedRows.isEmpty && engine.weightedViolation == inside - 1)
+        engine.weights[0] = 3
+        engine.refreshTotals()
+        #expect(engine.violatedRows.isEmpty && engine.weightedViolation == 3 * (inside - 1))
+        engine.move(column: 0, to: 1.5)
+        #expect(engine.violatedRows == [0] && engine.weightedViolation == 1.5)
+        engine.move(column: 0, to: inside)
+        #expect(engine.violatedRows.isEmpty)
+        #expect(abs(engine.weightedViolation - 3 * (inside - 1)) <= 1e-7 * tolerance, "the total inside the tolerance is \(engine.weightedViolation)")
+    }
+
+    @Test func theGeneratorIsSeeded() {
+        let lp = denseMIP(c: [0], rows: [[1]], rl: [0], ru: [1], xu: [1], integer: [0])
+        func draws(seed: UInt64, run: Int) -> [Double] {
+            var generator = FeasibilityJump(lp: lp, tolerances: .default, seed: seed, run: run).generator
+            return (0..<100).map { _ in generator.nextUniform() }
+        }
+        /// The mixer as `roundingHeuristic` writes it, from the state the row gives a run.
+        func reference(seed: UInt64, run: UInt64) -> [Double] {
+            var state = seed ^ (run &* 0x9E37_79B9_7F4A_7C15)
+            return (0..<100).map { _ in
+                state &+= 0x9E37_79B9_7F4A_7C15
+                var z = state
+                z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+                z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+                z ^= z >> 31
+                return Double(z >> 11) * (1.0 / 9_007_199_254_740_992.0)
+            }
+        }
+        for (seed, run) in [(UInt64(0), 0), (42, 3), (0xDEAD_BEEF_0BAD_F00D, 17)] {
+            let first = draws(seed: seed, run: run)
+            #expect(first == draws(seed: seed, run: run), "seed \(seed), run \(run): two generators differ")
+            #expect(first == reference(seed: seed, run: UInt64(run)), "seed \(seed), run \(run): not the mixer's draws")
+            #expect(first.allSatisfy { $0 >= 0 && $0 < 1 }, "seed \(seed), run \(run): a draw outside [0, 1)")
+            #expect(Set(first).count == 100, "seed \(seed), run \(run): a draw repeats")
+            let other = draws(seed: seed, run: run + 1)
+            #expect(first != other, "seed \(seed): runs \(run) and \(run + 1) draw the same")
+            #expect(first != draws(seed: seed &+ 1, run: run), "run \(run): seeds \(seed) and \(seed &+ 1) draw the same")
+        }
+
+        var generator = FeasibilityJump(lp: lp, tolerances: .default, seed: 42, run: 3).generator
+        var seen = [Int](repeating: 0, count: 7)
+        var outside = 0
+        for _ in 0..<10_000 {
+            let index = generator.nextIndex(below: 7)
+            if index >= 0 && index < 7 { seen[index] += 1 } else { outside += 1 }
+        }
+        #expect(outside == 0, "\(outside) of 10,000 indices are outside 0..<7")
+        #expect(seen.allSatisfy { $0 >= 1_000 }, "the indices below 7 came up \(seen) times")
+        #expect((0..<100).allSatisfy { _ in generator.nextIndex(below: 1) == 0 })
+    }
+}

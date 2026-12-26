@@ -62,9 +62,8 @@ extension PresolveWorkspace {
     ///
     /// - Precondition: the row and the column are active.
     func impliedBounds(column: Int, row: Int) -> (lower: Double?, upper: Double?) {
-        let a = lp.a
-        for p in a.range(ofColumn: column) where Int(a.rowIndex[p]) == row {
-            return impliedBounds(column: column, row: row, coefficient: a.values[p])
+        for entry in entries(ofColumn: column) where Int(entry.row) == row {
+            return impliedBounds(column: column, row: row, coefficient: entry.value)
         }
         return (nil, nil)
     }
@@ -140,9 +139,8 @@ extension PresolveWorkspace {
     /// - Precondition: the row and the column are active (as for `impliedBounds`), unless
     ///   the column has both bounds infinite.
     func isImpliedFree(column: Int, row: Int) -> Bool {
-        let a = lp.a
-        for p in a.range(ofColumn: column) where Int(a.rowIndex[p]) == row {
-            return isImpliedFree(column: column, row: row, coefficient: a.values[p])
+        for entry in entries(ofColumn: column) where Int(entry.row) == row {
+            return isImpliedFree(column: column, row: row, coefficient: entry.value)
         }
         // No entry: the row says nothing about the column.
         return xl[column] == -.infinity && xu[column] == .infinity
@@ -172,8 +170,9 @@ extension PresolveWorkspace {
 
     /// τ of `isImpliedFree`, in the units of the column: the feasibility tolerance over the
     /// larger of 1 and `|coefficient|`. That is `min(feasibility, removalTolerance(row) / |a|)`
-    /// for every row the column has the entry `a` in: `removalTolerance` is the feasibility
-    /// tolerance times `min(1, largest |a_ik|)`, and the largest is at least `|a|`, so for
+    /// for every row the column has the entry `a` in (a row that stands for a larger one
+    /// aside; this rule's row is closed by the column, not missed): `removalTolerance` is the
+    /// feasibility tolerance times `min(1, largest |a_ik|)`, and the largest is at least `|a|`, so for
     /// `|a| ≥ 1` the quotient is `feasibility / |a|` and for `|a| < 1` it is at least
     /// `feasibility`. No walk of the row.
     func impliedFreeTolerance(coefficient: Double) -> Double {
@@ -185,8 +184,11 @@ extension PresolveWorkspace {
     /// Whether P1's infeasibility test runs: only when `rules` holds a member outside
     /// `Rules.v01`. Under `.v01` the presolve stays v0.1's on infeasible problems too: it
     /// hands them on as a reduced problem, and the mapping of a ray of that problem back to
-    /// the original one relies on it.
-    var activityTestRuns: Bool { !Presolve.Options.Rules.v01.isSuperset(of: rules) }
+    /// the original one relies on it. `Rules.probing` is not counted: it is no rule of the
+    /// pass, in modes `.boundsOnly` and `.full` the bit does nothing, and in mode
+    /// `.reduceMILP` a run with it whose probing concludes nothing is the run without it
+    /// (PRB-01.6).
+    var activityTestRuns: Bool { !Presolve.Options.Rules.v01.isSuperset(of: rules.subtracting(.probing)) }
 
     // MARK: - The two tolerances
 
@@ -214,6 +216,12 @@ extension PresolveWorkspace {
     ///   before it solves: `1e-8·x + 1e-8·y ≥ 1e-8` with x, y in [0, 1] means x + y ≥ 1 and
     ///   must stay. With a flat 1e-7 it would go (0 ≥ 1e-8 − 1e-7). The factor is never above
     ///   1: large coefficients do not widen τ.
+    /// - **A row that stands for others.** Where rule P7 merged a row into this one that is
+    ///   |λ| > 1 times as large, that row is missed by |λ| times what this one is missed by,
+    ///   and nothing looks at it again: 1/|λ| takes the place of the 1. `x + y ≤ 1.999999901`
+    ///   with x, y ≤ 1, a row that stands for `1000x + 1000y ≤ 1999.999901`, is short by
+    ///   9.9e-8 and the other one by 9.9e-5
+    ///   (`the_kept_rows_tolerance_is_not_enough` in `verification/lean/RemovedRows.lean`).
     ///
     /// No bound magnitude, no `rowShift`, no size of the contributions: those belong to the
     /// verdict of P1 (`activityVerdictTolerance(row:atMinimum:)`), where wider is the safe
@@ -226,13 +234,26 @@ extension PresolveWorkspace {
     ///
     /// - Precondition: the row is active.
     func removalTolerance(row: Int) -> Double {
+        removalTolerance(row: row, largest: largestMagnitude(row: row))
+    }
+
+    /// The largest coefficient magnitude of the row over its active columns; 0 for a row that
+    /// has none. O(row length).
+    ///
+    /// - Precondition: the row is active.
+    func largestMagnitude(row: Int) -> Double {
         precondition(rowActive[row], "a removed row has no tolerance")
-        let aT = lp.aT
         var largest = 0.0
-        for p in aT.range(ofColumn: row) where columnActive[Int(aT.rowIndex[p])] {
-            largest = Swift.max(largest, Swift.abs(aT.values[p]))
+        for entry in entries(ofRow: row) where columnActive[Int(entry.column)] {
+            largest = Swift.max(largest, Swift.abs(entry.value))
         }
-        return feasibility * Swift.min(1.0, largest)
+        return largest
+    }
+
+    /// `removalTolerance(row:)` for a caller that has the largest coefficient magnitude, also
+    /// of a row that has left. O(1).
+    func removalTolerance(row: Int, largest: Double) -> Double {
+        feasibility * Swift.min(1.0 / (largestMultiple[row] ?? 1), largest)
     }
 
     /// The cheap first tolerance of P1's verdict, and nothing else: the feasibility tolerance
@@ -277,12 +298,11 @@ extension PresolveWorkspace {
     /// Walks the row: O(row length). `activityInfeasibility()` calls it only for a row that
     /// the cheap test with `rowMagnitudeTolerance(row:)` has tripped.
     func activityVerdictTolerance(row: Int, atMinimum: Bool) -> Double {
-        let aT = lp.aT
         var contributions = 0.0
-        for p in aT.range(ofColumn: row) {
-            let j = Int(aT.rowIndex[p])
+        for entry in entries(ofRow: row) {
+            let j = Int(entry.column)
             guard columnActive[j] else { continue }
-            let a = aT.values[p]
+            let a = entry.value
             // As in `RowActivity`: a > 0 meets the lower bound in the minimum and the upper
             // bound in the maximum, any other coefficient the other way round; and a
             // contribution is summed when its magnitude is at most `largestSummedContribution`

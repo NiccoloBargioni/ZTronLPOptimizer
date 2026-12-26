@@ -3,7 +3,8 @@
 // `threads` workers run the core with different seeds and strategies. They share, through
 // actors, the incumbent (`IncumbentStore`) and short learned clauses (`ClauseExchange`, LBD ≤ 2
 // and ≤ 8 literals, polled at every restart). The only state workers read without hopping to
-// an actor is the incumbent's objective and the stop flag, both atomics (rule C5).
+// an actor is the incumbent's objective, the stop flag and whether the incumbent is within the
+// relative gap, all atomics (rule C5).
 //
 // Why sharing is sound under linear search. A worker derives its clauses from the constraints
 // plus its current objective bound `obj ≤ z − 1`, where z is an incumbent that the store
@@ -18,8 +19,14 @@ import ZTronLPNumerics
 
 /// What the workers of one solve read on their hot path.
 final class SharedSearchState: Sendable {
-    /// Raised when the answer is known (a proof, a feasibility solution, the gap closed).
+    /// Raised when the answer is known (a proof, a feasibility solution, the gap closed) and
+    /// when a worker has spent what it may spend within the relative gap.
     let stop = StopFlag()
+    /// True from the moment the incumbent is within the relative gap of the proven bound. The
+    /// workers then close the rest (`CPWorker.closeTheGapIfDue`).
+    private let withinTheGap = ManagedAtomic<Bool>(false)
+    var isWithinTheGap: Bool { withinTheGap.load(ordering: .acquiring) }
+    func gapIsReached() { withinTheGap.store(true, ordering: .releasing) }
     /// The integer objective of the best incumbent; `Int64.max` while there is none.
     let bestObjective = ManagedAtomic<Int64>(Int64.max)
 
@@ -35,6 +42,8 @@ actor IncumbentStore {
         var worker: Int?
         var incumbents: Int
         var lowerBound: Int64
+        /// Whether the incumbent is within the relative gap of the bound: `.optimal` then,
+        /// whatever ends the search.
         var gapReached: Bool
     }
 
@@ -42,6 +51,7 @@ actor IncumbentStore {
     private let shared: SharedSearchState
     private let sink: EventSink
     private let relativeGap: Double
+    private let searchesOnWithinTheGap: Bool
 
     private var bestObjective: Int64? = nil
     private var bestValues: [Int64]? = nil
@@ -55,11 +65,19 @@ actor IncumbentStore {
     private var pendingEvents: [SolverEvent] = []
     private var draining = false
 
-    init(model: CPModel, shared: SharedSearchState, sink: EventSink, relativeGap: Double) {
+    /// With `searchesOnWithinTheGap`, as in a solve, the store stops the search when the gap is
+    /// closed, and says that it is reached (`SharedSearchState.isWithinTheGap`): how long the
+    /// search goes on from there is the workers' (`CPWorker.closeTheGapIfDue`). Without, it
+    /// stops the search where the gap is reached.
+    init(
+        model: CPModel, shared: SharedSearchState, sink: EventSink, relativeGap: Double,
+        searchesOnWithinTheGap: Bool = false
+    ) {
         self.model = model
         self.shared = shared
         self.sink = sink
         self.relativeGap = relativeGap
+        self.searchesOnWithinTheGap = searchesOnWithinTheGap
     }
 
     /// Offers a solution. Returns true when it became the incumbent.
@@ -103,20 +121,26 @@ actor IncumbentStore {
         return difference / Swift.max(1, Swift.abs(model.reportedObjective(best)))
     }
 
-    /// The gap criterion of §6.5 for an exact objective: stop when incumbent − bound is at most
-    /// relativeGap·|incumbent|, in the model's own units. Both are integers times the step
-    /// 1/objectiveScale: while relativeGap·|incumbent| is below one step only a closed gap
-    /// stops the search, and the proof is exact. The absolute gap of §6.5 and a floor of 1
+    /// The gap criterion of §6.5 for an exact objective: the gap is reached when incumbent −
+    /// bound is at most relativeGap·|incumbent|, in the model's own units. Both are integers
+    /// times the step 1/objectiveScale: while relativeGap·|incumbent| is below one step only a
+    /// closed gap reaches it, and the proof is exact. The absolute gap of §6.5 and a floor of 1
     /// under |incumbent| forgive round-off in a floating-point bound; there is none here, and
     /// either would be worth up to 100 whole steps of an objective with decimals.
+    ///
+    /// Reached is not closed: whole steps of the objective can lie between the two, 99 of them
+    /// on "max x over [1e10, 1e10 + 100]", and a better solution at any of them. A search that
+    /// goes on within the gap is stopped here once it is closed.
     private func checkGap() {
-        guard !gapReached, let best = bestObjective, lowerBound > .min else { return }
-        let difference = Double(best - lowerBound) / model.objectiveScale
-        let allowed = relativeGap * Swift.abs(model.reportedObjective(best))
-        if difference <= allowed {
+        guard let best = bestObjective, lowerBound > .min else { return }
+        if !gapReached {
+            let difference = Double(best - lowerBound) / model.objectiveScale
+            let allowed = relativeGap * Swift.abs(model.reportedObjective(best))
+            guard difference <= allowed else { return }
             gapReached = true
-            shared.stop.set()
+            shared.gapIsReached()
         }
+        if best <= lowerBound || !searchesOnWithinTheGap { shared.stop.set() }
     }
 
     private func drain() async {

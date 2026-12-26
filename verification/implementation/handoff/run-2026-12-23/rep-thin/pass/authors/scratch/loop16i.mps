@@ -1,0 +1,33 @@
+NAME loop16i
+OBJSENSE
+    MIN
+ROWS
+ N  COST
+ E  R0
+ E  R1
+ E  R2
+ E  R3
+COLUMNS
+    M1  'MARKER'  'INTORG'
+    X0  COST  -19.5
+    X0  R0  1.0
+    X1  COST  6.499999985098839
+    X1  R1  1.0
+    X1  R2  -1.0
+    X2  COST  6.499999985098839
+    X2  R2  1.0
+    X2  R3  -1.0
+    X3  COST  6.499999985098839
+    X3  R0  -1.0
+    X3  R3  1.0
+    X4  R1  -16.0
+    M2  'MARKER'  'INTEND'
+RHS
+    RHS  R1  1.0
+BOUNDS
+ PL BND  X0
+ PL BND  X1
+ PL BND  X2
+ PL BND  X3
+ PL BND  X4
+ENDATA

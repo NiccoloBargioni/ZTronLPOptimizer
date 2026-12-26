@@ -106,6 +106,12 @@ extension CPWorker {
 
         while true {
             try await gate.tick()
+            if closingIsSpent {
+                // Within the gap, and what closing it may cost is spent: the store has the answer
+                // and the bound (`IncumbentStore.checkGap`), and no worker goes on.
+                shared.stop.set()
+                return .stopped(.cancelled)
+            }
 
             let conflict: Conflict?
             if let pending = pendingConflict {
@@ -172,6 +178,7 @@ extension CPWorker {
                     guard model.hasObjective else { return .satisfied }
                     cancelUntil(0)
                     tightenObjective(below: Swift.min(objective, shared.bestObjective.load(ordering: .acquiring)))
+                    closeTheGapIfDue(shared)
                     continue
                 }
             }
@@ -184,6 +191,7 @@ extension CPWorker {
                 if bound > reportedBound {
                     reportedBound = bound
                     await store.reportBound(bound)
+                    closeTheGapIfDue(shared)
                 }
             }
 
@@ -219,8 +227,45 @@ extension CPWorker {
                 guard model.hasObjective else { return .satisfied }
                 cancelUntil(0)
                 tightenObjective(below: Swift.min(objective, shared.bestObjective.load(ordering: .acquiring)))
+                closeTheGapIfDue(shared)
             }
         }
+    }
+
+    // MARK: - Closing the gap
+
+    /// Once the incumbent is within the relative gap of the proven bound, decides how much
+    /// longer this worker searches: until the gap is closed, or until it has spent as much
+    /// again as so far, or 100,000 propagations and 1,000 simplex iterations where that is more
+    /// (`closingLimits`). Level 0 only; O(terms of the objective), once in a run.
+    ///
+    /// Why go on at all: the objective takes whole steps, and what is left of the gap can be
+    /// many of them and cheap to close ("max x over [1e10, 1e10 + 100]" stopped at 1e10 + 1). Why
+    /// not to the end: the last steps can be the whole difficulty of a model, and an answer
+    /// within the gap is what `.optimal` promises. The work is counted and not timed, so a
+    /// deterministic run stays one.
+    ///
+    /// The values the last incumbent left on the columns of the objective are forgotten, and a
+    /// lower-bound-first worker takes its first decisions from the objective from here on
+    /// (`decide`): from an incumbent this close, the ends the costs prefer are the way to the
+    /// bound, and one step per incumbent is not.
+    mutating func closeTheGapIfDue(_ shared: SharedSearchState) {
+        guard closingLimits == nil, shared.isWithinTheGap else { return }
+        closingLimits = (
+            propagations + Swift.max(propagations, CPSATConstants.closingPropagations),
+            relaxation.iterations + Swift.max(relaxation.iterations, CPSATConstants.closingIterations))
+        guard model.hasObjective else { return }
+        let row = model.objectiveRow
+        for t in Int(model.linStart[row])..<Int(model.linStart[row + 1]) {
+            hasSavedValue[Int(model.linVar[t])] = false
+        }
+    }
+
+    /// Whether this worker has spent what it may spend within the relative gap.
+    @inline(__always)
+    var closingIsSpent: Bool {
+        guard let limits = closingLimits else { return false }
+        return propagations >= limits.propagations || relaxation.iterations >= limits.iterations
     }
 
     // MARK: - Learning
@@ -285,7 +330,8 @@ extension CPWorker {
         let hi = ub[x]
         var towardUpper: Bool
         switch options.phase {
-        case .lowerBoundFirst: towardUpper = false
+        // Within the relative gap the way to the bound is the objective's (`closeTheGapIfDue`).
+        case .lowerBoundFirst: towardUpper = closingLimits != nil && model.objectivePrefersUpper[x]
         case .random: towardUpper = random.next() & 1 == 1
         case .objective: towardUpper = model.objectivePrefersUpper[x]
         }
@@ -349,6 +395,7 @@ extension CPWorker {
         restarts += 1
         try await gate.check()
         tightenObjective(below: shared.bestObjective.load(ordering: .acquiring))
+        closeTheGapIfDue(shared)
 
         if let exchange {
             let outgoing = pendingExports

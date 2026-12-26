@@ -1,0 +1,381 @@
+warning: '--skip-update' option is deprecated and will be removed in a future release
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite SearchRepair4Tests started.
+◇ Suite NodeFixingConfirmationTests started.
+◇ Suite SearchRepairTests started.
+◇ Suite "PRE-22 review: confirmations and measurements with the search" started.
+◇ Suite ReviewTRE01Step4FindingTests started.
+◇ Suite ReviewUNB01GroupConfirmationTests started.
+◇ Suite ReviewTRE02GroupConfirmationTests started.
+◇ Suite GivenUpSlackSearchTests started.
+◇ Suite WholeRowsRepairTests started.
+◇ Suite ReviewTRE02Step6ConfirmationTests started.
+◇ Suite ReviewTRE03Step3ConfirmationTests started.
+◇ Suite SearchRepair6Tests started.
+◇ Suite ReviewTRE01GroupConfirmationTests started.
+◇ Suite "Review MPR-02.4: findings" started.
+◇ Suite LargeSidesRepairOrderTests started.
+◇ Suite SearchRepair3Tests started.
+◇ Suite "Review of MPR-02.2: confirmations" started.
+◇ Test theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) started.
+◇ Test aReducedSearchThatLostEveryCandidateReturnsTheOptimum(_:) started.
+◇ Test theOtherSettingsFindTheOptimumOfThatModel() started.
+◇ Test noModelWithAMultiplierOfTheWrongSignLosesItsOptimum() started.
+◇ Test theDefaultSearchAnswersAsWithoutM2OnMixedModels(_:) started.
+◇ Test theGlobalFixingReadsTheReducedCostsOfTheCheckedBound() started.
+◇ Test whatTheRaysCheckToleratesAndWhereTheEngineHoldsTheLine() started.
+◇ Test onMixedModelsTheRowsHoldAndTheOptionLosesNothing(kind:) started.
+◇ Test theSearchKeepsASlackThatARowMultiplies(_:_:) started.
+◇ Test aModelWhoseIntegerRowRefusesTheWiderPointsHasItsOptimum(_:) started.
+◇ Test besideNodePropagationEveryRowHoldsAtEveryFeasiblePoint() started.
+◇ Test withoutTheOptionTheEngineIsNotAsked() started.
+◇ Test withoutTheOptionTheEngineIsNotAskedForItsDuals() started.
+◇ Test aHealthyModelTakesTheNodesItTook(_:) started.
+◇ Test propagationChangesNoAnswerOnTheReviewsFamily() started.
+◇ Test noBoundEventPassesTheModelsOptimum() started.
+◇ Test theReducedSearchFindsTheOptimumOfAModelWithAFreeSingletonOfLargeCost() started.
+◇ Test seed1305IsAnsweredInEveryOrderOfItsColumns(_:) started.
+◇ Test anUnprovenLeafIsSolvedOnceMoreWhole() started.
+◇ Test aNodeCutOffWithoutAProofIsSolvedWhole() started.
+◇ Test theRowReadingOfM1IsNotReadByTheReducingRun() started.
+◇ Test case passing 5 arguments seed → 52, leaf → 16.421269864795953, methods → [ZTronLPSimplex.Simplex.Method.primal, ZTronLPSimplex.Simplex.Method.dual], rules → true, optimal → false to theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) started.
+✘ Test theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) recorded an issue with 5 arguments seed → 52, leaf → 16.421269864795953, methods → [ZTronLPSimplex.Simplex.Method.primal, ZTronLPSimplex.Simplex.Method.dual], rules → true, optimal → false at SearchRepair4Tests.swift:320:13: Expectation failed: answer.status == (optimal ? .optimal : .feasible(stoppedBy: .searchExhausted))
+↳ seed 52, .primal: .optimal
+↳ answer.status == (optimal ? .optimal : .feasible(stoppedBy: .searchExhausted)) → false
+↳   answer.status → .optimal
+↳   (optimal ? .optimal : .feasible(stoppedBy: .searchExhausted)) → .feasible(stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳       stoppedBy → .searchExhausted
+✘ Test theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) recorded an issue with 5 arguments seed → 52, leaf → 16.421269864795953, methods → [ZTronLPSimplex.Simplex.Method.primal, ZTronLPSimplex.Simplex.Method.dual], rules → true, optimal → false at SearchRepair4Tests.swift:322:13: Expectation failed: abs(value - leaf) <= 1e-7 * Swift.max(1, abs(leaf))
+↳ seed 52, .primal: 12.000000365916794
+↳ abs(value - leaf) <= 1e-7 * Swift.max(1, abs(leaf)) → false
+↳   abs(value - leaf) → 4.421269498879159
+↳   1e-7 * Swift.max(1, abs(leaf)) → 1.6421269864795951e-06
+✘ Test theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) recorded an issue with 5 arguments seed → 52, leaf → 16.421269864795953, methods → [ZTronLPSimplex.Simplex.Method.primal, ZTronLPSimplex.Simplex.Method.dual], rules → true, optimal → false at SearchRepair4Tests.swift:320:13: Expectation failed: answer.status == (optimal ? .optimal : .feasible(stoppedBy: .searchExhausted))
+↳ seed 52, .dual: .optimal
+↳ answer.status == (optimal ? .optimal : .feasible(stoppedBy: .searchExhausted)) → false
+↳   answer.status → .optimal
+↳   (optimal ? .optimal : .feasible(stoppedBy: .searchExhausted)) → .feasible(stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳     feasible → (stoppedBy: ZTronLPCore.StopReason.searchExhausted)
+↳       stoppedBy → .searchExhausted
+✘ Test theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) recorded an issue with 5 arguments seed → 52, leaf → 16.421269864795953, methods → [ZTronLPSimplex.Simplex.Method.primal, ZTronLPSimplex.Simplex.Method.dual], rules → true, optimal → false at SearchRepair4Tests.swift:322:13: Expectation failed: abs(value - leaf) <= 1e-7 * Swift.max(1, abs(leaf))
+↳ seed 52, .dual: 12.000000365916794
+↳ abs(value - leaf) <= 1e-7 * Swift.max(1, abs(leaf)) → false
+↳   abs(value - leaf) → 4.421269498879159
+↳   1e-7 * Swift.max(1, abs(leaf)) → 1.6421269864795951e-06
+◇ Test case passing 5 arguments seed → 183, leaf → -9.32418458764691, methods → [ZTronLPSimplex.Simplex.Method.primal, ZTronLPSimplex.Simplex.Method.dual], rules → true, optimal → true to theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) started.
+◇ Test case passing 1 argument big → 1000000.0 to aReducedSearchThatLostEveryCandidateReturnsTheOptimum(_:) started.
+◇ Test case passing 1 argument big → 3.0 to aReducedSearchThatLostEveryCandidateReturnsTheOptimum(_:) started.
+◇ Test case passing 1 argument method → .primal to theDefaultSearchAnswersAsWithoutM2OnMixedModels(_:) started.
+◇ Test case passing 1 argument method → .dual to theDefaultSearchAnswersAsWithoutM2OnMixedModels(_:) started.
+◇ Test case passing 1 argument kind → 0 to onMixedModelsTheRowsHoldAndTheOptionLosesNothing(kind:) started.
+◇ Test case passing 5 arguments seed → 155, leaf → -0.2988060887731496, methods → [ZTronLPSimplex.Simplex.Method.dual], rules → false, optimal → true to theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) started.
+◇ Test case passing 1 argument kind → 1 to onMixedModelsTheRowsHoldAndTheOptionLosesNothing(kind:) started.
+◇ Test case passing 1 argument kind → 2 to onMixedModelsTheRowsHoldAndTheOptionLosesNothing(kind:) started.
+◇ Test case passing 1 argument kind → 3 to onMixedModelsTheRowsHoldAndTheOptionLosesNothing(kind:) started.
+◇ Test case passing 1 argument kind → 4 to onMixedModelsTheRowsHoldAndTheOptionLosesNothing(kind:) started.
+◇ Test case passing 2 arguments presolve → .boundsOnly, expected → -19.54 to theSearchKeepsASlackThatARowMultiplies(_:_:) started.
+◇ Test case passing 2 arguments presolve → .reduce, expected → -22.32 to theSearchKeepsASlackThatARowMultiplies(_:_:) started.
+◇ Test case passing 1 argument method → .primal to aModelWhoseIntegerRowRefusesTheWiderPointsHasItsOptimum(_:) started.
+◇ Test case passing 1 argument method → .dual to aModelWhoseIntegerRowRefusesTheWiderPointsHasItsOptimum(_:) started.
+◇ Test case passing 1 argument before → dual to aHealthyModelTakesTheNodesItTook(_:) started.
+◇ Test case passing 1 argument before → primal to aHealthyModelTakesTheNodesItTook(_:) started.
+◇ Test case passing 1 argument order → [0, 1, 2, 3, 4] to seed1305IsAnsweredInEveryOrderOfItsColumns(_:) started.
+◇ Test case passing 1 argument order → [0, 1, 4, 3, 2] to seed1305IsAnsweredInEveryOrderOfItsColumns(_:) started.
+✘ Test seed1305IsAnsweredInEveryOrderOfItsColumns(_:) recorded an issue with 1 argument order → [0, 1, 2, 3, 4] at LargeSidesRepairOrderTests.swift:38:13: Expectation failed: answer.status == .optimal && abs(value - 4.25) <= 1e-6
+↳ [0, 1, 2, 3, 4], .dual: .optimal 4.073333277694431
+↳ answer.status == .optimal && abs(value - 4.25) <= 1e-6 → false
+↳   answer.status == .optimal → true
+↳   abs(value - 4.25) <= 1e-6 → false
+✘ Test seed1305IsAnsweredInEveryOrderOfItsColumns(_:) recorded an issue with 1 argument order → [0, 1, 2, 3, 4] at LargeSidesRepairOrderTests.swift:39:13: Expectation failed: answer.warnings.isEmpty
+↳ [0, 1, 2, 3, 4], .dual: ["the point is that of a second search, over the sides as the rule for incumbents reads them (up to 1e-7 of a row\'s unit beyond the model\'s): the first search ended with 4.25, and had called the part of the model that holds this better point empty by less than that"]
+↳ answer.warnings.isEmpty → false
+↳   answer.warnings → ["the point is that of a second search, over the sides as the rule for incumbents reads them (up to 1e-7 of a row\'s unit beyond the model\'s): the first search ended with 4.25, and had called the part of the model that holds this better point empty by less than that"]
+↳   isEmpty → false
+✘ Test seed1305IsAnsweredInEveryOrderOfItsColumns(_:) recorded an issue with 1 argument order → [0, 1, 2, 3, 4] at LargeSidesRepairOrderTests.swift:38:13: Expectation failed: answer.status == .optimal && abs(value - 4.25) <= 1e-6
+↳ [0, 1, 2, 3, 4], .primal: .optimal 4.073333277694433
+↳ answer.status == .optimal && abs(value - 4.25) <= 1e-6 → false
+↳   answer.status == .optimal → true
+↳   abs(value - 4.25) <= 1e-6 → false
+✘ Test seed1305IsAnsweredInEveryOrderOfItsColumns(_:) recorded an issue with 1 argument order → [0, 1, 2, 3, 4] at LargeSidesRepairOrderTests.swift:39:13: Expectation failed: answer.warnings.isEmpty
+↳ [0, 1, 2, 3, 4], .primal: ["the point is that of a second search, over the sides as the rule for incumbents reads them (up to 1e-7 of a row\'s unit beyond the model\'s): the first search ended with 4.25, and had called the part of the model that holds this better point empty by less than that"]
+↳ answer.warnings.isEmpty → false
+↳   answer.warnings → ["the point is that of a second search, over the sides as the rule for incumbents reads them (up to 1e-7 of a row\'s unit beyond the model\'s): the first search ended with 4.25, and had called the part of the model that holds this better point empty by less than that"]
+↳   isEmpty → false
+◇ Test case passing 1 argument order → [4, 0, 1, 2, 3] to seed1305IsAnsweredInEveryOrderOfItsColumns(_:) started.
+✘ Test seed1305IsAnsweredInEveryOrderOfItsColumns(_:) recorded an issue with 1 argument order → [4, 0, 1, 2, 3] at LargeSidesRepairOrderTests.swift:38:13: Expectation failed: answer.status == .optimal && abs(value - 4.25) <= 1e-6
+↳ [4, 0, 1, 2, 3], .dual: .optimal 4.073333277694432
+↳ answer.status == .optimal && abs(value - 4.25) <= 1e-6 → false
+↳   answer.status == .optimal → true
+↳   abs(value - 4.25) <= 1e-6 → false
+✘ Test seed1305IsAnsweredInEveryOrderOfItsColumns(_:) recorded an issue with 1 argument order → [4, 0, 1, 2, 3] at LargeSidesRepairOrderTests.swift:39:13: Expectation failed: answer.warnings.isEmpty
+↳ [4, 0, 1, 2, 3], .dual: ["the point is that of a second search, over the sides as the rule for incumbents reads them (up to 1e-7 of a row\'s unit beyond the model\'s): the first search ended with 4.25, and had called the part of the model that holds this better point empty by less than that"]
+↳ answer.warnings.isEmpty → false
+↳   answer.warnings → ["the point is that of a second search, over the sides as the rule for incumbents reads them (up to 1e-7 of a row\'s unit beyond the model\'s): the first search ended with 4.25, and had called the part of the model that holds this better point empty by less than that"]
+↳   isEmpty → false
+✘ Test theRowReadingOfM1IsNotReadByTheReducingRun() recorded an issue at ReviewMPR02Step2Tests.swift:311:9: Expectation failed: abs(zr - zc) <= 1e-12 && abs(zr - -(0.05 - 2e-8)) <= 1e-12
+↳ reduce with row: -0.04999998; bounds-only with column: -1.00000008
+↳ abs(zr - zc) <= 1e-12 && abs(zr - -(0.05 - 2e-8)) <= 1e-12 → false
+↳   abs(zr - zc) <= 1e-12 → false
+↳   abs(zr - -(0.05 - 2e-8)) <= 1e-12 → <not evaluated>
+✔ Test aReducedSearchThatLostEveryCandidateReturnsTheOptimum(_:) with 2 test cases passed after 0.366 seconds.
+✔ Test theGlobalFixingReadsTheReducedCostsOfTheCheckedBound() passed after 0.368 seconds.
+✔ Test theReducedSearchFindsTheOptimumOfAModelWithAFreeSingletonOfLargeCost() passed after 0.368 seconds.
+✔ Test noBoundEventPassesTheModelsOptimum() passed after 0.368 seconds.
+✔ Test anUnprovenLeafIsSolvedOnceMoreWhole() passed after 0.368 seconds.
+✔ Test aNodeCutOffWithoutAProofIsSolvedWhole() passed after 0.368 seconds.
+✘ Test theRowReadingOfM1IsNotReadByTheReducingRun() failed after 0.368 seconds with 1 issue.
+↳ /// The switch `boundTighteningTolerance` does not reach the presolve of `.reduce`: mode
+↳ /// `.reduceMILP` reads M1's tolerance in the column's units whatever the option says
+↳ /// (`Presolve.Options.boundTighteningTolerance`, MPR-01.3), so `.row` with `.reduce` is
+↳ /// the reducing run of `.column`, and the search answers as the default reading does
+↳ /// (−(0.05 − 2e-8)), where `.row` with `.boundsOnly` answers −1. Pins what the doc comments
+↳ /// of `BranchAndBound.boundTighteningTolerance` and `rootPresolve` do not say (review
+↳ /// finding D2 of this step: a doc comment, no code).
+✘ Test seed1305IsAnsweredInEveryOrderOfItsColumns(_:) recorded an issue with 1 argument order → [4, 0, 1, 2, 3] at LargeSidesRepairOrderTests.swift:38:13: Expectation failed: answer.status == .optimal && abs(value - 4.25) <= 1e-6
+↳ [4, 0, 1, 2, 3], .primal: .optimal 4.0733332776944335
+↳ answer.status == .optimal && abs(value - 4.25) <= 1e-6 → false
+↳   answer.status == .optimal → true
+↳   abs(value - 4.25) <= 1e-6 → false
+✘ Test seed1305IsAnsweredInEveryOrderOfItsColumns(_:) recorded an issue with 1 argument order → [4, 0, 1, 2, 3] at LargeSidesRepairOrderTests.swift:39:13: Expectation failed: answer.warnings.isEmpty
+↳ [4, 0, 1, 2, 3], .primal: ["the point is that of a second search, over the sides as the rule for incumbents reads them (up to 1e-7 of a row\'s unit beyond the model\'s): the first search ended with 4.25, and had called the part of the model that holds this better point empty by less than that"]
+↳ answer.warnings.isEmpty → false
+↳   answer.warnings → ["the point is that of a second search, over the sides as the rule for incumbents reads them (up to 1e-7 of a row\'s unit beyond the model\'s): the first search ended with 4.25, and had called the part of the model that holds this better point empty by less than that"]
+↳   isEmpty → false
+✔ Test theOtherSettingsFindTheOptimumOfThatModel() passed after 0.552 seconds.
+✔ Suite ReviewTRE01Step4FindingTests passed after 0.553 seconds.
+✔ Test theSearchKeepsASlackThatARowMultiplies(_:_:) with 2 test cases passed after 0.552 seconds.
+✔ Suite "Review MPR-02.4: findings" passed after 0.553 seconds.
+✔ Suite SearchRepair3Tests passed after 0.553 seconds.
+✘ Suite "Review of MPR-02.2: confirmations" failed after 0.553 seconds with 1 issue.
+✘ Test seed1305IsAnsweredInEveryOrderOfItsColumns(_:) recorded an issue with 1 argument order → [0, 1, 4, 3, 2] at LargeSidesRepairOrderTests.swift:38:13: Expectation failed: answer.status == .optimal && abs(value - 4.25) <= 1e-6
+↳ [0, 1, 4, 3, 2], .dual: .optimal 4.073333277694431
+↳ answer.status == .optimal && abs(value - 4.25) <= 1e-6 → false
+↳   answer.status == .optimal → true
+↳   abs(value - 4.25) <= 1e-6 → false
+✘ Test seed1305IsAnsweredInEveryOrderOfItsColumns(_:) recorded an issue with 1 argument order → [0, 1, 4, 3, 2] at LargeSidesRepairOrderTests.swift:39:13: Expectation failed: answer.warnings.isEmpty
+↳ [0, 1, 4, 3, 2], .dual: ["the point is that of a second search, over the sides as the rule for incumbents reads them (up to 1e-7 of a row\'s unit beyond the model\'s): the first search ended with 4.25, and had called the part of the model that holds this better point empty by less than that"]
+↳ answer.warnings.isEmpty → false
+↳   answer.warnings → ["the point is that of a second search, over the sides as the rule for incumbents reads them (up to 1e-7 of a row\'s unit beyond the model\'s): the first search ended with 4.25, and had called the part of the model that holds this better point empty by less than that"]
+↳   isEmpty → false
+✘ Test seed1305IsAnsweredInEveryOrderOfItsColumns(_:) recorded an issue with 1 argument order → [0, 1, 4, 3, 2] at LargeSidesRepairOrderTests.swift:38:13: Expectation failed: answer.status == .optimal && abs(value - 4.25) <= 1e-6
+↳ [0, 1, 4, 3, 2], .primal: .optimal 4.073333277694433
+↳ answer.status == .optimal && abs(value - 4.25) <= 1e-6 → false
+↳   answer.status == .optimal → true
+↳   abs(value - 4.25) <= 1e-6 → false
+✘ Test seed1305IsAnsweredInEveryOrderOfItsColumns(_:) recorded an issue with 1 argument order → [0, 1, 4, 3, 2] at LargeSidesRepairOrderTests.swift:39:13: Expectation failed: answer.warnings.isEmpty
+↳ [0, 1, 4, 3, 2], .primal: ["the point is that of a second search, over the sides as the rule for incumbents reads them (up to 1e-7 of a row\'s unit beyond the model\'s): the first search ended with 4.25, and had called the part of the model that holds this better point empty by less than that"]
+↳ answer.warnings.isEmpty → false
+↳   answer.warnings → ["the point is that of a second search, over the sides as the rule for incumbents reads them (up to 1e-7 of a row\'s unit beyond the model\'s): the first search ended with 4.25, and had called the part of the model that holds this better point empty by less than that"]
+↳   isEmpty → false
+✔ Suite NodeFixingConfirmationTests passed after 0.679 seconds.
+✘ Test seed1305IsAnsweredInEveryOrderOfItsColumns(_:) with 3 test cases failed after 0.678 seconds with 12 issues.
+↳ /// Seed 1305 of the family of the large-sides review (`LargeSidesRepairSearchTests`), as its
+↳ /// generator has it and with its columns in two other orders. In `3000·x4 − 0.0001·x2 =
+↳ /// −12000.0004` the column x2 has one value left, 4, and the optimum is 4.25 at (0, 1, 4, 1.5,
+↳ /// −4). Rule M1 visits the entries of a row in the order of the columns. On a build that handed
+↳ /// the end of x2 on only where the column of 3000 could still move, the two other orders, in
+↳ /// which that column has its one value first, answered 4.0733 at x2 = 3.98667, where the row is
+↳ /// missed by 1.3e-6: an engine reads the row in its own scale whether or not the column of 3000
+↳ /// can move.
+✔ Test whatTheRaysCheckToleratesAndWhereTheEngineHoldsTheLine() passed after 0.679 seconds.
+✔ Suite GivenUpSlackSearchTests passed after 0.679 seconds.
+✘ Suite LargeSidesRepairOrderTests failed after 0.864 seconds with 12 issues.
+✔ Suite ReviewUNB01GroupConfirmationTests passed after 0.865 seconds.
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 16
+↳     some → 16
+↳     some → 0
+✔ Test withoutTheOptionTheEngineIsNotAskedForItsDuals() passed after 0.985 seconds.
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 11
+↳     some → 11
+↳     some → 0
+✔ Suite ReviewTRE03Step3ConfirmationTests passed after 1.129 seconds.
+✘ Test theLeafThatTheCheckerAcceptsIsReturnedAndCalledOptimalWhereItIs(seed:leaf:methods:rules:optimal:) with 3 test cases failed after 1.140 seconds with 4 issues.
+↳ /// The corrected twin of `SearchRepair3Tests.theSearchReturnsTheLeafThatTheCheckerAccepts`, which
+↳ /// asks for `.optimal` in all three. The points are the same. HiGHS 1.16.1 on the models with
+↳ /// every side widened by 0.95 of what the checker allows (tolerances 1e-9): 11.99996 for seed 52,
+↳ /// -9.3241999 for 183 and -0.2988236 for 155. So the point of seed 52, worth 16.42, is not the
+↳ /// best of its kind, and those of the other two are, within the gap.
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 4
+↳     some → 4
+↳     some → 0
+✘ Suite SearchRepair4Tests failed after 1.324 seconds with 4 issues.
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 17
+↳     some → 17
+↳     some → 0
+✔ Test aModelWhoseIntegerRowRefusesTheWiderPointsHasItsOptimum(_:) with 2 test cases passed after 2.131 seconds.
+✔ Suite WholeRowsRepairTests passed after 2.180 seconds.
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 33
+↳     some → 33
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 6
+↳     some → 6
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 10
+↳     some → 10
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 9
+↳     some → 9
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 5
+↳     some → 5
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 27
+↳     some → 27
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 20
+↳     some → 20
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 1
+↳     some → 1
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 6
+↳     some → 6
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 1
+↳     some → 1
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 7
+↳     some → 7
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 11
+↳     some → 11
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 6
+↳     some → 6
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 1
+↳     some → 1
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 2
+↳     some → 2
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 3
+↳     some → 3
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 5
+↳     some → 5
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 6
+↳     some → 6
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 5
+↳     some → 5
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 5
+↳     some → 5
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 1
+↳     some → 1
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 1
+↳     some → 1
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 1
+↳     some → 1
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 2
+↳     some → 2
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() recorded an issue at ReviewTRE02Step6Tests.swift:526:17: Expectation failed: kept?.rays == 0
+↳ kept?.rays == 0 → false
+↳   kept?.rays → 6
+↳     some → 6
+↳     some → 0
+✘ Test withoutTheOptionTheEngineIsNotAsked() failed after 8.689 seconds with 29 issues.
+↳ /// Without `dualProofs` the engine is not asked for a ray.
+REVIEW-PRE22 H dual seed 20206 (min coefficient 0.0) ["objective", "violation"]: default optimal 3712.7770392801663 violation Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 1.00000761449337e-07)); without M2 optimal 3997.8645692096266 violation Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 0.0)); P2 4 P3 1 P4 0 M1 9
+REVIEW-PRE22 H primal seed 20206 (min coefficient 0.0) ["objective", "violation"]: default optimal 3712.7770392801663 violation Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 1.00000761449337e-07)); without M2 optimal 3997.8645692073383 violation Optional(ZTronLPCore.Violation(bounds: 0.0, rows: 5.820766091346741e-11)); P2 4 P3 1 P4 0 M1 9
+✔ Test noModelWithAMultiplierOfTheWrongSignLosesItsOptimum() passed after 14.829 seconds.
+✔ Suite SearchRepairTests passed after 14.863 seconds.
+REVIEW-PRE22 H dual: 600 models; P2 fired on 406, P3 on 55, P4 on 413; optimal by default 548; differ 1
+G2|mixed kind 0: models 16 searches 128 | wrong 0 lost to the option 0 new failures 0 (failures without the option 0) differ 0 | rays 50: no ray 0, rejected 0, refused 0 (missing bound 0), held already 25, added 25 | rows checked 25, points 85, admitted 76, shut out 0, worst miss -inf | closed before their LP 51; 25 rows minimized over the relaxation, worst miss -1.9753742063825167e-08 of the row's largest coefficient
+REVIEW-PRE22 H primal: 600 models; P2 fired on 406, P3 on 55, P4 on 413; optimal by default 548; differ 1
+✔ Test theDefaultSearchAnswersAsWithoutM2OnMixedModels(_:) with 2 test cases passed after 16.407 seconds.
+✔ Suite "PRE-22 review: confirmations and measurements with the search" passed after 16.430 seconds.
+G2|mixed kind 3: models 16 searches 128 | wrong 0 lost to the option 0 new failures 0 (failures without the option 0) differ 0 | rays 62: no ray 0, rejected 0, refused 0 (missing bound 0), held already 31, added 31 | rows checked 31, points 613, admitted 462, shut out 0, worst miss -inf | closed before their LP 60; 31 rows minimized over the relaxation, worst miss -1.700502120315712e-08 of the row's largest coefficient
+G2|mixed kind 2: models 16 searches 128 | wrong 0 lost to the option 0 new failures 0 (failures without the option 0) differ 0 | rays 78: no ray 0, rejected 0, refused 12 (missing bound 12), held already 33, added 33 | rows checked 33, points 181, admitted 179, shut out 0, worst miss -inf | closed before their LP 79; 31 rows minimized over the relaxation, worst miss -1.771309851294562e-08 of the row's largest coefficient
+G2|mixed kind 4: models 16 searches 128 | wrong 0 lost to the option 0 new failures 0 (failures without the option 0) differ 0 | rays 78: no ray 0, rejected 0, refused 0 (missing bound 0), held already 39, added 39 | rows checked 39, points 131, admitted 123, shut out 0, worst miss -inf | closed before their LP 65; 39 rows minimized over the relaxation, worst miss -1.214371225917906e-09 of the row's largest coefficient
+TRE-01 group review, own family: 60 models, 12 without a point, nodes closed by propagation 122
+✔ Test propagationChangesNoAnswerOnTheReviewsFamily() passed after 17.383 seconds.
+✔ Suite ReviewTRE01GroupConfirmationTests passed after 17.384 seconds.
+G2|mixed kind 1: models 16 searches 128 | wrong 0 lost to the option 0 new failures 0 (failures without the option 0) differ 0 | rays 50: no ray 0, rejected 0, refused 14 (missing bound 14), held already 18, added 18 | rows checked 18, points 315, admitted 306, shut out 0, worst miss -inf | closed before their LP 53; 18 rows minimized over the relaxation, worst miss -1.6506418454298455e-08 of the row's largest coefficient
+✔ Test onMixedModelsTheRowsHoldAndTheOptionLosesNothing(kind:) with 5 test cases passed after 17.905 seconds.
+✔ Suite ReviewTRE02GroupConfirmationTests passed after 17.905 seconds.
+✔ Test aHealthyModelTakesTheNodesItTook(_:) with 2 test cases passed after 27.172 seconds.
+✔ Suite SearchRepair6Tests passed after 27.173 seconds.
+C2| dualProofs: rays 2419 added 1073 rejected 17
+✘ Test besideNodePropagationEveryRowHoldsAtEveryFeasiblePoint() recorded an issue at ReviewTRE02Step6Tests.swift:365:13: Expectation failed: added > 0 && rejected == 0
+↳ added > 0 && rejected == 0 → false
+↳   added > 0 → true
+↳   rejected == 0 → false
+C2| both: rays 573 added 433 rejected 14
+✘ Test besideNodePropagationEveryRowHoldsAtEveryFeasiblePoint() recorded an issue at ReviewTRE02Step6Tests.swift:365:13: Expectation failed: added > 0 && rejected == 0
+↳ added > 0 && rejected == 0 → false
+↳   added > 0 → true
+↳   rejected == 0 → false
+✘ Test besideNodePropagationEveryRowHoldsAtEveryFeasiblePoint() failed after 123.633 seconds with 2 issues.
+↳ /// The same without cuts and beside `nodePropagation`, whose bounds enter the node's LP.
+✘ Suite ReviewTRE02Step6ConfirmationTests failed after 123.634 seconds with 31 issues.
+↳ /// What the review of step TRE-02.6 checked and found right.
+✘ Test run with 21 tests in 17 suites failed after 123.634 seconds with 48 issues.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)

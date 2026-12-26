@@ -1,0 +1,109 @@
+NAME          ZTRONLP
+ROWS
+ N COST
+ G c1
+ G c2
+ G c3
+ L c4
+ L c5
+ L c6
+ L c7
+ L c8
+ L c9
+COLUMNS
+    x1 COST 17.0
+    x1 c4 -12.0
+    x2 COST 36.0
+    x2 c5 -12.0
+    x3 COST 14.0
+    x3 c6 -13.0
+    x4 COST 29.0
+    x4 c7 -6.0
+    x5 COST 11.0
+    x5 c8 -6.0
+    x6 COST 37.0
+    x6 c9 -8.0
+    x7 COST 3.271455078275863
+    x7 c1 1.0
+    x7 c4 1.0
+    x8 COST 2.6123685088551314
+    x8 c2 1.0
+    x8 c4 1.0
+    x9 COST 5.273493835184851
+    x9 c3 1.0
+    x9 c4 1.0
+    x10 COST 4.507805179261945
+    x10 c1 1.0
+    x10 c5 1.0
+    x11 COST 2.8176793518985868
+    x11 c2 1.0
+    x11 c5 1.0
+    x12 COST 4.642009930369991
+    x12 c3 1.0
+    x12 c5 1.0
+    x13 COST 4.857354810154798
+    x13 c1 1.0
+    x13 c6 1.0
+    x14 COST 4.373902892924755
+    x14 c2 1.0
+    x14 c6 1.0
+    x15 COST 5.4492424693075945
+    x15 c3 1.0
+    x15 c6 1.0
+    x16 COST 2.022734186868806
+    x16 c1 1.0
+    x16 c7 1.0
+    x17 COST 4.089312391420682
+    x17 c2 1.0
+    x17 c7 1.0
+    x18 COST 4.942747626652272
+    x18 c3 1.0
+    x18 c7 1.0
+    x19 COST 4.777367128462305
+    x19 c1 1.0
+    x19 c8 1.0
+    x20 COST 2.9938705574482984
+    x20 c2 1.0
+    x20 c8 1.0
+    x21 COST 2.320907794157853
+    x21 c3 1.0
+    x21 c8 1.0
+    x22 COST 4.624591667449264
+    x22 c1 1.0
+    x22 c9 1.0
+    x23 COST 2.867930613940202
+    x23 c2 1.0
+    x23 c9 1.0
+    x24 COST 5.409966602245094
+    x24 c3 1.0
+    x24 c9 1.0
+RHS
+    RHS c1 8.0
+    RHS c2 7.0
+    RHS c3 3.0
+BOUNDS
+ UP BND x1 1.0
+ UP BND x2 1.0
+ UP BND x3 1.0
+ UP BND x4 1.0
+ UP BND x5 1.0
+ UP BND x6 1.0
+ UP BND x7 12.0
+ UP BND x8 12.0
+ UP BND x9 12.0
+ UP BND x10 12.0
+ UP BND x11 12.0
+ UP BND x12 12.0
+ UP BND x13 13.0
+ UP BND x14 13.0
+ UP BND x15 13.0
+ UP BND x16 6.0
+ UP BND x17 6.0
+ UP BND x18 6.0
+ UP BND x19 6.0
+ UP BND x20 6.0
+ UP BND x21 6.0
+ UP BND x22 8.0
+ UP BND x23 8.0
+ UP BND x24 8.0
+ENDATA

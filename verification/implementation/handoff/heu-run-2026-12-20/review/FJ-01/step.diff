@@ -1,0 +1,895 @@
+diff -ruN before/Sources/ZTronLPBranchAndBound/Constants.swift after/Sources/ZTronLPBranchAndBound/Constants.swift
+--- before/Sources/ZTronLPBranchAndBound/Constants.swift	1970-01-01 01:00:00
++++ after/Sources/ZTronLPBranchAndBound/Constants.swift	2026-12-20 12:47:54
+@@ -0,0 +1,273 @@
++// The named constants of the ZTronLPBranchAndBound target (specification v0.2 §13.14, DEF-14), in
++// one place, each with what it protects. The names the code uses (`Cut.gomoryRelaxation`,
++// `IncumbentRule.roundoff`, …) read their values from here; their own comments say how they are
++// used. These are the ones DEF-14.4 and DEF-14.5 found; the group's review found
++// `Cut.exactProductFloor` (2⁻⁹¹⁸, `Cuts/Cut.swift`) left out, and it is still where it was. A
++// `Protects:` line that the code's own comments do not state is marked as an inference.
++//
++// `Scripts/lint.sh` allows a floating literal with a negative exponent (`1e-9`) in `Sources/` only
++// in a file named `Constants.swift`, in a file-scope `struct Tolerances` or `extension Tolerances`,
++// or as many times per file as `Scripts/tolerance-allowlist.txt` still lists. The allowlist only
++// shrinks: its write mode refuses to grow it.
++
++enum BranchAndBoundConstants {
++    // MARK: - Incumbents and cutoffs
++
++    /// `IncumbentRule.roundoff`: the allowance for rounding, relative to the magnitudes a value
++    /// is computed from: 1e4 units in the last place, 2.2e-12.
++    /// Protects: a feasible point with large values from being refused for the rounding of
++    /// A·x or of the LP solve behind it, while staying below one unit of integer data up to
++    /// 4.5e11.
++    static let roundoff = 1e4 * Double.ulpOfOne
++
++    /// `BranchAndBound.costLatticeTolerance`: how far a cost may be from a multiple of the
++    /// objective step, relative to the cost at the scale tested: 8 units in the last place.
++    /// Protects: the cutoff by a whole objective step from being taken on costs that are not
++    /// on the lattice up to rounding.
++    static let costLatticeTolerance = 8 * Double.ulpOfOne
++
++    // MARK: - Strong branching
++
++    /// `TreeSearch.probeIterationLimit`: the simplex iterations of one strong-branching probe
++    /// (§9.5).
++    /// Protects: a node from spending without bound on its probes.
++    static let probeIterationLimit = 50
++
++    /// `TreeSearch.maxProbedCandidates`: the unreliable candidates strong-branched at one node.
++    /// Protects: as `probeIterationLimit`, over the candidates of a node.
++    static let maxProbedCandidates = 8
++
++    // MARK: - Gomory cuts (§6.5)
++
++    /// `GomoryCuts.minFraction`: the smallest fraction f₀ of a row's right-hand side a cut is
++    /// derived from.
++    /// Protects: a cut from rounding errors of its row multiplied by more than 100, and from a
++    /// right-hand side that is an integer with noise on it.
++    static let minFraction = 0.01
++
++    /// `GomoryCuts.maxFraction`: the largest such fraction.
++    /// Protects: the same at the other end, where coefficients are divided by 1 − f₀.
++    static let maxFraction = 0.99
++
++    /// `GomoryCuts.fractionSlack`: the allowance with which the ends of [minFraction,
++    /// maxFraction] are compared. Not a tolerance of §6.5.
++    /// Protects: the range from being closed for some integer parts and open for others, for
++    /// values below 2²⁴ in magnitude.
++    /// Read also by `MIRCuts.startRows` (CUT-21.1), as the unit in which two rows are equally
++    /// fractional: a change here reorders the rows that the MIR cuts start from.
++    static let fractionSlack = 1e-9
++
++    /// `GomoryCuts.termFloor`: the fraction of the largest coefficient of a Gomory cut's row
++    /// below which a term is dropped, raised to that fraction or, on a structural column
++    /// without a range, left to §6.7 (§6.5 step 3, "small terms"): 2 / `maxDynamism`, which
++    /// is fl(2 / 1e6), a little below 2e-6.
++    /// Protects: a cut from being rejected for the spread of its coefficients (§6.7) on the
++    /// account of its noise terms, those of the basic columns, which are 1e-16 of the
++    /// others: after the small terms every coefficient is at this fraction of the largest,
++    /// rounded to nearest, or above, but those of structural columns without a range, which
++    /// keep their own and are settled by §6.7 after the logicals are substituted (CUT-06).
++    /// Over the others the largest is a little more than 5e5 times the smallest, about half
++    /// of `maxDynamism`.
++    static let termFloor = 2 / maxDynamism
++
++    // MARK: - Cuts (§6.7)
++
++    /// `Cut.floorRatio`: the fraction of a cut's largest coefficient magnitude below which a
++    /// coefficient is dropped or raised to that fraction (§6.7): 2 / `maxDynamism`, which is
++    /// fl(2 / 1e6), a little below 2e-6. The number of `termFloor`, used on the cut in the
++    /// space of the structural columns.
++    /// Protects: a cut from being rejected for the spread of its coefficients on the account
++    /// of a small one, and the LP from a row whose entries span more than `maxDynamism`:
++    /// after the cleaning the largest coefficient is a little more than 5e5 times the
++    /// smallest, about half of `maxDynamism`.
++    static let floorRatio = 2 / maxDynamism
++
++    /// `Cut.maxDynamism`: the largest ratio of a cut's largest to its smallest coefficient
++    /// magnitude.
++    /// Protects: the basis from the ill-conditioning of a row with that spread.
++    static let maxDynamism = 1e6
++
++    /// `Cut.gomoryRelaxation`: how much the right-hand side of a Gomory cut is lowered, times
++    /// 1 + |lower|.
++    /// Protects: an integer point on the cut's boundary from being cut off by the rounding of
++    /// a factorized basis.
++    static let gomoryRelaxation = 1e-9
++
++    /// `Cut.supportFloor`: a cut may have max(supportFloor, n / 2) terms.
++    /// Protects: later factorizations and pricing passes from cuts denser than they gain.
++    static let supportFloor = 100
++
++    // MARK: - Knapsack cover cuts (§6.6)
++
++    /// `KnapsackCoverCuts.minViolation`: what a cover cut's violation at the point it is
++    /// separated from, `lower − a·x*`, must exceed for the cut to be kept (§6.6 step 3).
++    /// Protects: a round from keeping a cover cut that the point violates by no more than
++    /// the feasibility tolerance of the LP solve behind it, which the next solve would not
++    /// have to repair (an inference: §6.6 gives the number and not its reason).
++    static let coverMinViolation = 1e-6
++
++    /// `KnapsackCoverCuts.oracleFeasibility`: f₀, the feasibility tolerance of the enumeration
++    /// oracle of the tests (`IntegerEnumeration.feasibilityTolerance`, which a test holds it
++    /// equal to): a column within 1e-9 of its bounds, a row within 1e-9·max(1, Σ|a·x|, |bound|).
++    /// Protects: a cover cut from removing a point that oracle lists; with the search's own
++    /// tolerances it makes the margin of the admitted knapsack row (`T10e_oracle`, for the
++    /// rule as it is computed, then `T8_oracle` of `verification/lean/KnapsackTolerance.lean`).
++    static let coverOracleFeasibility = 1e-9
++
++    // MARK: - Mixed-integer rounding cuts (§6.10)
++
++    /// `MIRCuts.vubTightness`: how near to its variable upper bound `u·y` a continuous column
++    /// must be at the point, in absolute value, for that bound to be the one it is measured
++    /// from in the bound substitution (§6.10 step 1, "tight at x*").
++    /// Protects: nothing of a cut's validity, which holds for either bound; it decides which
++    /// columns are substituted through their binary: those within this distance of `u·y`, in
++    /// the column's own unit. It is not the tolerance of the LP solve behind the point: a row
++    /// missed by τ puts the column τ over the size of its coefficient from `u·y`, and where
++    /// `u·y` is above 2³³ one unit in the last place is more than this number. A column that
++    /// misses the test is measured from a simple bound, which costs the cut strength alone.
++    /// (§6.10 gives the number and not its reason.)
++    static let mirVubTightness = 1e-6
++
++    /// `MIRCuts.minFraction` and `MIRCuts.maxFraction`: the window of the fraction f of
++    /// `b′/δ` in which a row is rounded for the divisor δ, `mirMinFraction ≤ f ≤
++    /// mirMaxFraction` (§6.10 step 3).
++    /// Protects: nothing of a cut's validity, which holds for every f in [0, 1); the numbers
++    /// of the cut at the two ends of the formula (an inference: §6.10 gives the window and
++    /// not its reason). The coefficients are divided by `1 − f`: within the window by 0.05
++    /// at least, so that a cut's coefficients are at most 20 times those of the row divided
++    /// by δ and what that row carries of rounding grows by no more; nearer to 1 they grow
++    /// without bound. Near 0 the cut takes at most f off the right-hand side.
++    static let mirMinFraction = 0.05
++    static let mirMaxFraction = 0.95
++
++    /// `MIRCuts.maxDivisors`: the most divisors a row is rounded for before the parts of the
++    /// best one (§6.10 step 4).
++    /// Protects: the time of a row. Each divisor is one rounding of the whole row, and the
++    /// complementation pass asks for the list once per integer term strictly between its
++    /// bounds.
++    static let mirMaxDivisors = 6
++
++    /// `MIRCuts.divisorTolerance`: how far two coefficients may be apart, relative to the
++    /// larger, and be one divisor (§6.10 step 4, "distinct").
++    /// Protects: the list of at most `mirMaxDivisors` from holding one divisor several times
++    /// in coefficients that differ by rounding alone, each of which would give the same row
++    /// again (an inference: the specification's row gives the number and not its reason).
++    static let mirDivisorTolerance = 1e-9
++
++    /// `MIRCuts.halvings`: what the best divisor is divided by for three rows more (§6.10
++    /// step 4).
++    /// Protects: nothing; it is the rule. A divisor that is a part of a coefficient makes
++    /// that coefficient a whole number of divisors and can leave the right-hand side a
++    /// fraction where the divisor itself left it none.
++    static let mirHalvings: [Double] = [2, 4, 8]
++
++    /// `MIRCuts.complementationGain`: by how much, in absolute value, the efficacy of the
++    /// best rounding must rise for an integer term to stay complemented the other way (§6.10
++    /// step 4).
++    /// Protects: the pass from keeping a change for the rounding of an efficacy, which is a
++    /// quotient computed to nearest: a term complemented either way can give the same cut,
++    /// and two computations of its efficacy can differ in the last place (an inference: the
++    /// specification's row gives the number and not its reason).
++    static let mirComplementationGain = 1e-9
++
++    /// `MIRCuts.rowTightness`: how much slack a side of a row may have at the point, relative
++    /// to `max(1, |rhs|)`, and count as tight: for the rows an aggregation starts from and
++    /// for the rows it adds (§6.10, "Aggregation").
++    /// Protects: nothing of a cut's validity (a sum of rows of the problem holds whether they
++    /// are tight or not); the search for a violated cut from rows that the point has slack
++    /// on, whose aggregate has that slack too and is the harder to violate for it (an
++    /// inference: §6.10 has "tight at x*" and the specification's rows give the number and
++    /// not its reason). It is relative to the right-hand side alone: a row whose terms are
++    /// large beside its side is read more strictly than the solver that produced the point
++    /// reads it.
++    static let mirRowTightness = 1e-6
++
++    /// `MIRCuts.minFractionality`: how far from an integer the value of an integer column
++    /// must be at the point for a row that holds it to be one an aggregation starts from
++    /// (§6.10, "holds an integer column with a fractional value").
++    /// Protects: nothing of a cut's validity; the rounds from starting at rows whose integer
++    /// columns the search takes as integral (the number is the default of
++    /// `Tolerances.integrality`; the specification's row gives none).
++    static let mirMinFractionality = 1e-6
++
++    /// `MIRCuts.boundDistance`: how far from both of its bounds, in absolute value, a
++    /// continuous column must be at the point for the aggregation to cancel it with another
++    /// row (§6.10, "strictly between its bounds").
++    /// Protects: nothing of a cut's validity; the aggregation from spending one of its
++    /// `mirMaxAggregation` rows on a column that the bound substitution takes care of: a
++    /// column at a bound is the distance 0 from it and leaves the cut's violation as it is,
++    /// and one that a solver left within its tolerance of a bound is such a column (an
++    /// inference: the specification's row gives the number and not its reason). Absolute, in
++    /// the column's own unit, as `mirVubTightness` is.
++    static let mirBoundDistance = 1e-6
++
++    /// `MIRCuts.maxAggregation`: the most rows an aggregation adds to the row it starts from
++    /// (§6.10, "Aggregation").
++    /// Protects: the time of a start row, which is one `mirCut` per row added and one for
++    /// the start, each on a base as long as the rows used together; and the cuts from the
++    /// length of such a base (an inference: §6.10 gives the number and not its reason).
++    static let mirMaxAggregation = 4
++
++    /// `MIRCuts.minViolation`: by how much, in absolute value on the structural columns, the
++    /// point must violate a cut of an aggregation for the cut to be returned.
++    /// Protects: the cut loop from cuts that the point violates by a rounding of the way
++    /// back alone (in the substituted space the violation was above 0; the cut's own is that
++    /// up to rounding); the least efficacy of `Cut.clean` is asked later and is relative to
++    /// the cut's norm (an inference: the specification's row gives the number and not its
++    /// reason).
++    static let mirMinViolation = 1e-6
++
++    // MARK: - Selection (§6.7)
++
++    /// `CutPool.identityTolerance`: how far two coefficients or two right-hand sides may be
++    /// apart, relative to the larger, in two cuts of a round that are stored as one.
++    /// Protects: a round from counting one inequality twice, in two cuts that differ by
++    /// rounding alone. (What keeps such a pair out of the LP is the parallelism filter of the
++    /// selection; this does so where that filter is off.)
++    static let cutIdentityTolerance = 1e-9
++
++    // MARK: - The bound of a node and of a re-solve (§4.4, §6.3)
++
++    /// `CutLoop.boundBox`, and the reach of the engines a search makes (`Simplex.makeNodeEngine`):
++    /// where a column has no bound on one side, and for a node none that the rows imply, a dual
++    /// bound reads one this many times as far from 0 as the point of the solve (or as 1, where
++    /// the point is nearer).
++    /// Protects: the search from a bound above the optimum. It is right while an optimal
++    /// solution lies in that box (`L4` of `verification/lean/LoopBound.lean`; `N3` of
++    /// `NodeReach.lean`). Of 4,831 re-solves of wide scale the engine's bound failed on 66 (10
++    /// above a point of the LP, 56 missing); a factor of 10 leaves 7 above, 1,000 leaves 3 and
++    /// 1,000,000 leaves 1. The price, on netlib: 1e-11 of the bound at 1,000, 1e-8 at 1,000,000.
++    static let boundBox = 1_000.0
++
++    // MARK: - The cut loop (§6.3)
++
++    /// `CutLoop.resolveNodeBudgets`: the iterations one re-solve of the cut loop may take, in
++    /// budgets of a node LP (max(1,000, 10·(m + n))).
++    /// Protects: the search from a cut loop that spends without bound on one LP, while a round
++    /// of up to a hundred rows gets more pivots than the one bound change of a node (the
++    /// second half an inference: §6.3 gives the number and not its reason).
++    static let resolveNodeBudgets = 4
++
++    /// `CutLoop.propagationPasses`: the passes over the matrix that the propagation of the
++    /// column bounds for the Gomory cuts may take (§6.5 step 2).
++    /// Protects: the root from rows whose bounds creep. The number of §8.8 for a node and of
++    /// `CoreConstants.impliedBoundPasses`; that it suits the root as well is an inference.
++    static let cutPropagationPasses = 10
++
++    /// `CutLoop.stallTolerance`: how little a round may move the bound, relative to
++    /// max(1, |the bound after it|), to count as stalled (§6.3).
++    /// Protects: the root from rounds that add rows to every later LP and gain nothing.
++    static let cutStallTolerance = 1e-4
++
++    /// `CutLoop.stalledRounds`: how many stalled rounds in a row end the loop (§6.3).
++    /// Protects: the loop from ending on one round that only prepares the next (an inference:
++    /// §6.3 gives the number and not its reason).
++    static let cutStalledRounds = 3
++
++    // MARK: - Tableau rows
++
++    /// `Tableau.smallestCertifiedProduct`: 2⁻⁹⁶⁸, the magnitude below which a product is not
++    /// taken for exact on the word of its remainder.
++    /// Protects: a row's error from a remainder that rounded to 0 and so proved nothing.
++    static let smallestCertifiedProduct = 0x1p-968
++}
+diff -ruN before/Sources/ZTronLPBranchAndBound/Heuristics/FeasibilityJump.swift after/Sources/ZTronLPBranchAndBound/Heuristics/FeasibilityJump.swift
+--- before/Sources/ZTronLPBranchAndBound/Heuristics/FeasibilityJump.swift	1970-01-01 01:00:00
++++ after/Sources/ZTronLPBranchAndBound/Heuristics/FeasibilityJump.swift	2026-12-20 12:47:54
+@@ -0,0 +1,194 @@
++// Feasibility Jump (specification v0.2 §8.3): a local search for a feasible point that solves
++// no LP, after Luteberget and Sartor (2023).
++
++import ZTronLPCore
++
++/// The state of one run of Feasibility Jump on a problem: a value for every column, inside its
++/// bounds and integral on the integer columns.
++struct FeasibilityJump: Sendable {
++    /// The problem the run works on.
++    let lp: CompiledLP
++    /// The tolerances the run measures with.
++    let tolerances: Tolerances
++    /// Whether column j is an integer column.
++    let isInteger: [Bool]
++    /// The current value of every column.
++    private(set) var values: [Double]
++    /// The activity a_i·x of every row at the current values.
++    private(set) var activity: [Double]
++    /// The weight of every row. Whoever changes a weight keeps `weightedViolation` current, or
++    /// calls `refreshTotals()` afterwards.
++    var weights: [Double]
++    /// The rows that are violated at the current values, those whose violation is above the
++    /// feasibility tolerance, in no particular order. That no row is violated is read from
++    /// here (`violatedRows.isEmpty`), not from `weightedViolation`.
++    private(set) var violatedRows: [Int]
++    /// Where row i stands in `violatedRows`; -1 when it is not violated.
++    private(set) var violatedPosition: [Int]
++    /// The work done so far, in stored entries of the matrix visited.
++    private(set) var work: Int
++    /// Σ w_i·violation_i over every row, at the current values and weights, each violation
++    /// as it is. It need not be 0 when no row is violated: a row within the feasibility
++    /// tolerance of its sides is not violated and still adds its distance.
++    private(set) var weightedViolation: Double
++    /// c·x at the current values, in the minimization form and without the constant.
++    private(set) var objective: Double
++    /// The weight of the objective beside the rows' violations.
++    var objectiveWeight: Double
++    /// What a violated row's weight grows by at the next local minimum.
++    var increment: Double
++    /// The run's generator: every random choice of the run is drawn from it.
++    var generator: SplitMix64
++
++    /// A run on `lp`, the one of index `run` under `seed`: its generator starts from
++    /// `seed ^ (run &* 0x9E37_79B9_7F4A_7C15)`, so equal seeds and indices draw equal numbers.
++    /// Each column starts at its entry of `start` moved into the column's bounds,
++    /// or, when `start` is `nil` or the entry is not a finite number, at the bound nearer zero
++    /// (the lower one when both are as near; 0 for a free column). The value of an integer
++    /// column is then rounded to the nearest integer and moved between the integers next inside
++    /// its bounds; when no integer lies between the bounds it is the one below the upper bound.
++    ///
++    /// - Precondition: a given `start` has one entry for each column.
++    init(lp: CompiledLP, tolerances: Tolerances, seed: UInt64, run: Int, start: [Double]? = nil) {
++        precondition(start == nil || start?.count == lp.n, "a start point must have one entry for each column")
++        self.lp = lp
++        self.tolerances = tolerances
++        isInteger = lp.integerMask()
++        var values = [Double](repeating: 0, count: lp.n)
++        for j in 0..<lp.n {
++            let lower = lp.xl[j]
++            let upper = lp.xu[j]
++            var value = Self.boundNearerZero(lower, upper)
++            if let given = start?[j], given.isFinite { value = Swift.min(Swift.max(given, lower), upper) }
++            if isInteger[j] {
++                value = Swift.min(Swift.max(value.rounded(), lower.rounded(.up)), upper.rounded(.down))
++            }
++            values[j] = value
++        }
++        self.values = values
++        // Row i of the matrix is column i of the transpose, its columns ascending.
++        let rows = lp.aT
++        var activity = [Double](repeating: 0, count: lp.m)
++        for i in 0..<lp.m {
++            var sum = 0.0
++            for p in rows.colStart[i]..<rows.colStart[i + 1] { sum += rows.values[p] * values[Int(rows.rowIndex[p])] }
++            activity[i] = sum
++        }
++        self.activity = activity
++        weights = [Double](repeating: 1, count: lp.m)
++        violatedRows = []
++        violatedPosition = [Int](repeating: -1, count: lp.m)
++        work = lp.nnz
++        weightedViolation = 0
++        objective = 0
++        objectiveWeight = 0
++        increment = 1
++        generator = SplitMix64(state: seed ^ (UInt64(truncatingIfNeeded: run) &* SplitMix64.step))
++        for i in 0..<lp.m { noteViolation(row: i) }
++        refreshTotals()
++    }
++
++    /// Computes `weightedViolation` and `objective` anew from the values, the activities and
++    /// the weights: the first over every row, violated or not, the second over every column.
++    mutating func refreshTotals() {
++        var violation = 0.0
++        for i in 0..<lp.m { violation += weights[i] * self.violation(row: i) }
++        weightedViolation = violation
++        var cost = 0.0
++        for j in 0..<lp.n { cost += lp.c[j] * values[j] }
++        objective = cost
++    }
++
++    /// Gives column `column` the value `value` and brings the activities, the list of violated
++    /// rows and the two totals up to date along the column: the activity of each of its rows
++    /// changes by the entry times the change of the value, `weightedViolation` by the row's
++    /// weight times the change of its violation, and `objective` by the cost times the change
++    /// of the value. `work` grows by the column's stored entries. The value is taken as it is:
++    /// keeping it inside the bounds, and integral on an integer column, is the caller's part.
++    mutating func move(column: Int, to value: Double) {
++        let delta = value - values[column]
++        values[column] = value
++        objective += lp.c[column] * delta
++        let entries = lp.a.range(ofColumn: column)
++        for p in entries {
++            let row = Int(lp.a.rowIndex[p])
++            let before = violation(row: row)
++            activity[row] += lp.a.values[p] * delta
++            weightedViolation += weights[row] * (violation(row: row) - before)
++            noteViolation(row: row)
++        }
++        work += entries.count
++    }
++
++    /// How far the activity of row `row` is outside the row's sides at the current values:
++    /// max(rl − activity, activity − ru, 0), as it is. In a column's value it is the larger
++    /// of three affine functions, so it is convex. A row is violated, and in `violatedRows`,
++    /// exactly when this is above the feasibility tolerance.
++    func violation(row: Int) -> Double {
++        Swift.max(lp.rl[row] - activity[row], activity[row] - lp.ru[row], 0)
++    }
++
++    /// Puts row `row` into the list of violated rows when it is violated and not listed, and
++    /// takes it out when it is listed and not violated, in constant time: a row taken out
++    /// gives its place to the last one of the list.
++    private mutating func noteViolation(row: Int) {
++        let position = violatedPosition[row]
++        if violation(row: row) > tolerances.primalFeasibility {
++            guard position < 0 else { return }
++            violatedPosition[row] = violatedRows.count
++            violatedRows.append(row)
++        } else if position >= 0 {
++            let last = violatedRows[violatedRows.count - 1]
++            violatedRows[position] = last
++            violatedPosition[last] = position
++            violatedRows.removeLast()
++            violatedPosition[row] = -1
++        }
++    }
++
++    /// The finite bound of smaller magnitude, the lower one when both are as near; 0 when
++    /// neither is finite.
++    private static func boundNearerZero(_ lower: Double, _ upper: Double) -> Double {
++        if lower.isFinite && upper.isFinite { return abs(upper) < abs(lower) ? upper : lower }
++        if lower.isFinite { return lower }
++        if upper.isFinite { return upper }
++        return 0
++    }
++}
++
++/// The SplitMix64 generator (Steele, Lea and Flood, 2014): a stream of numbers that depends on
++/// the state it starts from and on nothing else.
++struct SplitMix64: Sendable {
++    /// What the state grows by at every draw.
++    static let step: UInt64 = 0x9E37_79B9_7F4A_7C15
++
++    /// The state; each draw advances it by `step`.
++    private(set) var state: UInt64
++
++    /// A generator that starts from `state`.
++    init(state: UInt64) {
++        self.state = state
++    }
++
++    /// The next 64 bits.
++    mutating func next() -> UInt64 {
++        state &+= Self.step
++        var z = state
++        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
++        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
++        return z ^ (z >> 31)
++    }
++
++    /// The next number uniform in [0, 1): the upper 53 bits of a draw, as a multiple of 2⁻⁵³.
++    mutating func nextUniform() -> Double {
++        Double(next() >> 11) * (1.0 / 9_007_199_254_740_992.0)
++    }
++
++    /// The next index in `0..<bound`: a draw's remainder by `bound`.
++    ///
++    /// - Precondition: `bound` is positive.
++    mutating func nextIndex(below bound: Int) -> Int {
++        precondition(bound > 0, "an index is drawn below a positive bound")
++        return Int(next() % UInt64(bound))
++    }
++}
+diff -ruN before/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpFindingTests.swift after/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpFindingTests.swift
+--- before/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpFindingTests.swift	1970-01-01 01:00:00
++++ after/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpFindingTests.swift	2026-12-20 12:47:54
+@@ -0,0 +1,44 @@
++import Testing
++import ZTronLPCore
++@testable import ZTronLPBranchAndBound
++
++/// What was found while the state of Feasibility Jump was built (specification v0.2, group
++/// FJ-01). Each test says what should hold and fails on the code as it stands. A test leaves
++/// this file when its finding is repaired or decided (`aRowsViolationIsConvexInAColumnsValue`
++/// left on 2026-12-20 for `FeasibilityJumpTests`: row FJ-01.2 was amended, §13.17 item 54 (c)).
++@Suite struct FeasibilityJumpFindingTests {
++    // Seen: `move(column:to:)` (the same file, line 117) adds the weighted change of each row's
++    // violation to `weightedViolation`, and the rounding of those sums stays in the total: after
++    // two moves that cancel, the running total is 7.1e-15 where the total computed anew from the
++    // activities is 0. A caller that keeps the best total seen reads the same point as two.
++    // Input: 0.1x + 0.3y ≤ 1 and 0.7x − 0.2y ≤ 2 on x, y in [0, 100], from (0, 0): x moves to
++    // 84.7399882769051 and back to 0. Both activities are 0 again, exactly.
++    @Test func theRunningWeightedViolationIsTheOneComputedAnew() {
++        let lp = denseMIP(
++            c: [0, 0], rows: [[0.1, 0.3], [0.7, -0.2]], rl: [-.infinity, -.infinity], ru: [1, 2], xu: [100, 100],
++            integer: [])
++        var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0)
++        engine.move(column: 0, to: 84.7399882769051)
++        #expect(engine.violatedRows.count == 2)
++        engine.move(column: 0, to: 0)
++        #expect(engine.activity == [0, 0])
++        let running = engine.weightedViolation
++        engine.refreshTotals()
++        #expect(running == engine.weightedViolation, "the running total is \(running) and the one computed anew \(engine.weightedViolation)")
++    }
++
++    // Seen: the state a run's generator starts from (the same file, line 86) is
++    // `seed ^ (run &* 0x9E37_79B9_7F4A_7C15)`, as row FJ-01.5 gives it, and every draw adds that
++    // same constant to the state. With seed 0, the default of `BranchAndBound`, the state of run
++    // r is r times the constant, so run r + 1 draws what run r draws, one draw later: the runs
++    // of §8.3 ("one generator per run") share one stream.
++    // Input: seed 0, runs 0 and 1: the draws 2 to 100 of run 0 are the draws 1 to 99 of run 1.
++    @Test func twoRunsOfOneSeedDoNotShareTheirDraws() {
++        let lp = denseMIP(c: [0], rows: [[1]], rl: [0], ru: [1], xu: [1], integer: [0])
++        var first = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0).generator
++        var second = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 1).generator
++        let earlier = (0..<100).map { _ in first.nextUniform() }
++        let later = (0..<99).map { _ in second.nextUniform() }
++        #expect(Array(earlier.dropFirst()) != later, "run 1 draws the numbers of run 0 from its second draw on")
++    }
++}
+diff -ruN before/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpTests.swift after/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpTests.swift
+--- before/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpTests.swift	1970-01-01 01:00:00
++++ after/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpTests.swift	2026-12-20 12:47:54
+@@ -0,0 +1,368 @@
++import Testing
++import ZTronLPCore
++import ZTronLPTestSupport
++@testable import ZTronLPBranchAndBound
++
++/// A random model of the suite with its matrix as dense rows, for the direct computations.
++private struct RandomModel {
++    let lp: CompiledLP
++    let rows: [[Double]]
++}
++
++/// A model with every kind of column and row: boxed, lower-only, upper-only and free columns,
++/// each kind both integer and continuous, with bounds that are not integers; ranged, upper-only,
++/// lower-only and equality rows; integer and fractional coefficients of both signs.
++private func randomModel(seed: UInt64) -> RandomModel {
++    var rng = SeededGenerator(seed: seed)
++    let m = rng.integer(in: 8...14)
++    let n = rng.integer(in: 8...16)
++    var rows = [[Double]](repeating: [Double](repeating: 0, count: n), count: m)
++    var entries: [(row: Int, col: Int, value: Double)] = []
++    for i in 0..<m {
++        for j in 0..<n where rng.chance(0.4) || j == i % n {
++            var value = rng.chance(0.5) ? Double(rng.integer(in: -9...9)) : rng.uniform(in: -5...5)
++            if value == 0 { value = 1 }
++            rows[i][j] = value
++            entries.append((i, j, value))
++        }
++    }
++    var xl = [Double](repeating: -.infinity, count: n)
++    var xu = [Double](repeating: .infinity, count: n)
++    var integerColumns: [Int32] = []
++    for j in 0..<n {
++        let lower = rng.uniform(in: -8...6)
++        let width = rng.uniform(in: 1.5...9)
++        switch j % 4 {
++        case 0: (xl[j], xu[j]) = (lower, lower + width)
++        case 1: xl[j] = lower
++        case 2: xu[j] = lower
++        default: break
++        }
++        if (j / 4) % 2 == 0 { integerColumns.append(Int32(j)) }
++    }
++    var rl = [Double](repeating: -.infinity, count: m)
++    var ru = [Double](repeating: .infinity, count: m)
++    for i in 0..<m {
++        let side = rng.uniform(in: -12...12)
++        switch i % 4 {
++        case 0: (rl[i], ru[i]) = (side, side + rng.uniform(in: 0.5...6))
++        case 1: ru[i] = side
++        case 2: rl[i] = side
++        default: (rl[i], ru[i]) = (side, side)
++        }
++    }
++    let c = (0..<n).map { _ in rng.uniform(in: -4...4) }
++    let lp = CompiledLP(
++        a: SparseCSC.fromTriplets(rows: m, cols: n, entries), c: c, xl: xl, xu: xu, rl: rl, ru: ru,
++        integerColumns: integerColumns)
++    return RandomModel(lp: lp, rows: rows)
++}
++
++/// The bound nearer zero, 0 for a free column.
++private func boundNearerZero(_ lower: Double, _ upper: Double) -> Double {
++    if lower.isFinite && upper.isFinite { return abs(upper) < abs(lower) ? upper : lower }
++    if lower.isFinite { return lower }
++    if upper.isFinite { return upper }
++    return 0
++}
++
++/// Σ_j a_ij·x_j for every row, from the dense rows.
++private func directActivities(_ model: RandomModel, at x: [Double]) -> [Double] {
++    model.rows.map { row in
++        var sum = 0.0
++        for j in row.indices where row[j] != 0 { sum += row[j] * x[j] }
++        return sum
++    }
++}
++
++/// max(rl − activity, activity − ru, 0), as it is. The row is violated when this is above the
++/// feasibility tolerance.
++private func directViolation(_ lp: CompiledLP, row i: Int, activity: Double) -> Double {
++    max(lp.rl[i] - activity, activity - lp.ru[i], 0)
++}
++
++/// A start point for the model: values around its bounds, inside and outside.
++private func randomStart(_ lp: CompiledLP, using rng: inout SeededGenerator) -> [Double] {
++    (0..<lp.n).map { _ in rng.uniform(in: -12...12) }
++}
++
++/// The violated rows as the engine lists them agree with `expected`, and the position array
++/// says where each one is.
++private func expectViolatedRows(_ engine: FeasibilityJump, are expected: Set<Int>, _ label: String) {
++    #expect(Set(engine.violatedRows) == expected, "\(label): the violated rows")
++    #expect(engine.violatedRows.count == expected.count, "\(label): a row is listed twice")
++    #expect(engine.violatedPosition.count == engine.lp.m, "\(label): one position for each row")
++    for (k, row) in engine.violatedRows.enumerated() where row < engine.violatedPosition.count {
++        #expect(engine.violatedPosition[row] == k, "\(label): row \(row) is at \(k)")
++    }
++    for row in 0..<min(engine.lp.m, engine.violatedPosition.count) where !expected.contains(row) {
++        #expect(engine.violatedPosition[row] == -1, "\(label): row \(row) has a position and is not violated")
++    }
++}
++
++/// A value column `j` may take: inside its bounds, no further than 15 from zero where a bound
++/// is missing, and an integer for an integer column.
++private func randomValue(_ lp: CompiledLP, column j: Int, integer: Bool, using rng: inout SeededGenerator) -> Double {
++    let lower = max(lp.xl[j], min(-15, lp.xu[j] - 10))
++    let upper = min(lp.xu[j], max(15, lp.xl[j] + 10))
++    let value = rng.uniform(in: lower...upper)
++    return integer ? min(max(value.rounded(), lower.rounded(.up)), upper.rounded(.down)) : value
++}
++
++@Suite struct FeasibilityJumpTests {
++    @Test func theStartPointIsInsideTheBounds() {
++        for seed in 1...20 {
++            let model = randomModel(seed: UInt64(seed))
++            let lp = model.lp
++            let integer = lp.integerMask()
++            var rng = SeededGenerator(seed: UInt64(1_000 + seed))
++
++            let byDefault = FeasibilityJump(lp: lp, tolerances: .default, seed: UInt64(seed), run: 0)
++            #expect(byDefault.values.count == lp.n, "model \(seed)")
++            for j in 0..<min(lp.n, byDefault.values.count) {
++                let value = byDefault.values[j]
++                let nearer = boundNearerZero(lp.xl[j], lp.xu[j])
++                #expect(lp.xl[j] <= value && value <= lp.xu[j], "model \(seed), column \(j): \(value)")
++                if integer[j] {
++                    #expect(value == value.rounded(), "model \(seed), integer column \(j): \(value)")
++                    #expect(abs(value - nearer) < 1, "model \(seed), integer column \(j): \(value) for \(nearer)")
++                } else {
++                    #expect(value == nearer, "model \(seed), column \(j): \(value) for \(nearer)")
++                }
++            }
++
++            // A start far outside and inside the bounds, not integral; two entries are not numbers.
++            var start = (0..<lp.n).map { _ in rng.uniform(in: -20...20) }
++            start[0] = .nan
++            start[3] = .infinity
++            let given = FeasibilityJump(lp: lp, tolerances: .default, seed: UInt64(seed), run: 0, start: start)
++            #expect(given.values.count == lp.n, "model \(seed), given start")
++            for j in 0..<min(lp.n, given.values.count) {
++                let value = given.values[j]
++                let wanted = start[j].isFinite ? start[j] : boundNearerZero(lp.xl[j], lp.xu[j])
++                let clamped = min(max(wanted, lp.xl[j]), lp.xu[j])
++                #expect(lp.xl[j] <= value && value <= lp.xu[j], "model \(seed), given, column \(j): \(value)")
++                if integer[j] {
++                    #expect(value == value.rounded(), "model \(seed), given, integer column \(j): \(value)")
++                    #expect(abs(value - clamped) < 1, "model \(seed), given, integer column \(j): \(value) for \(clamped)")
++                } else {
++                    #expect(value == clamped, "model \(seed), given, column \(j): \(value) for \(clamped)")
++                }
++            }
++
++            // A start that is already a start point is kept as it is.
++            let again = FeasibilityJump(lp: lp, tolerances: .default, seed: UInt64(seed), run: 0, start: given.values)
++            #expect(again.values == given.values, "model \(seed): a start inside the bounds moved")
++        }
++    }
++
++    @Test func activitiesAndViolatedRowsMatchDirectComputation() {
++        let tolerance = Tolerances.default.primalFeasibility
++        var violatedSeen = 0
++        var satisfiedSeen = 0
++        for seed in 1...20 {
++            let model = randomModel(seed: UInt64(seed))
++            let lp = model.lp
++            var rng = SeededGenerator(seed: UInt64(2_000 + seed))
++            let starts: [[Double]?] = [nil, randomStart(lp, using: &rng)]
++            for (index, start) in starts.enumerated() {
++                let label = "model \(seed), start \(index)"
++                let engine = FeasibilityJump(lp: lp, tolerances: .default, seed: UInt64(seed), run: 0, start: start)
++                let direct = directActivities(model, at: engine.values)
++                #expect(engine.activity.count == lp.m, "\(label)")
++                #expect(engine.weights == [Double](repeating: 1, count: lp.m), "\(label): the weights")
++                var expected = Set<Int>()
++                for i in 0..<min(lp.m, engine.activity.count) {
++                    #expect(abs(engine.activity[i] - direct[i]) <= 1e-12, "\(label), row \(i): \(engine.activity[i]) for \(direct[i])")
++                    let violation = directViolation(lp, row: i, activity: direct[i])
++                    #expect(abs(engine.violation(row: i) - violation) <= 1e-12, "\(label), row \(i): violation \(engine.violation(row: i)) for \(violation)")
++                    if violation > tolerance { expected.insert(i) }
++                }
++                expectViolatedRows(engine, are: expected, label)
++                violatedSeen += expected.count
++                satisfiedSeen += lp.m - expected.count
++            }
++        }
++        #expect(violatedSeen >= 40 && satisfiedSeen >= 40, "the models have \(violatedSeen) violated and \(satisfiedSeen) satisfied rows")
++
++        // x ≤ 1 and x ≥ 1 on a continuous x: a row within the feasibility tolerance keeps its
++        // violation as it is and is not among the violated rows.
++        let lp = denseMIP(c: [0], rows: [[1], [1]], rl: [-.infinity, 1], ru: [1, .infinity], xl: [0], xu: [2], integer: [])
++        let inside = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: [1 + tolerance / 2])
++        #expect(inside.violation(row: 0) == (1 + tolerance / 2) - 1 && inside.violation(row: 1) == 0)
++        #expect(inside.violation(row: 0) > 0 && inside.violation(row: 0) <= tolerance)
++        #expect(inside.violatedRows.isEmpty && inside.violatedPosition == [-1, -1])
++        let above = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: [1 + 2 * tolerance])
++        #expect(above.violation(row: 0) == (1 + 2 * tolerance) - 1 && above.violation(row: 1) == 0)
++        #expect(above.violatedRows == [0])
++        let below = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: [0.25])
++        #expect(below.violation(row: 0) == 0 && below.violation(row: 1) == 0.75)
++        #expect(below.violatedRows == [1])
++    }
++
++    @Test func movesKeepActivitiesCurrent() {
++        let tolerance = Tolerances.default.primalFeasibility
++        for seed in 1...20 {
++            let model = randomModel(seed: UInt64(seed))
++            let lp = model.lp
++            let integer = lp.integerMask()
++            var rng = SeededGenerator(seed: UInt64(3_000 + seed))
++            var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: UInt64(seed), run: 0)
++            #expect(engine.work == lp.nnz, "model \(seed): the work of the start")
++            var work = lp.nnz
++            var entered = 0
++            var left = 0
++            for move in 1...1_000 {
++                let j = rng.integer(in: 0...(lp.n - 1))
++                let value = randomValue(lp, column: j, integer: integer[j], using: &rng)
++                let before = Set(engine.violatedRows)
++                engine.move(column: j, to: value)
++                work += lp.a.count(inColumn: j)
++                let after = Set(engine.violatedRows)
++                entered += after.subtracting(before).count
++                left += before.subtracting(after).count
++                if engine.values[j] != value {
++                    Issue.record("model \(seed), move \(move): column \(j) is \(engine.values[j]) after a move to \(value)")
++                }
++                guard move % 50 == 0 else { continue }
++                let label = "model \(seed) after \(move) moves"
++                let direct = directActivities(model, at: engine.values)
++                var expected = Set<Int>()
++                for i in 0..<lp.m {
++                    #expect(abs(engine.activity[i] - direct[i]) <= 1e-9, "\(label), row \(i): \(engine.activity[i]) for \(direct[i])")
++                    if directViolation(lp, row: i, activity: direct[i]) > tolerance { expected.insert(i) }
++                }
++                expectViolatedRows(engine, are: expected, label)
++                #expect(engine.work == work, "\(label): work \(engine.work) for \(work)")
++            }
++            #expect(entered >= 50 && left >= 50, "model \(seed): \(entered) rows became violated and \(left) stopped being so")
++        }
++    }
++
++    @Test func totalsStayCurrent() {
++        /// Σ w_i·violation_i over every row and c·x, both from the values alone.
++        func directTotals(_ model: RandomModel, _ engine: FeasibilityJump) -> (violation: Double, objective: Double) {
++            let direct = directActivities(model, at: engine.values)
++            var violation = 0.0
++            for i in 0..<model.lp.m {
++                violation += engine.weights[i] * directViolation(model.lp, row: i, activity: direct[i])
++            }
++            var objective = 0.0
++            for j in 0..<model.lp.n { objective += model.lp.c[j] * engine.values[j] }
++            return (violation, objective)
++        }
++        func expectTotals(_ model: RandomModel, _ engine: FeasibilityJump, _ label: String) {
++            let direct = directTotals(model, engine)
++            #expect(
++                abs(engine.weightedViolation - direct.violation) <= 1e-7 * max(1, abs(direct.violation)),
++                "\(label): weighted violation \(engine.weightedViolation) for \(direct.violation)")
++            #expect(
++                abs(engine.objective - direct.objective) <= 1e-7 * max(1, abs(direct.objective)),
++                "\(label): objective \(engine.objective) for \(direct.objective)")
++        }
++        for seed in 1...20 {
++            let model = randomModel(seed: UInt64(seed))
++            let lp = model.lp
++            let integer = lp.integerMask()
++            var rng = SeededGenerator(seed: UInt64(4_000 + seed))
++            var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: UInt64(seed), run: 0)
++            #expect(engine.objectiveWeight == 0 && engine.increment == 1, "model \(seed)")
++            expectTotals(model, engine, "model \(seed) at the start")
++            #expect(engine.weightedViolation > 0, "model \(seed): no row is violated at the start")
++
++            // Weights that differ from row to row, so that a total without them is seen.
++            engine.weights = (0..<lp.m).map { _ in rng.uniform(in: 0.5...8) }
++            engine.refreshTotals()
++            expectTotals(model, engine, "model \(seed) with its weights")
++            for move in 1...1_000 {
++                let j = rng.integer(in: 0...(lp.n - 1))
++                engine.move(column: j, to: randomValue(lp, column: j, integer: integer[j], using: &rng))
++                if move % 50 == 0 { expectTotals(model, engine, "model \(seed) after \(move) moves") }
++            }
++        }
++
++        // The total counts every row's violation as it is: on x ≤ 1 (weight 3) and x ≥ 1 a point
++        // inside the feasibility tolerance has no violated row and a total above 0, at the
++        // start, after a move there, and computed anew.
++        let tolerance = Tolerances.default.primalFeasibility
++        let lp = denseMIP(c: [0], rows: [[1], [1]], rl: [-.infinity, 1], ru: [1, .infinity], xl: [0], xu: [2], integer: [])
++        let inside = 1 + tolerance / 2
++        var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: [inside])
++        #expect(engine.violatedRows.isEmpty && engine.weightedViolation == inside - 1)
++        engine.weights[0] = 3
++        engine.refreshTotals()
++        #expect(engine.violatedRows.isEmpty && engine.weightedViolation == 3 * (inside - 1))
++        engine.move(column: 0, to: 1.5)
++        #expect(engine.violatedRows == [0] && engine.weightedViolation == 1.5)
++        engine.move(column: 0, to: inside)
++        #expect(engine.violatedRows.isEmpty)
++        #expect(abs(engine.weightedViolation - 3 * (inside - 1)) <= 1e-7 * tolerance, "the total inside the tolerance is \(engine.weightedViolation)")
++    }
++
++    @Test func theGeneratorIsSeeded() {
++        let lp = denseMIP(c: [0], rows: [[1]], rl: [0], ru: [1], xu: [1], integer: [0])
++        func draws(seed: UInt64, run: Int) -> [Double] {
++            var generator = FeasibilityJump(lp: lp, tolerances: .default, seed: seed, run: run).generator
++            return (0..<100).map { _ in generator.nextUniform() }
++        }
++        /// The mixer as `roundingHeuristic` writes it, from the state the row gives a run.
++        func reference(seed: UInt64, run: UInt64) -> [Double] {
++            var state = seed ^ (run &* 0x9E37_79B9_7F4A_7C15)
++            return (0..<100).map { _ in
++                state &+= 0x9E37_79B9_7F4A_7C15
++                var z = state
++                z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
++                z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
++                z ^= z >> 31
++                return Double(z >> 11) * (1.0 / 9_007_199_254_740_992.0)
++            }
++        }
++        for (seed, run) in [(UInt64(0), 0), (42, 3), (0xDEAD_BEEF_0BAD_F00D, 17)] {
++            let first = draws(seed: seed, run: run)
++            #expect(first == draws(seed: seed, run: run), "seed \(seed), run \(run): two generators differ")
++            #expect(first == reference(seed: seed, run: UInt64(run)), "seed \(seed), run \(run): not the mixer's draws")
++            #expect(first.allSatisfy { $0 >= 0 && $0 < 1 }, "seed \(seed), run \(run): a draw outside [0, 1)")
++            #expect(Set(first).count == 100, "seed \(seed), run \(run): a draw repeats")
++            let other = draws(seed: seed, run: run + 1)
++            #expect(first != other, "seed \(seed): runs \(run) and \(run + 1) draw the same")
++            #expect(first != draws(seed: seed &+ 1, run: run), "run \(run): seeds \(seed) and \(seed &+ 1) draw the same")
++        }
++
++        var generator = FeasibilityJump(lp: lp, tolerances: .default, seed: 42, run: 3).generator
++        var seen = [Int](repeating: 0, count: 7)
++        var outside = 0
++        for _ in 0..<10_000 {
++            let index = generator.nextIndex(below: 7)
++            if index >= 0 && index < 7 { seen[index] += 1 } else { outside += 1 }
++        }
++        #expect(outside == 0, "\(outside) of 10,000 indices are outside 0..<7")
++        #expect(seen.allSatisfy { $0 >= 1_000 }, "the indices below 7 came up \(seen) times")
++        #expect((0..<100).allSatisfy { _ in generator.nextIndex(below: 1) == 0 })
++    }
++}
++
++// MARK: - Settled findings
++
++extension FeasibilityJumpTests {
++    // A finding of the author of FJ-01, settled on 2026-12-20 by amending row FJ-01.2 (§13.17
++    // item 54 (c)). The row first asked for a violation that is "zero within the feasibility
++    // tolerance": 0 up to the tolerance and the whole distance above it, which jumps by the
++    // tolerance and is not convex in a column's value, against §8.3 and against what the jump
++    // values of FJ-02 walk (`verification/lean/FeasibilityJump.lean`, `E_convex`). The test was
++    // red on that reading: on x ≤ 1 over [0, 2] the violations at 1 + 0.5e-7, 1 + 2e-7 and half
++    // way between were 0, 2e-7 and 1.25e-7, and 1.25e-7 is above the mean of the ends, 1e-7. The
++    // row now keeps the value (the tolerance decides the list of violated rows alone, as in
++    // HiGHS), and the test passes unchanged.
++    @Test func aRowsViolationIsConvexInAColumnsValue() {
++        let lp = denseMIP(c: [0], rows: [[1]], rl: [-.infinity], ru: [1], xl: [0], xu: [2], integer: [])
++        let tolerance = Tolerances.default.primalFeasibility
++        func violation(at x: Double) -> Double {
++            FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: [x]).violation(row: 0)
++        }
++        let left = 1 + tolerance / 2
++        let right = 1 + 2 * tolerance
++        let between = violation(at: (left + right) / 2)
++        let mean = (violation(at: left) + violation(at: right)) / 2
++        #expect(between <= mean, "the violation half way is \(between), above the mean of the ends, \(mean)")
++    }
++}

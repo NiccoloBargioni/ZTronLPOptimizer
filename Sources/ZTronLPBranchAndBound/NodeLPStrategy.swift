@@ -63,6 +63,104 @@ public struct NodeLPResult<State: Sendable>: Sendable {
         guard let dualBound else { return parent }
         return Swift.max(parent, Swift.min(objective, dualBound))
     }
+
+    /// Whether the outcome is an optimum that the engine's own multipliers do not prove: its
+    /// checked bound is below the objective (`FinalCheck.isBelow`). The LP is then not known to
+    /// be solved. An engine's tolerance is one on its scaled copy, and there a reduced cost of −1
+    /// can be zero to it, beside a column that the scaling took down by 1e7
+    /// (`SearchRepair3FindingTests`). Of 3,192 random LPs one was such a false optimum; the others
+    /// had their bound within 1e-8 of the objective, relative, with every engine of the package,
+    /// and LPs with rows whose terms cancel within 1e-5. `false` without a checked bound: nothing
+    /// says then that the optimum is none.
+    var isUnproven: Bool {
+        guard case .optimal(let objective, _, _) = outcome, let dualBound else { return false }
+        return FinalCheck.isBelow(dualBound, objective)
+    }
+}
+
+/// What reduced-cost fixing reads of an LP: a lower bound of it and the reduced costs of its
+/// columns, both of one vector of row multipliers (specification v0.2 §4.4, §8.8).
+struct CheckedReducedCosts: Sendable, Equatable {
+    /// At most the weak-duality bound of the multipliers over the LP's column bounds, and at
+    /// most the objective the engine reported.
+    let bound: Double
+    /// One entry per structural column. For an integer column: of the sign of the reduced cost
+    /// that the multipliers give it, and no larger than it in absolute value; 0 for every
+    /// other column, which nothing fixes.
+    let reducedCosts: [Double]
+}
+
+extension CompiledLP {
+    /// What the checked bounds of a search on this problem read where a column has no bound of
+    /// its own (`dualBound(y:near:missing:)`). What the rows of the whole problem imply holds
+    /// at every node (`N5` of `verification/lean/NodeReach.lean`).
+    var missingBoundsInSearch: MissingColumnBounds {
+        MissingColumnBounds(reach: BranchAndBoundConstants.boundBox, implied: impliedColumnBounds)
+    }
+
+    /// The bound and the reduced costs that reduced-cost fixing may use together, from what an
+    /// engine reports of its solve of this LP: the n + m reduced costs `reported` (the entry of
+    /// a row's logical is the row's multiplier), the objective and the point. `nil` where they
+    /// give no pair: another number of entries, or no finite bound.
+    ///
+    /// The rule holds for any multipliers y with the reduced costs d = c − Aᵀy and the
+    /// weak-duality bound of **the same** y (`verification/lean/NodePropagation.lean`,
+    /// `N4_rule_lower`, `N4_rule_upper`; with cut rows among the rows `N4_rule_with_cuts`). The
+    /// numbers an engine reports are not such a pair. Its objective lies above the bound where
+    /// a reduced cost has the wrong sign within the dual tolerance
+    /// (`N5_reported_rule_cuts_the_optimum`). Its checked bound reads a multiplier that leans on
+    /// a side its row does not have as 0, and its reduced costs still have that multiplier in
+    /// them (`N5_bound_of_other_multipliers_cuts_the_optimum`). So both are made here, from the
+    /// multipliers in `reported` with those entries set to 0.
+    ///
+    /// What the rounding of the sum c_j − Σ a_ij·y_i can be worth is taken off each reduced
+    /// cost, and none is larger than the reported one: the pair fixes no more than the reported
+    /// numbers did, and a column the engine calls basic (0) is never fixed.
+    func checkedReducedCosts(
+        _ reported: [Double], objective: Double, near x: [Double], missing: MissingColumnBounds
+    ) -> CheckedReducedCosts? {
+        guard reported.count == n + m, x.count == n else { return nil }
+        var y = Array(reported[n...])
+        // Step 1 of `dualBound(y:near:missing:)`, taken here so that the reduced costs have it too.
+        for i in 0..<m where (y[i] > 0 && !rl[i].isFinite) || (y[i] < 0 && !ru[i].isFinite) { y[i] = 0 }
+        guard let bound = dualBound(y: y, near: x, missing: missing) else { return nil }
+        var safe = [Double](repeating: 0, count: n)
+        for column in integerColumns where reported[Int(column)] != 0 {
+            let j = Int(column)
+            var value = c[j]
+            var terms = Swift.abs(c[j])
+            let entries = a.colStart[j]..<a.colStart[j + 1]
+            for p in entries {
+                let term = a.values[p] * y[Int(a.rowIndex[p])]
+                value -= term
+                terms += Swift.abs(term)
+            }
+            // The rounding error of a sum of k + 1 products is at most (k + 2)/2 units in the last
+            // place of the sum of their absolute values; twice that is taken off.
+            let rounding = Double(entries.count + 2) * .ulpOfOne * terms
+            let magnitude = Swift.min(Swift.abs(value) - rounding, Swift.abs(reported[j]))
+            guard magnitude > 0, (value > 0) == (reported[j] > 0) else { continue }
+            safe[j] = value > 0 ? magnitude : -magnitude
+        }
+        // `dualBound` is the double nearest to its sum: the one below it is not above the sum.
+        return CheckedReducedCosts(bound: Swift.min(objective, bound.nextDown), reducedCosts: safe)
+    }
+
+    /// Whether the checked bound of these multipliers rests on the reach that stands in for a
+    /// bound a column does not have (step 3 of `dualBound(y:near:missing:)`): read twice as far
+    /// out, the bound falls by more than an objective may be off (`FinalCheck.isBelow`). A reduced
+    /// cost then has the wrong sign on a column that nothing stops. That it is within the
+    /// engine's tolerance does not say that there is an optimum
+    /// (`verification/lean/ThinRays.lean`, `a_clean_measure_does_not_prove_an_optimum`): the
+    /// objective may fall along that column for ever, and the bound is then none.
+    func boundRestsOnTheReach(_ reported: [Double], objective: Double, near x: [Double]) -> Bool {
+        let near = missingBoundsInSearch
+        let far = MissingColumnBounds(reach: 2 * near.reach, implied: near.implied)
+        guard let bound = checkedReducedCosts(reported, objective: objective, near: x, missing: near)?.bound,
+            let further = checkedReducedCosts(reported, objective: objective, near: x, missing: far)?.bound
+        else { return false }
+        return FinalCheck.isBelow(further, bound)
+    }
 }
 
 /// What a strong-branching probe produced.
@@ -129,6 +227,33 @@ public protocol NodeLPStrategy: SolverStrategy {
 
     /// The engine's own Analysis of the root solve, which BranchAndBoundAnalysis carries as `root`.
     func rootAnalysis(_ result: NodeLPResult<State>, worker: borrowing Worker) -> Analysis
+
+    /// The Farkas ray of the node LP that `w` solved last, when that run ended `.infeasible`
+    /// with one (specification v0.2 §8.9; row TRE-02.1): one multiplier for each row of the
+    /// problem the worker was made for (`makeWorker(lp:context:)`), in that problem's own
+    /// units and in the convention of `CompiledLP.farkasCheck`, a positive entry leaning on
+    /// the row's lower bound and a negative one on its upper bound. `nil` when the last run
+    /// did not end `.infeasible`, when it did without a ray, and for an engine that has none
+    /// to give: the default implementation returns `nil`.
+    ///
+    /// The search checks what it is given (`farkasCheck` on the node's problem) before it
+    /// keeps a row for it, so a ray that proves nothing costs a count and no more.
+    func infeasibilityRay(_ w: borrowing Worker) -> [Double]?
+
+    /// The row multipliers and the reduced costs the engine holds after the node LP that `w`
+    /// solved last (specification v0.2 §8.9; row TRE-03.2), when that run ended `.optimal` or
+    /// `.cutoff`. `y` has one multiplier for each row of the problem the worker was made for
+    /// (`makeWorker(lp:context:)`), in that problem's own units and in the convention of
+    /// `CompiledLP.farkasCheck`: a positive entry leans on the row's lower bound and a
+    /// negative one on its upper bound. `reducedCosts` are the engine's own, as in
+    /// `NodeLPResult.Outcome.optimal`: the structural columns first. `nil` after any other
+    /// end, before the first run, and for an engine that has none to give: the default
+    /// implementation returns `nil`.
+    ///
+    /// Nothing is promised about the pair beyond what the engine computed. The search builds
+    /// its row from `y` and from the problem's own costs (`DualProofRow.fromCutoff`), which
+    /// is valid for any `y` (`verification/lean/DualProofs.lean`, `R6_weak_duality`).
+    func lastDuals(_ w: borrowing Worker) -> (y: [Double], reducedCosts: [Double])?
 }
 
 extension NodeLPStrategy {
@@ -163,6 +288,10 @@ extension NodeLPStrategy {
         let bound = try await probe(&w, changes: changes, parent: parent, iterationLimit: iterationLimit, gate: &gate)
         return ProbeResult(bound: bound, iterations: 0)
     }
+
+    public func infeasibilityRay(_ w: borrowing Worker) -> [Double]? { nil }
+
+    public func lastDuals(_ w: borrowing Worker) -> (y: [Double], reducedCosts: [Double])? { nil }
 }
 
 /// A warm-start state that can say how much memory it holds, so the node pool can enforce the
@@ -177,6 +306,16 @@ extension Basis: NodeStateSizing {
     }
 }
 
+extension SolutionAnalysis {
+    /// The simplex iterations behind this analysis of a whole solve: a simplex's own, those of
+    /// an interior point's crossover, 0 for an analysis that does not say.
+    var simplexIterations: Int {
+        if let simplex = self as? SimplexAnalysis { return simplex.iterations }
+        if let interiorPoint = self as? InteriorPointAnalysis { return interiorPoint.crossover?.iterations ?? 0 }
+        return 0
+    }
+}
+
 // MARK: - Simplex
 
 extension Simplex {
@@ -184,10 +323,7 @@ extension Simplex {
     /// leaves nothing out (§4.4, "The bound of a node").
     func makeNodeEngine(for lp: CompiledLP, context: SolveContext) -> SimplexEngine {
         var engine = makeEngine(for: lp, context: context)
-        // What the rows of the whole problem imply holds at every node (`N5` of
-        // `verification/lean/NodeReach.lean`).
-        engine.missingBounds = MissingColumnBounds(
-            reach: BranchAndBoundConstants.boundBox, implied: lp.impliedColumnBounds)
+        engine.missingBounds = lp.missingBoundsInSearch
         return engine
     }
 }
@@ -273,6 +409,56 @@ extension Simplex: NodeLPStrategy {
         try await simplexProbe(&w, changes: changes, parent: parent, iterationLimit: iterationLimit, gate: &gate)
     }
 
+    /// The ray of the engine's last run, as `SimplexAnalysis.dualRay` has it (row TRE-02.1):
+    /// the `dualRay` of the outcome that run was concluded with, which `makeOutcome` fills
+    /// for the status `.infeasible` alone and takes back through the scaling
+    /// (`Scaling.unscaleDual`), so that it reads against the rows as they were handed to
+    /// `makeWorker`.
+    ///
+    /// **Whose ray.** Every run clears the engine's ray before it prepares its start, and
+    /// every run that returns an outcome stores it, a hot start on kept factors included: the
+    /// ray is that of the last run and of no earlier node. It has one entry for each row of
+    /// the engine's problem, the cut rows of the search problem among them, and belongs to
+    /// that problem under the bounds of that run: the node's changes on the problem's own.
+    ///
+    /// **What it certifies.** The engine returned `.infeasible` with it because it, or its
+    /// negative (the sign that certifies is kept), passed `CompiledLP.farkasCheck` on the
+    /// engine's own, scaled problem. The scale factors are powers of two and leave the
+    /// certificate's value as it is, but the check reads a multiplier as negligible against
+    /// the largest one, which is not the same entry in both spaces: on the problem as given
+    /// the ray can fail the check. `nil` after a run that found a lower bound above its upper
+    /// bound, which is infeasible before any pivot and by no combination of rows, after a run
+    /// with any other end (an optimum, a cutoff, a limit, a stop), and before the first run.
+    public func infeasibilityRay(_ w: borrowing SimplexEngine) -> [Double]? {
+        guard let outcome = w.lastOutcome, outcome.status == .infeasible else { return nil }
+        guard let back = factorsBack(w) else { return outcome.dualRay }
+        return outcome.dualRay.map { back.unscaleDual($0) }
+    }
+
+    /// What takes a pair or a ray of an outcome to the units of the problem `w` was made for,
+    /// where that problem brought scale factors of its own: an outcome is taken back through
+    /// every factor there is, those included. Their reciprocals, exact because a factor is a
+    /// power of two. `nil` for a problem without factors, whose units an outcome has.
+    private func factorsBack(_ w: borrowing SimplexEngine) -> Scaling? {
+        guard w.given == nil, let factors = w.lp.scaling else { return nil }
+        return Scaling(rows: factors.rows.map { 1 / $0 }, columns: factors.columns.map { 1 / $0 })
+    }
+
+    /// The engine's row multipliers and reduced costs after the run that ended last, in the units
+    /// of the problem handed to `makeWorker`
+    /// (row TRE-03.2): those of the basis the run ended on, n + m reduced costs with the
+    /// structural columns first. After a run that stopped on the cutoff they belong to the
+    /// problem's own costs: the dual loop tests the cutoff only while no cost is perturbed and
+    /// outside its phase 1, and it updates the multipliers with the reduced costs at every
+    /// pivot, so `d = c − Aᵀy` on the node's problem up to the rounding of those updates.
+    /// `nil` after a run with any other end (infeasible, unbounded, a limit, a stop, a
+    /// failure) and before the first run.
+    public func lastDuals(_ w: borrowing SimplexEngine) -> (y: [Double], reducedCosts: [Double])? {
+        guard let outcome = w.lastOutcome, outcome.status == .optimal || outcome.status == .cutoff else { return nil }
+        guard let back = factorsBack(w) else { return (outcome.y, outcome.d) }
+        return (back.unscaleDual(outcome.y), back.unscaleReducedCosts(outcome.d))
+    }
+
     public func rootAnalysis(_ result: NodeLPResult<Basis>, worker: borrowing SimplexEngine) -> SimplexAnalysis {
         if let outcome = worker.lastOutcome {
             return worker.analysis(from: outcome, seconds: worker.lastRunSeconds)
@@ -353,6 +539,17 @@ extension InteriorPoint: NodeLPStrategy {
         gate: inout WorkGate
     ) async throws -> ProbeResult {
         try await simplexProbe(&w.engine, changes: changes, parent: parent, iterationLimit: iterationLimit, gate: &gate)
+    }
+
+    /// The ray of the dual simplex engine that solves the nodes (`Simplex.infeasibilityRay`).
+    public func infeasibilityRay(_ w: borrowing InteriorPointNodeWorker) -> [Double]? {
+        nodeSimplex.infeasibilityRay(w.engine)
+    }
+
+    /// The pair of the dual simplex engine that solves the nodes (`Simplex.lastDuals`); after the
+    /// root, that of the basis the engine was put on, not the interior point's own multipliers.
+    public func lastDuals(_ w: borrowing InteriorPointNodeWorker) -> (y: [Double], reducedCosts: [Double])? {
+        nodeSimplex.lastDuals(w.engine)
     }
 
     public func rootAnalysis(_ result: NodeLPResult<Basis>, worker: borrowing InteriorPointNodeWorker) -> InteriorPointAnalysis {

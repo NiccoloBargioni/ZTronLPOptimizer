@@ -10,6 +10,9 @@
 //     forcing at upper:   d = L_i − ru,   |d| ≤ σ,   |d| + E ≤ ρ   and   rl ≤ L_i + τ
 //     forcing at lower:   d = rl − U_i,   |d| ≤ σ,   |d| + E ≤ ρ   and   ru ≥ U_i − τ
 //
+// and a slack is the rounding of the row's own numbers or costs nothing else anything ("A slack
+// that the data state", below).
+//
 // d > 0 is a row missed at its best point, d < 0 a row with slack. Either is allowed to be
 // rounding and nothing else, because the rule gives something up on both sides.
 //
@@ -80,12 +83,45 @@
 //   is that 2⁻⁶⁰ against ρ = 8.7e-29. The allowance is 0 while the sums are exact, and a
 //   sum that has rounded is judged like any E, against ρ: not refused for it.
 //
-// Before any of this the first test, with P1's tolerance: |d| ≤ `feasibility` on the high
-// parts, O(1). It spares the two measures, which walk the row, on every other row. It
-// can refuse a row of very large terms that would pass both (its σ and its ρ are then both
-// above the feasibility tolerance: the row sums to more than 1e12 times that tolerance and
-// has more than 1e10 times it on every column), and it admits none: a row it passes is
-// still measured twice.
+// A slack that the data state (the closing review of group PRE-08, finding 1). Within ρ the range
+// that the fixing takes from column j is small for the column. Another row k has |a_kj| times as much
+// of it, the objective |c_j| times: `x + y ≤ 1000 + 9e-11` with x in [1000, 2000] and y in [0, 1] is
+// within σ and ρ, and beside `1e12·y − v ≥ 50` the 9e-11 of y are 90 of what that row asks for; with
+// y at 0 no v ≥ 0 holds it. The rows beside the forcing one cannot be asked how much of it they can
+// do without. A tolerance on what they lose is too wide, whatever it is, because a chain of rows
+// multiplies it again (`w ≤ 1000·y` loses 9e-8 and `v ≤ 1e9·w` then 90: `a_chain_multiplies_it` in
+// `verification/lean/ForcingSlack.lean`); and it is too narrow, because a row that is forcing as
+// written has a slack of a part of a unit in its last place as often as not, and where coefficients
+// are spread over eight decades a row beside it makes much of that. Of 4,333 forcing rows in 1,995
+// planted problems such a tolerance refused 403, and nine problems lost their optimum to the engine.
+// So the row is asked, and a slack is given up in two cases:
+//
+// - it is within what rounding leaves open of the row's own numbers (`openDistance(row:atMinimum:)`),
+//   a few units in the last place of its terms, and only where they can have been rounded: whether
+//   the model means the slack cannot be read off the row then. A row that is forcing as written in
+//   decimals is always within it, and so is one whose bound was summed in doubles from its terms;
+//   the 4,333 are, with a slack of at most one such unit. The distance by which this run itself
+//   moved the ends of the columns outward, for what they are not known to, is counted with it;
+// - or nothing else loses anything (`nothingElseLoses(row:atMinimum:slack:)`): no finite side of
+//   another row and not the cost leads any of the columns away from the bound it goes to. Each point
+//   of the problem has one then with the columns on these bounds that holds every other row as it did
+//   and costs no more: a chain of rows, of any length, has nothing to multiply. The objective alone
+//   is the end of every chain, and where its value is known it may lose a part in 1e10 of that.
+//
+// Any other row with slack stays for the engine. What this still gives up is a slack of the size
+// of rounding that the data do state, beside numbers that can have been rounded; it can be multiplied
+// (`aSlackOfTheSizeOfRoundingIsNotGivenUpWhereAnotherRowMultipliesIt`), and an answer that stands on such a
+// row is asked again by its duals (the postsolve's part below, "Where that gap is no rounding"). It makes no
+// problem infeasible in mode `.full`: a run that took a row with slack has that verdict checked
+// without this rule (`handsOnComputedEnds`, `Presolve.verdict`).
+//
+// Before any of this the first test, O(1), with P1's tolerance: |d| at most the feasibility
+// tolerance × the largest of 1, the magnitudes of the row's bounds and the range U_i − L_i where
+// it is finite. It spares the measures, which walk the row, on every other row, and it admits
+// none: a row it passes is still measured. With the plain tolerance in its place it refused
+// rows of large terms that are forcing as written (the closing review, finding 2: 101 of 2,000
+// with coefficients of 1e3 to 1e6). It is there for rounding: what it can still refuse is a row
+// that passes σ and ρ, whose terms are more than 1e5 times all three of these magnitudes.
 //
 // The other side of the row (`rl ≤ L_i + τ`): the forced point must satisfy the whole row,
 // not one bound of it. τ is P2's `removalTolerance(row:)`, the feasibility tolerance times
@@ -96,12 +132,16 @@
 // would find `0 ≥ 50 − 100`. Row bounds that cross, `0.5 ≤ x + y ≤ 0` with x, y in [0, 1],
 // have L_i = ru and no verdict of P1 (L_i is not above ru, U_i = 2 is not below rl), and
 // the point x = y = 0 misses rl by 0.5: not forcing, the engine judges the row. An
-// infinite other side asks nothing. τ is used for nothing else in this rule.
+// infinite other side asks nothing. τ is used for nothing else in this rule. One thing goes
+// before it: where the terms are so large that rounding leaves more than τ open
+// (`openDistance(row:atMinimum:)`), the point may miss the other side by that, up to P1's tolerance
+// for the row. `6.04e6·x + 99.6e6·y = 7890680000` with x ≥ 68 and y ≥ 75.1 is forcing as
+// written, and in doubles its least is 5.7e-7 below the side it has to reach.
 //
 // P1's verdict (`activityViolation(row:)`): a row P1 calls infeasible is never forcing. The
-// conditions above already keep such a row out (P1's tolerances are never below the
-// feasibility tolerance, which the first test puts on d and which τ never exceeds, and
-// `rl ≤ L_i + τ ≤ U_i + τ`), so the question is a guard that states the rule and costs O(1)
+// conditions above already keep such a row out (|d| ≤ σ is 1e-12 of a magnitude of which P1's
+// verdict lets the feasibility tolerance pass, and the forced point misses the other side by no
+// more than P1's tolerance), so the question is a guard that states the rule and costs O(1)
 // on a row that passed the first test; it is not asked of the other rows.
 //
 // A side whose activity reads ∓∞ (an infinite contribution, or one too large to be summed) is
@@ -131,18 +171,28 @@
 // what earlier rules judged over the box (P2's removals and relaxed sides, earlier forcing
 // rows) stays as it was. What the fixing gives up: where the row has slack, the points that
 // used it, which is of each column at most 1e-10·max(1, |bound|) and of the row a relative
-// 1e-12 of what it sums; where the row is missed, nothing on the row (no point of the box
+// 1e-12 of what it sums, and no more than rounding where anything else would lose by it; where the
+// row is missed, nothing on the row (no point of the box
 // does better than the fixed one, which misses it by that little) and in the dual what the
 // last section of this file bounds. Either is the rounding of the bounds themselves and
 // not a tolerance on the model.
 //
-// Integer columns (the rule is MILP-safe). Integer rounding runs first in every pass, and
-// between it and this rule nothing changes a bound of an active column, so with
-// `.integerRounding` on the bound an integer column is fixed at is an integer. With it off
-// the presolve treats the column as v0.1 does a fixed one: whatever its bound is.
+// Integer columns. Integer rounding runs first in every pass, and in mode `.full` nothing
+// changes a bound of an active column between it and this rule, so with `.integerRounding`
+// on the bound an integer column is fixed at is an integer. With it off the presolve treats
+// the column as v0.1 does a fixed one: whatever its bound is. That alone does not keep the
+// rule from losing an integer point: ρ is relative to the bound, and from |b_j| ≥ 1e10 on a
+// distance of rounding size can be a whole step of an integer column (the review of group
+// PRE-22, finding 1). So an integer column is fixed only where its step is above what the
+// distance can be, `|a_ij| > |d| + E` (`forcingFixes(_:reach:)`, which names the proofs):
+// in mode `.boundsOnly` a column that fails it is left out of the fixing, in mode `.full`
+// its row is left alone. An exactly forcing row (d = 0, E = 0) fixes every column.
 //
-// Mode `.full` only: in `.boundsOnly` no row or column is removed and the rule does nothing
-// (the form that fixes through the bounds and keeps the row, M2 of §7.3, is group PRE-22).
+// In mode `.full` the row and its columns are removed, as this file describes. In mode
+// `.boundsOnly` nothing is removed: there `forcingRows()` hands over to
+// `forcingRowsAsBounds()` (`PresolveRules+MILP.swift`, M2 of §7.3, group PRE-22), which
+// fixes the columns through their bounds and keeps the row; it reads the same test
+// (`forcingSide(row:)`) and the same values (`forcedColumns(row:atUpper:)`).
 //
 // Postsolve (`Presolve.expandPrimal`, `expandDual`, `expandedBasis`; the row's dual is
 // PRE-08.2's and is derived in the last section of this file, the basis exchange is
@@ -220,44 +270,81 @@ extension PresolveWorkspace {
     /// One firing of `.forcingRows` is one row removed with the columns it fixed;
     /// `Statistics.rowsRemoved` counts the row and `columnsRemoved` the columns.
     ///
-    /// - Gate: `rules` holds `.forcingRows`, and rows and columns may be removed (mode `.full`).
+    /// **A row with an integer column whose step the distance can reach is left alone**
+    /// (`|a_ij| ≤ reach`, `forcingFixes(_:reach:)`): the row is forcing for that column only
+    /// up to a slack that admits its next whole value, and here a column cannot be left
+    /// out of the removal. Nothing is removed, no firing. A row without such a column, and
+    /// every row of a problem with no integer column, is treated as before.
+    ///
+    /// **A row that would fix an integer column at a value that is not whole is left alone
+    /// too** (MPR-01.4, `leavingValue`: not within `integerSnap` of a whole number):
+    /// nothing is removed, no firing. Exactly forcing, such a row leaves no mixed-integer
+    /// point (`forcing_up_fractional_no_mfeasible` in `verification/lean/MILPReduction.lean`)
+    /// and the engine finds that; within a slack "no point" is not proved, so the rule
+    /// does not say it. Within the snap the column leaves at the whole number, and the
+    /// step carries that value.
+    ///
+    /// **A row taken with slack** makes "infeasible" a verdict to be checked, in mode `.full`
+    /// (`handsOnComputedEnds`): the slack is of the size of rounding where anything can lose by it, and
+    /// the rows beside can multiply that. (In mode `.reduceMILP` the flag also moves the ends that
+    /// rows of one column give, and is left to the rules that compute one.)
+    ///
+    /// - Gate: `rules` holds `.forcingRows`. Where rows and columns may be removed (mode
+    ///   `.full`) the rule is as said here; where they may not (mode `.boundsOnly`) this
+    ///   function calls `forcingRowsAsBounds()` and does nothing else: the columns are fixed
+    ///   through their bounds, the row stays, no step is recorded (PRE-22.5).
     ///
     /// O(rows), plus for each forcing row one walk of the row and of each of its columns.
     mutating func forcingRows() {
-        guard removing, rules.contains(.forcingRows) else { return }
-        let a = lp.a
-        let aT = lp.aT
+        guard removing else { return forcingRowsAsBounds() }
+        guard rules.contains(.forcingRows) else { return }
         for i in 0..<lp.m where rowActive[i] && rowCount[i] >= 2 {
             guard let side = forcingSide(row: i) else { continue }
             let atUpper = side == .upper
-            var forced: [Presolve.ForcedColumn] = []
-            forced.reserveCapacity(rowCount[i])
-            var boundsAreFinite = true
-            for p in aT.range(ofColumn: i) {
-                let j = Int(aT.rowIndex[p])
-                let coefficient = aT.values[p]
-                guard columnActive[j], coefficient != 0 else { continue }
-                let atLower = (coefficient > 0) == atUpper
-                let value = atLower ? xl[j] : xu[j]
-                if !value.isFinite { boundsAreFinite = false }
-                forced.append(Presolve.ForcedColumn(column: j, coefficient: coefficient, value: value, atLower: atLower))
-            }
             // A finite activity bound has only finite contributions, so this never trips;
             // if it did, the row would be left to the engine.
-            guard boundsAreFinite else { continue }
+            guard var forced = forcedColumns(row: i, atUpper: atUpper) else { continue }
+            // An integer column whose step the row's distance can reach is not forced
+            // (`forcingFixes(_:reach:)`). Here the row goes with all of its columns, so
+            // none can be left out: the row is left alone. A linear program is not asked.
+            if lp.hasIntegerColumns {
+                let reach = forcingReach(row: i, atMinimum: atUpper)
+                guard forced.allSatisfy({ forcingFixes($0, reach: reach) }) else { continue }
+                // MPR-01.4: an integer column leaves at a whole value only (`leavingValue`).
+                // Within the snap of a whole number it leaves there; where one would leave
+                // at any other value the row is left alone, as `forcingRowsAsBounds()`
+                // leaves it.
+                var whole = true
+                for k in forced.indices {
+                    guard let value = leavingValue(column: forced[k].column, forced[k].value) else {
+                        whole = false
+                        break
+                    }
+                    if value != forced[k].value {
+                        forced[k] = Presolve.ForcedColumn(
+                            column: forced[k].column, coefficient: forced[k].coefficient, value: value,
+                            atLower: forced[k].atLower)
+                    }
+                }
+                guard whole else { continue }
+            }
 
+            if !tightensWhereItRemoves && forcingSlack(row: i, atMinimum: atUpper) > 0 { handsOnComputedEnds = true }
             // The row goes first: the columns then move their values into the other rows.
             rowActive[i] = false
-            for p in aT.range(ofColumn: i) where columnActive[Int(aT.rowIndex[p])] {
-                columnCount[Int(aT.rowIndex[p])] -= 1
+            for entry in entries(ofRow: i) where columnActive[Int(entry.column)] {
+                columnCount[Int(entry.column)] -= 1
             }
             for column in forced {
                 let j = column.column
+                // How far the value lies from the bound that made the row forcing: the other
+                // rows know it, as in `dominatedColumns()`.
+                let moved = isInteger[j] ? 0 : (column.value - (column.atLower ? xl[j] : xu[j])).magnitude
                 // No `setBounds` to the value first: nothing reads the working bounds of a
                 // removed column, and `deactivate` takes the column out of the activity from
                 // the bounds it has (as for an empty column, which also leaves with a range).
-                for p in a.range(ofColumn: j) where rowActive[Int(a.rowIndex[p])] {
-                    substitute(row: Int(a.rowIndex[p]), coefficient: a.values[p], value: column.value)
+                for entry in entries(ofColumn: j) where rowActive[Int(entry.row)] {
+                    substitute(row: Int(entry.row), coefficient: entry.value, value: column.value, valueRounding: moved)
                 }
                 c0 += c[j] * column.value
                 deactivate(column: j)
@@ -267,6 +354,51 @@ extension PresolveWorkspace {
             record(.forcingRow(row: i, atUpper: atUpper, columns: forced), rule: .forcingRows)
             changed = true
         }
+    }
+
+    /// The columns that the active row `row`, forcing on the side given, fixes, and where:
+    /// each active column with a nonzero stored entry, at the working bound that attains
+    /// the row's activity bound. Forcing at upper (`atUpper`), a column with `a_ij > 0` goes
+    /// to its lower bound and one with `a_ij < 0` to its upper bound; forcing at lower the
+    /// other way round. In the row's stored order. A stored zero forces nothing and is not
+    /// listed. `nil` when one of those bounds is not finite (a finite activity bound has
+    /// only finite contributions, so that does not happen on a side `forcingSide(row:)`
+    /// gave). Where such a bound stands moved outward (mode `.reduceMILP`), the end it was moved
+    /// out from, if the row holds there too (`onPlainEnds(_:)`).
+    ///
+    /// The one place that chooses the bound, read by both forms of the rule: `forcingRows()`
+    /// where the row and its columns are removed, `forcingRowsAsBounds()` where they are
+    /// kept. Reads the working bounds as they stand and changes nothing. O(row length);
+    /// allocates the list.
+    func forcedColumns(row i: Int, atUpper: Bool) -> [Presolve.ForcedColumn]? {
+        var forced: [Presolve.ForcedColumn] = []
+        forced.reserveCapacity(rowCount[i])
+        for entry in entries(ofRow: i) {
+            let j = Int(entry.column)
+            let coefficient = entry.value
+            guard columnActive[j], coefficient != 0 else { continue }
+            let atLower = (coefficient > 0) == atUpper
+            let value = atLower ? xl[j] : xu[j]
+            guard value.isFinite else { return nil }
+            forced.append(Presolve.ForcedColumn(column: j, coefficient: coefficient, value: value, atLower: atLower))
+        }
+        return onPlainEnds(forced)
+    }
+
+    /// The columns `forced` of one row, each at the end its working bound was moved out from
+    /// (`placed(column:atUpper:)`, mode `.reduceMILP`), where the row, which leaves with them,
+    /// holds there as before: its terms then move by no more than `coarseEnd` together.
+    /// `forced` as it is otherwise. O(row length).
+    private func onPlainEnds(_ forced: [Presolve.ForcedColumn]) -> [Presolve.ForcedColumn] {
+        guard !plainLowerEnds.isEmpty || !plainUpperEnds.isEmpty else { return forced }
+        var moved = 0.0
+        let near = forced.map { column -> Presolve.ForcedColumn in
+            let value = placed(column: column.column, atUpper: !column.atLower)
+            moved += Swift.abs(column.coefficient * (value - column.value))
+            return Presolve.ForcedColumn(
+                column: column.column, coefficient: column.coefficient, value: value, atLower: column.atLower)
+        }
+        return moved <= coarseEnd ? near : forced
     }
 
     /// σ's ratio: the distance between a row bound and an activity bound that is rounding
@@ -304,12 +436,12 @@ extension PresolveWorkspace {
     /// - it is relative to the bound b_j the column is fixed at, because that is where the
     ///   rounding of a working bound comes from (a singleton row's quotient, a midpoint), and
     ///   absolute below 1, as a bound of 0 has no magnitude to be relative to. The form is
-    ///   that of `integerSnap(_:)`;
+    ///   that of the relative term of `integerSnap(_:)`;
     /// - 1e-10 is some 4e5 units in the last place of the bound: above the few that a bound
     ///   computed by the presolve carries, so that a row which is forcing but for rounding is
     ///   found;
     /// - and it is below the tolerances the presolve applies to the value of a column, at
-    ///   their defaults: the feasibility tolerance (1e-7) and `integerSnap`'s relative 1e-9.
+    ///   their defaults: the feasibility tolerance (1e-7) and `integerSnap`, which is no less.
     ///   The room given up in a column is below what those resolve, and the dual objective
     ///   moves by at most 1e-10·|d⁰_j|·max(1, |b_j|): a relative 1e-10 of |d⁰_j·b_j|, the
     ///   size of the column's own term there (1e-10·|d⁰_j| where the bound is below 1).
@@ -328,19 +460,18 @@ extension PresolveWorkspace {
     ///   column, there is no range to give up, and σ alone decides (exactly: the activity
     ///   bound and the sum are 0, so only a row bound of 0 passes).
     ///
-    /// O(row length), no allocation. `forcingSide(row:)` calls it only for a side that passed
-    /// the first test.
+    /// O(row length); allocates only for an edited row, whose entries the overlay has.
+    /// `forcingSide(row:)` calls it only for a side that passed the first test.
     ///
     /// - Precondition: the row is active and the activity bound of that side is finite (so
     ///   every b_j is).
     func forcingAllowances(row: Int, atMinimum: Bool) -> (rounding: Double, range: Double) {
         precondition(rowActive[row], "a removed row has no allowance")
-        let aT = lp.aT
         var contributions = 0.0
         var smallest = Double.infinity
-        for p in aT.range(ofColumn: row) {
-            let j = Int(aT.rowIndex[p])
-            let a = aT.values[p]
+        for entry in entries(ofRow: row) {
+            let j = Int(entry.column)
+            let a = entry.value
             guard columnActive[j], a != 0 else { continue }
             // As in `RowActivity`: a > 0 meets the lower bound in the minimum and the upper
             // bound in the maximum, a < 0 the other way round.
@@ -407,70 +538,132 @@ extension PresolveWorkspace {
     ///     .upper when   d = L_i − ru,   |d| ≤ σ,   |d| + E ≤ ρ   and   rl ≤ L_i + τ
     ///     .lower when   d = rl − U_i,   |d| ≤ σ,   |d| + E ≤ ρ   and   ru ≥ U_i − τ
     ///
+    /// and a slack is within what rounding leaves open of the row's numbers
+    /// (`openDistance(row:atMinimum:)`), or nothing else loses anything by the fixing
+    /// (`nothingElseLoses(row:atMinimum:slack:)`).
+    ///
     /// σ and ρ are rounding in the row's units and as a range of each column
     /// (`forcingAllowances(row:atMinimum:)`), E is what substitution has left in the row
     /// bound (`forcingBoundRounding(row:atMinimum:)`: the d computed is within E of the true
     /// one, so `|d| + E`, rounded up, is what the true distance can be), and τ is the
     /// absolute `removalTolerance(row:)`, for the row's other side at the forced point and
-    /// for nothing else. When both hold the answer is `.upper`.
+    /// for nothing else (or what rounding leaves open of a row of large terms, where that is more and
+    /// within P1's tolerance: `takesItsColumns(row:atMinimum:)`). When both hold the answer is
+    /// `.upper`.
     ///
     /// d is taken with the low part of the activity's double-double sum, which holds the
     /// remainders of the products too: `(L_high − ru) + L_low` at upper and
     /// `(rl − U_high) − U_low` at lower, the low part with the sign the activity bound has in
     /// d. Where the two doubles are within a factor of 2 the difference is exact, and a
-    /// distance that the high part rounds away is seen. The other side is compared on the
-    /// high part: τ is not of rounding size.
+    /// distance that the high part rounds away is seen. The other side is compared with τ on the
+    /// high part, which is not of rounding size, and with what rounding leaves open on both.
     ///
     /// Never forcing: a side whose activity bound reads ∓∞ (unknown); a side whose row bound
     /// is infinite; a row further from its bound than rounding, on either side (P1 or the
     /// engine judges it); a row whose distance, with what substitution has rounded in its
     /// bound, can be more than ρ; a row whose other side the forced point misses by more
-    /// than τ; a row P1's verdict calls infeasible (`activityViolation(row:)`: implied by
-    /// the conditions before it, and asked as a guard).
+    /// than τ; a row with a slack that the data state and that something else would lose by; a row
+    /// P1's verdict calls infeasible (`activityViolation(row:)`: implied by the conditions before
+    /// it, and asked as a guard).
     ///
-    /// The first test (§7.2 P3 names it): each side is tested with P1's `feasibility` on the
-    /// distance between the high part of the activity bound and the row bound; only a row
-    /// with a side that passes is put to P1 and walked for τ, and each side that passes and
-    /// holds on its other side is walked once more for σ and ρ. It is there to spare the
-    /// two measures on every other row, and it can only refuse: a row of very large terms
-    /// whose σ and ρ are both above `feasibility` and whose distance lies between is not
-    /// taken though it would pass both, and no row is taken that fails either.
+    /// The first test (§7.2 P3 names it): |d| of each side against P1's tolerance for the row
+    /// (`rowMagnitudeTolerance(row:)`: the feasibility tolerance × the largest of 1 and the
+    /// magnitudes of the row's bounds) or against the feasibility tolerance × the range of the
+    /// row's activity, if that is finite and more: large terms that cancel leave the bounds of a
+    /// row small. With it the other side, against P1's tolerance alone. Only a row with a side that
+    /// passes is put to P1 and measured. The test is there to spare the walks of the measures on
+    /// every other row, and it takes none: E is not in it, ρ asks for E.
     ///
     /// Reads the activity and changes nothing; says nothing about how many active columns the
     /// row has (the rule asks about rows with two or more). O(1) for a row that fails the
-    /// first test, else up to three walks of the row (and P1's where its cheap test trips).
-    /// No allocation.
+    /// first test, else up to three walks of the row (and P1's where its cheap test trips), and
+    /// for a stated slack what `nothingElseLoses(row:atMinimum:slack:)` costs. Allocates only for an
+    /// edited row, whose entries the overlay has.
     ///
     /// - Precondition: the row is active.
     func forcingSide(row: Int) -> RowSide? {
         precondition(rowActive[row], "a removed row forces nothing")
         let least = minActivity(row: row)
         let most = maxActivity(row: row)
-        // By how much the row is missed at the point that would be forced (negative: the
-        // slack it has there), on the high parts; +∞ where the row bound is infinite or the
-        // activity bound unknown, so that no comparison below passes.
-        let upperMiss = least.isFinite && ru[row].isFinite ? least - ru[row] : .infinity
-        let lowerMiss = most.isFinite && rl[row].isFinite ? rl[row] - most : .infinity
-        // The first test of §7.2 P3, with P1's tolerance. It spares the two measures of the
-        // distance (a walk of the row each) on every row that is not near its bound. It can
-        // refuse a row of very large terms that would pass both measures, and it admits
-        // none: a side that passes here is still measured by σ and by ρ below.
-        let upperCandidate = Swift.abs(upperMiss) <= feasibility
-        let lowerCandidate = Swift.abs(lowerMiss) <= feasibility
+        // d of each side: not finite where the row bound is infinite or the activity bound
+        // unknown, so that no comparison below passes.
+        let upperDistance = forcingDistance(row: row, atMinimum: true)
+        let lowerDistance = forcingDistance(row: row, atMinimum: false)
+        // The first test of §7.2 P3: P1's tolerance does not tell the two bounds apart. It spares
+        // the measures of the distance (walks of the row) on every other row and takes none: a
+        // side that passes here is still measured by σ and by ρ below.
+        let apart = rowMagnitudeTolerance(row: row)
+        let range = most - least
+        let near = Swift.max(apart, range.isFinite ? feasibility * range : 0)
+        let upperCandidate = Swift.abs(upperDistance) <= near && rl[row] <= least + apart
+        let lowerCandidate = Swift.abs(lowerDistance) <= near && ru[row] >= most - apart
         guard upperCandidate || lowerCandidate else { return nil }
         guard activityViolation(row: row) == nil else { return nil }
-        let tolerance = removalTolerance(row: row)
-        // The low parts enter with the sign of the activity bound in d: L_i is added, U_i
-        // subtracted.
-        if upperCandidate && rl[row] <= least + tolerance
-            && isRounding(upperMiss + activity.minFiniteLow[row], row: row, atMinimum: true) {
+        if upperCandidate && isRounding(upperDistance, row: row, atMinimum: true)
+            && takesItsColumns(row: row, atMinimum: true) {
             return .upper
         }
-        if lowerCandidate && ru[row] >= most - tolerance
-            && isRounding(lowerMiss - activity.maxFiniteLow[row], row: row, atMinimum: false) {
+        if lowerCandidate && isRounding(lowerDistance, row: row, atMinimum: false)
+            && takesItsColumns(row: row, atMinimum: false) {
             return .lower
         }
         return nil
+    }
+
+    /// d of P3's test on one side of the active row `row`, as `forcingSide(row:)` reads it:
+    /// `(L_high − ru) + L_low` when `atMinimum` (the upper side), `(rl − U_high) − U_low`
+    /// else (the lower side): the low part with the sign the activity bound has in d. Positive
+    /// where the row is missed at its best point, negative where it has slack. The one place that
+    /// forms it. Not finite (`±∞` or a NaN) where the row bound of that side is infinite or the
+    /// activity bound is not known. O(1).
+    private func forcingDistance(row: Int, atMinimum: Bool) -> Double {
+        atMinimum
+            ? (minActivity(row: row) - ru[row]) + activity.minFiniteLow[row]
+            : (rl[row] - maxActivity(row: row)) - activity.maxFiniteLow[row]
+    }
+
+    /// What the true distance of P3's test can be on one side of the active row `row`:
+    /// `|d| + E`, with d the distance read (`forcingDistance(row:atMinimum:)`) and E what
+    /// is not seen of it (`forcingBoundRounding(row:atMinimum:)`), the sum rounded up
+    /// (`nextUp`, unless a term is 0 and the sum exact). The number `isRounding` compares
+    /// with ρ, from the same lines: one source for the test and for the step of an integer
+    /// column (`forcingFixes(_:reach:)`). `+∞` or a NaN where d or E is not finite; for a
+    /// side `forcingSide(row:)` gave it is finite and at most ρ. O(1).
+    ///
+    /// - Precondition: the row is active.
+    func forcingReach(row: Int, atMinimum: Bool) -> Double {
+        forcingReach(ofDistance: forcingDistance(row: row, atMinimum: atMinimum), row: row, atMinimum: atMinimum)
+    }
+
+    /// `|distance| + E`, rounded up: a sum with 0 is exact; any other is rounded up.
+    private func forcingReach(ofDistance distance: Double, row: Int, atMinimum: Bool) -> Double {
+        let seen = Swift.abs(distance)
+        let unseen = forcingBoundRounding(row: row, atMinimum: atMinimum)
+        return seen == 0 || unseen == 0 ? seen + unseen : (seen + unseen).nextUp
+    }
+
+    /// Whether a forcing row whose true distance is at most `reach`
+    /// (`forcingReach(row:atMinimum:)`) fixes the column `forced`: every continuous column,
+    /// as before, and an integer column only where its step in the row is above the reach,
+    /// `|a_ij| > reach`, strictly.
+    ///
+    /// Why. A row with a slack d fixes an integer column at the bound β_j only where no
+    /// other whole value fits: every point of the box that satisfies the side has
+    /// `|a_ij|·|x_j − β_j| ≤ d` (`slack_bounds_distance`), so with x_j and β_j whole and
+    /// `d < |a_ij|` it is `x_j = β_j` (`slack_below_step_forces_integer`), and fixing those
+    /// columns keeps the mixed-integer points and the optimum
+    /// (`fixing_forced_integers_same_mfeasible`, `fixing_forced_integers_keeps_opt`, with
+    /// β_j inside the column's own bounds). At `d = |a_ij|` the next whole value satisfies
+    /// the row and the fixing loses it (`slack_equal_step_not_forced`): the comparison is
+    /// strict. The d the test reads is within E of the true one, so `|d| + E < |a_ij|` is
+    /// what shows it (`seen_plus_unseen_bounds_slack`); all in
+    /// `verification/lean/BoundRulesAsBounds.lean`, section E. ρ does not say it: it is
+    /// relative to the bound, and from `|b_j| ≥ 1e10` on it admits a whole step
+    /// (`5e-8·x + y ≤ 101000 + 9e-8` with x an integer in [2e10, 2e10 + 1]: the slack 9e-8
+    /// is 1.8 steps of x). False for a reach that is a NaN. An exactly forcing row has the
+    /// reach 0 and fixes every column. O(1).
+    func forcingFixes(_ forced: Presolve.ForcedColumn, reach: Double) -> Bool {
+        !isInteger[forced.column] || Swift.abs(forced.coefficient) > reach
     }
 
     /// Whether `distance`, the d of P3's test on one side of the active row `row`, is
@@ -481,11 +674,149 @@ extension PresolveWorkspace {
     /// for a NaN and for an E of `+∞`. One walk of the row.
     private func isRounding(_ distance: Double, row: Int, atMinimum: Bool) -> Bool {
         let allowed = forcingAllowances(row: row, atMinimum: atMinimum)
-        let seen = Swift.abs(distance)
-        let unseen = forcingBoundRounding(row: row, atMinimum: atMinimum)
-        // What the true distance can be. A sum with 0 is exact; any other is rounded up.
-        let reach = seen == 0 || unseen == 0 ? seen + unseen : (seen + unseen).nextUp
-        return seen <= allowed.rounding && reach <= allowed.range
+        // What the true distance can be.
+        let reach = forcingReach(ofDistance: distance, row: row, atMinimum: atMinimum)
+        return Swift.abs(distance) <= allowed.rounding && reach <= allowed.range
+    }
+
+    // MARK: A slack that the data state
+
+    /// Whether the active row `row`, on one side within σ and ρ of its bound, may take its columns
+    /// with it. Two things are asked. The forced point holds the row's other side: within τ
+    /// (`removalTolerance(row:)`), or within what rounding leaves open of the row's numbers, up to
+    /// P1's tolerance for the row. And the slack, if there is one, is of the size of that rounding and
+    /// of what the columns' ends are not known to, or nothing else loses anything (the header says why
+    /// nothing between the two will do).
+    ///
+    /// Up to two walks of the row, and what `nothingElseLoses(row:atMinimum:slack:)` costs for a
+    /// slack that is more than that.
+    private func takesItsColumns(row: Int, atMinimum: Bool) -> Bool {
+        let removal = removalTolerance(row: row)
+        let holds = atMinimum
+            ? rl[row] <= minActivity(row: row) + removal : ru[row] >= maxActivity(row: row) - removal
+        let slack = forcingSlack(row: row, atMinimum: atMinimum)
+        if holds && slack == 0 { return true }
+        let open = openDistance(row: row, atMinimum: atMinimum)
+        if !holds {
+            let missed = atMinimum
+                ? (rl[row] - minActivity(row: row)) - activity.minFiniteLow[row]
+                : (maxActivity(row: row) - ru[row]) + activity.maxFiniteLow[row]
+            guard missed <= Swift.min(open.numbers, rowMagnitudeTolerance(row: row)) else { return false }
+        }
+        return slack <= open.numbers + open.ends || nothingElseLoses(row: row, atMinimum: atMinimum, slack: slack)
+    }
+
+    /// The slack of the active row `row` on one side, as the working problem has it: −d and what the
+    /// activity sum has lost, rounded up, and 0 where that is not positive
+    /// (`forcingDistance(row:atMinimum:)`, `RowActivity`). What substitutions have rounded in the row
+    /// bound is not in it: the problem that is handed on has the bound as it stands, and a row left
+    /// alone would not get that back. O(1).
+    private func forcingSlack(row: Int, atMinimum: Bool) -> Double {
+        let distance = forcingDistance(row: row, atMinimum: atMinimum)
+        let lost = atMinimum ? activity.minFiniteError[row] : activity.maxFiniteError[row]
+        guard distance < lost else { return 0 }
+        return distance == 0 || lost == 0 ? lost - distance : (lost - distance).nextUp
+    }
+
+    /// What is left open of the distance between the activity bound and the row bound of the active
+    /// row `row` on one side: how far apart the two can be in a row that is forcing in the numbers
+    /// its doubles stand for.
+    ///
+    /// `numbers`, for the rounding of the row's own numbers, is the sum of
+    ///
+    /// - `CompiledLP.roundingFloorUnits`, 4, or one for each entry of the row where that is more, units
+    ///   in the last place of the sum of the magnitudes of all terms of the row, Σ_j |a_ij·b_j| over the
+    ///   active columns and `shift(row:side:)` for those that have left. A term of two numbers that
+    ///   are each off by a relative u = 2⁻⁵³ is off by at most (2u + u²)·|a_ij·b_j|, which is three
+    ///   units with the rounding of the bound (`a_row_forcing_as_written_has_a_slack_of_rounding` in
+    ///   `verification/lean/ForcingSlack2.lean`); and a bound that was summed in doubles from the
+    ///   products of m columns is off by m·u of the sum, less than m units. It is 0 where a double
+    ///   holds every one of these numbers as it was typed (`isStoredExactly(_:)`);
+    /// - half a unit in the last place of the row bound, and what substitutions have rounded in it.
+    ///
+    /// So in a row of exact numbers one unit in the last place of the bound is a slack that the data
+    /// state.
+    ///
+    /// `ends` is what this run has put into the activity bound itself: the bounds b_j that a rule moved
+    /// outward for what they are not known to, each by its distance from the end as it was computed
+    /// (`placed(column:atUpper:)`) and by what is noted against it (`xlDoubt`, `xuDoubt`).
+    ///
+    /// One walk of the row.
+    private func openDistance(row: Int, atMinimum: Bool) -> (numbers: Double, ends: Double) {
+        var terms = shift(row: row, side: atMinimum ? .upper : .lower)
+        var units = 0.0
+        var ends = 0.0
+        var areExact = true
+        for entry in entries(ofRow: row) where entry.value != 0 {
+            let j = Int(entry.column)
+            let atLower = (entry.value > 0) == atMinimum
+            let bound = atLower ? xl[j] : xu[j]
+            units += 1
+            // A column that has left may have had no bound there.
+            areExact = areExact && Self.isStoredExactly(entry.value) && (!bound.isFinite || Self.isStoredExactly(bound))
+            guard columnActive[j] else { continue }
+            terms += Swift.abs(entry.value * bound)
+            ends += entry.value.magnitude * (bound - placed(column: j, atUpper: !atLower)).magnitude
+            ends += termDoubt(column: j, coefficient: entry.value, atMinimum: atMinimum).outside
+        }
+        let ofTheTerms = areExact ? 0 : Swift.max(CompiledLP.roundingFloorUnits, units) * terms.ulp
+        let ofTheBound = atMinimum ? ru[row].ulp / 2 + ruRounding[row] : rl[row].ulp / 2 + rlRounding[row]
+        return (ofTheTerms + ofTheBound, ends)
+    }
+
+    /// Whether nothing else of the problem loses anything where the columns of the active row `row`,
+    /// forcing on one side with the slack `slack`, go to the bounds that attain its activity bound: for
+    /// none of them does the way there lead away from a finite side of another active row or from where
+    /// the working cost leads. These are the locks of rule P4 without those of the row itself. A point
+    /// of the problem with the columns moved to these bounds then holds every other row as it did and
+    /// costs no more (`nothing_is_left_to_multiply` in `verification/lean/ForcingSlack2.lean`).
+    ///
+    /// **The objective may lose a part in 1e10 of its value where that is known.** No row stands behind it
+    /// that could multiply the loss. All the columns together cost it at most slack·max_j |c_j|/|a_ij| over
+    /// the columns that it leads away (`the_other_way_round` in `verification/lean/ForcingSlack.lean`),
+    /// and its value is known where no other active column with a cost has a range: that loss is
+    /// then held to `forcingRangeRatio` of the value. `min −x + y` over `5e-8·x + y ≤ 101000 + 9e-8`, x in
+    /// [2e10, 2e10 + 1] and y ≥ 1e5, is −19999900001, and −19999900000 with x at 2e10: the same to a part
+    /// in 1e10. Beside a z of 2e10 with the cost 1 the two are 99999 and 100000.
+    ///
+    /// Not asked: a column whose bounds are one number, which does not move, and an integer column,
+    /// which is fixed only where its next whole value does not fit (`forcingFixes(_:reach:)`).
+    ///
+    /// Changes nothing. The row, and the entries of its columns up to the first that loses; all columns
+    /// besides where the objective alone does.
+    private func nothingElseLoses(row i: Int, atMinimum: Bool, slack: Double) -> Bool {
+        var costOfASlackOfOne = 0.0
+        var value = c0
+        var withACost = 0
+        for entry in entries(ofRow: i) where columnActive[Int(entry.column)] && entry.value != 0 {
+            let j = Int(entry.column)
+            if xl[j] == xu[j] { continue }
+            let goesDown = (entry.value > 0) == atMinimum
+            if c[j] != 0 {
+                value += c[j] * (goesDown ? xl[j] : xu[j])
+                withACost += 1
+            }
+            if isInteger[j] { continue }
+            if goesDown ? c[j] < 0 : c[j] > 0 {
+                costOfASlackOfOne = Swift.max(costOfASlackOfOne, (c[j] / entry.value).magnitude)
+            }
+            for other in entries(ofColumn: j) where other.value != 0 {
+                let k = Int(other.row)
+                guard k != i, rowActive[k] else { continue }
+                // The activity of row k falls on the way, or it rises.
+                if (other.value > 0) == goesDown ? rl[k].isFinite : ru[k].isFinite { return false }
+            }
+        }
+        guard costOfASlackOfOne > 0 else { return true }
+        for j in 0..<lp.n where columnActive[j] && c[j] != 0 {
+            if xl[j] == xu[j] {
+                value += c[j] * xl[j]
+            } else {
+                withACost -= 1
+                if withACost < 0 { return false }
+            }
+        }
+        return costOfASlackOfOne * slack <= Self.forcingRangeRatio * value.magnitude
     }
 }
 
@@ -602,6 +933,21 @@ extension PresolveWorkspace {
 // the mapping. What holds in any case: a mapped ray that no longer certifies loses the
 // answer and never gives a wrong certificate, because `farkasCheck` judges the ray on the
 // numbers of the original problem. (§7.5 does not require this mapping.)
+//
+// Where that gap is no rounding (§13.17 item 101; `lossOfForcedRows(at:duals:)`). ρ bounds the gap by the
+// reduced cost d⁰_j, and another row of column j can make d⁰_j as large as its coefficient: with
+// `0.1·x + y ≤ 100.00000000000004`, x ≥ 1000, and `v ≤ 5e14·y` behind it, `min −v` has d⁰_y = −5e14, and the
+// slack of 3.7e-14 is 18.54 between the two objectives. The point holds every bound and the duals every sign,
+// so no measure of feasibility sees it, and the optimum of the problem is 18.54 better than the
+// point. The rule cannot tell such a row from one that is forcing as written (the first header, "A
+// slack that the data state"); the duals can, once they are there. By weak duality no point of the problem is
+// better than the objective less Σ_i |y_i|·s_i over the forcing rows (`the_floor_of_an_answer` in
+// `verification/lean/ForcedLoss.lean`), and a problem can have one that much better
+// (`the_floor_is_reached`) or none at all (`a_loss_can_be_none`). So an answer with more than
+// `allowedForcedLoss(objective:)` in that sum is asked again, without the rule: by `Presolve.run` where
+// it solved the problem alone, and by the engine, which starts from the basis of the answer, in every
+// case (`Simplex.withWhatForcingRowsGaveUp`). In that basis the attaining column is basic and the row
+// nonbasic, so its vertex is the one that uses the slack.
 //
 // What the minimum runs over (`forcingDual`): the forced columns of the step. A stored
 // zero of the row is not among them (the rule fixes no column by it), and a coefficient 0
@@ -799,5 +1145,101 @@ extension Presolve {
             }
         }
         return (dual, attaining)
+    }
+
+    // MARK: What the slack of forcing rows is worth
+
+    /// What the forcing rows of this presolve can have cost the answer `x` with the row duals `y`, both of
+    /// the original problem: Σ_i |y_i|·s_i over the rows that rule P3 removed, s_i the slack that `x` leaves on
+    /// the side the row was forcing at. 0 for a presolve without such a row. The signs of `y` are not read.
+    ///
+    /// Where the rest of the pair is complementary, that sum is what lies between its two objectives, and no
+    /// point of the problem is better than `x` by more (`the_floor_of_an_answer` in
+    /// `verification/lean/ForcedLoss.lean`). It need not be lost: another row can stand in the way
+    /// (`a_loss_can_be_none` there), and the duals do not say.
+    ///
+    /// The rule may have taken a row that stands for another one, and the slack is then not on the row
+    /// itself. Where a row had been merged into it (rule P7) and gave the side, the dual is on that row, and
+    /// it is read too. Where a slack column had been taken out of it (rule P5), that column makes up the
+    /// slack in the answer, and the row is read with the column at the bound that its side counted with.
+    ///
+    /// The slack is of the size of the rounding of the row's terms, so it is summed as one sum that starts
+    /// with the side and keeps what each step rounds away: as the difference of the side and a rounded
+    /// activity it would be right to no digit. It counts only where it is there as well when the terms are
+    /// taken from the side in plain doubles, as an engine computes it. A slack that is not there then is in the
+    /// rounding of a product, and the row is forcing as written: 0.7·1000 is 700 in doubles, and
+    /// `0.7·x + y ≤ 700` leaves y nothing at x = 1000, though the double that 0.7 is stored as is less than 0.7 and
+    /// makes a slack of 4.4e-14. HiGHS 1.16.1 answers so too, whatever row stands behind y.
+    /// O(stored entries + rows + steps), and O(1) for a presolve without a forcing row.
+    package func lossOfForcedRows(at x: [Double], duals y: [Double]) -> Double {
+        // An answer that does not fit the problem is none of it, and is not measured.
+        guard statistics.fired(.forcingRows) > 0, x.count == original.n, y.count == original.m else { return 0 }
+        var x = x
+        // The side that a row leans on: 1 the upper, −1 the lower one, 0 a row that none of this is about.
+        var side = [Double](repeating: 0, count: original.m)
+        for step in steps.reversed() {
+            switch step {
+            case .forcingRow(let row, let atUpper, _):
+                side[row] = atUpper ? 1 : -1
+            case .duplicateRow(let kept, let removed, let ratio, _, _) where side[kept] != 0:
+                side[removed] = ratio > 0 ? side[kept] : -side[kept]
+            case .slackColumn(let column, let row, let coefficient, let lower, let upper, _, _) where side[row] != 0:
+                x[column] = side[row] * coefficient > 0 ? lower : upper
+            default:
+                break
+            }
+        }
+        var place = [Int32](repeating: -1, count: original.m)
+        var forced: [(row: Int, left: CompensatedSum, inDoubles: Double)] = []
+        for i in 0..<original.m where side[i] != 0 && y[i] != 0 {
+            let bound = side[i] > 0 ? original.ru[i] : original.rl[i]
+            guard bound.isFinite else { continue }
+            var left = CompensatedSum()
+            left.add(bound)
+            place[i] = Int32(forced.count)
+            forced.append((i, left, bound))
+        }
+        guard !forced.isEmpty else { return 0 }
+        let a = original.a
+        for j in 0..<original.n where x[j] != 0 {
+            for p in a.colStart[j]..<a.colStart[j + 1] {
+                let k = Int(place[Int(a.rowIndex[p])])
+                guard k >= 0 else { continue }
+                forced[k].left.add(-a.values[p], times: x[j])
+                forced[k].inDoubles -= a.values[p] * x[j]
+            }
+        }
+        var loss = 0.0
+        for (row, left, inDoubles) in forced where side[row] * inDoubles > 0 {
+            loss += Swift.abs(y[row]) * Swift.max(0, side[row] * left.value)
+        }
+        return loss
+    }
+
+    /// The `lossOfForcedRows(at:duals:)` up to which an answer with the objective `objective` stands as it is:
+    /// `CoreConstants.forcedLossTolerance` times max(1, |objective|).
+    package static func allowedForcedLoss(objective: Double) -> Double {
+        CoreConstants.forcedLossTolerance * Swift.max(1, Swift.abs(objective))
+    }
+
+    /// The least objective, in the minimization form, that the row duals `y` of the answer `x` leave open, where
+    /// `x` is worse than that by more than `allowedForcedLoss(objective:)`; `nil` where the answer stands. Where
+    /// a run of this presolve found one already, that one (`forcedFloor`).
+    package func floorOfForcedRows(at x: [Double], duals y: [Double]) -> Double? {
+        if let forcedFloor { return forcedFloor }
+        let loss = lossOfForcedRows(at: x, duals: y)
+        // Less than this is allowed at any objective: nearly every answer ends here.
+        guard loss > CoreConstants.forcedLossTolerance else { return nil }
+        let objective = original.internalObjective(at: x)
+        return loss > Self.allowedForcedLoss(objective: objective) ? objective - loss : nil
+    }
+
+    /// Whether an answer with the objective `second` takes the place of one with `first`, whose duals leave
+    /// `floor` open (`floorOfForcedRows(at:duals:)`; all three in the minimization form): it is nearer to the floor by
+    /// more than `allowedForcedLoss(objective:)`. So a second answer that is no better changes nothing, and
+    /// neither does one that is farther beyond the floor than the first is above it: no point is beyond the
+    /// floor, and an engine finds one there only within its tolerances.
+    package static func isNearer(_ second: Double, than first: Double, to floor: Double) -> Bool {
+        Swift.abs(second - floor) + allowedForcedLoss(objective: first) < Swift.abs(first - floor)
     }
 }

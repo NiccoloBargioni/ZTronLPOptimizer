@@ -40,11 +40,16 @@ public protocol SolutionAnalysis: Sendable {
     /// not measure it, and an answer of "infeasible" unless it is asked for
     /// (`Simplex.InfeasiblePointViolation`).
     var violation: Violation? { get }
+    /// The risk defenses that fired in the solve (specification v0.2 §13.0), in the order of
+    /// their first firing; empty when none did.
+    var defenses: [DefenseEvent] { get }
 }
 
 extension SolutionAnalysis {
     /// An analysis that declares no violation reports none.
     public var violation: Violation? { nil }
+    /// An analysis that declares no defenses reports none.
+    public var defenses: [DefenseEvent] { [] }
 }
 
 /// The base record. Engines build it; decorators wrap it.
@@ -58,11 +63,13 @@ public struct SolveRecord: SolutionAnalysis {
     public var seconds: Double
     public var warnings: [String]
     public var violation: Violation?
+    public var defenses: [DefenseEvent]
 
     public init(
         status: SolveStatus, objectiveValue: Double? = nil, bound: Double? = nil,
         primal: [Double]? = nil, dual: [Double]? = nil, reducedCosts: [Double]? = nil,
-        seconds: Double = 0, warnings: [String] = [], violation: Violation? = nil
+        seconds: Double = 0, warnings: [String] = [], violation: Violation? = nil,
+        defenses: [DefenseEvent] = []
     ) {
         self.status = status
         self.objectiveValue = objectiveValue
@@ -73,6 +80,7 @@ public struct SolveRecord: SolutionAnalysis {
         self.seconds = seconds
         self.warnings = warnings
         self.violation = violation
+        self.defenses = defenses
     }
 }
 
@@ -93,6 +101,7 @@ extension AnalysisDecorator {
     public var seconds: Double { base.seconds }
     public var warnings: [String] { base.warnings }
     public var violation: Violation? { base.violation }
+    public var defenses: [DefenseEvent] { base.defenses }
 }
 
 /// An analysis that can supply a simplex basis of the solved problem, when it has one.
@@ -125,6 +134,10 @@ public struct AnySolutionAnalysis: SolutionAnalysis, BasisProviding {
         wrapped as? A
     }
 
+    /// The concrete analysis, for code of the package that asks what it can do and not of
+    /// which type it is. Never an `AnySolutionAnalysis`.
+    package var concrete: any SolutionAnalysis { wrapped }
+
     public var status: SolveStatus { wrapped.status }
     public var objectiveValue: Double? { wrapped.objectiveValue }
     public var bound: Double? { wrapped.bound }
@@ -134,6 +147,7 @@ public struct AnySolutionAnalysis: SolutionAnalysis, BasisProviding {
     public var seconds: Double { wrapped.seconds }
     public var warnings: [String] { wrapped.warnings }
     public var violation: Violation? { wrapped.violation }
+    public var defenses: [DefenseEvent] { wrapped.defenses }
 
     public var finalBasis: Basis? { (wrapped as? any BasisProviding)?.finalBasis }
 }

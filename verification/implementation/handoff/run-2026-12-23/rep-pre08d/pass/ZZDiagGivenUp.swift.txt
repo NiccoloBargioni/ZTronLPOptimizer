@@ -1,0 +1,134 @@
+// TEMPORARY diagnostic of the repair pass rep-pre08d (2026-12-25). Not part of the repository.
+import Foundation
+import Testing
+@testable import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+@testable import ZTronLPTestSupport
+
+/// Σ |y_i|·s_i over the forcing rows of `pre`, the largest s_i and the count of rows with a slack.
+func zzLoss(_ pre: Presolve, _ lp: CompiledLP, _ x: [Double], _ dual: [Double]) -> (loss: Double, largest: Double, rows: Int, with: Int, y: Double) {
+    let flip: Double = lp.sense == .maximize ? -1 : 1
+    let activity = lp.compensatedRowActivity(at: x)
+    var loss = 0.0, largest = 0.0, rows = 0, with = 0, most = 0.0
+    for case .forcingRow(let row, let atUpper, _) in pre.steps {
+        rows += 1
+        let y = flip * dual[row]
+        let slack = atUpper ? lp.ru[row] - activity[row] : activity[row] - lp.rl[row]
+        if slack > 0 {
+            with += 1
+            loss += abs(y) * slack
+            largest = Swift.max(largest, abs(y) * slack)
+            most = Swift.max(most, abs(y))
+        }
+    }
+    return (loss, largest, rows, with, most)
+}
+
+@Suite struct ZZDiagGivenUp {
+    @Test func plantedStatuses() async throws {
+        for k in 0..<3334 where (k / 5) % 5 >= 2 {
+            let planted = ReviewDEF01Group.healthy(k)
+            let answer = try await Simplex().solve(planted.lp, context: SolveContext())
+            let pre = Presolve.run(planted.lp)
+            let objective = answer.objectiveValue.map { "\($0)" } ?? "nil"
+            print("ZZP \(k) \(answer.status) obj \(objective) planted \(planted.objective) pre \(pre.outcome) steps \(pre.stepCount)")
+            if answer.status == .optimal, let x = answer.primal, let y = answer.dual {
+                let l = zzLoss(pre, planted.lp, x, y)
+                let value = abs(planted.lp.internalObjective(at: x))
+                print("ZZL \(k) rows \(l.rows) with \(l.with) loss \(l.loss) largest \(l.largest) relmax1 \(l.loss / Swift.max(1, value)) rel \(l.loss / value) y \(l.y) repairs \(answer.postsolveRepairs) again \(answer.warnings.filter { $0.contains("solved again") }.count)")
+            }
+        }
+    }
+
+    @Test func netlibLosses() async throws {
+        for name in NetlibFixtures.names {
+            let lp = try NetlibFixtures.load(name)
+            let answer = try await Simplex().solve(lp, context: SolveContext())
+            let pre = Presolve.run(lp)
+            if answer.status == .optimal, let x = answer.primal, let y = answer.dual {
+                let l = zzLoss(pre, lp, x, y)
+                print("ZZN \(name) rows \(l.rows) with \(l.with) loss \(l.loss) relmax1 \(l.loss / Swift.max(1, abs(lp.internalObjective(at: x)))) y \(l.y)")
+            }
+        }
+    }
+
+    /// The family: the answer before the repair, and the solves beside each other.
+    @Test func secondSolves() async throws {
+        func text(_ m: GivenUpSlackModel, _ a: SimplexAnalysis) -> String {
+            "\(a.status) loss \(m.loss(at: a.primal)) it \(a.iterations) again \(a.forcedRowRepairs) other \(a.postsolveRepairs) warnings \(a.warnings.count)"
+        }
+        for k in 0..<1024 {
+            let m = GivenUpSlackModel(k)
+            var workspace = PresolveWorkspace(m.lp, tolerances: .default, mode: .full, options: Presolve.Options())
+            _ = workspace.runPasses(stop: { false })
+            let raw = workspace.assemble(withCliqueTable: true)
+            var before = "none", measured = "none", asis = "none"
+            var pick: SimplexAnalysis? = nil
+            if raw.outcome == .solved {
+                let x = raw.expandPrimal([]), y = raw.expandDual([])
+                before = "optimal loss \(m.loss(at: x)) it 0"
+                measured = "\(raw.lossOfForcedRows(at: x, duals: y))"
+                asis = "\(zzLoss(raw, m.lp, x, m.lp.sense == .maximize ? y.map { -$0 } : y).loss)"
+            } else {
+                let a = try await GivenUpSlackStepTests.postsolved(m.lp, by: raw)
+                before = "\(a.status) loss \(m.loss(at: a.primal)) it \(a.iterations)"
+                if let x = a.primal, let y = a.dual {
+                    measured = "\(raw.lossOfForcedRows(at: x, duals: y))"
+                    asis = "\(zzLoss(raw, m.lp, x, y).loss)"
+                }
+                pick = a
+            }
+            _ = pick
+            var options = Presolve.Options()
+            options.rules.remove(.forcingRows)
+            let other = Presolve.run(m.lp, options: options)
+            let now = Presolve.run(m.lp)
+            var without = Simplex()
+            without.presolveOptions = options
+            let a = try await without.solve(m.lp, context: SolveContext())
+            let c = try await Simplex(presolve: false).solve(m.lp, context: SolveContext())
+            let dual = try await Simplex(.dual).solve(m.lp, context: SolveContext())
+            let primal = try await Simplex(.primal).solve(m.lp, context: SolveContext())
+            let l = now.outcome == .solved ? "\(m.loss(at: now.expandPrimal([])))" : "none"
+            print("ZZG \(k) opt \(m.optimum) M \(m.multiplier) pre \(raw.outcome) \(other.outcome) \(now.outcome) p3 \(raw.statistics.fired(.forcingRows)) flagged \(now.forcedFloor.map { "\($0)" } ?? "nil") true \(m.multiplier * m.slack) measured \(measured) asis \(asis) | before \(before) | A \(text(m, a)) | C \(text(m, c)) | now optimal loss \(l) it 0 | dual \(text(m, dual)) | primal \(text(m, primal))")
+        }
+    }
+
+    /// Rows that are forcing as written in decimals with a large multiplier behind them.
+    @Test func asWritten() async throws {
+        for (a, side) in [(0.7, 700.0), (0.1, 100.0), (0.3, 300.0), (0.6, 600.0), (0.9, 900.0)] {
+            for multiplier in [1e6, 1e8, 1e10, 5e14] {
+                let lp = GivenUpSlackTests.rows(a, 1000, side, multiplier)
+                let now = try await Simplex().solve(lp, context: SolveContext())
+                let cold = try await Simplex(presolve: false).solve(lp, context: SolveContext())
+                var options = Presolve.Options()
+                options.rules.remove(.forcingRows)
+                var without = Simplex()
+                without.presolveOptions = options
+                let off = try await without.solve(lp, context: SolveContext())
+                print("ZZW \(a) x + y <= \(side) M \(multiplier): now \(String(describing: now.objectiveValue)) again \(now.forcedRowRepairs) | without presolve \(String(describing: cold.objectiveValue)) | rule off \(String(describing: off.objectiveValue)) | slack \(side - a * 1000) \((side - a * 1000) - (-(a * 1000)).addingProduct(a, 1000))")
+            }
+        }
+    }
+
+    /// Real models: the relaxations of the smallest MIPLIB 2017 instances, how often the forcing rows are asked.
+    @Test func realModels() async throws {
+        let folder = URL(fileURLWithPath: "/private/tmp/claude-501/s/149215044765/scratchpad/rep-pre08d/authors/scratch/miplib")
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "mps" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+        for file in files where (try? Data(contentsOf: file).count) ?? 0 < 400_000 {
+            guard let lp = try? MPSFormat.read(contentsOf: file).relaxed() else { print("ZZR \(file.lastPathComponent) unread"); continue }
+            var context = SolveContext()
+            context.timeLimit = 1.5
+            let answer = try await Simplex().solve(lp, context: context)
+            let fired = Presolve.run(lp).statistics.fired(.forcingRows)
+            var worth = "none"
+            if fired > 0, answer.status == .optimal, let x = answer.primal {
+                let w = GivenUpSlackTests.worth(answer, on: lp)
+                worth = "\(w.loss) rel \(w.loss / Swift.max(1, abs(lp.internalObjective(at: x))))"
+            }
+            print("ZZR \(file.lastPathComponent) m \(lp.m) n \(lp.n) \(answer.status) p3 \(fired) asked \(answer.forcedRowRepairs) repairs \(answer.postsolveRepairs) worth \(worth) obj \(answer.objectiveValue ?? .nan) s \(answer.seconds)")
+        }
+    }
+}

@@ -63,10 +63,59 @@ extension SimplexEngine {
         modifiedColumns.removeAll(keepingCapacity: true)
     }
 
+    /// Whether the engine holds a factorization and its basic columns are exactly the columns
+    /// `parent` marks basic: the condition under which a node can start from `parent` on the
+    /// factorization the engine has (specification v0.2 §5.11). The order in which `parent`
+    /// lists its basic columns and the statuses of its nonbasic ones play no part; a basis
+    /// whose statuses do not number the engine's n + m columns is not held. One pass over the
+    /// n + m columns.
+    func holdsBasicSet(of parent: Basis) -> Bool {
+        guard hasFactor, parent.status.count == total else { return false }
+        for j in 0..<total where (pos[j] >= 0) != (parent.status[j] == .basic) { return false }
+        return true
+    }
+
+    /// The start of a node on the factorization the engine holds (specification v0.2 §5.11),
+    /// for a `parent` whose basic set the engine holds (`holdsBasicSet(of:)`). `head`, `pos`,
+    /// the factorization with its updates and a residual check that is due stay as they are
+    /// (`residualCheckDue`): the basis matrix of the parent is the one that is factored, in
+    /// the engine's order of its columns, which `parent.basic` need not share and which is not
+    /// read. Every nonbasic column takes the status `parent` gives it, as far as its working
+    /// bounds allow (`nonbasicStatus`), and the value that goes with it, as `loadBasis` does;
+    /// `basisHash` is rebuilt. The basic values, the duals and the reduced costs are not
+    /// touched here. The dual method computes all three at its start. The primal method
+    /// computes the basic values, and the duals only when its start is primal feasible; its
+    /// phase-1 duals come at its first pass, after the limit test. So a primal run stopped at
+    /// a limit of 0 on an infeasible start returns the multipliers the engine held.
+    ///
+    /// The dual steepest-edge weights stay when every exchange since they were last set to 1
+    /// updated them. They are the dual loop's running values for the squared norms of the
+    /// rows of B⁻¹, position by position in the engine's order: the norms themselves, as far
+    /// as rounding and the loop's lower clip allow, when they were last set to 1 at the
+    /// all-logical basis, where 1 is the norm of every row; set to 1 at another basis they
+    /// need not be the norms. They read no bound, cost or nonbasic status, so the parent's
+    /// serve the child. Weights that an exchange left behind (`dualWeightsStale`) begin again
+    /// from 1, and the primal pricing weights always do (`resetPricingWeights`): both as
+    /// after `loadBasis`.
+    mutating func keepFactorization(takingStatusesOf parent: Basis) {
+        for j in 0..<total where pos[j] < 0 {
+            status[j] = nonbasicStatus(j, preferred: parent.status[j])
+            placeNonbasic(j)
+        }
+        if dualWeightsStale {
+            for k in 0..<m { dse[k] = 1 }
+            dualWeightsStale = false
+        }
+        resetPricingWeights()
+        rebuildHash()
+    }
+
     /// `.basis`: validates the statuses (a nonbasic at a bound that no longer exists moves to
     /// the nearest finite bound; a basic variable outside its bounds simply is primal
-    /// infeasible), and schedules one refactorization. If the basis is the one the engine
-    /// already holds, the factorization is kept — the branch-and-bound hot path.
+    /// infeasible), and schedules one refactorization. If `basis.basic` is the engine's `head`,
+    /// the factorization is kept: a `.basis` start on the basis the engine holds. A node start
+    /// (`.incremental`) on a held basic set does not come here
+    /// (`keepFactorization(takingStatusesOf:)`).
     mutating func loadBasis(_ basis: Basis) {
         guard basis.status.count == total else {
             warnings.append("the warm-start basis does not fit the problem; starting from the all-logical basis")
@@ -120,6 +169,7 @@ extension SimplexEngine {
         }
         hasFactor = false
         for k in 0..<m { dse[k] = 1 }
+        dualWeightsStale = false
         resetPricingWeights()
         rebuildHash()
     }
@@ -295,6 +345,7 @@ extension SimplexEngine {
         }
         hasFactor = false
         for k in 0..<m { dse[k] = 1 }
+        dualWeightsStale = false
         resetPricingWeights()
         rebuildHash()
     }
@@ -398,6 +449,7 @@ extension SimplexEngine {
         }
         hasFactor = false
         for k in 0..<m { dse[k] = 1 }
+        dualWeightsStale = false
         resetPricingWeights()
         rebuildHash()
     }
@@ -420,7 +472,13 @@ extension SimplexEngine {
             // (specification v0.2 §4.6), and the run follows `.onStall`.
             dualStartPending = false
             resetBoundsToProblem()
-            loadBasis(parent)
+            if holdsBasicSet(of: parent) {
+                hotStarts += 1
+                keepFactorization(takingStatusesOf: parent)
+            } else {
+                coldStarts += 1
+                loadBasis(parent)
+            }
             applyBoundChanges(changes)
         case .primalPoint(let point):
             resetBoundsToProblem()
@@ -456,6 +514,8 @@ extension SimplexEngine {
         warnings.removeAll()
         lastPrimalRay = nil
         lastDualRay = nil
+        claimAsStored = nil
+        if faults.plantedDefense { defenseLog.record(.finalCheckFailed, "planted by the fault hook") }
         clearTaboo()
         lastMethod = method
         let cap = Swift.min(iterationLimit ?? Int.max, config.iterationCap(rows: m, columns: n))
@@ -486,15 +546,19 @@ extension SimplexEngine {
                 resetBoundsToProblem()
                 faceInPlace = false
                 if onFace == .optimal, let faceDuals {
+                    // The push exchanges basic columns without the dual weights.
+                    dualWeightsStale = true
                     try await pushDuals(faceDuals, iterationLimit: cap, gate: &gate)
                 }
             }
             var status = try await drive(method: method, cutoff: cutoff, cap: cap, gate: &gate)
             // Two of the statuses are claims, and each has a proof that is checked before the
-            // claim leaves the run, whichever pass made it. Each claim gets one more pass.
+            // claim leaves the run, whichever pass made it. Each claim gets one more pass, and an
+            // "infeasible" without a proof beyond what the rows are known to gets one of its own.
             var deciding = method
             var repeated = false
             var consulted = false
+            var moved = false
             while true {
                 if status == .unbounded, faults.unboundedReadAsInfeasible > 0 {
                     faults.unboundedReadAsInfeasible -= 1
@@ -502,7 +566,9 @@ extension SimplexEngine {
                     lastDualRay = nil
                 }
                 if status == .unbounded,
-                    !unboundedIsVerified(makeOutcome(.unbounded, dualFeasible: false, primalFeasible: true)) {
+                    !unboundedIsVerified(
+                        makeOutcome(.unbounded, dualFeasible: false, primalFeasible: true),
+                        inWholeNumbers: cutoff == nil && iterationLimit == nil) {
                     // "Unbounded" is a claim and the primal ray is its proof, on the problem as
                     // given (specification v0.2 §4.1). A ray that fails the check is not
                     // returned: the method that made the claim runs once more from the basis
@@ -510,23 +576,43 @@ extension SimplexEngine {
                     guard !repeated else { throw EngineFailure.numerical(Simplex.unverifiedRay) }
                     repeated = true
                     status = try await repeatUnbounded(method: deciding, cutoff: cutoff, cap: cap, gate: &gate)
-                } else if status == .infeasible, !certifyInfeasibility() {
+                } else if status == .infeasible {
                     // "Infeasible" is a claim and the dual ray is its proof. Both methods
                     // conclude it when they can make no further progress, which on an
                     // ill-conditioned basis is not the same thing: without a ray that proves
                     // it, nothing is established. The other method decides, from the
                     // all-logical basis; an "infeasible" from it needs its own proof.
-                    guard !consulted else {
-                        await warn(Simplex.uncertifiedInfeasibility)
-                        throw EngineFailure.numerical(Simplex.uncertifiedInfeasibility)
+                    let proven = certifyInfeasibility()
+                    if !proven, !consulted {
+                        consulted = true
+                        status = try await secondOpinion(after: method, cutoff: cutoff, cap: cap, gate: &gate)
+                        deciding = method == .primal ? .dual : .primal
+                        continue
                     }
-                    consulted = true
-                    status = try await secondOpinion(after: method, cutoff: cutoff, cap: cap, gate: &gate)
-                    deciding = method == .primal ? .dual : .primal
+                    if !moved, let sides = sidesThatUndoTheClaim() {
+                        // The certificate holds on the numbers as they are stored by less than
+                        // the last places the rows are known to, or not even there: every point
+                        // the model was made for misses a row of large numbers by as much. That
+                        // is no violation, and the proof may not call it one. The method decides
+                        // on the sides moved out by it.
+                        moved = true
+                        claimAsStored = proven ? lastDualRay : nil
+                        status = try await decideOnMovedSides(
+                            sides, method: deciding, cutoff: cutoff, cap: cap, gate: &gate)
+                        // A claim that neither method could prove may have overlooked a point,
+                        // and that is what the pass is for: another "infeasible" from it does not
+                        // make up for the proof that was missing.
+                        if proven || status != .infeasible { continue }
+                    } else if proven {
+                        break
+                    }
+                    await warn(Simplex.uncertifiedInfeasibility)
+                    throw EngineFailure.numerical(Simplex.uncertifiedInfeasibility)
                 } else {
                     break
                 }
             }
+            claimAsStored = nil
             // A whole solve (no cutoff, no iteration budget of a caller that solves many related
             // problems) ends with a second look at tighter tolerances.
             if status == .optimal, cutoff == nil, iterationLimit == nil, !faults.skipRefinement {
@@ -541,6 +627,11 @@ extension SimplexEngine {
                 throw SolverError.internalInconsistency("unexpected engine failure")
             }
             if faceInPlace { leaveFace() }
+            if let ray = claimAsStored {
+                await warn(Simplex.movedSidesFailedWarning(message))
+                lastDualRay = ray
+                return conclude(.infeasible)
+            }
             return conclude(.numericalFailure(message))
         } catch let error as SolverError {
             throw error
@@ -798,7 +889,7 @@ extension SimplexEngine {
                 return
             }
             refactorizations += 1
-            iterationsSinceResidualCheck = 0
+            residualCheckDue = false
         }
         var started = [Double](repeating: 0, count: m)
         for k in 0..<m { started[k] = x[Int(head[k])] }
@@ -980,6 +1071,7 @@ extension SimplexEngine {
             d = start.d
             hasFactor = false
             for k in 0..<m { dse[k] = 1 }
+            dualWeightsStale = false
             resetPricingWeights()
             rebuildHash()
             // The vertex just restored is a recomputation of the method's answer. If it is
@@ -1038,6 +1130,7 @@ extension SimplexEngine {
         y = answer.y
         d = answer.d
         for k in 0..<m { dse[k] = 1 }
+        dualWeightsStale = false
         resetPricingWeights()
         rebuildHash()
     }
@@ -1430,7 +1523,14 @@ extension SimplexEngine {
     /// False for an outcome that is not `.unbounded` or carries no ray, and for a problem
     /// before scaling that has not the engine's shape. `faults.rejectedRays` makes the next
     /// checks answer false whatever they are asked, before anything is read.
-    package mutating func unboundedIsVerified(_ outcome: SimplexOutcome) -> Bool {
+    ///
+    /// A ray that the check refuses for the size of its fall alone is looked at once more with no
+    /// tolerance (`CompiledLP.provingRay`). Where the whole numbers beside it hold exactly the
+    /// claim is proved, and they become the engine's ray, the one the run returns. With
+    /// `inWholeNumbers` false this is left out: a run under a cutoff or an iteration limit is one
+    /// of a search, which tries a node again whose claim is withdrawn and drops one that ends
+    /// unbounded (`findingANodeThatClaimsUnboundedIsDroppedAndTheSearchGoesOn`).
+    package mutating func unboundedIsVerified(_ outcome: SimplexOutcome, inWholeNumbers: Bool = true) -> Bool {
         if faults.rejectedRays > 0 {
             faults.rejectedRays -= 1
             return false
@@ -1439,7 +1539,12 @@ extension SimplexEngine {
         let problem = problemAsGiven()
         guard problem.n == n, problem.m == m else { return false }
         if problemBeforeScaling == nil, let scaling = lp.scaling { ray = scaling.scalePrimal(ray) }
-        return problem.rayCheck(ray, tolerance: config.tolerances.dualFeasibility) == nil
+        let tolerance = config.tolerances.dualFeasibility
+        if problem.rayCheck(ray, tolerance: tolerance) == nil { return true }
+        guard inWholeNumbers, let proof = problem.provingRay(from: ray, tolerance: tolerance) else { return false }
+        // The engine keeps its ray in its own space; the scale factors are powers of two.
+        lastPrimalRay = problemBeforeScaling == nil ? proof : lp.scaling?.scalePrimal(proof) ?? proof
+        return true
     }
 
     /// Leaves the engine on true data and packs the final state.
@@ -1455,6 +1560,10 @@ extension SimplexEngine {
     /// for nothing: the outcome is not called dual feasible. Phase-1 reduced costs do not read
     /// the costs and are left as they are. A run that ends optimal or at a cutoff has no
     /// perturbation left here and pays nothing.
+    ///
+    /// A run on moved row sides (`decideOnMovedSides`) is packed with them, its point, its duals
+    /// and its bound being those of that relaxation, and the rows get their sides back after it. A
+    /// nonbasic row that has one side for both is named fixed in the basis, as it is in any run.
     mutating func conclude(_ status: SimplexOutcome.Status) -> SimplexOutcome {
         // True while `y` and `d` belong to costs that are not the true ones.
         var dualsOfOtherCosts = false
@@ -1472,7 +1581,7 @@ extension SimplexEngine {
         switch status {
         case .optimal, .unbounded: primalFeasible = true
         case .infeasible, .numericalFailure: primalFeasible = false
-        default: primalFeasible = hasFactor && primalInfeasibility().max == 0 && boundsRespected()
+        default: primalFeasible = hasFactor && holdsAFeasiblePoint()
         }
         let dualFeasible: Bool
         switch status {
@@ -1485,9 +1594,32 @@ extension SimplexEngine {
                 && dualInfeasibility() <= tol.dualFeasibility
         default: dualFeasible = false
         }
-        let outcome = makeOutcome(status, dualFeasible: dualFeasible, primalFeasible: primalFeasible)
+        var outcome = makeOutcome(status, dualFeasible: dualFeasible, primalFeasible: primalFeasible)
+        claimAsStored = nil
+        if !sidesAsGiven.isEmpty {
+            putSidesBack()
+            for j in n..<total where outcome.basis.status[j] != .basic && trueLower[j] == trueUpper[j] {
+                outcome.basis.status[j] = .fixed
+            }
+        }
         lastOutcome = outcome
         return outcome
+    }
+
+    /// Whether the point a stopped run holds is feasible: its columns within their bounds and its
+    /// values on the rows. The bounds are read from the values the pivots left, and those can be
+    /// wrong: an iteration limit or a stop signal ends a loop before a residual check that is
+    /// due (`residualCheckDue`), and a solve can go wrong without making one due (§13.17 item 77
+    /// (b)). So the values are measured before they are called feasible, by the residual check's
+    /// own measure; when they miss the rows they are computed again, once and on the factors the
+    /// engine holds, and judged anew. A point that is not within its bounds is not measured, so
+    /// a run of the dual method that is stopped on its way pays nothing. A check that is due
+    /// stays due for the next run.
+    mutating func holdsAFeasiblePoint() -> Bool {
+        guard primalInfeasibility().max == 0, boundsRespected() else { return false }
+        if residualIsAcceptable() { return true }
+        computePrimals()
+        return primalInfeasibility().max == 0 && residualIsAcceptable()
     }
 
     /// The first column or row whose true bounds (the problem's, with every applied bound

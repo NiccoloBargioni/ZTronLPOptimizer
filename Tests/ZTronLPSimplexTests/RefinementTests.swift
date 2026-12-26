@@ -7,12 +7,13 @@ import ZTronLPTestSupport
 // The refinement pass that ends an unlimited run (SimplexEngine.refine), the consistency of
 // the tolerances, and the ratio tests' second look below the pivot tolerance.
 
-/// Solves `lp` the way `Simplex.solve` does, with the engine handed to `configure` first.
+/// Solves `lp` the way `Simplex.solve` does, with the engine handed to `configure` first. The
+/// method concludes as `conclusion` says: the default's way unless a test names the other.
 private func solve(
     _ lp: CompiledLP, _ method: Simplex.Method, iterationLimit: Int? = nil,
-    configure: (inout SimplexEngine) -> Void = { _ in }
+    conclusion: Simplex.Conclusion = Simplex().conclusion, configure: (inout SimplexEngine) -> Void = { _ in }
 ) async throws -> SimplexAnalysis {
-    let strategy = Simplex(method)
+    let strategy = Simplex(method, conclusion: conclusion)
     let original = lp.relaxed()
     let pre = Presolve.run(original, tolerances: strategy.tolerances, mode: .full)
     let scaled = Scaler.scale(pre.reduced, mode: strategy.scaling)
@@ -70,11 +71,17 @@ private func distanceFromOnes(_ analysis: SimplexAnalysis) -> Double {
     }
 
     /// A cancellation that lands inside the pass costs nothing: the run returns the answer it
-    /// had, restored from a copy, and does not stop to factor a basis again.
+    /// had, restored from a copy, and does not stop to factor a basis again. Of a method that
+    /// concluded after a factorization built afresh (`.afterRefactoring`): the pass begins on
+    /// a factorization without updates. After a conclusion on kept factors, the default, the
+    /// pass first builds the factorization it works on, and a stop inside it comes after
+    /// that one.
     @Test(arguments: bothMethods)
     func aStopInsideThePassKeepsTheAnswerAndRefactorsNothing(_ method: Simplex.Method) async throws {
-        let plain = try await solve(hilbert.lp, method) { $0.faults.skipRefinement = true }
-        let stopped = try await solve(hilbert.lp, method) { $0.faults.stopInsideRefinement = true }
+        let plain = try await solve(hilbert.lp, method, conclusion: .afterRefactoring) { $0.faults.skipRefinement = true }
+        let stopped = try await solve(hilbert.lp, method, conclusion: .afterRefactoring) {
+            $0.faults.stopInsideRefinement = true
+        }
         #expect(stopped.status == .optimal)
         #expect(stopped.basis == plain.basis)
         #expect(stopped.iterations == plain.iterations)
@@ -198,11 +205,12 @@ private func distanceFromOnes(_ analysis: SimplexAnalysis) -> Double {
 // MARK: - The residual correction (specification v0.2 §4.3, STB-04.6)
 
 /// Runs `method` on `lp` the way `Simplex.solve` prepares it, without the refinement pass, and
-/// hands the engine as the run left it to `body`.
+/// hands the engine as the run left it to `body`. The method concludes as `conclusion` says.
 private func withUnrefinedVertex(
-    _ lp: CompiledLP, _ method: Simplex.Method, _ body: (inout SimplexEngine, SimplexOutcome) throws -> Void
+    _ lp: CompiledLP, _ method: Simplex.Method, conclusion: Simplex.Conclusion = Simplex().conclusion,
+    _ body: (inout SimplexEngine, SimplexOutcome) throws -> Void
 ) async throws {
-    let strategy = Simplex(method)
+    let strategy = Simplex(method, conclusion: conclusion)
     let pre = Presolve.run(lp.relaxed(), tolerances: strategy.tolerances, mode: .full)
     let scaled = Scaler.scale(pre.reduced, mode: strategy.scaling)
     var engine = SimplexEngine(lp: scaled, strategy: strategy, factorization: strategy.makeFactorization(rows: scaled.m))
@@ -213,12 +221,15 @@ private func withUnrefinedVertex(
 }
 
 /// The Hilbert family of the row: orders 6 to 10, every form, both methods (40 runs).
-private func onTheHilbertFamily(_ body: (String, inout SimplexEngine, SimplexOutcome) throws -> Void) async throws {
+private func onTheHilbertFamily(
+    conclusion: Simplex.Conclusion = Simplex().conclusion,
+    _ body: (String, inout SimplexEngine, SimplexOutcome) throws -> Void
+) async throws {
     for order in 6...10 {
         for form in HilbertForm.allCases {
             for method in bothMethods {
                 let lp = InstanceGenerator.hilbert(order: order, form: form).lp
-                try await withUnrefinedVertex(lp, method) { engine, outcome in
+                try await withUnrefinedVertex(lp, method, conclusion: conclusion) { engine, outcome in
                     try body("order \(order), \(form.rawValue), \(method)", &engine, outcome)
                 }
             }
@@ -316,11 +327,14 @@ private func disturbBasicValues(of engine: inout SimplexEngine) {
     /// of the row's "or" holds before anything is corrected: its condition is true of a call
     /// that changes nothing. And the first half alone is false of the family: in some runs
     /// one call does not lower the residual by a factor of 4. The correction itself is tested
-    /// on a disturbed vertex, below.
+    /// on a disturbed vertex, below. (Of a run that concludes after a factorization built
+    /// afresh, `.afterRefactoring`, as the engine did when this was measured. A run that
+    /// concludes on kept factors, the default, ends on values computed through the updates,
+    /// and on this family some rows are then above their floor.)
     @Test func demonstration_onTheHilbertFamilyEveryRowIsAlreadyUnderItsFloor() async throws {
         var runs = 0
         var loweredByFour = 0
-        try await onTheHilbertFamily { name, engine, _ in
+        try await onTheHilbertFamily(conclusion: .afterRefactoring) { name, engine, _ in
             let rows = residual(of: engine)
             let floor = floors(of: engine)
             for i in rows.indices {
@@ -426,12 +440,12 @@ private func disturbBasicValues(of engine: inout SimplexEngine) {
 
 /// Runs `method` on `lp` the way `Simplex.solve` prepares it, with the engine handed to
 /// `configure` first, and hands `body` the engine as the run left it and the public record
-/// made from the run's outcome.
+/// made from the run's outcome. The method concludes as `conclusion` says.
 private func withVertex(
-    _ lp: CompiledLP, _ method: Simplex.Method, configure: (inout SimplexEngine) -> Void,
-    _ body: (inout SimplexEngine, SimplexAnalysis) throws -> Void
+    _ lp: CompiledLP, _ method: Simplex.Method, conclusion: Simplex.Conclusion = Simplex().conclusion,
+    configure: (inout SimplexEngine) -> Void, _ body: (inout SimplexEngine, SimplexAnalysis) throws -> Void
 ) async throws {
-    let strategy = Simplex(method)
+    let strategy = Simplex(method, conclusion: conclusion)
     let original = lp.relaxed()
     let pre = Presolve.run(original, tolerances: strategy.tolerances, mode: .full)
     let scaled = Scaler.scale(pre.reduced, mode: strategy.scaling)
@@ -919,10 +933,12 @@ extension ResidualRefinementTests {
     /// with another matrix. No run of these tests ends there, so the state is made by hand: an
     /// update that changes no column (the column of position 0 enters in its own place).
     /// What should hold: the loop does not solve on a factorization that carries updates. It
-    /// leaves the iterates as they are, or the factorization is made afresh first.
+    /// leaves the iterates as they are, or the factorization is made afresh first. (The vertex
+    /// is one concluded after a factorization built afresh, so that the update made by hand
+    /// is the only one; a run that concludes on kept factors ends with updates of its own.)
     @Test func theLoopDoesNotSolveOnAFactorizationThatCarriesUpdates() async throws {
         let lp = InstanceGenerator.hilbert(order: 8, form: .equality).lp
-        try await withVertex(lp, .dual, configure: unrefined) { engine, _ in
+        try await withVertex(lp, .dual, conclusion: .afterRefactoring, configure: unrefined) { engine, _ in
             engine.ftranColumn(Int(engine.head[0]))
             try engine.factor.update(alpha: engine.alpha, leaving: 0)
             #expect(engine.factor.updatesSinceRefactor == 1)

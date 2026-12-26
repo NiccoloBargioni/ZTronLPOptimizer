@@ -1,0 +1,720 @@
+diff -ruN before/Sources/ZTronLPBranchAndBound/Heuristics/FeasibilityJump.swift after/Sources/ZTronLPBranchAndBound/Heuristics/FeasibilityJump.swift
+--- before/Sources/ZTronLPBranchAndBound/Heuristics/FeasibilityJump.swift	2026-12-20 13:09:42
++++ after/Sources/ZTronLPBranchAndBound/Heuristics/FeasibilityJump.swift	2026-12-20 13:09:42
+@@ -39,6 +39,23 @@
+     var increment: Double
+     /// The run's generator: every random choice of the run is drawn from it.
+     var generator: SplitMix64
++    /// The jump value of every column as `recompute(column:)` last stored it: the value of
++    /// `jumpValue(integer:)` for an integer column and of `jumpValue(continuous:)` for any
++    /// other, at the values, weights and objective weight of that call. Nothing else writes
++    /// it: a column that was never recomputed has its start value here, and a column is out
++    /// of date once a column that shares a row with it has moved, a weight of one of its rows
++    /// has changed, or the objective weight has.
++    private(set) var jumpValue: [Double]
++    /// For every column, what `weightedViolation + objectiveWeight·objective` would fall by if
++    /// the column moved to its jump value, as `recompute(column:)` last stored it; 0 for a
++    /// column that was never recomputed. It is current when the jump value is.
++    private(set) var score: [Double]
++    /// The breakpoints of the column `breakpoints(column:)` was last called for, in no
++    /// particular order until a jump value sorts them. The buffer has room for two ends of
++    /// every entry of the longest column from the start, so filling it allocates nothing.
++    private(set) var breakpointBuffer: [Breakpoint]
++    /// The slope of that column's function to the left of all its breakpoints.
++    private(set) var baseSlope: Double
+ 
+     /// A run on `lp`, the one of index `run` under `seed`: its generator starts from
+     /// `seed ^ (run &* 0x9E37_79B9_7F4A_7C15)`, so equal seeds and indices draw equal numbers.
+@@ -84,6 +101,13 @@
+         objectiveWeight = 0
+         increment = 1
+         generator = SplitMix64(state: seed ^ (UInt64(truncatingIfNeeded: run) &* SplitMix64.step))
++        jumpValue = values
++        score = [Double](repeating: 0, count: lp.n)
++        var longest = 0
++        for j in 0..<lp.n { longest = Swift.max(longest, lp.a.count(inColumn: j)) }
++        breakpointBuffer = []
++        breakpointBuffer.reserveCapacity(2 * longest)
++        baseSlope = 0
+         for i in 0..<lp.m { noteViolation(row: i) }
+         refreshTotals()
+     }
+@@ -128,6 +152,229 @@
+         Swift.max(lp.rl[row] - activity[row], activity[row] - lp.ru[row], 0)
+     }
+ 
++    /// The values of a column for which row `row` holds while every other column keeps its
++    /// value, as the two ends of a closed interval; an end is infinite where the row has no
++    /// side to give it. `entry` is the place of the column's entry in the row as `lp.aT`
++    /// stores it. With `rest` the row's activity without the column and a the entry, the ends
++    /// are (rl − rest)/a and (ru − rest)/a, in this order for a positive entry and swapped for
++    /// a negative one (`verification/lean/FeasibilityJump.lean`, `A_interval`).
++    func rowInterval(row: Int, entry: Int) -> (lo: Double, hi: Double) {
++        interval(row: row, coefficient: lp.aT.values[entry], column: Int(lp.aT.rowIndex[entry]))
++    }
++
++    /// The interval of `rowInterval(row:entry:)` for the entry `coefficient` of column `column`
++    /// in row `row`. An entry that is 0 leaves the row as it is whatever the column's value:
++    /// the interval is then the whole line when the row holds and the empty one, (+∞, −∞),
++    /// when it does not, and has no finite end either way.
++    private func interval(row: Int, coefficient: Double, column: Int) -> (lo: Double, hi: Double) {
++        let rest = activity[row] - coefficient * values[column]
++        if coefficient > 0 { return ((lp.rl[row] - rest) / coefficient, (lp.ru[row] - rest) / coefficient) }
++        if coefficient < 0 { return ((lp.ru[row] - rest) / coefficient, (lp.rl[row] - rest) / coefficient) }
++        return lp.rl[row] <= rest && rest <= lp.ru[row] ? (-.infinity, .infinity) : (.infinity, -.infinity)
++    }
++
++    /// Collects the breakpoints of column `column` into `breakpointBuffer`, replacing what it
++    /// held, and sets `baseSlope`. The column's function is that of its value v alone,
++    /// objectiveWeight·c·v + Σ w_i·violation_i(v) over the column's rows, every other column
++    /// staying where it is. Row i adds w_i·abs(a_i) times the distance of v from the row's
++    /// interval, so the slope rises by w_i·abs(a_i) at each finite end of that interval, and to
++    /// the left of every end it is objectiveWeight·c minus those products over the rows with
++    /// a finite lower end (`verification/lean/FeasibilityJump.lean`, `B_model`, `B_jump` and
++    /// `C3_base`). That holds for a row whose sides are in order. A row with its lower side
++    /// above its upper one gives its two ends like any other, the lower end above the upper
++    /// one, and is then counted by the sum of the distances from its two ends, which is not
++    /// its violation between them.
++    mutating func breakpoints(column: Int) {
++        breakpointBuffer.removeAll(keepingCapacity: true)
++        var slope = objectiveWeight * lp.c[column]
++        for p in lp.a.range(ofColumn: column) {
++            let row = Int(lp.a.rowIndex[p])
++            let coefficient = lp.a.values[p]
++            let ends = interval(row: row, coefficient: coefficient, column: column)
++            let change = weights[row] * abs(coefficient)
++            if ends.lo.isFinite {
++                slope -= change
++                breakpointBuffer.append(Breakpoint(value: ends.lo, slope: change))
++            }
++            if ends.hi.isFinite { breakpointBuffer.append(Breakpoint(value: ends.hi, slope: change)) }
++        }
++        baseSlope = slope
++    }
++
++    /// The value of column `column` between its bounds at which the column's function (the one
++    /// of `breakpoints(column:)`) is least, the column taken as continuous. The bounds are
++    /// those of `bounds(ofColumn:)`. The breakpoints are sorted and the slope is followed
++    /// from the lower bound upward: the value is the first point, the lower bound or a
++    /// breakpoint, to the right of which the slope is not negative, and the upper bound when
++    /// there is none below it (`verification/lean/FeasibilityJump.lean`, `C2_min`, `C4_gap`
++    /// and `C4_walk`).
++    ///
++    /// When the function has no least value, because it falls without end toward a bound that
++    /// is infinite, the value is the breakpoint inside the bounds nearest that side, the other
++    /// bound when there is no such breakpoint, and the current value when that bound is
++    /// infinite too. The result is always finite.
++    ///
++    /// Where the function is level on a stretch of least values, the value is the one of the
++    /// stretch nearest the current value: the current value itself when it lies on the
++    /// stretch (`E_flat` of the same file: every point of the stretch is as good). A stretch
++    /// is level when the slope on it, as the sum of the products computed here, is exactly 0;
++    /// a slope that is 0 only up to rounding counts as rising or falling, and the value is
++    /// then an end of the stretch.
++    ///
++    /// `breakpointBuffer` is left holding the column's breakpoints in ascending order. The
++    /// sort is in place and takes on the order of k·log₂ k comparisons for k breakpoints;
++    /// it is not counted in `work`.
++    mutating func jumpValue(continuous column: Int) -> Double {
++        breakpoints(column: column)
++        sortBreakpoints()
++        let (lower, upper) = bounds(ofColumn: column)
++        let count = breakpointBuffer.count
++        var slope = baseSlope
++        var next = 0
++        // The slope to the right of the lower bound: every end at or below the bound is in it.
++        while next < count && breakpointBuffer[next].value <= lower {
++            slope += breakpointBuffer[next].slope
++            next += 1
++        }
++        // `point` is where the slope last changed, `slope` the slope to the right of it.
++        var point = lower
++        while slope < 0 && next < count && breakpointBuffer[next].value < upper {
++            point = breakpointBuffer[next].value
++            while next < count && breakpointBuffer[next].value == point {
++                slope += breakpointBuffer[next].slope
++                next += 1
++            }
++        }
++        var value = point
++        if slope < 0 {
++            // The function falls as far as the upper bound, or without end.
++            if upper.isFinite { value = upper }
++        } else if slope == 0 {
++            // The function is level from `point` to the first breakpoint that raises the slope,
++            // or to the upper bound: every value between is as good as `point`.
++            var end = upper
++            while slope == 0 && next < count && breakpointBuffer[next].value < upper {
++                let reached = breakpointBuffer[next].value
++                while next < count && breakpointBuffer[next].value == reached {
++                    slope += breakpointBuffer[next].slope
++                    next += 1
++                }
++                if slope > 0 { end = reached }
++            }
++            value = Swift.min(Swift.max(values[column], point), end)
++        } else if !point.isFinite {
++            // The function does not fall from −∞ on: it has no first point.
++            value = next < count && breakpointBuffer[next].value < upper ? breakpointBuffer[next].value : upper
++        }
++        if !value.isFinite { value = values[column] }
++        return Swift.min(value, upper)
++    }
++
++    /// The integer between the bounds of column `column` at which the column's function is
++    /// least. With p the value of `jumpValue(continuous:)` between the integers next inside
++    /// the bounds, it is the better of the two integers around p, ⌊p⌋ and ⌈p⌉, each judged by
++    /// the function itself: the function is convex, so no other integer is better
++    /// (`verification/lean/FeasibilityJump.lean`, `E_jump`). When the function has no least
++    /// value, p and the two integers are still inside the bounds. The two integers are equally
++    /// good when their two changes of the total, as `change(column:to:)` computes them, are
++    /// equal; the one nearer the current value is then taken, and the smaller one when they
++    /// are as near.
++    mutating func jumpValue(integer column: Int) -> Double {
++        integerJump(column: column).value
++    }
++
++    /// The value of `jumpValue(integer:)` for column `column`, and what the total would
++    /// change by if the column moved there (`change(column:to:)`).
++    private mutating func integerJump(column: Int) -> (value: Double, change: Double) {
++        let point = jumpValue(continuous: column)
++        let below = point.rounded(.down)
++        let above = point.rounded(.up)
++        let changeBelow = change(column: column, to: below)
++        if below == above { return (below, changeBelow) }
++        let changeAbove = change(column: column, to: above)
++        if changeAbove < changeBelow { return (above, changeAbove) }
++        if changeBelow < changeAbove { return (below, changeBelow) }
++        let current = values[column]
++        return abs(above - current) < abs(below - current) ? (above, changeAbove) : (below, changeBelow)
++    }
++
++    /// What `weightedViolation + objectiveWeight·objective` would change by if column
++    /// `column` moved to `value`: the column's function at `value` less the function at the
++    /// current value. Every term is computed as `move(column:to:)` computes it, so the
++    /// result agrees with the change of the two totals around that move to rounding. It is
++    /// exactly 0 for the current value.
++    private func change(column: Int, to value: Double) -> Double {
++        let delta = value - values[column]
++        var change = objectiveWeight * lp.c[column] * delta
++        for p in lp.a.range(ofColumn: column) {
++            let row = Int(lp.a.rowIndex[p])
++            let moved = activity[row] + lp.a.values[p] * delta
++            change += weights[row] * (Swift.max(lp.rl[row] - moved, moved - lp.ru[row], 0) - violation(row: row))
++        }
++        return change
++    }
++
++    /// Stores the jump value of column `column` and its score: the value of
++    /// `jumpValue(integer:)` for an integer column and of `jumpValue(continuous:)` for any
++    /// other, and what `weightedViolation + objectiveWeight·objective` would fall by if the
++    /// column moved there. The score is computed term by term as `move(column:to:)` changes
++    /// the two totals, so it agrees with the fall measured around that move to rounding. It
++    /// is exactly 0 when the jump value is the current value, and nothing here keeps it from
++    /// being negative. `work` grows by the column's stored entries; the passes over the
++    /// column beyond the first and the sort of the breakpoints are not counted.
++    mutating func recompute(column: Int) {
++        if isInteger[column] {
++            let jump = integerJump(column: column)
++            jumpValue[column] = jump.value
++            score[column] = 0 - jump.change
++        } else {
++            let value = jumpValue(continuous: column)
++            jumpValue[column] = value
++            score[column] = 0 - change(column: column, to: value)
++        }
++        work += lp.a.count(inColumn: column)
++    }
++
++    /// The bounds a jump value of column `column` stays between: the column's own, and for an
++    /// integer column the integers next inside them, as the start point takes them. When the
++    /// lower one is above the upper one, a jump value is the upper one.
++    private func bounds(ofColumn column: Int) -> (lower: Double, upper: Double) {
++        isInteger[column]
++            ? (lp.xl[column].rounded(.up), lp.xu[column].rounded(.down)) : (lp.xl[column], lp.xu[column])
++    }
++
++    /// Puts the breakpoints of the buffer in ascending order of their values, in place and
++    /// without allocating: a heap sort. Breakpoints of equal value end in an order that
++    /// depends on the buffer's contents alone.
++    private mutating func sortBreakpoints() {
++        let count = breakpointBuffer.count
++        var root = count / 2
++        while root > 0 {
++            root -= 1
++            siftBreakpointDown(from: root, below: count)
++        }
++        var end = count
++        while end > 1 {
++            end -= 1
++            breakpointBuffer.swapAt(0, end)
++            siftBreakpointDown(from: 0, below: end)
++        }
++    }
++
++    /// Moves the breakpoint at `start` down the heap that the buffer's first `end` places
++    /// hold, the largest value on top, until neither of its children is larger.
++    private mutating func siftBreakpointDown(from start: Int, below end: Int) {
++        var parent = start
++        while true {
++            var child = 2 * parent + 1
++            guard child < end else { return }
++            if child + 1 < end && breakpointBuffer[child].value < breakpointBuffer[child + 1].value { child += 1 }
++            guard breakpointBuffer[parent].value < breakpointBuffer[child].value else { return }
++            breakpointBuffer.swapAt(parent, child)
++            parent = child
++        }
++    }
++
+     /// Puts row `row` into the list of violated rows when it is violated and not listed, and
+     /// takes it out when it is listed and not violated, in constant time: a row taken out
+     /// gives its place to the last one of the list.
+@@ -154,6 +401,15 @@
+         if upper.isFinite { return upper }
+         return 0
+     }
++}
++
++/// A value of a column at which the slope of the column's function changes: the end of a
++/// row's interval, and what the slope rises by there.
++struct Breakpoint: Sendable, Equatable {
++    /// The value of the column.
++    var value: Double
++    /// What the slope rises by at the value: the row's weight times the magnitude of its entry.
++    var slope: Double
+ }
+ 
+ /// The SplitMix64 generator (Steele, Lea and Flood, 2014): a stream of numbers that depends on
+diff -ruN before/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpFindingTests.swift after/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpFindingTests.swift
+--- before/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpFindingTests.swift	2026-12-20 13:09:42
++++ after/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpFindingTests.swift	2026-12-20 13:09:42
+@@ -41,4 +41,46 @@
+         let later = (0..<99).map { _ in second.nextUniform() }
+         #expect(Array(earlier.dropFirst()) != later, "run 1 draws the numbers of run 0 from its second draw on")
+     }
++
++    // Found while the jump values were built (group FJ-02).
++
++    // Seen: `breakpoints(column:)` (`FeasibilityJump.swift`, its loop over the column) gives a
++    // row whose lower side is above its upper side its two ends as breakpoints, as it does for
++    // a row in order, and the walk of `jumpValue(continuous:)` then counts the row by the sum
++    // of its distances from the two ends: level between them. The row's violation,
++    // max(rl − activity, activity − ru, 0), has its least value half way between them instead.
++    // The model the walk rests on assumes the sides in order (`FeasibilityJump.lean`, `B_split`
++    // and `Ordered`), and `CompiledLP` accepts sides that are crossed (`CrossedBounds.swift`,
++    // lines 3 to 7). The score stays what the move gains; the jump value is not where the
++    // column's function is least.
++    // Input: 6 ≤ x ≤ 2 on x in [0, 10], from 0: the jump value is 2, where the violation is 4;
++    // at 4 the violation is 2.
++    @Test func theJumpValueOfACrossedRowIsWhereItsViolationIsLeast() {
++        let lp = denseMIP(c: [0], rows: [[1]], rl: [6], ru: [2], xl: [0], xu: [10], integer: [])
++        var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0)
++        engine.recompute(column: 0)
++        #expect(engine.jumpValue == [4], "the jump value is \(engine.jumpValue) and the violation is least at 4")
++    }
++
++    // Seen: `jumpValue(continuous:)` takes a stretch for level when the slope it has summed is
++    // exactly 0. The base slope subtracts the products w·abs(a) of the rows with a lower end in
++    // the column's order and the walk adds them back one by one, so on the stretch where no
++    // row is violated the sum is 0 only up to rounding: here it is −1.1e-16, the walk goes on
++    // to the far end of the stretch, and the tie rule of row FJ-02.5 (the value nearest the
++    // current one) is not applied. With the weights 0.7, 0.1 and 0.3 the sum is +5.6e-17 and the
++    // value is the near end, 3. Both ends are least values, so the score is right (0); the
++    // stored jump value is not the row's.
++    // Input: x ≥ 1 at weight 0.1, x ≥ 2 at 0.2, x ≥ 3 at 0.3 and x ≤ 8 at 1, x in [0, 10] at 5:
++    // no row is violated on [3, 8] and the jump value is 8.
++    @Test func aStretchWithNoViolatedRowKeepsTheCurrentValue() {
++        let infinity = Double.infinity
++        let lp = denseMIP(
++            c: [0], rows: [[1], [1], [1], [1]], rl: [1, 2, 3, -infinity], ru: [infinity, infinity, infinity, 8],
++            xl: [0], xu: [10], integer: [])
++        var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: [5])
++        engine.weights = [0.1, 0.2, 0.3, 1]
++        engine.refreshTotals()
++        engine.recompute(column: 0)
++        #expect(engine.jumpValue == [5], "the jump value is \(engine.jumpValue) from 5, with no row violated on [3, 8]")
++    }
+ }
+diff -ruN before/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpTests.swift after/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpTests.swift
+--- before/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpTests.swift	2026-12-20 13:09:42
++++ after/Tests/ZTronLPBranchAndBoundTests/FeasibilityJumpTests.swift	2026-12-20 13:09:42
+@@ -109,6 +109,72 @@
+     return integer ? min(max(value.rounded(), lower.rounded(.up)), upper.rounded(.down)) : value
+ }
+ 
++/// The function a jump value of column `j` minimizes, of the column's value alone:
++/// objectiveWeight·c_j·v + Σ w_i·violation_i over the rows of the column, the other columns
++/// where the engine has them, computed from the dense rows.
++private func columnFunction(_ model: RandomModel, _ engine: FeasibilityJump, column j: Int) -> (Double) -> Double {
++    var others = engine.values
++    others[j] = 0
++    let rest = directActivities(model, at: others)
++    let rows = (0..<model.lp.m).filter { model.rows[$0][j] != 0 }
++    let lp = model.lp
++    let weights = engine.weights
++    let cost = engine.objectiveWeight * lp.c[j]
++    return { v in
++        var total = cost * v
++        for i in rows { total += weights[i] * directViolation(lp, row: i, activity: rest[i] + model.rows[i][j] * v) }
++        return total
++    }
++}
++
++/// The finite ends of the intervals on which the rows of column `j` hold, from the dense rows.
++private func directEnds(_ model: RandomModel, _ engine: FeasibilityJump, column j: Int) -> [Double] {
++    let activities = directActivities(model, at: engine.values)
++    var ends: [Double] = []
++    for i in 0..<model.lp.m where model.rows[i][j] != 0 {
++        let entry = model.rows[i][j]
++        let rest = activities[i] - entry * engine.values[j]
++        for side in [model.lp.rl[i], model.lp.ru[i]] where side.isFinite { ends.append((side - rest) / entry) }
++    }
++    return ends
++}
++
++/// A model whose five columns are all integer, each with at least 1 and at most 50 values
++/// between bounds that are not integers; rows of every kind, integer and fractional entries.
++private func randomIntegerModel(seed: UInt64) -> RandomModel {
++    var rng = SeededGenerator(seed: seed)
++    let m = rng.integer(in: 4...9)
++    let n = 5
++    var rows = [[Double]](repeating: [Double](repeating: 0, count: n), count: m)
++    var entries: [(row: Int, col: Int, value: Double)] = []
++    for i in 0..<m {
++        for j in 0..<n where rng.chance(0.6) || j == i % n {
++            var value = rng.chance(0.5) ? Double(rng.integer(in: -9...9)) : rng.uniform(in: -5...5)
++            if value == 0 { value = 1 }
++            rows[i][j] = value
++            entries.append((i, j, value))
++        }
++    }
++    let xl = (0..<n).map { _ in rng.uniform(in: -20...5) }
++    let xu = xl.map { $0 + rng.uniform(in: 1...48.99) }
++    var rl = [Double](repeating: -.infinity, count: m)
++    var ru = [Double](repeating: .infinity, count: m)
++    for i in 0..<m {
++        let side = rng.uniform(in: -60...60)
++        switch i % 4 {
++        case 0: (rl[i], ru[i]) = (side, side + rng.uniform(in: 0.5...30))
++        case 1: ru[i] = side
++        case 2: rl[i] = side
++        default: (rl[i], ru[i]) = (side, side)
++        }
++    }
++    let c = (0..<n).map { _ in rng.uniform(in: -4...4) }
++    let lp = CompiledLP(
++        a: SparseCSC.fromTriplets(rows: m, cols: n, entries), c: c, xl: xl, xu: xu, rl: rl, ru: ru,
++        integerColumns: (0..<n).map { Int32($0) })
++    return RandomModel(lp: lp, rows: rows)
++}
++
+ @Suite struct FeasibilityJumpTests {
+     @Test func theStartPointIsInsideTheBounds() {
+         for seed in 1...20 {
+@@ -338,6 +404,306 @@
+         #expect(outside == 0, "\(outside) of 10,000 indices are outside 0..<7")
+         #expect(seen.allSatisfy { $0 >= 1_000 }, "the indices below 7 came up \(seen) times")
+         #expect((0..<100).allSatisfy { _ in generator.nextIndex(below: 1) == 0 })
++    }
++
++    @Test func rowIntervalsMatchHandComputation() {
++        // 2x + y ≤ 6, −x + y ≥ 1, 1 ≤ 2x + y ≤ 6 and 1 ≤ −x + y ≤ 6. In every row x is the first
++        // entry and y the second, as the transpose stores them.
++        let infinity = Double.infinity
++        let lp = denseMIP(
++            c: [0, 0], rows: [[2, 1], [-1, 1], [2, 1], [-1, 1]], rl: [-infinity, 1, 1, 1], ru: [6, infinity, 6, 6],
++            xl: [-10, -10], xu: [10, 10], integer: [])
++        func interval(row: Int, column: Int, at start: [Double]) -> (lo: Double, hi: Double) {
++            let engine = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: start)
++            return engine.rowInterval(row: row, entry: lp.aT.colStart[row] + column)
++        }
++        // The row's two cases, with x away from 0 so that the rest of the activity is seen.
++        #expect(interval(row: 0, column: 0, at: [1.5, 2]) == (-infinity, 2), "2x + y ≤ 6 with y = 2")
++        #expect(interval(row: 1, column: 0, at: [1.5, 3]) == (-infinity, 2), "−x + y ≥ 1 with y = 3")
++        // Both sides finite: the ends are in the order of the sides for a positive entry and
++        // swapped for a negative one.
++        #expect(interval(row: 2, column: 0, at: [1.5, 2]) == (-0.5, 2), "1 ≤ 2x + y ≤ 6 with y = 2")
++        #expect(interval(row: 3, column: 0, at: [1.5, 3]) == (-3, 2), "1 ≤ −x + y ≤ 6 with y = 3")
++        // The other column of a row.
++        #expect(interval(row: 0, column: 1, at: [1.5, 2]) == (-infinity, 3), "2x + y ≤ 6 with x = 1.5")
++        #expect(interval(row: 1, column: 1, at: [1.5, 3]) == (2.5, infinity), "−x + y ≥ 1 with x = 1.5")
++    }
++
++    @Test func breakpointsAreCollected() {
++        /// The buffer in ascending order of the values.
++        func sorted(_ engine: FeasibilityJump) -> [Breakpoint] {
++            engine.breakpointBuffer.sorted { $0.value < $1.value }
++        }
++        // 2x + y ≤ 6 at weight 2, 1 ≤ −x + y ≤ 4 at weight 3 and 3x ≥ −3 at weight 5, at x = 1 and
++        // y = 2. For x the three rows hold on (−∞, 2], [−2, 1] and [−1, ∞): 4 finite ends, with
++        // the changes 2·2, 3·1 (twice) and 5·3. Two rows have a finite lower end.
++        let infinity = Double.infinity
++        let lp = denseMIP(
++            c: [4, 0], rows: [[2, 1], [-1, 1], [3, 0]], rl: [-infinity, 1, -3], ru: [6, 4, infinity],
++            xl: [-10, -10], xu: [10, 10], integer: [])
++        var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: [1, 2])
++        engine.weights = [2, 3, 5]
++        engine.refreshTotals()
++        engine.objectiveWeight = 0.5
++        let capacity = engine.breakpointBuffer.capacity
++        #expect(capacity >= 6, "the buffer has room for \(capacity) ends and the longest column has 6")
++        engine.breakpoints(column: 0)
++        #expect(engine.breakpointBuffer.count == 4, "x has \(engine.breakpointBuffer.count) breakpoints")
++        #expect(
++            sorted(engine) == [
++                Breakpoint(value: -2, slope: 3), Breakpoint(value: -1, slope: 15), Breakpoint(value: 1, slope: 3),
++                Breakpoint(value: 2, slope: 4),
++            ], "the breakpoints of x are \(sorted(engine))")
++        #expect(engine.baseSlope == 0.5 * 4 - 3 - 15, "the base slope of x is \(engine.baseSlope)")
++        // For y the first two rows hold on (−∞, 4] and [2, 5]; the third has no entry. What the
++        // buffer held for x is gone, and the buffer is the one it was.
++        engine.breakpoints(column: 1)
++        #expect(
++            sorted(engine) == [Breakpoint(value: 2, slope: 3), Breakpoint(value: 4, slope: 2), Breakpoint(value: 5, slope: 3)],
++            "the breakpoints of y are \(sorted(engine))")
++        #expect(engine.baseSlope == -3, "the base slope of y is \(engine.baseSlope)")
++        #expect(engine.breakpointBuffer.capacity == capacity, "the buffer was allocated anew")
++
++        // A row whose sides are crossed, 6 ≤ x ≤ 2, gives its two ends as any row does, the
++        // lower one above the upper one; an equality gives its value twice.
++        let crossed = denseMIP(c: [0], rows: [[1], [1]], rl: [6, 4], ru: [2, 4], xl: [0], xu: [10], integer: [])
++        var other = FeasibilityJump(lp: crossed, tolerances: .default, seed: 0, run: 0)
++        other.breakpoints(column: 0)
++        #expect(
++            sorted(other) == [
++                Breakpoint(value: 2, slope: 1), Breakpoint(value: 4, slope: 1), Breakpoint(value: 4, slope: 1),
++                Breakpoint(value: 6, slope: 1),
++            ], "the breakpoints of the crossed row and the equality are \(sorted(other))")
++        #expect(other.baseSlope == -2, "their base slope is \(other.baseSlope)")
++    }
++
++    @Test func continuousJumpValuesMinimizeTheWeightedViolation() {
++        var checked = 0
++        var withObjective = 0
++        var unbounded = 0
++        var seed: UInt64 = 0
++        while checked < 200 && seed < 200 {
++            seed += 1
++            let model = randomModel(seed: seed)
++            let lp = model.lp
++            let integer = lp.integerMask()
++            var rng = SeededGenerator(seed: 5_000 + seed)
++            var engine = FeasibilityJump(
++                lp: lp, tolerances: .default, seed: seed, run: 0, start: randomStart(lp, using: &rng))
++            engine.weights = (0..<lp.m).map { _ in rng.uniform(in: 0.5...8) }
++            engine.refreshTotals()
++            if seed % 2 == 0 { engine.objectiveWeight = rng.uniform(in: 0.2...2) }
++            for j in 0..<lp.n where !integer[j] && checked < 200 {
++                let label = "model \(seed), column \(j)"
++                let value = engine.jumpValue(continuous: j)
++                #expect(value.isFinite && lp.xl[j] <= value && value <= lp.xu[j], "\(label): \(value) is outside the bounds")
++                let buffer = engine.breakpointBuffer
++                #expect(zip(buffer, buffer.dropFirst()).allSatisfy { $0.value <= $1.value }, "\(label): the breakpoints are not in order")
++                // The grid spans the bounds; where a bound is missing it ends 1 beyond every
++                // breakpoint and the current value, and the function is linear from there on.
++                let function = columnFunction(model, engine, column: j)
++                let ends = directEnds(model, engine, column: j) + [engine.values[j]]
++                let low = lp.xl[j].isFinite ? lp.xl[j] : (ends.min() ?? 0) - 1
++                let high = lp.xu[j].isFinite ? lp.xu[j] : (ends.max() ?? 0) + 1
++                // A function that still falls beyond the grid toward a missing bound has no
++                // minimum: the cases after the loop say what the value is then.
++                let fallsLeft = !lp.xl[j].isFinite && function(low - 1) < function(low) - 1e-9
++                let fallsRight = !lp.xu[j].isFinite && function(high + 1) < function(high) - 1e-9
++                if fallsLeft || fallsRight {
++                    unbounded += 1
++                    continue
++                }
++                var minimum = Double.infinity
++                for k in 0...10_000 { minimum = min(minimum, function(low + (high - low) * Double(k) / 10_000)) }
++                #expect(function(value) <= minimum + 1e-6, "\(label): \(function(value)) at \(value), the grid's minimum is \(minimum)")
++                checked += 1
++                if engine.objectiveWeight > 0 { withObjective += 1 }
++            }
++        }
++        #expect(checked == 200, "\(checked) columns were checked")
++        #expect(withObjective >= 50, "\(withObjective) of them with an objective weight; \(unbounded) more have no minimum")
++
++        // A long column: the breakpoints come out in order, the ones that were collected.
++        var rng = SeededGenerator(seed: 77)
++        let sides = (0..<300).map { _ in rng.uniform(in: -50...50) }
++        let entries = (0..<300).map { _ in [rng.chance(0.5) ? rng.uniform(in: 0.5...3) : rng.uniform(in: -3 ... -0.5)] }
++        let long = denseMIP(
++            c: [0], rows: entries, rl: sides, ru: sides.map { $0 + 4 }, xl: [-100], xu: [100], integer: [])
++        var engine = FeasibilityJump(lp: long, tolerances: .default, seed: 0, run: 0)
++        engine.breakpoints(column: 0)
++        let collected = engine.breakpointBuffer.map(\.value).sorted()
++        _ = engine.jumpValue(continuous: 0)
++        #expect(collected.count == 600 && engine.breakpointBuffer.map(\.value) == collected, "600 breakpoints in order")
++
++        // The value when the function has no minimum, or the slope never turns, with the cost
++        // at weight 2: a breakpoint, a finite bound or the current value.
++        let infinity = Double.infinity
++        func jump(cost: Double, rl: Double, ru: Double, xl: Double, xu: Double, from start: Double) -> Double {
++            let lp = denseMIP(c: [cost], rows: [[1]], rl: [rl], ru: [ru], xl: [xl], xu: [xu], integer: [])
++            var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: [start])
++            engine.objectiveWeight = 2
++            return engine.jumpValue(continuous: 0)
++        }
++        // −2x and x ≤ 3 on [0, ∞): the function falls at 2 up to 3 and at 1 from there on.
++        #expect(jump(cost: -1, rl: -infinity, ru: 3, xl: 0, xu: infinity, from: 1) == 3, "the last breakpoint")
++        #expect(jump(cost: -1, rl: -5, ru: infinity, xl: 0, xu: infinity, from: 1) == 0, "no breakpoint above the lower bound: the bound")
++        #expect(jump(cost: -1, rl: -infinity, ru: infinity, xl: -infinity, xu: infinity, from: 1.5) == 1.5, "no breakpoint, no bound: the current value")
++        // 2x and x ≥ 3 on (−∞, 10]: the function rises at 1 up to 3 and at 2 from there on.
++        #expect(jump(cost: 1, rl: 3, ru: infinity, xl: -infinity, xu: 10, from: 5) == 3, "the first breakpoint")
++        #expect(jump(cost: 1, rl: -infinity, ru: 20, xl: -infinity, xu: 10, from: 5) == 10, "no breakpoint below the upper bound: the bound")
++        #expect(jump(cost: 1, rl: -infinity, ru: infinity, xl: -infinity, xu: infinity, from: 1.5) == 1.5, "no breakpoint, no bound: the current value")
++        // Between finite bounds: the upper bound when the slope never turns, the lower one when
++        // it is nonnegative from the start.
++        #expect(jump(cost: -1, rl: -infinity, ru: 3, xl: 0, xu: 8, from: 1) == 8)
++        #expect(jump(cost: 1, rl: 3, ru: infinity, xl: 0, xu: 8, from: 5) == 0)
++    }
++
++    @Test func integerJumpValuesMatchBruteForce() {
++        var checked = 0
++        var rounded = 0
++        var mostValues = 0
++        for seed in 1...100 {
++            let model = randomIntegerModel(seed: UInt64(seed))
++            let lp = model.lp
++            var rng = SeededGenerator(seed: UInt64(6_000 + seed))
++            let start = (0..<lp.n).map { j in rng.uniform(in: lp.xl[j]...lp.xu[j]) }
++            var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: UInt64(seed), run: 0, start: start)
++            engine.weights = (0..<lp.m).map { _ in rng.uniform(in: 0.5...8) }
++            engine.refreshTotals()
++            if seed % 2 == 0 { engine.objectiveWeight = rng.uniform(in: 0.2...2) }
++            for j in 0..<lp.n {
++                let label = "model \(seed), column \(j)"
++                let value = engine.jumpValue(integer: j)
++                let first = lp.xl[j].rounded(.up)
++                let last = lp.xu[j].rounded(.down)
++                #expect(value == value.rounded() && first <= value && value <= last, "\(label): \(value) is not an integer of \(first)...\(last)")
++                // The scan over every value the column can take.
++                let function = columnFunction(model, engine, column: j)
++                var minimum = Double.infinity
++                var z = first
++                while z <= last {
++                    minimum = min(minimum, function(z))
++                    z += 1
++                }
++                #expect(
++                    abs(function(value) - minimum) <= 1e-9 * max(1, abs(minimum)),
++                    "\(label): \(function(value)) at \(value), the least of the scan is \(minimum)")
++                checked += 1
++                mostValues = max(mostValues, Int(last - first) + 1)
++                if engine.jumpValue(continuous: j) != value { rounded += 1 }
++            }
++        }
++        #expect(checked == 500 && mostValues <= 50, "\(checked) columns, the widest with \(mostValues) values")
++        #expect(rounded >= 100, "the continuous jump value is an integer on all but \(rounded) columns")
++
++        // x ≥ 10 at weight 1 and x ≤ 2.5 at weight 1.1 on the integers of [0, 20]: the least
++        // value, 7.55, is at 3, which is no end of a row rounded to its feasible side.
++        let infinity = Double.infinity
++        let lp = denseMIP(c: [0], rows: [[1], [1]], rl: [10, -infinity], ru: [infinity, 2.5], xl: [0], xu: [20], integer: [0])
++        var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0)
++        engine.weights = [1, 1.1]
++        engine.refreshTotals()
++        #expect(engine.jumpValue(integer: 0) == 3, "the value is \(engine.jumpValue(integer: 0))")
++    }
++
++    @Test func jumpValueTiesAreDeterministic() {
++        let infinity = Double.infinity
++        /// The jump value of the one column x, at weight 1 in every row `rl[i] ≤ x ≤ ru[i]`,
++        /// from the current value `current` (given to an integer column by a move, so that
++        /// it need not be an integer).
++        func jump(
++            rl: [Double], ru: [Double], xl: Double = 0, xu: Double = 10, integer: Bool, from current: Double
++        ) -> Double {
++            let lp = denseMIP(
++                c: [0], rows: rl.map { _ in [1] }, rl: rl, ru: ru, xl: [xl], xu: [xu], integer: integer ? [0] : [])
++            var engine = FeasibilityJump(lp: lp, tolerances: .default, seed: 0, run: 0, start: [current])
++            engine.move(column: 0, to: current)
++            return integer ? engine.jumpValue(integer: 0) : engine.jumpValue(continuous: 0)
++        }
++        // x ≥ 2 and x ≤ 5 on [0, 10]: the function is 0 on [2, 5] and rises at 1 on either side.
++        for integer in [false, true] {
++            let label = integer ? "integer" : "continuous"
++            #expect(jump(rl: [2, -infinity], ru: [infinity, 5], integer: integer, from: 4) == 4, "\(label), from 4")
++            #expect(jump(rl: [2, -infinity], ru: [infinity, 5], integer: integer, from: 9) == 5, "\(label), from 9")
++            #expect(jump(rl: [2, -infinity], ru: [infinity, 5], integer: integer, from: 0) == 2, "\(label), from 0")
++            #expect(jump(rl: [2, -infinity], ru: [infinity, 5], integer: integer, from: 2) == 2, "\(label), from 2")
++            #expect(jump(rl: [2, -infinity], ru: [infinity, 5], integer: integer, from: 5) == 5, "\(label), from 5")
++            // A level stretch that ends at a bound, and one that is all there is.
++            #expect(jump(rl: [2], ru: [infinity], integer: integer, from: 9) == 9, "\(label), x ≥ 2 from 9")
++            #expect(jump(rl: [2], ru: [infinity], integer: integer, from: 1) == 2, "\(label), x ≥ 2 from 1")
++            #expect(jump(rl: [-infinity], ru: [infinity], integer: integer, from: 6) == 6, "\(label), a free row from 6")
++            // A level stretch without end on one side.
++            #expect(jump(rl: [2], ru: [infinity], xl: -infinity, xu: infinity, integer: integer, from: 7) == 7, "\(label), free, x ≥ 2 from 7")
++            #expect(jump(rl: [2], ru: [infinity], xl: -infinity, xu: infinity, integer: integer, from: -3) == 2, "\(label), free, x ≥ 2 from −3")
++            #expect(jump(rl: [-infinity], ru: [5], xl: -infinity, xu: infinity, integer: integer, from: 7) == 5, "\(label), free, x ≤ 5 from 7")
++            #expect(jump(rl: [-infinity], ru: [5], xl: -infinity, xu: infinity, integer: integer, from: -3) == -3, "\(label), free, x ≤ 5 from −3")
++        }
++        #expect(jump(rl: [2, -infinity], ru: [infinity, 5], integer: false, from: 3.25) == 3.25)
++        // An integer column whose function is 0 on [1.5, 4.5]: the integers of the stretch.
++        #expect(jump(rl: [1.5, -infinity], ru: [infinity, 4.5], integer: true, from: 9) == 4)
++        #expect(jump(rl: [1.5, -infinity], ru: [infinity, 4.5], integer: true, from: 0) == 2)
++        #expect(jump(rl: [1.5, -infinity], ru: [infinity, 4.5], integer: true, from: 3) == 3)
++        // x = 2.5 on an integer column: 2 and 3 are equally good, 0.5 each. The nearer to the
++        // current value is taken, and the smaller when they are as near.
++        #expect(jump(rl: [2.5], ru: [2.5], integer: true, from: 4) == 3)
++        #expect(jump(rl: [2.5], ru: [2.5], integer: true, from: 0) == 2)
++        #expect(jump(rl: [2.5], ru: [2.5], integer: true, from: 2.5) == 2)
++    }
++
++    @Test func scoresPredictTheMove() {
++        /// The total a score is the fall of.
++        func total(_ engine: FeasibilityJump) -> Double {
++            engine.weightedViolation + engine.objectiveWeight * engine.objective
++        }
++        var checked = 0
++        var positive = 0
++        var onIntegers = 0
++        for seed in 1...25 {
++            let model = randomModel(seed: UInt64(seed))
++            let lp = model.lp
++            let integer = lp.integerMask()
++            var rng = SeededGenerator(seed: UInt64(7_000 + seed))
++            var engine = FeasibilityJump(
++                lp: lp, tolerances: .default, seed: UInt64(seed), run: 0, start: randomStart(lp, using: &rng))
++            #expect(engine.jumpValue.count == lp.n && engine.score.count == lp.n, "model \(seed): one jump value and one score for each column")
++            engine.weights = (0..<lp.m).map { _ in rng.uniform(in: 0.5...8) }
++            engine.refreshTotals()
++            if seed % 2 == 0 { engine.objectiveWeight = rng.uniform(in: 0.2...2) }
++            for pick in 1...20 {
++                let j = rng.integer(in: 0...(lp.n - 1))
++                let label = "model \(seed), pick \(pick), column \(j)"
++                var copy = engine
++                let expected = integer[j] ? copy.jumpValue(integer: j) : copy.jumpValue(continuous: j)
++                let work = engine.work
++                engine.recompute(column: j)
++                #expect(engine.work == work + lp.a.count(inColumn: j), "\(label): work \(engine.work) after \(work)")
++                let value = engine.jumpValue[j]
++                let score = engine.score[j]
++                #expect(value == expected, "\(label): the stored jump value is \(value), the column's is \(expected)")
++                let before = total(engine)
++                engine.move(column: j, to: value)
++                let fall = before - total(engine)
++                #expect(abs(score - fall) <= 1e-9 * max(1, abs(fall)), "\(label): the score is \(score), the totals fell by \(fall)")
++                checked += 1
++                if score > 1e-6 { positive += 1 }
++                if integer[j] { onIntegers += 1 }
++                // Another column moves somewhere, so that the next column has something to gain.
++                let other = rng.integer(in: 0...(lp.n - 1))
++                engine.move(column: other, to: randomValue(lp, column: other, integer: integer[other], using: &rng))
++            }
++        }
++        #expect(checked == 500, "\(checked) columns")
++        #expect(positive >= 100 && onIntegers >= 100, "\(positive) positive scores, \(onIntegers) integer columns")
++
++        // A row whose sides are crossed, 6 ≤ x ≤ 2 on [0, 10] from 0: the jump value is the
++        // nearer of the row's two ends, and the score is still what the move gains: the
++        // violation falls from 6 to 4.
++        let crossed = denseMIP(c: [0], rows: [[1]], rl: [6], ru: [2], xl: [0], xu: [10], integer: [])
++        var engine = FeasibilityJump(lp: crossed, tolerances: .default, seed: 0, run: 0)
++        engine.recompute(column: 0)
++        #expect(engine.jumpValue == [2] && engine.score == [2], "jump value \(engine.jumpValue), score \(engine.score)")
++        engine.move(column: 0, to: 2)
++        #expect(engine.weightedViolation == 4)
+     }
+ }
+ 

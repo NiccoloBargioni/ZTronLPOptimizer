@@ -1,0 +1,106 @@
+Building for debugging...
+[Computing dependencies]
+[Pre-planning 1 / 1289]
+[Planning deferred tasks]
+[2 / 6] ZTronLPBranchAndBound
+[3 / 7] ZTronLPBranchAndBound
+[9 / 15] ZTronLPBranchAndBound
+[12 / 18] ZTronLPBenchmarks-product
+[16 / 17] ZTronLPBenchmarksTests-product
+[23 / 32] ZTronLPBranchAndBoundTests-product
+[31 / 41] ZTronLPBranchAndBoundTests-product
+[32 / 41] ZTronLPBranchAndBoundTests-product
+[37 / 41] ZTronLPBranchAndBoundTests-product
+[39 / 41] ZTronLPBranchAndBoundTests-product
+[41 / 41] ZTronLPBranchAndBoundTests-product
+[49 / 50] ZTronLPCoreTests-product
+[52 / 53] ZTronLPIntegrationTests-product
+[54 / 54] ZTronLPIntegrationTests-product
+[58 / 59] ZTronLPLivenessTests-product
+[60 / 60] ZTronLPLivenessTests-product
+[66 / 67] ZTronLPOptimizerTests-product
+[68 / 68] ZTronLPOptimizerTests-product
+[72 / 73] ZTronLPTestSupportTests-product
+[74 / 74] ZTronLPTestSupportTests-product
+Build complete! (61,41 s)
+◇ Test run started.
+↳ Testing Library Version: 2084
+↳ Target Platform: arm64e-apple-macos14.0
+◇ Suite "PRE-21 review finding: M1 refuses a point the incumbent rule admits at a large magnitude" started.
+◇ Suite "PRE-21 review gap: rows with a fixed column whose crossing the midpoint survives" started.
+◇ Suite "PRE-21 review: probes of M1 among the default rules" started.
+◇ Suite "PRE-21 review finding: a crossing within the tolerance through a row with a fixed column" started.
+◇ Test theDefaultSearchAnswersAsWithoutM1AtALargeMagnitude() started.
+◇ Test theDefaultSearchAnswersAsWithoutM1OnMixedModels(_:) started.
+◇ Test theDefaultSearchAnswersAsWithoutM1(_:) started.
+◇ Test theDefaultSearchAnswersAsWithoutM1WhereAFixedColumnSharesTheRow() started.
+◇ Test case passing 1 argument method → .primal to theDefaultSearchAnswersAsWithoutM1OnMixedModels(_:) started.
+◇ Test m1KeepsEveryExactIntegerPointOnFractionalData() started.
+◇ Test case passing 1 argument item → 2.0·z + f in [2.00000015 + 1, inf + 1], f = 1, z in [0.0, 1.0] to theDefaultSearchAnswersAsWithoutM1(_:) started.
+◇ Test case passing 1 argument method → .dual to theDefaultSearchAnswersAsWithoutM1OnMixedModels(_:) started.
+◇ Test case passing 1 argument item → 1000000.0·z + f in [1000000.05 + 1, inf + 1], f = 1, z in [0.0, 1.0] to theDefaultSearchAnswersAsWithoutM1(_:) started.
+◇ Test case passing 1 argument item → 1000.0·z + f in [-inf + 1, 999.999999 + 1], f = 1, z in [1.0, 2.0] to theDefaultSearchAnswersAsWithoutM1(_:) started.
+◇ Suite "PRE-21 review: aggregation 11 and the bounds of M1" started.
+◇ Test case passing 1 argument item → 1000000.0·z + f in [-inf + 1, 999999.95 + 1], f = 1, z in [1.0, 2.0] to theDefaultSearchAnswersAsWithoutM1(_:) started.
+✘ Test theDefaultSearchAnswersAsWithoutM1AtALargeMagnitude() recorded an issue at BoundTighteningLargeMagnitudeFindingTests.swift:50:9: Expectation failed: preWith.outcome == preWithout.outcome
+↳ presolve with M1: .infeasible("column x3 has lower bound 632436089.0 above upper bound 632436088.0")
+↳ preWith.outcome == preWithout.outcome → false
+↳   preWith.outcome → .infeasible("column x3 has lower bound 632436089.0 above upper bound 632436088.0")
+↳     infeasible → "column x3 has lower bound 632436089.0 above upper bound 632436088.0"
+↳   preWithout.outcome → .reduced
+◇ Test case passing 1 argument item → 1.0·z + f in [1.00000005 + 1, inf + 1], f = 1, z in [0.0, 1.0] to theDefaultSearchAnswersAsWithoutM1(_:) started.
+◇ Test thePointTheTreeRefusesIsRefusedByTheRowsAsGiven() started.
+✘ Test theDefaultSearchAnswersAsWithoutM1AtALargeMagnitude() recorded an issue at BoundTighteningLargeMagnitudeFindingTests.swift:56:13: Expectation failed: with.status == without.status
+↳ .primal: with M1 .infeasible; without M1 .optimal [-763988904.0, 23222525.0, 632436088.0, 944573177.0, 312869682.0, 919228758.0]
+↳ with.status == without.status → false
+↳   with.status → .infeasible
+↳   without.status → .optimal
+✔ Test thePointTheTreeRefusesIsRefusedByTheRowsAsGiven() passed after 0.001 seconds.
+✘ Test theDefaultSearchAnswersAsWithoutM1WhereAFixedColumnSharesTheRow() recorded an issue at BoundTighteningFixedNeighbourFindingTests.swift:60:13: Expectation failed: with.status == without.status
+↳ .primal: with M1 .numericalFailure("a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: root") (z fixed at 1.0000000005); without M1 .optimal [1.000000001, 1.5, 0.0, 1.0]
+↳ with.status == without.status → false
+↳   with.status → .numericalFailure("a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: root")
+↳     numericalFailure → "a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: root"
+↳   without.status → .optimal
+✘ Test theDefaultSearchAnswersAsWithoutM1AtALargeMagnitude() recorded an issue at BoundTighteningLargeMagnitudeFindingTests.swift:56:13: Expectation failed: with.status == without.status
+↳ .dual: with M1 .infeasible; without M1 .optimal [-763988904.0, 23222525.0, 632436088.0, 944573177.0, 312869682.0, 919228758.0]
+↳ with.status == without.status → false
+↳   with.status → .infeasible
+↳   without.status → .optimal
+✘ Test theDefaultSearchAnswersAsWithoutM1AtALargeMagnitude() failed after 0.008 seconds with 3 issues.
+✘ Suite "PRE-21 review finding: M1 refuses a point the incumbent rule admits at a large magnitude" failed after 0.009 seconds with 3 issues.
+✘ Test theDefaultSearchAnswersAsWithoutM1WhereAFixedColumnSharesTheRow() recorded an issue at BoundTighteningFixedNeighbourFindingTests.swift:60:13: Expectation failed: with.status == without.status
+↳ .dual: with M1 .numericalFailure("a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: root") (z fixed at 1.0000000005); without M1 .optimal [1.000000001, 1.5, 0.0, 1.0]
+↳ with.status == without.status → false
+↳   with.status → .numericalFailure("a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: root")
+↳     numericalFailure → "a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: root"
+↳   without.status → .optimal
+✘ Test theDefaultSearchAnswersAsWithoutM1WhereAFixedColumnSharesTheRow() failed after 0.009 seconds with 2 issues.
+↳ /// The default search answers as the same search without M1 (and as HiGHS: optimal, 2.5).
+✘ Suite "PRE-21 review finding: a crossing within the tolerance through a row with a fixed column" failed after 0.009 seconds with 2 issues.
+◇ Test m1sBoundsKeepEveryPointOfAggregation11() started.
+AGG11 M1 fired 9, bounds tightened 9
+AGG11 bounds as given [(0.0, 1.0), (-1.0, 2.0), (0.0, 2.0), (1.0, 2.0), (0.0, 1.0), (0.0, inf), (0.0, inf), (0.0, 2.967075003445246), (-1.8340660057623128, -0.4833897845991919)]
+AGG11 bounds after    [(1.0, 1.0), (-0.0, 2.0), (0.0, 2.0), (1.0, 2.0), (0.0, 1.0), (2.838426953584953, 5.296636653316711), (0.0, 3.847650629738619), (0.0, 2.967075003445246), (-1.8340660057623128, -0.4833897845991919)]
+✔ Test theDefaultSearchAnswersAsWithoutM1(_:) with 5 test cases passed after 0.010 seconds.
+✔ Suite "PRE-21 review gap: rows with a fixed column whose crossing the midpoint survives" passed after 0.010 seconds.
+AGG11 assignments feasible as given 30, lost with M1's bounds 0, optimum moved 0
+AGG11 primal mir, default: numericalFailure("a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: x2 in [2.0, 2.0]") nan; oracle -4.424098663660546
+AGG11 primal mir, without M1: optimal -4.4240986375385765; oracle -4.424098663660546
+AGG11 dual mir, default: numericalFailure("a node LP solution is integral within the integrality tolerance, but its integral point violates the problem as given and no integer column is left to branch on; path: x2 in [2.0, 2.0]") nan; oracle -4.424098663660546
+AGG11 dual mir, without M1: optimal -4.4240986375385765; oracle -4.424098663660546
+✔ Test m1sBoundsKeepEveryPointOfAggregation11() passed after 0.201 seconds.
+✔ Suite "PRE-21 review: aggregation 11 and the bounds of M1" passed after 0.205 seconds.
+PRE21-review mixed dual seed 119: with M1 infeasible nan; without optimal -5037771691.157931
+PRE21-review mixed primal seed 119: with M1 infeasible nan; without optimal -5037771691.157931
+PRE21-review mixed dual seed 191: with M1 optimal 6626623.023595337; without numericalFailure("a node LP hit its iteration limit three times, the last from the root basis; path: x3 in [582318.0, 582319.0]") nan
+PRE21-review mixed primal seed 191: with M1 optimal 6626623.023595337; without numericalFailure("a node LP hit its iteration limit three times, the last from the root basis; path: x3 in [582318.0, 582319.0]") nan
+PRE21-review mixed dual: 300 models, M1 fired on 263, optimal with M1 276, differ 2
+PRE21-review mixed primal: 300 models, M1 fired on 263, optimal with M1 276, differ 2
+✔ Test theDefaultSearchAnswersAsWithoutM1OnMixedModels(_:) with 2 test cases passed after 0.742 seconds.
+PRE21-review exact points (dyadic): 1500 models, 91243 points, M1 fired on 1347, 0 cut off, 0 wrongly infeasible
+✔ Test m1KeepsEveryExactIntegerPointOnFractionalData() passed after 6.824 seconds.
+✔ Suite "PRE-21 review: probes of M1 among the default rules" passed after 6.824 seconds.
+✘ Test run with 7 tests in 5 suites failed after 6.824 seconds with 5 issues.
+Note: Some test targets reported failures:
+  - ZTronLPBranchAndBoundTests (Swift Testing)
