@@ -1,0 +1,31 @@
+NAME m209
+ROWS
+ N obj
+ G r0G
+ L r0L
+ L r1L
+COLUMNS
+ x0 obj 0.0
+ x0 r0G 0.001
+ x0 r0L 0.001
+ x0 r1L 0.1
+ x1 obj 0.0
+ x1 r0G 0.02
+ x1 r0L 0.02
+ x1 r1L 2.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -2.0
+ x2 r0G 0.5
+ x2 r0L 0.5
+ MK2B 'MARKER' 'INTEND'
+RHS
+ RHS r0G 0.44999999999999996
+ RHS r0L 0.95
+ RHS r1L 0.0
+BOUNDS
+ FR BND x0
+ LO BND x1 0.0
+ PL BND x1
+ LO BND x2 -2.0
+ UP BND x2 3.0
+ENDATA

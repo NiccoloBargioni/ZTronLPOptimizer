@@ -1,0 +1,65 @@
+# patch5.py of the repair pass rep-def01g (2026-12-24, 11:31 UTC), recovered on 2026-12-28 from that pass's transcript.
+# It is the whole of that pass's proposal for finding H2: one changed call in Simplex+UnscaledCheck.swift (the reduced
+# answer handed to the replay with reduced costs made from its duals) and the test theAuditNamesNoStepForWhatWasCarried.
+# The pass took both out of its kit again: by its account the change turned 6 of the 8 seeds of the finding green and
+# named a step for nothing on 2 of 125 other seeds. The strings it replaces are of the lane of that day and need not be
+# in the sources as written now. READ ONLY: not to be run.
+# the edits after kit REP-H1: H2's line, its test, and nothing else
+p='/private/tmp/claude-501/s/642156962994/scratchpad/lu/pkg/Sources/ZTronLPSimplex/Simplex+UnscaledCheck.swift'
+s=open(p).read()
+a="""        // step more at a time, and a step that breaks the answer ends the solve: nothing is
+        // repaired, the failure names the step and its rule.
+        if context.audit.contains(.presolve), case .optimal = analysis.status,
+           let faulty = pre.auditedExpand(
+               x: reducedRun?.x ?? [], y: reducedRun?.y ?? [], d: reducedRun?.d ?? [],
+"""
+b="""        // step more at a time, and a step that breaks the answer ends the solve: nothing is
+        // repaired, the failure names the step and its rule. The replay measures with the reduced
+        // costs that the duals give, so the reduced answer is asked with those too: what it misses
+        // by them is laid on no step, and that solve goes on without a replay.
+        if context.audit.contains(.presolve), case .optimal = analysis.status,
+           let faulty = pre.auditedExpand(
+               x: reducedRun?.x ?? [], y: reducedRun?.y ?? [],
+               d: reducedRun.map { pre.reduced.reducedCosts(forDuals: $0.y) } ?? [],
+"""
+assert s.count(a)==1; s=s.replace(a,b); open(p,'w').write(s)
+p='/private/tmp/claude-501/s/642156962994/scratchpad/lu/pkg/Tests/ZTronLPSimplexTests/CarriedMissTests.swift'
+s=open(p).read()
+a="""    /// An unbounded problem still says so, through a presolve"""
+b="""    /// H2: under the `.presolve` audit a step is named only where the solve without the audit solves
+    /// the problem again: 125 healthy LPs over 8 decades on seeds the review did not use. (On 8 of
+    /// the review's 60 a step was named for what the reduced answer had missed.) And a turned dual is
+    /// still named, on each of these seeds whose reduced answer holds.
+    @Test func theAuditNamesNoStepForWhatWasCarried() async throws {
+        var context = SolveContext()
+        context.audit = [.presolve]
+        var solved = 0, carried = 0, faults = 0
+        var named: [String] = [], unnamed: [String] = []
+        for s in 2_000..<2_625 where (s / 5) % 5 == 4 {
+            let lp = G.healthy(s).lp
+            let plain = try await Simplex(.dual).solve(lp)
+            let audited = try await Simplex(.dual).solve(lp, context: context)
+            solved += 1
+            if plain.postsolveRepairs == 0 && (audited.status != plain.status || audited.primal != plain.primal || audited.dual != plain.dual) {
+                named.append("s\\(s): \\(audited.status)")
+            }
+            guard plain.status == .optimal, plain.postsolveChecks == 1, plain.postsolveRepairs == 0 else { continue }
+            guard plain.postsolveViolation == nil else { carried += 1; continue }
+            // The first step whose turned dual starts a second solve.
+            let count = Presolve.run(lp, tolerances: .default, mode: .full).stepCount
+            for k in 0..<count {
+                var hooked = Simplex(.dual)
+                hooked.presolveOptions.postsolveFault = .flipDual(step: k)
+                guard try await hooked.solve(lp).postsolveRepairs == 1 else { continue }
+                faults += 1
+                if case .numericalFailure(let text) = try await hooked.solve(lp, context: context).status, text.contains("presolve audit") { break }
+                unnamed.append("s\\(s), step \\(k)")
+                break
+            }
+        }
+        print("DEF-01 the audit on other seeds: \\(solved) solves, \\(carried) with a carried miss, a step named for nothing \\(named); \\(faults) turned duals, not named \\(unnamed)")
+        #expect(solved == 125 && carried >= 1 && faults >= 60 && named.isEmpty && unnamed.isEmpty, "\\(carried), \\(faults), \\(named), \\(unnamed)")
+    }
+
+    /// An unbounded problem still says so, through a presolve"""
+assert s.count(a)==1; s=s.replace(a,b); open(p,'w').write(s)

@@ -1,0 +1,36 @@
+NAME m184
+ROWS
+ N obj
+ E r0E
+ L r1L
+ E r2E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 0.0
+ x0 r0E 1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -2.0
+ x1 r0E 1.0
+ x1 r2E 0.5
+ x2 obj 2.0
+ x2 r0E -9.3
+ x2 r1L -4.0
+ x2 r2E -4.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -2.0
+ x3 r0E 0.7
+ x3 r1L -4.0
+ x3 r2E 1.0
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 6.300000000000008
+ RHS r1L 0.0
+ RHS r2E 0.0
+BOUNDS
+ LO BND x0 3.0
+ UP BND x0 8.0
+ FR BND x1
+ MI BND x2
+ UP BND x2 -7.0
+ FR BND x3
+ENDATA

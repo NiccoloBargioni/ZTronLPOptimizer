@@ -1,0 +1,43 @@
+NAME m1352
+ROWS
+ N obj
+ G r0G
+ L r0L
+ G r1G
+ L r1L
+ E r2E
+COLUMNS
+ x0 obj -3.0
+ x0 r0G 1399999.6
+ x0 r0L 1399999.6
+ x0 r1G -2.0
+ x0 r1L -2.0
+ x0 r2E 2.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -2.0
+ x1 r0G 0.5
+ x1 r0L 0.5
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -2.0
+ x2 r0G 700000.0
+ x2 r0L 700000.0
+ x2 r2E 1.0
+ x3 obj 2.0
+ x3 r0G 0.1
+ x3 r0L 0.1
+ x3 r1G 0.5
+ x3 r1L 0.5
+RHS
+ RHS r0G 0.12499999925494176
+ RHS r0L 1.1249999992549418
+ RHS r1G -1.0
+ RHS r1L 0.0
+ RHS r2E 0.0
+BOUNDS
+ LO BND x0 -3.0
+ PL BND x0
+ LO BND x1 -1.0
+ PL BND x1
+ FR BND x2
+ FR BND x3
+ENDATA

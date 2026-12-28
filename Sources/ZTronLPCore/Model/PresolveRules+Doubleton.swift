@@ -1184,6 +1184,7 @@ extension PresolveWorkspace {
         c0 = plan.constant
         doubletonLoads[k] = plan.load
         doubletonLoads.removeValue(forKey: j)
+        asksThePlainEndsAgain(ofColumn: k)
         // (A whole x_k is never out of its box.)
         if plan.behind != ImpliedFreeLoad(), !isInteger[k] { carry(plan.behind, to: k, ratio: -doubleton.ratio) }
         rowActive[i] = false

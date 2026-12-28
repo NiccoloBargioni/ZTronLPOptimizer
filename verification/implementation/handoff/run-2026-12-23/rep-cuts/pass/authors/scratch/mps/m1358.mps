@@ -1,0 +1,25 @@
+NAME m1358
+ROWS
+ N obj
+ E r0E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 2.0
+ x0 r0E -1.75
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -3.0
+ x1 r0E 2.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 0.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 1.0
+ x3 r0E -5.0
+RHS
+ RHS r0E -15.0
+BOUNDS
+ FR BND x0
+ FR BND x1
+ FR BND x2
+ LO BND x3 2.3
+ UP BND x3 11.05
+ENDATA

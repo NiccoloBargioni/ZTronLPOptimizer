@@ -1,0 +1,39 @@
+NAME m521
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+ L r3L
+COLUMNS
+ x0 obj 0.0
+ x0 r0E 1e-09
+ x0 r2E 3.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 3.0
+ x1 r0E -1.799999999333333
+ x1 r1E -3.0
+ x1 r2E 2.0
+ x1 r3L -2.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -2.0
+ x2 r0E 0.3
+ x2 r1E 0.5
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 2.0
+ x3 r0E -1.0
+ x3 r3L 1.0
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 2.6666666666666665
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3L -3.0
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 0.0
+ FR BND x2
+ LO BND x3 -6.0
+ PL BND x3
+ENDATA

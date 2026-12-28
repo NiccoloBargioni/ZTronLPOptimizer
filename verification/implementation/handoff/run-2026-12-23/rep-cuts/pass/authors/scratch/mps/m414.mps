@@ -1,0 +1,34 @@
+NAME m414
+ROWS
+ N obj
+ E r0E
+ E r1E
+COLUMNS
+ x0 obj 3.0
+ x0 r0E -3.333333333333333
+ x0 r1E -1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -2.0
+ x1 r0E 0.5
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 2.0
+ x2 r0E 0.3333333333333333
+ x2 r1E 0.1
+ x3 obj 3.0
+ x3 r0E -0.75
+ x4 obj -2.0
+ x4 r0E 0.5
+RHS
+ RHS r0E -0.0625
+ RHS r1E 0.0
+BOUNDS
+ LO BND x0 -1000000000.0
+ PL BND x0
+ LO BND x1 -4.0
+ UP BND x1 -1.0
+ FR BND x2
+ LO BND x3 -3.25
+ UP BND x3 -0.25
+ LO BND x4 1.75
+ PL BND x4
+ENDATA

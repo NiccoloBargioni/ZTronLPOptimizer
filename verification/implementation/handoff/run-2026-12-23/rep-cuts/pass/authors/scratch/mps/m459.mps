@@ -1,0 +1,41 @@
+NAME m459
+ROWS
+ N obj
+ G r0G
+ G r1G
+ G r2G
+ L r3L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 0.0
+ x0 r0G 3e-07
+ x0 r1G 0.8571428571428571
+ x0 r2G -0.875
+ x0 r3L 2.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -1.0
+ x1 r0G 1.0
+ x1 r1G -0.1
+ x1 r2G 4.5
+ x1 r3L -2.0
+ x2 obj -2.0
+ x2 r1G -5.0
+ x2 r2G -1.0
+ x2 r3L -1.5
+ x3 obj -4.0
+ x3 r0G 4.0
+ x3 r1G -2.0
+ x3 r2G 2.0
+ x3 r3L 3.0
+RHS
+ RHS r0G 19.6000018
+ RHS r1G -41.48214285714286
+ RHS r2G -12.075
+ RHS r3L 23.033333333333335
+BOUNDS
+ FR BND x0
+ FR BND x1
+ MI BND x2
+ UP BND x2 11.5
+ FR BND x3
+ENDATA

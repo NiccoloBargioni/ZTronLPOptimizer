@@ -1,0 +1,41 @@
+NAME m1486
+ROWS
+ N obj
+ G r0G
+ L r0L
+ L r1L
+COLUMNS
+ x0 obj 0.0
+ x0 r0G 2.5
+ x0 r0L 2.5
+ x0 r1L 2.5
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 2.0
+ x1 r0G -5.0
+ x1 r0L -5.0
+ x1 r1L -5.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -2.0
+ x3 obj -1.0
+ x3 r0G 0.25
+ x3 r0L 0.25
+ x3 r1L 0.25000001025
+ x4 obj 2.0
+ x4 r0G 2.0
+ x4 r0L 2.0
+ x4 r1L 2.0
+RHS
+ RHS r0G -10.1975
+ RHS r0L -9.9375
+ RHS r1L -9.854166674354166
+BOUNDS
+ LO BND x0 -5.5
+ PL BND x0
+ FR BND x1
+ LO BND x2 -2.35
+ UP BND x2 4.9
+ MI BND x3
+ UP BND x3 3.75
+ LO BND x4 1.25
+ UP BND x4 3.75
+ENDATA

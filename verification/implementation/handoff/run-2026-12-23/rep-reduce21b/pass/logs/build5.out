@@ -1,0 +1,38 @@
+LOCK taken by reduce21b at 13:54:15 UTC
+build-5 start 13:54:15 14:54  up 12:22, 2 users, load averages: 14.53 44.31 36.86
+build-5 done 13:54:22 14:54  up 12:22, 2 users, load averages: 12.75 42.95 36.46
+warnings: 0
+✘ Test run with 26 tests in 4 suites failed after 3.611 seconds with 2 issues.
+✔ Test run with 13 tests in 2 suites passed after 0.002 seconds.
+red: theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+✘ Test theDefaultSearchFindsTheOnePointThroughPrimalNodes() recorded an issue at OnePointThroughPrimalNodesFindingTests.swift:48:13: Expectation failed: answer.status == "optimal"
+tests done 13:54:30
+family 0: 122400 models,  56.88 real 288.81 user 4.23 sys, load 12.21 42.33 36.28 to 33.11 43.97 37.32
+family 122400: 122400 models,  57.66 real 309.80 user 4.27 sys, load 33.11 43.97 37.32 to 26.49 40.30 36.41
+LOCK released by reduce21b after 129 s
+== 0
+122400 122400 models
+dual optimal before 98538 | moved (status, objective or miss) 0 []
+    changed 74 infOrUnb -> unbounded [46928, 56204, 42428, 22124, 12128, 17348, 52856, 23528, 18596, 62576, 76832, 44336]
+    changed 4 feasible:searchExhausted -> optimal [32575, 57895, 96199, 110911]
+    changed 4 feasible:searchExhausted -> feasible:searchExhausted [47624, 7063, 57201, 19545]
+    changed 1 infeasible -> optimal [78427]
+    before by kind {'optimal': 98538, 'infeasible': 14669, 'infOrUnb': 9026, 'feasible:searchExhausted': 119, 'unbounded': 48}
+primal optimal before 98529 | moved (status, objective or miss) 0 []
+    changed 74 infOrUnb -> unbounded [46928, 56204, 42428, 22124, 12128, 17348, 52856, 23528, 18596, 62576, 76832, 44336]
+    changed 5 feasible:searchExhausted -> feasible:searchExhausted [47624, 33583, 7063, 57201, 19545]
+    changed 4 feasible:searchExhausted -> optimal [32575, 57895, 100590, 110911]
+    changed 2 infeasible -> optimal [78427, 94423]
+    before by kind {'optimal': 98529, 'infeasible': 14669, 'infOrUnb': 9026, 'feasible:searchExhausted': 128, 'unbounded': 48}
+== 122400
+122400 122400 models
+dual optimal before 98281 | moved (status, objective or miss) 0 []
+    changed 73 infOrUnb -> unbounded [147968, 127604, 153116, 122564, 132848, 122732, 127964, 158768, 148580, 123188, 159020, 139016]
+    changed 6 feasible:searchExhausted -> optimal [184603, 185324, 206695, 190932, 162932, 223303]
+    changed 1 feasible:searchExhausted -> feasible:searchExhausted [185863]
+    before by kind {'optimal': 98281, 'infeasible': 14716, 'infOrUnb': 9264, 'unbounded': 35, 'feasible:searchExhausted': 104}
+primal optimal before 98274 | moved (status, objective or miss) 0 []
+    changed 73 infOrUnb -> unbounded [147968, 127604, 153116, 122564, 132848, 122732, 127964, 158768, 148580, 123188, 159020, 139016]
+    changed 5 feasible:searchExhausted -> optimal [184603, 185324, 206695, 190932, 223303]
+    before by kind {'optimal': 98274, 'infeasible': 14716, 'infOrUnb': 9264, 'unbounded': 35, 'feasible:searchExhausted': 111}
+all done 13:56:26

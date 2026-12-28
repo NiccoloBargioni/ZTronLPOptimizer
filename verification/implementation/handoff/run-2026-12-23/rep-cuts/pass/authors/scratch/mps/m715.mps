@@ -1,0 +1,20 @@
+NAME m715
+ROWS
+ N obj
+ E r0E
+COLUMNS
+ x0 obj 1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 2.0
+ x1 r0E 1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 1.0
+ x2 r0E 2.0
+RHS
+ RHS r0E 23.5
+BOUNDS
+ LO BND x0 -2.75
+ UP BND x0 2.5
+ FR BND x1
+ FR BND x2
+ENDATA

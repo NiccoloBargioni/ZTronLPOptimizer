@@ -1,0 +1,40 @@
+NAME m855
+ROWS
+ N obj
+ L r0L
+ G r1G
+ L r2L
+ L r3L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -1.0
+ x0 r0L -1.7000000000000002
+ x0 r3L 700000.0
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -2.0
+ x1 r0L -0.1
+ x1 r2L 1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 2.0
+ x2 r2L -70000.0
+ x3 obj -3.0
+ x3 r1G 0.5
+ x3 r3L -3.0
+ x4 obj -4.0
+ x4 r0L 6.0
+ x4 r3L 0.75
+RHS
+ RHS r0L 25.0
+ RHS r1G -1.0
+ RHS r2L -279995.0
+ RHS r3L -2099996.45
+BOUNDS
+ FR BND x0
+ LO BND x1 -999999995.0
+ PL BND x1
+ MI BND x2
+ UP BND x2 6.5
+ FR BND x3
+ FR BND x4
+ENDATA

@@ -1,0 +1,60 @@
+NAME m218
+ROWS
+ N obj
+ G r0G
+ L r0L
+ L r1L
+ E r2E
+ L r3L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -3.0
+ x0 r0G 0.25
+ x0 r0L 0.25
+ x0 r3L 1.3333333333333333
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ x1 r2E 1.0
+ x1 r3L -1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 3.0
+ x2 r0G 0.7
+ x2 r0L 0.7
+ x2 r2E 1.0
+ x2 r3L 0.4
+ x3 obj -2.0
+ x3 r0G -8.6
+ x3 r0L -8.6
+ x3 r1L -3.0
+ x3 r2E -8.0
+ x3 r3L 4.0
+ x4 obj 2.0
+ x4 r0G 3.0
+ x4 r0L 3.0
+ x4 r1L 3.0
+ x4 r3L 0.2
+ MK5A 'MARKER' 'INTORG'
+ x5 obj 1.0
+ x5 r0G 0.5
+ x5 r0L 0.5
+ x5 r3L -1.5
+ MK5B 'MARKER' 'INTEND'
+RHS
+ RHS r0G -2.5
+ RHS r0L 0.5
+ RHS r1L 0.0
+ RHS r2E 0.0
+ RHS r3L -12.0
+BOUNDS
+ LO BND x0 0.0
+ UP BND x0 3.0
+ LO BND x1 3.0
+ UP BND x1 6.0
+ FR BND x2
+ LO BND x3 0.0
+ PL BND x3
+ FR BND x4
+ LO BND x5 4.0
+ UP BND x5 7.0
+ENDATA

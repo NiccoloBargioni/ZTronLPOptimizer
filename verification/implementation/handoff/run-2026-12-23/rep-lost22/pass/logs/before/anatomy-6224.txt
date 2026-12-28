@@ -1,0 +1,55 @@
+ZZ ANATOMY s6224 dual maximize rows 24 columns 44 reduced 15 x 24, planted 1592535751179705.8
+  default: noSolution(stoppedBy:_ZTronLPCore.StopReason.iterationLimit) iterations 50020 phase1 20 refactorizations 16994 second 1 checks 1 violation Optional(ZTronLPCore.OptimalityViolation(primal: 0.0, dual: 0.00042901536912689776, complementarity: 0.00042901536912689776, basicCount: 0)) cap 50000
+    warning: the answer that the presolve's postsolve returned does not hold on the problem as given (a bound exceeded by 0.0, a reduced cost of the wrong sign by 0.00042901536912689776, a reduced cost of 0.00042901536912689776 off its bound, 0 basic entries beyond one per row), by more than 10.0 times the tolerances, and is not returned: the problem was solved again without presolve, from the basis of that answer, and that run ended at its iteration limit; there is no answer that holds
+    warning: the vertex of the optimal basis, recomputed on a fresh factorization, is not optimal at the run's tolerances and the refinement pass could not repair it; the answer is the one reached on the updated factorization, which is an optimal point within the tolerances when measured without a factorization: the problem is badly scaled or ill-conditioned
+    warning: the optimal basis is ill-conditioned (condition estimate 473219215380.5605): the values may be wrong by about 0.00010507577372210985 relative
+    warning: the basis that is optimal for the scaled problem is not optimal for the problem as given: unscaled, a bound is exceeded by 0.0 and a reduced cost has the wrong sign by 2.4791022154559038e-05, beyond the tolerances; solved again without scaling, from that basis
+    warning: the scaled run's answer is not returned: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 0.0, a reduced cost of the wrong sign by 2.4791022154559038e-05), and the run without scaling, which was to repair it, ended at its iteration limit
+    warning: defense: the postsolved answer was wrong and was solved again (presolve rules that fired: singletonRows 2, redundantRows 1, forcingRows 2, dominatedColumns 6, slackColumns 1, freeColumnSingletons 1, duplicateRows 3, duplicateColumns 6; the postsolved answer left a bound exceeded by 0.0, a reduced cost of the wrong sign by 0.00042901536912689776, a reduced cost of 0.00042901536912689776 off its bound, 0 basic entries beyond one per row; neither answer was taken)
+    defense: DefenseEvent(kind: the postsolved answer was wrong and was solved again, detail: "presolve rules that fired: singletonRows 2, redundantRows 1, forcingRows 2, dominatedColumns 6, slackColumns 1, freeColumnSingletons 1, duplicateRows 3, duplicateColumns 6; the postsolved answer left a bound exceeded by 0.0, a reduced cost of the wrong sign by 0.00042901536912689776, a reduced cost of 0.00042901536912689776 off its bound, 0 basic entries beyond one per row; neither answer was taken")
+    event 0:p2 f 43741615.89226091 i 849.37566873527
+    event 0:p2 f 1592535751179705.2 i 0.0
+    event 0:p2 f 319264913630.7044 i 11673895544428.008
+    event 100:p2 f 1846169470121974.0 i 478722923052754.0
+    event 200:p2 f 1846169470121974.0 i 478722923052754.0
+    event 300:p2 f 1846169470121974.0 i 478722923052754.0
+    event 400:p2 f 1846169470121974.0 i 478722923052754.0
+    event 500:p2 f 1846169470121974.0 i 478722923052754.0
+    event 600:p2 f 1846169470121974.0 i 478722923052754.0
+    event 700:p2 f 1846169470121974.0 i 478722923052754.0
+    event 800:p2 f 1846169470121974.0 i 478722923052754.0
+    event 900:p2 f 1846169470121974.0 i 478722923052754.0
+    event 1000:p2 f 1846169470121974.0 i 478722923052754.0
+    event 1100:p2 f 1846169470121974.0 i 478722923052754.0
+    late event 49400:p2 f 1846169470121974.0 i 478722923052754.0
+    late event 49500:p2 f 1846169470121974.0 i 478722923052754.0
+    late event 49600:p2 f 1846169470121974.0 i 478722923052754.0
+    late event 49700:p2 f 1846169470121974.0 i 478722923052754.0
+    late event 49800:p2 f 1846169470121974.0 i 478722923052754.0
+    late event 49900:p2 f 1846169470121974.0 i 478722923052754.0
+  reduced as-is: optimal iterations 17 off 3.139646941235787e-16
+  reduced other: optimal iterations 23 off 1.5698234706178935e-16
+  reduced dantzig: optimal iterations 17 off 3.139646941235787e-16
+  reduced steepest: optimal iterations 17 off 3.139646941235787e-16
+  reduced pert-off: optimal iterations 17 off 3.139646941235787e-16
+  reduced pert-always: optimal iterations 4025 off 0.0
+  reduced unscaled: noSolution(stoppedBy:_ZTronLPCore.StopReason.iterationLimit) iterations 4000 off nan
+  reduced equilibrated: optimal iterations 44 off 0.0
+  reduced other-unscaled: noSolution(stoppedBy:_ZTronLPCore.StopReason.iterationLimit) iterations 4000 off nan
+  reduced qr: optimal iterations 17 off 3.139646941235787e-16
+  reduced refactoring: noSolution(stoppedBy:_ZTronLPCore.StopReason.iterationLimit) iterations 4017 off nan
+  reduced 1e-9: optimal iterations 19 off 1.5698234706178935e-16
+  reduced 1e-6: optimal iterations 4042 off 1.5698234706178935e-16
+  plain as-is: noSolution(stoppedBy:_ZTronLPCore.StopReason.iterationLimit) iterations 4032 off nan
+  plain other: optimal iterations 526 off 0.0
+  plain dantzig: noSolution(stoppedBy:_ZTronLPCore.StopReason.iterationLimit) iterations 4032 off nan
+  plain steepest: noSolution(stoppedBy:_ZTronLPCore.StopReason.iterationLimit) iterations 4032 off nan
+  plain pert-off: noSolution(stoppedBy:_ZTronLPCore.StopReason.iterationLimit) iterations 4032 off nan
+  plain pert-always: optimal iterations 538 off 1.5698234706178935e-16
+  plain unscaled: noSolution(stoppedBy:_ZTronLPCore.StopReason.iterationLimit) iterations 4000 off nan
+  plain equilibrated: optimal iterations 577 off 1.5698234706178935e-16
+  plain other-unscaled: noSolution(stoppedBy:_ZTronLPCore.StopReason.iterationLimit) iterations 4000 off nan
+  plain qr: noSolution(stoppedBy:_ZTronLPCore.StopReason.iterationLimit) iterations 4026 off nan
+  plain refactoring: optimal iterations 543 off 3.139646941235787e-16
+  plain 1e-9: optimal iterations 548 off 3.139646941235787e-16
+  plain 1e-6: optimal iterations 4025 off 1.5698234706178935e-16

@@ -1,0 +1,49 @@
+NAME m1188
+ROWS
+ N obj
+ E r0E
+ L r1L
+ L r2L
+ E r3E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -1.0
+ x0 r0E 1.8571428571428572
+ x0 r3E -1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -3.0
+ x1 r0E -1.0
+ x1 r1L -3.0
+ x1 r3E 3.0
+ x2 obj -3.0
+ x2 r0E 3.0
+ x2 r1L 3.0
+ x2 r3E -0.125
+ x3 obj 0.0
+ x3 r1L -1.0
+ x3 r2L -2.0
+ x3 r3E -0.7142857142857143
+ x4 obj 4.0
+ x4 r1L 1.0
+ x4 r2L -2.0
+ MK5A 'MARKER' 'INTORG'
+ x5 obj -4.0
+ x5 r1L 3.0
+ x5 r2L 3.0
+ MK5B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 24.964285714285715
+ RHS r1L 21.6
+ RHS r2L 31.5
+ RHS r3E 17.133928571428573
+BOUNDS
+ FR BND x0
+ FR BND x1
+ LO BND x2 4.75
+ UP BND x2 14.0
+ LO BND x3 0.0
+ PL BND x3
+ FR BND x4
+ LO BND x5 1.0
+ PL BND x5
+ENDATA

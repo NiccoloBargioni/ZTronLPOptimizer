@@ -1,0 +1,31 @@
+NAME m981
+ROWS
+ N obj
+ L r0L
+ G r1G
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 1.0
+ x0 r0L 1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 2.0
+ x1 r0L -1.0
+ x1 r1G -0.75
+ x2 obj 1.0
+ x2 r0L 0.1
+ x2 r1G -1.0
+ x3 obj 3.0
+ x3 r0L 0.2
+ x3 r1G -2.0
+RHS
+ RHS r0L 2.40625
+ RHS r1G 0.0
+BOUNDS
+ LO BND x0 0.0
+ UP BND x0 7.0
+ LO BND x1 3.25
+ PL BND x1
+ FR BND x2
+ LO BND x3 0.0
+ PL BND x3
+ENDATA

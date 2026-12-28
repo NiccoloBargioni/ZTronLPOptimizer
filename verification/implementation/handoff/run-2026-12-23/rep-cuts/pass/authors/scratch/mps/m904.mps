@@ -1,0 +1,49 @@
+NAME m904
+ROWS
+ N obj
+ L r0L
+ G r1G
+ L r1L
+ G r2G
+ L r2L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 2.0
+ x0 r0L 0.5
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 0.0
+ x1 r1G -1.0
+ x1 r1L -1.0
+ x2 obj 0.0
+ x2 r0L -1.0
+ x2 r1G 2.0
+ x2 r1L 2.0
+ x2 r2G -0.1
+ x2 r2L -0.1
+ x3 obj 0.0
+ x3 r0L 0.7
+ x3 r1G 1.0
+ x3 r1L 1.0
+ x3 r2G -2.0
+ x3 r2L -2.0
+ x4 obj 0.0
+ x4 r0L -5.6
+ x4 r1G -8.0
+ x4 r1L -8.0
+RHS
+ RHS r0L 3.3416620890299478
+ RHS r1G -3.0
+ RHS r1L 0.0
+ RHS r2G -160000000003.4
+ RHS r2L -160000000000.4
+BOUNDS
+ LO BND x0 0.0
+ UP BND x0 7.0
+ MI BND x1
+ UP BND x1 -1.75
+ LO BND x2 -1000000001.0
+ UP BND x2 1.0
+ FR BND x3
+ MI BND x4
+ UP BND x4 10000000000.0
+ENDATA

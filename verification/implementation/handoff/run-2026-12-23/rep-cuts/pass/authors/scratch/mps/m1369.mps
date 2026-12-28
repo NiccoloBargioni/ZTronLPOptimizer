@@ -1,0 +1,52 @@
+NAME m1369
+ROWS
+ N obj
+ L r0L
+ E r1E
+ E r2E
+ G r3G
+ L r3L
+ E r4E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 3.0
+ x0 r0L 0.75
+ x0 r2E 2.0
+ x0 r3G -0.3333333333333333
+ x0 r3L -0.3333333333333333
+ x0 r4E 1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 2.0
+ x1 r0L -0.1
+ x1 r1E 0.1
+ x1 r2E 1.0
+ x1 r3G 0.4
+ x1 r3L 0.4
+ x1 r4E 0.5
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -2.0
+ x2 r0L -1.0
+ x2 r3G 1.0
+ x2 r3L 1.0
+ x2 r4E 1.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 1.0
+ x3 r0L -10.625
+ x3 r1E 2.0
+ x3 r2E -3.0
+ x3 r4E -2.0
+RHS
+ RHS r0L 2.6666666666666665
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3G -6.0
+ RHS r3L -3.0
+ RHS r4E -3.0
+BOUNDS
+ FR BND x0
+ FR BND x1
+ LO BND x2 -5.0
+ UP BND x2 1.0
+ LO BND x3 0.0
+ PL BND x3
+ENDATA

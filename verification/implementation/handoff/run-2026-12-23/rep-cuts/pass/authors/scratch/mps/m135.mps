@@ -1,0 +1,35 @@
+NAME m135
+ROWS
+ N obj
+ E r0E
+ G r1G
+ L r1L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 1.0
+ x0 r0E 0.049999999950000006
+ x0 r1G -0.5
+ x0 r1L -0.5
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -3.0
+ x1 r0E -0.1
+ x1 r1G 1.0
+ x1 r1L 1.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -2.0
+ x2 r0E 1.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 0.0
+RHS
+ RHS r0E -0.75
+ RHS r1G -1.0
+ RHS r1L 0.0
+BOUNDS
+ LO BND x0 0.0
+ PL BND x0
+ FR BND x1
+ LO BND x2 -4.0
+ PL BND x2
+ MI BND x3
+ UP BND x3 2.75
+ENDATA

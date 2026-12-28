@@ -1,0 +1,30 @@
+NAME m910
+ROWS
+ N obj
+ L r0L
+ L r1L
+ G r2G
+ L r2L
+COLUMNS
+ x0 obj 1.0
+ x0 r0L 1.3
+ x0 r1L 3.0
+ x0 r2G -0.1
+ x0 r2L -0.1
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 4.0
+ x1 r0L 3.0
+ x1 r1L 4.0
+ x1 r2G -0.75
+ x1 r2L -0.75
+ MK1B 'MARKER' 'INTEND'
+RHS
+ RHS r0L 8.91
+ RHS r1L 10.1
+ RHS r2G -1.58
+ RHS r2L -1.57
+BOUNDS
+ LO BND x0 -999999999.3
+ UP BND x0 5.95
+ FR BND x1
+ENDATA

@@ -593,7 +593,9 @@ enum GomoryCuts {
         /// - **the cut** (`Substitution.payFreeColumns`): a structural column without a finite
         ///   bound carries a rounding error of the substitution that no row can pay, because
         ///   no row with a finite side holds it in one entry, or every row that does holds a
-        ///   free column paid before. On such a column no stored coefficient but the exact one
+        ///   free column paid before, and no combination of rows was found that pays all of
+        ///   them together (`Substitution.payFreeColumnsTogether`), or the cut that it gives is
+        ///   refused after it. On such a column no stored coefficient but the exact one
         ///   keeps the cut valid (`F4e_free_column` of
         ///   `verification/lean/GomorySubstitution.lean`). `column` is that structural column.
         ///   `weakenedCut` refuses so too when it is handed a column without a bound that has
@@ -1406,8 +1408,10 @@ enum GomoryCuts {
     /// it is, unless a pay charges it. `payFreeColumnsBringingExactOnesToZero` does the same
     /// and then brings to exactly 0 each free column still exact, not 0 and below the floor
     /// that a usable side of the direction toward 0 holds (fix cycle 1 of finding 1 of the
-    /// closing review of CUT-06). The numbers are then those of a cut that the cut before and
-    /// those sides imply, in the sense above.
+    /// closing review of CUT-06). `payFreeColumnsTogether` (`GomoryJointPay.swift`) makes all of
+    /// them exact at once, by one combination of rows, for a cut that `payFreeColumns` refuses.
+    /// The numbers are then those of a cut that the cut before and those sides imply, in the
+    /// sense above.
     struct Substitution: Sendable {
         /// c_k for every structural column k, as far as the terms substituted give it.
         var coefficient: [Double]
@@ -1435,7 +1439,7 @@ enum GomoryCuts {
 
         /// Adds `sign·gamma·factor` to `value`, and to `error` what the product and the
         /// addition round away, in magnitude and upward. `sign` is 1 or −1.
-        private static func add(
+        static func add(
             _ gamma: Double, times factor: Double, sign: Double, to value: inout Double, error: inout Double
         ) {
             let product = gamma * factor
@@ -1820,9 +1824,14 @@ enum GomoryCuts {
     /// the direction its sign needs, the pays of the first phase then paying any free column
     /// it charges (`Substitution.payFreeColumnsBringingExactOnesToZero`;
     /// `R11_known_sign_reaches_zero` with E = 0). That cut is returned where `Cut.clean` gives
-    /// one; otherwise the answer is `.cleaned`, as without the second try. A row whose first
-    /// cut `Cut.clean` does not refuse keeps that cut, bit for bit, and every other refusal
-    /// is as it was.
+    /// one; otherwise the answer is `.cleaned`, as without the second try. **And a joint pay**
+    /// (the finding of the closing review of CUT-06 on free columns that share their rows):
+    /// where the pays, one column after another, leave a free column no row (`.unbounded`), the
+    /// row is cut once more with every free column paid by one combination of rows
+    /// (`Substitution.payFreeColumnsTogether`). That cut is returned where there is one and
+    /// `Cut.clean` does not refuse it; otherwise the answer is the `.unbounded` of the first
+    /// try. A row whose first try gives a cut keeps that cut, bit for bit, and every other
+    /// refusal is as it was.
     ///
     /// **The errors go to the weak side** (CUT-06.4): `weakenedCut(of:row:bounds:)` moves
     /// every coefficient by the error of its substitution and lowers the right-hand side by
@@ -1844,7 +1853,9 @@ enum GomoryCuts {
     /// cut implied by the one before with the column exact and the other errors grown by
     /// what the multiplier may be (`R10_free_column_paid_by_a_row`, and
     /// `R11_known_sign_reaches_zero`, `R12_two_pays_reach_zero` for a column brought to 0, of
-    /// `verification/lean/GomoryFreeColumn.lean`); the errors on the weak side are then
+    /// `verification/lean/GomoryFreeColumn.lean`; for the pay of all of them by one
+    /// combination, `J7_free_columns_paid_together` of
+    /// `verification/lean/GomoryJointPay.lean`); the errors on the weak side are then
     /// `F4c_all_columns_rounded` of `verification/lean/GomorySubstitution.lean`; the cleaning
     /// is `A4d_cleaned` of `verification/lean/CutAccounting.lean`. The links are joined in
     /// `verification/lean/GomoryChain.lean`: a multiplier of a pay rounded upward still
@@ -1863,8 +1874,10 @@ enum GomoryCuts {
     /// Refusals: `.continuousBasicColumn` when the row's basic column is not flagged
     /// integer, before any work (`gomoryRow` assumes an integer basic column and cannot see
     /// the flag of a column that is not among its terms); every refusal of `gomoryRow`, as
-    /// it is; `.unbounded(column:)` when a free column carries an error that no row can pay,
-    /// and `.notFinite` for such a column's numbers, from `Substitution.payFreeColumns`;
+    /// it is; `.unbounded(column:)` when a free column carries an error that no row can pay
+    /// after the pays before it, and the joint pay gives no cut either (`column` is that of
+    /// the first try), and `.notFinite` for such a column's numbers, from
+    /// `Substitution.payFreeColumns`;
     /// `.unbounded(column:)` and `.notFinite` of `weakenedCut`; `.cleaned` when `Cut.clean`
     /// gives no cut, on the first try and on the second (whose own refusals, `.unbounded`
     /// for a column it charged that no row can pay among them, are not reported).
@@ -1898,14 +1911,23 @@ enum GomoryCuts {
                 upper: Array(bounds.upper[..<lp.n]))
             return cleaned.map { .success($0) } ?? .failure(.cleaned)
         }
-        // The second try, for a cut that `clean` refused only: the same substitution, the same
-        // pays, then the exact free columns below the floor brought to 0. Taken only if it is a cut.
-        guard case .failure(.cleaned) = first, case .success(let gomory) = cutOfTheRow else { return first }
+        // One more try with the same substitution, taken only if it is a cut. For a cut that `clean` refused: the same
+        // pays, then the exact free columns below the floor brought to 0. For a free column that no single pay was left
+        // for: all of them paid by one combination of rows.
+        guard case .failure(let refusal) = first, case .success(let gomory) = cutOfTheRow else { return first }
         var substitution = Substitution(structuralColumns: lp.n)
         substitution.substituteStructurals(of: gomory)
         substitution.substituteLogicals(of: gomory, lp: lp)
-        guard substitution.payFreeColumnsBringingExactOnesToZero(of: gomory, lp: lp, bounds: bounds) == nil,
-            case .success(let cut) = weakenedCut(of: substitution, row: gomory, bounds: bounds),
+        let isPaid: Bool
+        switch refusal {
+        case .cleaned:
+            isPaid = substitution.payFreeColumnsBringingExactOnesToZero(of: gomory, lp: lp, bounds: bounds) == nil
+        case .unbounded:
+            isPaid = substitution.payFreeColumnsTogether(of: gomory, lp: lp, bounds: bounds, basis: basis)
+        default:
+            return first
+        }
+        guard isPaid, case .success(let cut) = weakenedCut(of: substitution, row: gomory, bounds: bounds),
             let cleaned = cut.clean(
                 against: lp, minEfficacy: minEfficacy, at: x, lower: Array(bounds.lower[..<lp.n]),
                 upper: Array(bounds.upper[..<lp.n]))

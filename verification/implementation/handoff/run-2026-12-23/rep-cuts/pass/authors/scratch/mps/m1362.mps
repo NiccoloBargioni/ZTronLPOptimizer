@@ -1,0 +1,31 @@
+NAME m1362
+ROWS
+ N obj
+ E r0E
+ L r1L
+ G r2G
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 3.0
+ x0 r0E 5.0
+ x0 r1L 1.0
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -2.0
+ x1 r0E 2.0
+ x1 r2G 1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 2.0
+ x2 r0E 10.0
+ x2 r1L 2.0
+RHS
+ RHS r0E -3.4
+ RHS r1L 0.0
+ RHS r2G -2.0
+BOUNDS
+ FR BND x0
+ LO BND x1 -5.0
+ PL BND x1
+ LO BND x2 0.0
+ PL BND x2
+ENDATA

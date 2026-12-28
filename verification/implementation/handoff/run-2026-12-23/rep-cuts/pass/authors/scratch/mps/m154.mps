@@ -1,0 +1,36 @@
+NAME m154
+ROWS
+ N obj
+ L r0L
+ G r1G
+ L r1L
+ E r2E
+COLUMNS
+ x0 obj 1.0
+ x0 r0L 3.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ x1 r0L -5.0
+ x1 r1G 0.0625
+ x1 r1L 0.0625
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 2.0
+ x2 r0L 6.0
+ x2 r1G -5.0
+ x2 r1L -5.0
+ x3 obj 3.0
+ x3 r1G -3.0
+ x3 r1L -3.0
+ x3 r2E -0.7000000000000001
+RHS
+ RHS r0L 18.5
+ RHS r1G -2.75
+ RHS r1L -1.75
+ RHS r2E -2.8000000000000003
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 2.0
+ FR BND x2
+ FR BND x3
+ENDATA

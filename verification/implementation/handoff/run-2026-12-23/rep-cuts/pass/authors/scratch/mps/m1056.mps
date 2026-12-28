@@ -1,0 +1,37 @@
+NAME m1056
+ROWS
+ N obj
+ L r0L
+ L r1L
+ G r2G
+ L r2L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 1.0
+ x0 r0L 2.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 3.0
+ x1 r0L -1500000.1500015
+ x1 r1L -1.0
+ x1 r2G -1000000.0
+ x1 r2L -1000000.0
+ x2 obj -3.0
+ x2 r0L 3.0
+ x2 r2G 2.0
+ x2 r2L 2.0
+ x3 obj 2.0
+ x3 r0L 0.3
+ x3 r1L 2.0
+RHS
+ RHS r0L 11.0
+ RHS r1L 0.0
+ RHS r2G -0.5
+ RHS r2L 0.0
+BOUNDS
+ LO BND x0 2.0
+ PL BND x0
+ MI BND x1
+ UP BND x1 0.0
+ FR BND x2
+ FR BND x3
+ENDATA

@@ -1,0 +1,40 @@
+NAME m183
+ROWS
+ N obj
+ G r0G
+ E r1E
+ G r2G
+ G r3G
+COLUMNS
+ x0 obj 3.0
+ x0 r0G -0.001
+ x0 r1E -2.0
+ x0 r2G 1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -1.0
+ x1 r0G 0.5
+ x1 r2G 2.0
+ x1 r3G 0.6666666666666666
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 0.0
+ x2 r0G 0.001
+ x2 r1E 2.0
+ x2 r3G -0.30000000000000004
+ x3 obj -2.0
+ x3 r0G -0.30000000000000004
+ x3 r1E 2.0
+ x3 r3G 1.0
+RHS
+ RHS r0G 3.3005
+ RHS r1E 0.0
+ RHS r2G 14.0
+ RHS r3G 2.75
+BOUNDS
+ LO BND x0 2.0
+ PL BND x0
+ LO BND x1 2.0
+ UP BND x1 9.0
+ FR BND x2
+ LO BND x3 -2.5
+ UP BND x3 -0.5
+ENDATA

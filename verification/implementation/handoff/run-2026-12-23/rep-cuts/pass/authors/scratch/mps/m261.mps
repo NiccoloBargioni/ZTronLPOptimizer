@@ -1,0 +1,29 @@
+NAME m261
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+COLUMNS
+ x0 obj -2.0
+ x0 r0E 1e-09
+ x0 r1E 1.0
+ x1 obj 1.0
+ x1 r0E -0.001
+ x1 r1E -1000000.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 0.0
+ x2 r0E 1.0
+ x2 r2E -2.0
+ MK2B 'MARKER' 'INTEND'
+RHS
+ RHS r0E -1.6666666666666667
+ RHS r1E 0.0
+ RHS r2E 4.0
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 0.0
+ LO BND x2 -3.0
+ UP BND x2 2.0
+ENDATA

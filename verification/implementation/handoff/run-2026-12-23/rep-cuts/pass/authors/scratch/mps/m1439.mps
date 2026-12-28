@@ -1,0 +1,21 @@
+NAME m1439
+ROWS
+ N obj
+ E r0E
+COLUMNS
+ x0 obj -2.0
+ x0 r0E -3.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 2.0
+ x1 r0E -2.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 1.0
+ x2 r0E 0.375
+RHS
+ RHS r0E -9.0125
+BOUNDS
+ FR BND x0
+ LO BND x1 -5.0
+ UP BND x1 0.0
+ FR BND x2
+ENDATA

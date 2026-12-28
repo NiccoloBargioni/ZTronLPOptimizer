@@ -1,0 +1,50 @@
+NAME m1394
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+ L r3L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 3.0
+ x0 r0E 2.0
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 2.0
+ x1 r2E 5.0
+ x1 r3L -1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 2.0
+ x2 r0E -1.0
+ x2 r2E 5.0
+ x2 r3L -0.1
+ x3 obj 1.0
+ x3 r0E 3.0
+ x3 r2E 3.0
+ x3 r3L 0.6666666666666666
+ x4 obj 1.0
+ x4 r0E 700000.0
+ x4 r1E 2.0
+ x4 r2E 0.1
+ x5 obj -3.0
+ x5 r0E -700007.9
+ x5 r1E -2.0
+ x5 r2E -8.0
+RHS
+ RHS r0E -18.5
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3L -4.533333333333333
+BOUNDS
+ LO BND x0 -3.0
+ UP BND x0 4.0
+ LO BND x1 -999999999.0
+ UP BND x1 3.0
+ LO BND x2 2.0
+ UP BND x2 3.0
+ FR BND x3
+ FR BND x4
+ MI BND x5
+ UP BND x5 0.0
+ENDATA

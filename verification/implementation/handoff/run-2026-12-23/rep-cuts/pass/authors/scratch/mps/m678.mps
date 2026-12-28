@@ -1,0 +1,34 @@
+NAME m678
+ROWS
+ N obj
+ G r0G
+ G r1G
+ G r2G
+COLUMNS
+ x0 obj -3.0
+ x0 r0G 0.75
+ x0 r1G 1.0
+ x0 r2G 0.1
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -1.0
+ x1 r0G 2.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 2.0
+ x2 r0G -2999999.100003
+ x2 r1G 2.0
+ x2 r2G -1000000.0
+ x3 obj 0.0
+ x3 r0G 3.0
+ x3 r2G 1.0
+RHS
+ RHS r0G -3.5
+ RHS r1G 0.0
+ RHS r2G 0.0
+BOUNDS
+ FR BND x0
+ LO BND x1 -5.0
+ PL BND x1
+ LO BND x2 0.0
+ PL BND x2
+ FR BND x3
+ENDATA

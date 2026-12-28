@@ -1,0 +1,48 @@
+NAME m815
+ROWS
+ N obj
+ L r0L
+ L r1L
+ L r2L
+ L r3L
+ G r4G
+COLUMNS
+ x0 obj -2.0
+ x0 r0L 0.3
+ x0 r2L 3.0
+ x0 r3L 0.1
+ x0 r4G -2.0
+ x1 obj -1.0
+ x1 r1L 1.25
+ x1 r3L -1.0
+ x2 obj -2.0
+ x2 r0L -0.1
+ x2 r1L 1.0
+ x2 r2L 0.5
+ x2 r3L 1.3333333333333333
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 2.0
+ x3 r0L 0.5
+ x3 r3L 0.4
+ x3 r4G 1.3333333333333333
+ MK3B 'MARKER' 'INTEND'
+ x4 obj 0.0
+ x4 r0L -0.6
+ x4 r1L 2.0
+ x4 r2L -3.0
+ x4 r3L 1.0
+RHS
+ RHS r0L 1.1666666666666667
+ RHS r1L 0.0
+ RHS r2L 0.0
+ RHS r3L 0.8
+ RHS r4G 2.6666666666666665
+BOUNDS
+ FR BND x0
+ LO BND x1 0.0
+ PL BND x1
+ FR BND x2
+ FR BND x3
+ MI BND x4
+ UP BND x4 0.0
+ENDATA

@@ -59,6 +59,13 @@ public enum MILPPresolve: Sendable, Hashable {
     /// left no integer column in it and the problem as given does not admit that optimum, and
     /// where the root LP of the reduced problem is infeasible by a ray that proves nothing on the
     /// problem as given beyond the last places its rows are known to.
+    ///
+    /// The presolve works with ends of columns that it computes from rows, and beside large numbers such an
+    /// end can be known too coarsely to say where the model's own lies (`Presolve.restsOnCoarseEnds`). A search
+    /// that ends behind one without a proved answer and without a limit of the caller (`.infeasible`,
+    /// `.infeasibleOrUnbounded`, `.feasible(stoppedBy: .searchExhausted)`) runs once more, as with `.boundsOnly`, in
+    /// what is left of the time and the nodes: the answer is that of the second run where it has one, a better
+    /// point of the first run is kept, and a warning says which it is (`SecondReducedRun.swift`).
     case reduce
 }
 
@@ -181,6 +188,8 @@ public struct BranchAndBoundAnalysis<RootAnalysis: SolutionAnalysis>: AnalysisDe
     public let root: RootAnalysis
     /// The relative gap between incumbent and bound; `nil` without an incumbent.
     public let gap: Double?
+    /// With `BranchAndBound(presolve: .reduce)` a search can run twice, and a warning then says so: the
+    /// nodes here, and the iterations in `lpIterations`, are those of both runs.
     public let nodesProcessed: Int
     public let nodesOpen: Int
     /// The LP iterations of the search: the root, every node LP, the dives and the
@@ -225,6 +234,10 @@ public struct BranchAndBoundAnalysis<RootAnalysis: SolutionAnalysis>: AnalysisDe
     /// `numericalFailure("the returned point failed its final check")`, with one
     /// `.finalCheckFailed` event in `defenses`, and the count is still 1.
     public internal(set) var finalChecks: Int = 0
+    /// Whether the search ran on a reduced problem whose presolve worked with an end of a column that is known less well
+    /// than the limit (`Presolve.restsOnCoarseEnds`), and no limit of the caller ended a search inside it: what is
+    /// asked before a second run (`BranchAndBound.isAskedOnceMore(_:)`).
+    var restsOnCoarseEnds = false
 
     public init(
         base: SolveRecord, root: RootAnalysis, gap: Double?, nodesProcessed: Int, nodesOpen: Int,
@@ -378,7 +391,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
     public let cuts: Cuts
     /// What the root presolve does to the problem (specification v0.2 §7.7): `.boundsOnly`
     /// by default.
-    public let presolve: MILPPresolve
+    public internal(set) var presolve: MILPPresolve
     /// The techniques of the tree beyond branching and bounding (specification v0.2 §8.8 to
     /// §8.12): `.none` by default, and then the search is what it was before they were built.
     /// The search for a point behind an unbounded root LP (`feasibilitySearch`) is a copy of
@@ -504,9 +517,13 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
         // everything inside it runs by the default (the root and node LPs, the searches a search
         // runs), and the name goes to its answer at the end.
         let (name, context) = context.takingTheName()
+        let deadline = Deadline.after(seconds: context.timeLimit)
         do {
-            let analysis = try await runSearch(problem, context: context, sink: sink, started: started)
-                .named(name, on: given ?? problem)
+            let first = try await runSearch(problem, context: context, sink: sink, started: started)
+            // (Behind `presolve: .reduce`, where the first run ended without a proved answer: `SecondReducedRun.swift`.)
+            let analysis = await answer(
+                after: first, on: problem, context: context, sink: sink, started: started, deadline: deadline
+            ).named(name, on: given ?? problem)
             await sink.finish(status: analysis.status, seconds: analysis.seconds)
             return analysis
         } catch {
@@ -517,15 +534,16 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
 
     // MARK: - The search
 
-    /// The search itself. It was `search(_:context:sink:started:)` until the strategy gained the
+    /// The search itself, one run of it. It was `search(_:context:sink:started:)` until the strategy gained the
     /// property `search` (row TRE-01.1); inside it `search` is the `TreeSearch` of the workers,
-    /// and the options are `self.search`.
+    /// and the options are `self.search`. A search behind `presolve: .reduce` can have a second one
+    /// (`answer(after:on:context:sink:started:deadline:)`).
     ///
     /// `dropped` is given by the search itself, for the one it runs as with `.boundsOnly` in place
     /// of a reduced one that ended without a point the problem as given admits: how many the
     /// reduced one dropped, and its LP iterations, which count in this one's. None (0) says that the
     /// reduced one ended at its root, with an "infeasible" that proves nothing there.
-    private func runSearch(
+    func runSearch(
         _ problem: CompiledLP, context: SolveContext, sink: EventSink, started: UInt64,
         dropped: (candidates: Int, iterations: Int)? = nil
     ) async throws -> BranchAndBoundAnalysis<Engine.Analysis> {
@@ -580,6 +598,9 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
         // `lp` has them already (mode `.boundsOnly`, and a presolve that found the model
         // infeasible, which reduces nothing).
         let reduction: Presolve? = reducing && presolveInfeasible == nil ? pre : nil
+        // Whether a limit of the caller, its cancellation or a failure ended the search for a point behind an
+        // unbounded root, so that the answer is left open: such a run is not made again (`isAskedOnceMore(_:)`).
+        var isLeftOpen = false
 
         let threads = context.resolvedThreads
         let workerCount = deterministic ? 1 : threads
@@ -639,6 +660,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
                 incumbentHistory: summary?.incumbentHistory ?? [], cuts: cutSummary,
                 nodesClosedByPropagation: summary?.nodesClosedByPropagation ?? 0)
             analysis.finalChecks = finalChecks
+            analysis.restsOnCoarseEnds = !isLeftOpen && reduction?.restsOnCoarseEnds == true
             return analysis
         }
 
@@ -728,6 +750,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
                 return await finished(.unbounded, root: root, primal: found)
             }
             let hasNone = pointSearch.outcome == .infeasible
+            isLeftOpen = pointSearch.isLeftOpen
             warnings.append(hasNone ? Self.noFeasiblePointWarning : Self.noPointOfTheRayWarning)
             if let reason = pointSearch.reason { warnings.append(reason) }
             return await finished(hasNone ? .infeasible : .infeasibleOrUnbounded, root: root)
@@ -839,6 +862,7 @@ public struct BranchAndBound<Engine: NodeLPStrategy>: SolverStrategy {
                     // A limit, a cancellation or a failure ended the search for a point: the
                     // answer of §9.5's table is the one from before, with its warning. Where the
                     // search gave up by itself, a second one says so.
+                    isLeftOpen = pointSearch.isLeftOpen
                     warnings.append(Self.unboundedRelaxationWarning)
                     if let reason = pointSearch.reason { warnings.append(reason) }
                     return await finished(.infeasibleOrUnbounded, root: rootAnalysis)

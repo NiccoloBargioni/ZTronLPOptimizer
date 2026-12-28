@@ -1,0 +1,59 @@
+NAME m592
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+ G r3G
+ E r4E
+COLUMNS
+ x0 obj -2.0
+ x0 r0E -3.0
+ x0 r1E 0.5
+ x0 r2E 0.2
+ x0 r4E -0.6666666666666666
+ x1 obj 1.0
+ x1 r0E -0.3599999999999999
+ x1 r1E -0.3
+ x1 r2E -0.3
+ x1 r3G -0.3333333333333333
+ x1 r4E 2.0
+ x2 obj 1.0
+ x2 r0E 0.75
+ x2 r1E 0.1
+ x2 r2E 1.0
+ x2 r4E 1.0
+ x3 obj 0.0
+ x3 r0E 0.7
+ x3 r2E 1.0
+ x3 r3G -0.2
+ x3 r4E 0.2
+ MK4A 'MARKER' 'INTORG'
+ x4 obj -1.0
+ x4 r0E 1.0
+ x4 r1E 5.0
+ x4 r2E 0.1
+ x4 r4E 4.0
+ MK4B 'MARKER' 'INTEND'
+ MK5A 'MARKER' 'INTORG'
+ x5 obj -1.0
+ x5 r0E 1.0
+ x5 r3G -0.3333333333333333
+ MK5B 'MARKER' 'INTEND'
+RHS
+ RHS r0E -15.31
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3G -3.1733333333333333
+ RHS r4E -18.826666666666668
+BOUNDS
+ LO BND x0 -999999996.0
+ UP BND x0 6.0
+ LO BND x1 0.0
+ PL BND x1
+ FR BND x2
+ FR BND x3
+ MI BND x4
+ UP BND x4 0.0
+ FR BND x5
+ENDATA

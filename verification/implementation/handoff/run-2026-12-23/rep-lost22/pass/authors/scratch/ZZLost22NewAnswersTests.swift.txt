@@ -1,0 +1,42 @@
+// Diagnostic of the pass rep-lost22: the rows that the points of eleven new default answers miss. Not in the kit.
+import Testing
+import ZTronLPNumerics
+@testable import ZTronLPCore
+@testable import ZTronLPSimplex
+
+@Suite struct ZZLost22NewAnswersTests {
+    static let beyond: [(Int, Simplex.Method)] = [
+        (23421, .primal), (20895, .primal), (4271, .primal), (548, .primal), (24998, .primal), (6224, .dual),
+        (20497, .primal), (24098, .primal), (3166, .primal), (21699, .dual), (647, .dual),
+    ]
+
+    @Test(arguments: ZZLost22NewAnswersTests.beyond) func rows(s: Int, method: Simplex.Method) async throws {
+        let lp = ReviewDEF01Group.healthy(s).lp
+        let answer = try await Simplex(method).solve(lp)
+        let plain = try await Simplex(method, presolve: false).solve(lp)
+        let x = answer.primal ?? []
+        let activity = lp.compensatedRowActivity(at: x)
+        var largest = [Double](repeating: 0, count: lp.m)
+        for j in 0..<lp.n {
+            for p in lp.a.colStart[j]..<lp.a.colStart[j + 1] {
+                let i = Int(lp.a.rowIndex[p])
+                largest[i] = Swift.max(largest[i], Swift.abs(lp.a.values[p] * x[j]))
+            }
+        }
+        var text = "ZZ ROWS \(s) \(method) miss \(WithinTheCheckTests.miss(x, lp)) in doubles \(ReviewDEF01Group.checkerMiss(lp, x)) plain \(plain.primal.map { WithinTheCheckTests.miss($0, lp) } ?? .nan)"
+        for i in 0..<lp.m {
+            let below = lp.rl[i].isFinite ? lp.rl[i] - activity[i] : 0
+            let above = lp.ru[i].isFinite ? activity[i] - lp.ru[i] : 0
+            let miss = Swift.max(below, above)
+            let side = below > above ? lp.rl[i] : lp.ru[i]
+            if miss > 1e-6 * Swift.max(1, Swift.abs(side)) {
+                text += " | row \(i) side \(side) miss \(miss) largest term \(largest[i]) last place \(largest[i].ulp) ratio \(miss / largest[i].ulp)"
+            }
+        }
+        for j in 0..<lp.n {
+            let miss = Swift.max(lp.xl[j] - x[j], x[j] - lp.xu[j])
+            if miss > 1e-6 * Swift.max(1, Swift.abs(x[j])) { text += " | column \(j) miss \(miss) at \(x[j])" }
+        }
+        print(text)
+    }
+}

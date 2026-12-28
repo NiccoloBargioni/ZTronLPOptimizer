@@ -1,0 +1,36 @@
+NAME m128
+ROWS
+ N obj
+ E r0E
+ E r1E
+ L r2L
+ E r3E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -2.0
+ x0 r0E -3.0000000000000004e-09
+ x0 r1E -3.0
+ x0 r2L -3.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 2.0
+ x1 r0E 1e-09
+ x1 r1E 1.0
+ x1 r2L -3.0
+ x1 r3E -0.30000000000000004
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -3.0
+ x2 r0E 0.5
+ x2 r2L -3.0
+ x2 r3E -1.5
+ MK2B 'MARKER' 'INTEND'
+RHS
+ RHS r0E -0.25
+ RHS r1E 0.0
+ RHS r2L 3.0
+ RHS r3E 1.5
+BOUNDS
+ LO BND x0 0.0
+ PL BND x0
+ FR BND x1
+ FR BND x2
+ENDATA

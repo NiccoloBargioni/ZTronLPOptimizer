@@ -1,0 +1,38 @@
+NAME m566
+ROWS
+ N obj
+ G r0G
+ L r0L
+ G r1G
+ L r1L
+ G r2G
+COLUMNS
+ x0 obj 3.0
+ x0 r0G 2.25
+ x0 r0L 2.25
+ x0 r1G -3.0
+ x0 r1L -3.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -2.0
+ x1 r0G -1.0
+ x1 r0L -1.0
+ x1 r2G -0.2
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 3.0
+ x2 r0G 3.0
+ x2 r0L 3.0
+ x2 r1G -4.0
+ x2 r1L -4.0
+RHS
+ RHS r0G -7.25
+ RHS r0L -6.75
+ RHS r1G -0.5
+ RHS r1L 0.0
+ RHS r2G -1.2000000000000002
+BOUNDS
+ MI BND x0
+ UP BND x0 0.0
+ LO BND x1 1.0
+ UP BND x1 9.0
+ FR BND x2
+ENDATA

@@ -1,0 +1,53 @@
+NAME m1386
+ROWS
+ N obj
+ E r0E
+ G r1G
+ G r2G
+ L r2L
+ G r3G
+ L r4L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 1.0
+ x0 r0E 1.0
+ x0 r2G 1.0
+ x0 r2L 1.0
+ x0 r4L -0.30000000000000004
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -1.0
+ x1 r0E 2.0
+ x1 r3G -1.5
+ x1 r4L 2.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 0.0
+ x2 r1G -0.1
+ x3 obj 2.0
+ x3 r0E -3.033333333333333
+ x3 r1G -1.0
+ x3 r2G -3.0
+ x3 r2L -3.0
+ x3 r4L -1.0
+ x4 obj 1.0
+ x4 r0E 0.1
+ x4 r1G 3.0
+ x4 r3G -0.2
+ x4 r4L -1.0
+RHS
+ RHS r0E 11.003333333333334
+ RHS r1G 0.0
+ RHS r2G -3.0
+ RHS r2L 0.0
+ RHS r3G -7.84
+ RHS r4L -1.2000000000000008
+BOUNDS
+ FR BND x0
+ LO BND x1 3.0
+ UP BND x1 6.0
+ MI BND x2
+ UP BND x2 1.0
+ MI BND x3
+ UP BND x3 5.0
+ FR BND x4
+ENDATA

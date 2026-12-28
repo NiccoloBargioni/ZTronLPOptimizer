@@ -1,0 +1,43 @@
+NAME m1245
+ROWS
+ N obj
+ E r0E
+ G r1G
+ L r1L
+ E r2E
+COLUMNS
+ x0 obj 1.0
+ x0 r0E 0.25
+ x0 r1G 1.25
+ x0 r1L 1.25
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -3.0
+ x1 r0E 2.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 0.0
+ x2 r0E -5.59999999415
+ x2 r1G -4.0
+ x2 r1L -4.0
+ x2 r2E -1.0
+ x3 obj -3.0
+ x3 r0E 1e-09
+ x3 r2E -4.0
+ x4 obj 0.0
+ x4 r0E 0.7
+ x4 r1G 0.5
+ x4 r1L 0.5
+RHS
+ RHS r0E 3.124999960800011
+ RHS r1G -3.0
+ RHS r1L 0.0
+ RHS r2E 0.0
+BOUNDS
+ MI BND x0
+ UP BND x0 1.25
+ LO BND x1 0.0
+ UP BND x1 3.0
+ MI BND x2
+ UP BND x2 -7.0
+ FR BND x3
+ FR BND x4
+ENDATA

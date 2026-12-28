@@ -1,0 +1,44 @@
+NAME m922
+ROWS
+ N obj
+ G r0G
+ E r1E
+ G r2G
+COLUMNS
+ x0 obj -1.0
+ x0 r0G -0.1
+ x0 r1E -1.0
+ x0 r2G -0.5
+ x1 obj 3.0
+ x1 r0G 0.75
+ x1 r1E 1.0
+ x1 r2G 1.3333333333333333
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -2.0
+ x2 r0G 1.0
+ x2 r2G -1.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 1.0
+ x3 r0G -3.0
+ x3 r1E -4.0
+ MK4A 'MARKER' 'INTORG'
+ x4 obj 1.0
+ x4 r0G -3.0
+ x4 r1E 0.5
+ x4 r2G -1.0
+ MK4B 'MARKER' 'INTEND'
+RHS
+ RHS r0G -12.350000000000001
+ RHS r1E 0.0
+ RHS r2G -43.166666666666664
+BOUNDS
+ LO BND x0 1.0
+ PL BND x0
+ FR BND x1
+ LO BND x2 -5.0
+ UP BND x2 2.0
+ MI BND x3
+ UP BND x3 -7.0
+ LO BND x4 -999999996.0
+ UP BND x4 6.0
+ENDATA

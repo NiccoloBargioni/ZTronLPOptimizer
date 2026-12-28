@@ -1,0 +1,354 @@
+// Diagnostic of the pass rep-claims23 (rows 23 and 24 of the open high findings). Not in the kit.
+import Foundation
+import Testing
+@testable import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+@testable import ZTronLPTestSupport
+
+enum ZZ23 {
+    static let folder = "/private/tmp/claude-501/s/523035753280/scratchpad/run/rep-claims23"
+    static let environment = ProcessInfo.processInfo.environment
+    static let tag: String = environment["ZZ_TAG"] ?? "untagged"
+    static let sample: String = environment["ZZ_SAMPLE"] ?? "1"
+
+    /// Sample 1: the 4,020 programs of row 22 and the 1,800 of item 95. Sample 2: 200,000 to 205,819. Sample 3: the 6,000
+    /// over 6 and 8 decades among 100,000 to 114,999.
+    static let seeds: [Int] = {
+        var all: [Int] = []
+        if sample == "1" {
+            for s in 0..<4_500 where (s / 5) % 5 >= 3 { all.append(s) }
+            for s in 5_000..<6_700 where (s / 5) % 5 >= 2 { all.append(s) }
+            for s in 20_000..<25_000 where (s / 5) % 5 >= 2 { all.append(s) }
+        } else if sample == "2" {
+            all = Array(200_000..<205_820)
+        } else if sample == "3" {
+            for s in 100_000..<115_000 where (s / 5) % 5 >= 3 { all.append(s) }
+        } else {
+            // A file with one seed a line.
+            all = ((try? String(contentsOfFile: sample, encoding: .utf8)) ?? "").split(separator: "\n").compactMap { Int($0) }
+        }
+        return all
+    }()
+
+    static func short(_ status: SolveStatus) -> String {
+        if case .optimal = status { return "optimal" }
+        return "\(status)".replacingOccurrences(of: " ", with: "_")
+    }
+    static func short(_ status: SimplexOutcome.Status) -> String {
+        if case .optimal = status { return "optimal" }
+        return String("\(status)".replacingOccurrences(of: " ", with: "_").prefix(60))
+    }
+    static func hash(_ values: [Double]?) -> String {
+        var h: UInt64 = 0xcbf2_9ce4_8422_2325
+        for v in values ?? [] { h = (h ^ v.bitPattern) &* 0x0000_0100_0000_01b3 }
+        return String(h, radix: 16)
+    }
+    /// F a further run was proved, f none was; W the solve without presolve answered, w it did not; U the run without scaling was made (once
+    /// each); C, c the claim of the run without scaling was replaced or stood after further runs; Q, q the same of an unproved optimum.
+    static func how(_ warnings: [String]) -> String {
+        var text = ""
+        for w in warnings {
+            if w.hasPrefix("the basis that is optimal for the scaled problem is not optimal") { text += "U" }
+            if w.hasPrefix("the run without scaling left no answer, and the scaled") { text += "F" }
+            if w.hasPrefix("the run without scaling left no answer, and further") { text += "f" }
+            if w.hasPrefix("the run without scaling called the problem") { text += w.contains("the answer is that run's") ? "C" : "c" }
+            if w.hasPrefix("the answer after the run without scaling is an optimum that") { text += w.contains("the answer is that run's") ? "Q" : "q" }
+            if w.hasPrefix("the solve of the presolved problem ended without an answer") { text += w.hasSuffix("the answer is that run's") ? "W" : "w" }
+        }
+        return text.isEmpty ? "-" : text
+    }
+    static func write(_ text: String, to name: String) throws {
+        let url = URL(fileURLWithPath: "\(folder)/logs/\(tag)/\(name)")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+    }
+    static func bits(_ values: [Double]) -> String { "[" + values.map { "\"\(String($0.bitPattern, radix: 16))\"" }.joined(separator: ",") + "]" }
+    static func dump(_ lp: CompiledLP, _ more: [(String, [Double])], to name: String) throws {
+        var text = "{\"m\":\(lp.m),\"n\":\(lp.n),\"start\":\(lp.a.colStart),\"index\":\(lp.a.rowIndex.map(Int.init)),"
+        text += "\"values\":\(bits(lp.a.values)),\"c\":\(bits(lp.c)),\"xl\":\(bits(lp.xl)),\"xu\":\(bits(lp.xu)),\"rl\":\(bits(lp.rl)),\"ru\":\(bits(lp.ru))"
+        for (key, values) in more { text += ",\"\(key)\":\(bits(values))" }
+        try write(text + "}\n", to: name)
+    }
+    static func minimized(_ values: [Double]?, _ lp: CompiledLP) -> [Double] {
+        (values ?? []).map { lp.sense == .maximize ? -$0 : $0 }
+    }
+
+    /// The sum of |z_j x_j| over the columns that the certificate `ray` leaves out, at the point x, beside its value.
+    static func leftOut(_ ray: [Double], _ x: [Double], _ lp: CompiledLP) -> (value: Double, sum: Double, count: Int, largestShare: Double) {
+        let check = lp.farkasCheck(ray)
+        var sum = 0.0, count = 0, share = 0.0
+        let y = ray.indices.map { (ray[$0] > 0 ? lp.rl[$0] : lp.ru[$0]).isFinite ? ray[$0] : 0 }
+        for j in 0..<lp.n {
+            var z = ZTronLPCore.CompensatedSum(), size = 0.0
+            for p in lp.a.colStart[j]..<lp.a.colStart[j + 1] {
+                z.add(lp.a.values[p], times: y[Int(lp.a.rowIndex[p])])
+                size += abs(lp.a.values[p] * y[Int(lp.a.rowIndex[p])])
+            }
+            guard z.value != 0 else { continue }
+            let bound = z.value > 0 ? lp.xu[j] : lp.xl[j]
+            if !bound.isFinite { sum += z.value * x[j]; count += 1; share = max(share, abs(z.value) / size) }
+        }
+        return (check.value, sum, count, share)
+    }
+
+    /// What a run is worth on `lp`: `status:flags:iterations:off`; c holds by the measure, n near, p accepted by the checker, h proved
+    /// (`holdsByTheCheck`), t its basis holds with no tolerance.
+    static func verdict(_ o: SimplexOutcome, on lp: CompiledLP, _ strategy: Simplex, _ scaling: ScalingMode, off: ([Double]) -> Double) -> String {
+        guard case .optimal = o.status else { return "\(short(o.status)):-:\(o.iterations):nan" }
+        let clean = Simplex.unscaledViolation(of: o, on: lp, tolerances: .default) == nil
+        let near = Simplex.isNear(o, on: lp, tolerances: .default)
+        let accepted = Simplex.missBeyondTheCheck(o.x, on: lp) == 0
+        let holds = Simplex.holdsByTheCheck(x: o.x, y: o.y, on: lp, tolerances: .default)
+        let tight = strategy.holdsWithNoTolerance(o.basis, on: Scaler.scale(lp, mode: scaling), isOptimal: true)
+        return "optimal:\(clean ? "c" : "-")\(near ? "n" : "-")\(accepted ? "p" : "-")\(holds ? "h" : "-")\(tight ? "t" : "-"):\(o.iterations):\(off(o.x))"
+    }
+
+    /// The line of the place where a solve of `problem` makes the run without scaling; `nil` where it makes none.
+    static func place(
+        _ name: String, _ method: Simplex.Method, presolve: Bool, on problem: CompiledLP, planted: Double, cap: Int?, all: Bool = false
+    ) async throws -> String? {
+        let original = problem.relaxed()
+        let strategy = Simplex(method, maxIterations: cap)
+        let pre = presolve ? Presolve.run(original, tolerances: .default, mode: .full) : .identity(original)
+        guard case .reduced = pre.outcome else { return nil }
+        let lp = pre.reduced
+        var engine = Simplex(method).engine(on: Scaler.scale(lp, mode: strategy.scaling), given: lp, context: SolveContext(), sink: nil)
+        var gate = WorkGate(deadline: .none)
+        let first = try await engine.run(method: method, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
+        guard case .optimal = first.status, let miss = Simplex.unscaledViolation(of: first, on: lp, tolerances: .default) else { return nil }
+        func off(_ x: [Double]) -> Double {
+            ReviewDEF01Group.relative(original.objective(at: pre.isIdentityMapping ? x : pre.expandPrimal(x)), planted)
+        }
+        let second = try await strategy.secondRun(
+            first: first, on: lp, context: SolveContext(), sink: nil, gate: &gate, faults: SimplexFaultInjection())
+        var kind = "none"
+        switch second.status {
+        case .infeasible, .unbounded: kind = "claim"
+        case .optimal: kind = Simplex.holdsByTheCheck(x: second.x, y: second.y, on: lp, tolerances: .default) ? "proved" : "unproved"
+        default: break
+        }
+        var out = "\(name) \(method) \(presolve ? "P" : "N") \(kind) miss=\(miss.primal)/\(miss.dual) first=\(verdict(first, on: lp, strategy, strategy.scaling, off: off)) second=\(verdict(second, on: lp, strategy, .none, off: off))"
+        guard all || kind == "claim" || kind == "unproved" else { return out }
+        if let ray = second.dualRay, second.status == .infeasible {
+            let shown = Simplex.withTheBoundsThatRowsShow(lp)
+            out += " proof=\(Simplex.provesWithNothingLeftOut(ray, thatNoPointHolds: shown)) none-passes=\(Simplex.proofThatNonePasses(ray, on: lp) != nil) leaves-out=\(Simplex.leavesOutAColumn(ray, of: lp)) noise=\(lp.farkasCheck(ray).noise)"
+        }
+        let limit = max(500, 3 * first.iterations)
+        for (k, further) in strategy.furtherRuns.enumerated() {
+            var level = Tolerances.default
+            if let tight = further.tolerance { level = .refined(from: .default, primal: tight, dual: tight, pivot: level.pivot) }
+            let asked = Simplex(further.method, maxIterations: limit, presolve: false, scaling: further.scaling, tolerances: level)
+            var engine = asked.engine(on: Scaler.scale(lp, mode: further.scaling), given: lp, context: SolveContext(), sink: nil)
+            let start: WarmStart = further.tolerance == nil ? .none : .incremental(parent: first.basis, changes: [])
+            let run = try await engine.run(method: further.method, warmStart: start, cutoff: nil, iterationLimit: nil, gate: &gate)
+            out += " R\(k + 1)=\(verdict(run, on: lp, strategy, further.scaling, off: off))"
+            if case .optimal = run.status {
+                out += "/miss\(lp.a.multiply(run.x).indices.map { i in max(lp.rl[i] - lp.a.multiply(run.x)[i], lp.a.multiply(run.x)[i] - lp.ru[i]) }.max() ?? 0)"
+                if let ray = second.dualRay, second.status == .infeasible {
+                    let left = leftOut(ray, run.x, lp)
+                    out += "/value\(left.value)/left-out\(left.sum)x\(left.count)/share\(left.largestShare)"
+                }
+            }
+        }
+        return out
+    }
+
+    /// `lp` with one more column.
+    static func appending(_ entries: [(row: Int, value: Double)], cost: Double, lower: Double, upper: Double, to lp: CompiledLP) -> CompiledLP {
+        let a = SparseCSC(
+            rows: lp.a.rows, cols: lp.a.cols + 1, colStart: lp.a.colStart + [lp.a.values.count + entries.count],
+            rowIndex: lp.a.rowIndex + entries.sorted { $0.row < $1.row }.map { Int32($0.row) },
+            values: lp.a.values + entries.sorted { $0.row < $1.row }.map(\.value))
+        return CompiledLP(a: a, c: lp.c + [cost], c0: lp.c0, sense: lp.sense, xl: lp.xl + [lower], xu: lp.xu + [upper], rl: lp.rl, ru: lp.ru)
+    }
+
+    /// The healthy program with its own objective held below the optimum by `share` of it: no point is left.
+    static func cutOff(_ planted: PlantedInstance, by share: Double) -> CompiledLP {
+        let lp = planted.lp
+        var worth = ZTronLPCore.CompensatedSum()
+        for j in 0..<lp.n { worth.add(lp.c[j], times: planted.primal[j]) }
+        let columns = (0..<lp.n).filter { lp.c[$0] != 0 }
+        return lp.appendingRows([(columns.map(Int32.init), columns.map { lp.c[$0] }, -.infinity, worth.value - share * max(1, abs(worth.value)))])
+    }
+
+    /// The healthy program with the sum of two of its tight rows asked for once more, the other way round and moved by `share` of its side.
+    static func turned(_ planted: PlantedInstance, by share: Double) -> CompiledLP? {
+        let lp = planted.lp
+        let tight = (0..<lp.m).filter { planted.dual[$0] != 0 }.sorted { abs(planted.dual[$0]) > abs(planted.dual[$1]) }
+        guard tight.count >= 2 else { return nil }
+        var row = [Int: Double](), side = 0.0, size = 0.0
+        for i in tight.prefix(2) {
+            let sign: Double = planted.dual[i] > 0 ? 1 : -1
+            var largest = 0.0
+            for j in 0..<lp.n { for p in lp.a.colStart[j]..<lp.a.colStart[j + 1] where Int(lp.a.rowIndex[p]) == i { largest = max(largest, abs(lp.a.values[p])) } }
+            let weight = sign * pow(2, -(log2(largest)).rounded())
+            for j in 0..<lp.n { for p in lp.a.colStart[j]..<lp.a.colStart[j + 1] where Int(lp.a.rowIndex[p]) == i { row[j, default: 0] += weight * lp.a.values[p] } }
+            let bound = planted.dual[i] > 0 ? lp.rl[i] : lp.ru[i]
+            guard bound.isFinite else { return nil }
+            side += weight * bound
+            size += abs(weight * bound)
+        }
+        let columns = row.keys.sorted()
+        return lp.appendingRows([(columns.map(Int32.init), columns.map { row[$0]! }, -.infinity, side - share * max(1, size))])
+    }
+
+    /// The healthy program with a column more that nothing stops and that costs -`cost`, with entries of the size `entry` in rows with one
+    /// side that hold nothing at the optimum.
+    static func falling(_ planted: PlantedInstance, cost: Double, entry: Double) -> CompiledLP? {
+        let lp = planted.lp
+        let open = (0..<lp.m).filter { planted.dual[$0] == 0 && lp.rl[$0].isFinite != lp.ru[$0].isFinite }
+        guard !open.isEmpty else { return nil }
+        let entries = open.prefix(2).map { i -> (row: Int, value: Double) in (i, lp.rl[i].isFinite ? entry : -entry) }
+        return appending(entries, cost: -cost, lower: 0, upper: .infinity, to: lp)
+    }
+}
+
+@Suite struct ZZ23BaselineTests {
+    @Test(arguments: 0..<16) func baseline(chunk: Int) async throws {
+        var lines: [String] = []
+        for k in stride(from: chunk, to: ZZ23.seeds.count, by: 16) {
+            let s = ZZ23.seeds[k]
+            let planted = ReviewDEF01Group.healthy(s)
+            for method in [Simplex.Method.dual, .primal] {
+                for presolve in [true, false] {
+                    let a = try await Simplex(method, presolve: presolve).solve(planted.lp)
+                    let off = ReviewDEF01Group.relative(a.objectiveValue, planted.objective)
+                    let bits = a.objectiveValue.map { String($0.bitPattern, radix: 16) } ?? "-"
+                    var proved = "-"
+                    if a.status == .optimal, let x = a.primal {
+                        proved = Simplex.holdsByTheCheck(x: x, y: ZZ23.minimized(a.dual, planted.lp), on: planted.lp, tolerances: .default) ? "h" : "u"
+                    }
+                    lines.append(
+                        "\(s) \(method) \(presolve ? "P" : "N") \(ZZ23.short(a.status)) \(bits) \(a.iterations) "
+                            + "\(a.phase1Iterations) \(a.postsolveRepairs) \(off) \(ZZ23.hash(a.primal)) \(ZZ23.hash(a.dual)) "
+                            + "\(a.seconds) \(ZZ23.how(a.warnings)) \(proved)")
+                }
+            }
+        }
+        try ZZ23.write(lines.joined(separator: "\n") + "\n", to: "baseline-\(chunk).txt")
+    }
+}
+
+@Suite struct ZZ23PlaceTests {
+    @Test(arguments: 0..<16) func places(chunk: Int) async throws {
+        var lines: [String] = []
+        for k in stride(from: chunk, to: ZZ23.seeds.count, by: 16) {
+            let planted = ReviewDEF01Group.healthy(ZZ23.seeds[k])
+            for method in [Simplex.Method.dual, .primal] {
+                for presolve in [true, false] {
+                    if let line = try await ZZ23.place(
+                        "\(ZZ23.seeds[k])", method, presolve: presolve, on: planted.lp, planted: planted.objective, cap: 3_000) {
+                        lines.append(line)
+                    }
+                }
+            }
+        }
+        try ZZ23.write(lines.joined(separator: "\n") + "\n", to: "places-\(chunk).txt")
+    }
+}
+
+@Suite struct ZZ23CaseTests {
+    @Test(arguments: [(5748, Simplex.Method.primal, true), (24773, .dual, false), (110_648, .primal, true)])
+    func anatomy(s: Int, method: Simplex.Method, presolve: Bool) async throws {
+        let planted = ReviewDEF01Group.healthy(s)
+        let original = planted.lp.relaxed()
+        let a = try await Simplex(method, presolve: presolve).solve(planted.lp)
+        var out = ["ZZ CASE s\(s) \(method) \(presolve ? "P" : "N") \(planted.lp.sense) \(planted.lp.m)x\(planted.lp.n) planted \(planted.objective)"]
+        out.append("  solve: \(ZZ23.short(a.status)) objective \(String(describing: a.objectiveValue)) off \(ReviewDEF01Group.relative(a.objectiveValue, planted.objective)) iterations \(a.iterations) repairs \(a.postsolveRepairs) ray \(a.dualRay != nil)")
+        for w in a.warnings { out.append("    warning: \(w)") }
+        for e in a.defenses { out.append("    defense: \(e)") }
+        out.append("  place: \(try await ZZ23.place("\(s)", method, presolve: presolve, on: planted.lp, planted: planted.objective, cap: nil, all: true) ?? "none")")
+        let pre = presolve ? Presolve.run(original, tolerances: .default, mode: .full) : .identity(original)
+        let lp = pre.reduced
+        let strategy = Simplex(method)
+        var engine = strategy.engine(on: Scaler.scale(lp, mode: strategy.scaling), given: lp, context: SolveContext(), sink: nil)
+        var gate = WorkGate(deadline: .none)
+        let first = try await engine.run(method: method, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
+        let second = try await strategy.secondRun(
+            first: first, on: lp, context: SolveContext(), sink: nil, gate: &gate, faults: SimplexFaultInjection())
+        let reducedPlanted = pre.isIdentityMapping ? planted.primal : pre.reducePrimal(planted.primal)
+        out.append("  reduced \(lp.m)x\(lp.n); objective first \(lp.internalObjective(at: first.x)) second \(second.x.count == lp.n ? lp.internalObjective(at: second.x) : .nan) planted \(lp.internalObjective(at: reducedPlanted))")
+        out.append("  second: \(second.status) iterations \(second.iterations) after \(first.iterations); warnings \(second.warnings)")
+        out.append("  planted point: checker's miss on the problem as given \(Simplex.missBeyondTheCheck(planted.primal, on: original)), on the reduced one \(Simplex.missBeyondTheCheck(reducedPlanted, on: lp))")
+        out.append("  floors of the first answer: \(String(describing: lp.dualBound(y: first.y, tolerance: 1e-7)?.bound)) and \(String(describing: lp.dualBound(y: first.y, near: first.x, missing: MissingColumnBounds(reach: 1, implied: lp.impliedColumnBounds))))")
+        out.append("  floors of the second answer: \(String(describing: lp.dualBound(y: second.y, tolerance: 1e-7)?.bound)) and \(second.x.count == lp.n ? String(describing: lp.dualBound(y: second.y, near: second.x, missing: MissingColumnBounds(reach: 1, implied: lp.impliedColumnBounds))) : "-")")
+        try ZZ23.dump(lp, [("ray", second.dualRay ?? []), ("planted", reducedPlanted), ("first", first.x), ("firsty", first.y), ("second", second.x), ("secondy", second.y)], to: "case-\(s)-reduced.json")
+        try ZZ23.dump(original, [("ray", a.dualRay ?? []), ("planted", planted.primal), ("plantedy", planted.dual), ("answer", a.primal ?? [])], to: "case-\(s)-original.json")
+        print(out.joined(separator: "\n"))
+        try ZZ23.write(out.joined(separator: "\n") + "\n", to: "case-\(s).txt")
+    }
+}
+
+/// The claims "infeasible" of the scaled run itself on healthy programs, and what the further runs of the answer 0 of it would say.
+@Suite struct ZZ23ScaledClaimTests {
+    @Test(arguments: [(200_823, Simplex.Method.dual), (204_772, .primal), (205_548, .dual), (107_220, .primal)])
+    func scaledClaim(s: Int, method: Simplex.Method) async throws {
+        let planted = ReviewDEF01Group.healthy(s)
+        let lp = planted.lp.relaxed()
+        let a = try await Simplex(method, presolve: false).solve(lp)
+        var out = "ZZ SCALED CLAIM \(s) \(method) \(lp.m)x\(lp.n) \(ZZ23.short(a.status)) \(a.iterations) it. off \(ReviewDEF01Group.relative(a.objectiveValue, planted.objective)) \(a.warnings)"
+        if let ray = a.dualRay {
+            let left = ZZ23.leftOut(ray, planted.primal, lp)
+            var weighted = 0.0, rounding = 0.0
+            let activity = lp.a.multiply(planted.primal), terms = lp.rowTermMagnitudes(at: planted.primal)
+            for i in 0..<lp.m where ray[i] != 0 {
+                let side = ray[i] > 0 ? lp.rl[i] : lp.ru[i]
+                if side.isFinite { weighted += ray[i] * (side - activity[i]); rounding += abs(ray[i]) * terms[i] * 0x1p-53 }
+            }
+            out += " value \(left.value) left out \(left.count) columns worth \(left.sum) at the planted point, share \(left.largestShare); the planted point misses the rows, weighted, by \(weighted), one unit roundoff of the terms \(rounding); shut out \(Simplex.shutsOut(planted.primal, by: ray, on: lp, tolerance: 1e-7)) none-passes \(Simplex.proofThatNonePasses(ray, on: lp) != nil)"
+        }
+        for other in [Simplex(method, presolve: false, scaling: .none), Simplex(method, presolve: false, scaling: .equilibration), Simplex(method == .dual ? .primal : .dual, presolve: false), Simplex(method)] {
+            let b = try await other.solve(lp)
+            out += "\n   \(other.method) \(other.scaling) presolve \(other.presolve): \(ZZ23.short(b.status)) \(b.iterations) it. off \(ReviewDEF01Group.relative(b.objectiveValue, planted.objective))"
+        }
+        print(out)
+        try ZZ23.write(out + "\n", to: "scaled-claim-\(s).txt")
+    }
+}
+
+/// Programs without a point and programs that fall for ever.
+@Suite struct ZZ23NoOptimumTests {
+    static let shares = [1e-3, 1e-5, 1e-6, 1e-7, 1e-8, 1e-9]
+    @Test(arguments: 0..<16) func programsWithoutAnOptimum(chunk: Int) async throws {
+        var lines: [String] = []
+        for s in stride(from: 300_000 + chunk, to: 300_000 + 16 * 40, by: 16) {
+            let planted = ReviewDEF01Group.healthy(s)
+            var problems: [(String, CompiledLP)] = []
+            for share in Self.shares {
+                problems.append(("cut:\(share)", ZZ23.cutOff(planted, by: share)))
+                if let lp = ZZ23.turned(planted, by: share) { problems.append(("turned:\(share)", lp)) }
+            }
+            for entry in [1.0, 1e3, 1e6] {
+                for cost in [1e-2, 1e-4, 1e-6] { if let lp = ZZ23.falling(planted, cost: cost, entry: entry) { problems.append(("fall:\(cost):\(entry)", lp)) } }
+            }
+            for (name, lp) in problems {
+                for method in [Simplex.Method.dual, .primal] {
+                    for presolve in [true, false] {
+                        let a = try await Simplex(method, maxIterations: 5_000, presolve: presolve).solve(lp)
+                        let place = ZZ23.tag.contains("after") ? "-" : try await ZZ23.place("", method, presolve: presolve, on: lp, planted: .nan, cap: 3_000) ?? "-"
+                        lines.append("\(s) \(method) \(presolve ? "P" : "N") \(name) \(ZZ23.short(a.status)) \(a.iterations) \(ZZ23.how(a.warnings)) \(a.objectiveValue ?? .nan) | \(place)")
+                    }
+                }
+            }
+        }
+        try ZZ23.write(lines.joined(separator: "\n") + "\n", to: "none-\(chunk).txt")
+    }
+}
+
+@Suite struct ZZ23NetlibTests {
+    @Test func netlib() async throws {
+        var lines: [String] = []
+        for name in NetlibFixtures.names {
+            let lp = try NetlibFixtures.load(name)
+            for method in [Simplex.Method.dual, .primal] {
+                for presolve in [true, false] {
+                    let a = try await Simplex(method, presolve: presolve).solve(lp)
+                    let bits = a.objectiveValue.map { String($0.bitPattern, radix: 16) } ?? "-"
+                    lines.append("\(name) \(method) \(presolve ? "P" : "N") \(ZZ23.short(a.status)) \(bits) \(a.iterations) \(a.phase1Iterations) \(a.postsolveRepairs) 0 \(ZZ23.hash(a.primal)) \(ZZ23.hash(a.dual)) \(a.seconds) \(ZZ23.how(a.warnings)) -")
+                }
+            }
+        }
+        try ZZ23.write(lines.joined(separator: "\n") + "\n", to: "netlib.txt")
+    }
+}

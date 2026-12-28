@@ -1,0 +1,41 @@
+NAME m630
+ROWS
+ N obj
+ L r0L
+ E r1E
+ L r2L
+ L r3L
+ G r4G
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 0.0
+ x0 r0L 1.0
+ x0 r3L 0.6666666666666666
+ x0 r4G -1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -2.0
+ x1 r0L -0.00029999999999996696
+ x1 r1E -0.3
+ x1 r2L -0.3
+ x1 r3L -0.5
+ x1 r4G -0.1
+ x2 obj 0.0
+ x2 r0L 3.0
+ x2 r2L 1.0
+ x3 obj 2.0
+ x3 r0L 0.001
+ x3 r1E 1.0
+ x3 r2L 1.0
+RHS
+ RHS r0L 5.25
+ RHS r1E 0.0
+ RHS r2L 0.0
+ RHS r3L 2.333333333333333
+ RHS r4G -5.2
+BOUNDS
+ FR BND x0
+ LO BND x1 2.0
+ PL BND x1
+ FR BND x2
+ FR BND x3
+ENDATA

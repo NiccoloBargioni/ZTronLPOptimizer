@@ -1,0 +1,50 @@
+NAME m1077
+ROWS
+ N obj
+ E r0E
+ G r1G
+ L r1L
+ E r2E
+COLUMNS
+ x0 obj -3.0
+ x0 r0E 0.3333333333333333
+ x0 r2E 0.2
+ x1 obj 2.0
+ x1 r0E -2099984.997900015
+ x1 r1G -3.0
+ x1 r1L -3.0
+ x1 r2E -8.0
+ x2 obj 3.0
+ x2 r0E 700000.0
+ x2 r1G 1.0
+ x2 r1L 1.0
+ x2 r2E 1.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -1.0
+ x3 r0E 3.0
+ x3 r2E -1.0
+ MK3B 'MARKER' 'INTEND'
+ MK4A 'MARKER' 'INTORG'
+ x4 obj 3.0
+ x4 r0E 0.5
+ MK4B 'MARKER' 'INTEND'
+ x5 obj -2.0
+ x5 r0E 1.25
+ x5 r2E 0.1
+RHS
+ RHS r0E 1.1208333333333333
+ RHS r1G -3.0
+ RHS r1L 0.0
+ RHS r2E 0.0
+BOUNDS
+ LO BND x0 1.25
+ PL BND x0
+ LO BND x1 0.0
+ UP BND x1 1000000000.0
+ FR BND x2
+ FR BND x3
+ LO BND x4 4.0
+ UP BND x4 9.0
+ MI BND x5
+ UP BND x5 -1.75
+ENDATA

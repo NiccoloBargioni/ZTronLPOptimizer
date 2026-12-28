@@ -1,0 +1,255 @@
+// Diagnostic of the pass rep-lost22 (row 22 of the open high findings). Not in the kit.
+import Foundation
+import Testing
+@testable import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+@testable import ZTronLPTestSupport
+
+enum ZZLost22 {
+    static let folder = "/private/tmp/claude-501/s/523035753280/scratchpad/run/rep-lost22"
+    static let tag: String = ProcessInfo.processInfo.environment["ZZ_TAG"] ?? "untagged"
+
+    /// The 19 of the finding: even seeds dual, odd ones primal.
+    static let lost = [
+        6121, 6541, 22424, 23146, 5372, 21595, 20374, 23421, 23774, 20895, 20022, 24722, 20172, 21045, 24597, 24997, 20497,
+        6224, 23498,
+    ]
+
+    /// The 4,020 programs of the finding and the 1,800 of item 95.
+    static let seeds: [Int] = {
+        var all: [Int] = []
+        for s in 0..<4_500 where (s / 5) % 5 >= 3 { all.append(s) }
+        for s in 5_000..<6_700 where (s / 5) % 5 >= 2 { all.append(s) }
+        for s in 20_000..<25_000 where (s / 5) % 5 >= 2 { all.append(s) }
+        return all
+    }()
+
+    static func method(_ s: Int) -> Simplex.Method { s % 2 == 0 ? .dual : .primal }
+
+    static func short(_ status: SolveStatus) -> String {
+        if case .optimal = status { return "optimal" }
+        return "\(status)".replacingOccurrences(of: " ", with: "_")
+    }
+
+    static func hash(_ values: [Double]?) -> String {
+        var h: UInt64 = 0xcbf2_9ce4_8422_2325
+        for v in values ?? [] { h = (h ^ v.bitPattern) &* 0x0000_0100_0000_01b3 }
+        return String(h, radix: 16)
+    }
+
+    /// F a further run was proved, f none was; W the solve without presolve answered, w it did not; - neither asked.
+    static func how(_ warnings: [String]) -> String {
+        var text = ""
+        for w in warnings {
+            if w.hasPrefix("the run without scaling left no answer, and the scaled") { text += "F" }
+            if w.hasPrefix("the run without scaling left no answer, and further") { text += "f" }
+            if w.hasPrefix("the solve of the presolved problem ended without an answer") { text += w.hasSuffix("the answer is that run's") ? "W" : "w" }
+        }
+        return text.isEmpty ? "-" : text
+    }
+
+    static func write(_ text: String, to name: String) throws {
+        let url = URL(fileURLWithPath: "\(folder)/logs/\(tag)/\(name)")
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try text.write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    static func variants(_ method: Simplex.Method, cap: Int) -> [(name: String, strategy: Simplex)] {
+        let other: Simplex.Method = method == .dual ? .primal : .dual
+        var tight = Tolerances.default
+        tight.primalFeasibility = 1e-9
+        tight.dualFeasibility = 1e-9
+        var loose = Tolerances.default
+        loose.primalFeasibility = 1e-6
+        loose.dualFeasibility = 1e-6
+        return [
+            ("as-is", Simplex(method, maxIterations: cap, presolve: false)),
+            ("other", Simplex(other, maxIterations: cap, presolve: false)),
+            ("dantzig", Simplex(method, pricing: .dantzig, maxIterations: cap, presolve: false)),
+            ("steepest", Simplex(method, pricing: .steepestEdge, maxIterations: cap, presolve: false)),
+            ("pert-off", Simplex(method, perturbation: .off, maxIterations: cap, presolve: false)),
+            ("pert-always", Simplex(method, perturbation: .always, maxIterations: cap, presolve: false)),
+            ("unscaled", Simplex(method, maxIterations: cap, presolve: false, scaling: .none)),
+            ("equilibrated", Simplex(method, maxIterations: cap, presolve: false, scaling: .equilibration)),
+            ("other-unscaled", Simplex(other, maxIterations: cap, presolve: false, scaling: .none)),
+            ("qr", Simplex(method, factorization: .sparseQR, maxIterations: cap, presolve: false)),
+            ("refactoring", Simplex(method, maxIterations: cap, presolve: false, conclusion: .afterRefactoring)),
+            ("1e-9", Simplex(method, maxIterations: cap, presolve: false, tolerances: tight)),
+            ("1e-6", Simplex(method, maxIterations: cap, presolve: false, tolerances: loose)),
+        ]
+    }
+}
+
+final class ZZEvents: @unchecked Sendable {
+    private let lock = NSLock()
+    private var held: [String] = []
+    func add(_ event: SolverEvent) {
+        guard case .simplexIteration(let k, let objective, let infeasibility, let phase) = event else { return }
+        lock.lock()
+        held.append("\(k):p\(phase) f \(objective) i \(infeasibility)")
+        lock.unlock()
+    }
+    var all: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return held
+    }
+}
+
+@Suite struct ZZLost22BaselineTests {
+    @Test(arguments: 0..<16) func baseline(chunk: Int) async throws {
+        var lines: [String] = []
+        var iterations = [0, 0]
+        var seconds = [0.0, 0.0]
+        var counted = 0
+        var lost = 0
+        var wrong = 0
+        for k in stride(from: chunk, to: ZZLost22.seeds.count, by: 16) {
+            let s = ZZLost22.seeds[k]
+            let planted = ReviewDEF01Group.healthy(s)
+            for method in [Simplex.Method.dual, .primal] {
+                for presolve in ProcessInfo.processInfo.environment["ZZ_ONLY"] == "P" ? [true] : [true, false] {
+                    let a = try await Simplex(method, presolve: presolve).solve(planted.lp)
+                    let off = ReviewDEF01Group.relative(a.objectiveValue, planted.objective)
+                    let row = presolve ? 0 : 1
+                    counted += 1
+                    iterations[row] += a.iterations
+                    seconds[row] += a.seconds
+                    if a.status != .optimal { lost += 1 } else if !(off <= 1e-6) { wrong += 1 }
+                    let bits = a.objectiveValue.map { String($0.bitPattern, radix: 16) } ?? "-"
+                    lines.append(
+                        "\(s) \(method) \(presolve ? "P" : "N") \(ZZLost22.short(a.status)) \(bits) \(a.iterations) "
+                            + "\(a.phase1Iterations) \(a.postsolveRepairs) \(off) \(ZZLost22.hash(a.primal)) \(ZZLost22.hash(a.dual)) "
+                            + "\(a.seconds) \(ZZLost22.how(a.warnings))")
+                }
+            }
+        }
+        try ZZLost22.write(lines.joined(separator: "\n") + "\n", to: "baseline-\(chunk).txt")
+        print(
+            "ZZ BASE chunk \(chunk): \(counted) solves, \(lost) without an answer, \(wrong) optimal and off; presolved \(iterations[0]) iterations \(seconds[0]) s, plain \(iterations[1]) iterations \(seconds[1]) s")
+    }
+}
+
+@Suite struct ZZLost22AnatomyTests {
+    /// How each of the 19 ends, and what else ends it.
+    @Test(arguments: ZZLost22.lost) func anatomy(s: Int) async throws {
+        let method = ZZLost22.method(s)
+        let planted = ReviewDEF01Group.healthy(s)
+        let lp = planted.lp
+        var out: [String] = []
+        try MPSFormat.write(lp).write(
+            toFile: "\(ZZLost22.folder)/authors/scratch/s\(s).mps", atomically: true, encoding: .utf8)
+        let events = ZZEvents()
+        var context = SolveContext()
+        context.progress = { events.add($0) }
+        let a = try await Simplex(method).solve(lp, context: context)
+        let pre = Presolve.run(lp, tolerances: .default, mode: .full)
+        out.append(
+            "ZZ ANATOMY s\(s) \(method) \(lp.sense) rows \(lp.m) columns \(lp.n) reduced \(pre.reduced.m) x \(pre.reduced.n), planted \(planted.objective)")
+        out.append(
+            "  default: \(ZZLost22.short(a.status)) iterations \(a.iterations) phase1 \(a.phase1Iterations) refactorizations \(a.refactorizations) second \(a.postsolveRepairs) checks \(a.postsolveChecks) violation \(String(describing: a.postsolveViolation)) cap \(Simplex(method).iterationCap(rows: pre.reduced.m, columns: pre.reduced.n))")
+        for w in a.warnings { out.append("    warning: \(w)") }
+        for e in a.defenses { out.append("    defense: \(e)") }
+        let all = events.all
+        for e in all.prefix(14) { out.append("    event \(e)") }
+        if all.count > 14 { for e in all.suffix(6) { out.append("    late event \(e)") } }
+        for (where_, problem) in [("reduced", pre.reduced), ("plain", lp)] {
+            for variant in ZZLost22.variants(method, cap: 4_000) {
+                let b = try await variant.strategy.solve(problem)
+                out.append(
+                    "  \(where_) \(variant.name): \(ZZLost22.short(b.status)) iterations \(b.iterations) off \(ReviewDEF01Group.relative(b.objectiveValue, planted.objective))")
+            }
+        }
+        print(out.joined(separator: "\n"))
+        try ZZLost22.write(out.joined(separator: "\n") + "\n", to: "anatomy-\(s).txt")
+    }
+
+    /// The states of the run on the reduced problem at the iterations 2,000 to 2,039, each reached from the
+    /// start: a run is the same each time.
+    @Test(arguments: ZZLost22.lost) func trace(s: Int) async throws {
+        let method = ZZLost22.method(s)
+        let lp = ReviewDEF01Group.healthy(s).lp
+        let pre = Presolve.run(lp, tolerances: .default, mode: .full)
+        let reduced = pre.reduced
+        let scaled = Scaler.scale(reduced, mode: .geometricEquilibration)
+        var out = ["ZZ TRACE s\(s) \(method) reduced \(reduced.m) x \(reduced.n)"]
+        var before: [Int32] = []
+        var steps: [Int] = Array(1...12)
+        steps += Array(2_000..<2_040)
+        for k in steps {
+            let strategy = Simplex(method, maxIterations: k, presolve: false)
+            var engine = strategy.engine(on: scaled, given: reduced, context: SolveContext(), sink: nil)
+            var gate = WorkGate(deadline: .none)
+            let outcome = try await engine.run(method: method, warmStart: .none, cutoff: nil, iterationLimit: nil, gate: &gate)
+            let now = engine.head
+            let entered = now.filter { !before.contains($0) }
+            let left = before.filter { !now.contains($0) }
+            let primal = engine.primalInfeasibility()
+            let kappa = engine.basisConditionEstimate() ?? .nan
+            out.append(
+                "  \(k): \(outcome.status) \(engine.lastMethod) phase \(engine.phase1Pricing ? 1 : 2) in \(entered) out \(left) f \(outcome.objective) primal \(primal.sum) max \(primal.max) dual \(engine.dualInfeasibility()) bland \(engine.blandRemaining) returns \(engine.phaseOneReturns) fragile \(engine.fragilePivots) refactorizations \(outcome.refactorizations) kappa \(kappa)")
+            before = now
+            guard case .iterationLimit = outcome.status else { break }
+        }
+        print(out.joined(separator: "\n"))
+        try ZZLost22.write(out.joined(separator: "\n") + "\n", to: "trace-\(s).txt")
+    }
+}
+
+/// The programs of the other defects, for HiGHS.
+@Suite struct ZZLost22MPSTests {
+    @Test(arguments: [5748, 24773, 110_648]) func mps(s: Int) throws {
+        let planted = ReviewDEF01Group.healthy(s)
+        try MPSFormat.write(planted.lp).write(
+            toFile: "\(ZZLost22.folder)/authors/scratch/s\(s).mps", atomically: true, encoding: .utf8)
+        print("ZZ PLANTED \(s) \(planted.objective) \(planted.lp.sense)")
+    }
+}
+
+/// The two seeded families whose pinned counts moved (`CancellingRows`, `SeededNearMultiples`), solve by solve.
+@Suite struct ZZLost22FamiliesTests {
+    static func line(_ name: String, _ a: SimplexAnalysis, _ lp: CompiledLP) -> String {
+        let bits = a.objectiveValue.map { String($0.bitPattern, radix: 16) } ?? "-"
+        let miss = a.primal.map { WithinTheCheckTests.miss($0, lp) } ?? .nan
+        return "\(name) \(ZZLost22.short(a.status)) \(bits) \(a.objectiveValue ?? .nan) \(a.iterations) \(miss) \(ZZLost22.how(a.warnings))"
+    }
+
+    @Test(arguments: 0..<8) func families(chunk: Int) async throws {
+        var lines: [String] = []
+        for mixed in [false, true] {
+            for k in stride(from: chunk, to: mixed ? 300 : 500, by: 8) {
+                let lp = CancellingRows.lp(k, mixed: mixed)
+                for method in [Simplex.Method.dual, .primal] {
+                    for presolve in [true, false] {
+                        let a = try await Simplex(method, presolve: presolve).solve(lp, context: SolveContext())
+                        lines.append(Self.line("\(mixed ? "mixed" : "cancel") \(k) \(method) \(presolve ? "P" : "N")", a, lp))
+                    }
+                }
+            }
+        }
+        for seed in stride(from: UInt64(chunk), to: 400, by: 8) {
+            let (lp, _) = SeededNearMultiples.problem(seed)
+            for method in [Simplex.Method.dual, .primal] {
+                var insideRange = Simplex(method)
+                insideRange.presolveOptions.nearDuplicateColumns = .acceptedInsideRange
+                for (way, strategy) in [("P", Simplex(method)), ("R", insideRange), ("N", Simplex(method, presolve: false))] {
+                    let a = try await strategy.solve(lp, context: SolveContext())
+                    lines.append(Self.line("near \(seed) \(method) \(way)", a, lp))
+                }
+            }
+        }
+        try ZZLost22.write(lines.joined(separator: "\n") + "\n", to: "families-\(chunk).txt")
+    }
+
+    /// ZZ_MPS="cancel:12,mixed:3,near:15" writes these problems for HiGHS.
+    @Test func mps() throws {
+        for name in (ProcessInfo.processInfo.environment["ZZ_MPS"] ?? "").split(separator: ",") {
+            let parts = name.split(separator: ":")
+            guard parts.count == 2, let k = Int(parts[1]) else { continue }
+            let lp = parts[0] == "near" ? SeededNearMultiples.problem(UInt64(k)).lp : CancellingRows.lp(k, mixed: parts[0] == "mixed")
+            try MPSFormat.write(lp).write(
+                toFile: "\(ZZLost22.folder)/authors/scratch/\(parts[0])\(k).mps", atomically: true, encoding: .utf8)
+        }
+    }
+}

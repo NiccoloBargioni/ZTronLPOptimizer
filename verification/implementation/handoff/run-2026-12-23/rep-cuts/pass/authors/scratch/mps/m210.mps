@@ -1,0 +1,50 @@
+NAME m210
+ROWS
+ N obj
+ G r0G
+ E r1E
+ L r2L
+COLUMNS
+ x0 obj 3.0
+ x0 r0G 0.75
+ x0 r2L 1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ x1 r0G 1.0
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -3.0
+ x2 r0G 0.55
+ x2 r1E 2.0
+ x2 r2L 2.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 3.0
+ x3 r0G -0.1
+ x3 r1E 1.0
+ x3 r2L 0.5
+ MK4A 'MARKER' 'INTORG'
+ x4 obj 1.0
+ x4 r0G 0.5
+ x4 r1E -0.25
+ x4 r2L -0.1
+ MK4B 'MARKER' 'INTEND'
+ x5 obj -2.0
+ x5 r0G -3.0
+ x5 r1E 5.0
+ x5 r2L -0.25
+RHS
+ RHS r0G 1.703125
+ RHS r1E 0.0
+ RHS r2L 0.0
+BOUNDS
+ FR BND x0
+ LO BND x1 -2.0
+ UP BND x1 0.0
+ LO BND x2 0.0
+ PL BND x2
+ FR BND x3
+ LO BND x4 5.0
+ PL BND x4
+ LO BND x5 -0.25
+ UP BND x5 2.75
+ENDATA

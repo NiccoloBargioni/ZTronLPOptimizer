@@ -1,0 +1,30 @@
+NAME m1457
+ROWS
+ N obj
+ G r0G
+ L r1L
+ G r2G
+ L r3L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 2.0
+ x0 r0G -3.0
+ x0 r1L -3.0
+ x0 r3L 1.0
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -3.0
+ x1 r2G 1.0
+ x1 r3L 1.0
+ MK1B 'MARKER' 'INTEND'
+RHS
+ RHS r0G 6.0
+ RHS r1L 6.01
+ RHS r2G -3.25
+ RHS r3L -4.9
+BOUNDS
+ MI BND x0
+ UP BND x0 -2.0
+ LO BND x1 -9.0
+ UP BND x1 1.0
+ENDATA

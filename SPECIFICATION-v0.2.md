@@ -656,6 +656,27 @@ one only when the problem arrives scaled and the presolve is off, where its answ
 another space altogether (`ScaledInputTests`: a finding older than this section, which this
 section does not repair).
 
+**Where the run without scaling leaves no answer** (added 2026-12-28 with the repair of
+§13.17 item 119). The table is not changed. Where what it returns is no answer, a numerical
+failure or the iteration limit that a solve has where the caller names none, the scaled
+problem is solved again: by the solve's method from the basis of the scaled answer at the
+feasibility tolerance 1e-9 and then at 1e-11, by the other method from the start, and by
+the other method under the other scaling. The first of these runs that ends optimal at a
+point that the checker of §13.4 accepts on the problem before scaling and whose own duals
+prove its objective to 1e-6 (`holdsByTheCheck`, item 95) is the answer, with a warning that
+names the run. No optimum without that proof and no claim of such a run is taken, and where
+none is proved the solve ends as the table says. Each run has at most 3 times the
+iterations of the scaled run, or 500 if that is more. A problem that carries scale factors
+of its own is not asked, and on a presolved problem an `unbounded` that no ray proves keeps
+the step that it has since item 84. After every other step of the end of a solve, a
+presolved solve that still has no answer is made once more without presolve, and an optimum
+of that solve is the answer; a claim of it is not (`Simplex+ProvedAnswers.swift`). That
+solve is a whole solve under the caller's deadline and iteration limit and under no other:
+a solve that fails can cost as much as its solve without presolve, 39 s for 0.004 s on one
+program of the measured family (item 119 (f) 3; the owner, 2026-12-28: left as it is). What
+the run without scaling returns as an answer or as a claim is still taken as the table
+says, without such a proof: rows 23 and 24 of the open high findings (item 119 (e)).
+
 **The limit is a choice, and potentially a problematic one** (§13.17, item 12). It bounds the
 violation of what is returned as `optimal`, not its distance from the optimum, and it can be
 wrong both ways. The model is `mixedRowLP` with a bound R on its row: min −x0 − c·x1 subject
@@ -1704,9 +1725,16 @@ For a basic integer column whose value has a fraction in [0.01, 0.99]:
    column, which makes that column exact and puts a measured error on the other columns of
    the row and on the constant; a coefficient below the floor of §6.7 is brought to exactly
    0 where the rows allow it (`verification/lean/GomoryFreeColumn.lean`, R10 to R12). The
-   cut is rejected where the pays, one column and one row side at a time, find no side for
-   a column: a row that holds a column already paid is not used again, so free columns that
-   share their rows can be left without one although the rows together could pay. (Amended
+   pays, one column and one row side at a time, can find no side for a column: a row that
+   holds a column already paid is not used again, so free columns that share their rows can
+   be left without one although the rows together could pay. Where they find none, the
+   free columns with rounding, and every free column that shares a row with one of them (at
+   most 16), are paid once together: one multiplier for each of their rows, known to within
+   a margin that is proved to hold the exact ones; every free column is then exact, and
+   every other column and the constant are charged for the margins
+   (`verification/lean/GomoryJointPay.lean`, J1 to J10). The cut is rejected where no such
+   multipliers are found. (Amended 2026-12-28 with the repair of §13.17 item 118: as written
+   before, the cut was rejected as soon as the single pays found no side.) (Amended
    2026-12-12 with the repair recorded in row CUT-06.4: as first written, every such
    coefficient rejected the cut, which refused 213 of 1,554 healthy rows on generated
    problems. Corrected the same day after the closing review of the group, recorded in row
@@ -1793,8 +1821,12 @@ bounds is finite, the one it allows; a small coefficient on a column with neithe
 rejects the cut. (The first rule dropped below 1e-12 of the largest, rejected a dropped
 term without a far bound, and rejected every cut with a coefficient between 1e-12 and 1e-6
 of the largest: one small coefficient cost the cut.) After the cleaning the largest and
-smallest coefficients differ by at most 5e5, and the cut is rejected when it has more than
-max(100, n/2) terms or when its efficacy is below `cuts.minEfficacy` (1e-5). A Gomory
+smallest coefficients differ by at most 5e5. Where that leaves more than max(100, n/2)
+terms, as many raised terms as there are too many are dropped instead, those first whose
+drop takes least of the violation beyond the raise; the cut is rejected when it still has
+more than max(100, n/2) terms or when its efficacy is below `cuts.minEfficacy` (1e-5).
+(Amended 2026-12-28 with the repair of §13.17 item 118: as written before, a cut over the
+limit was rejected although dropping raised terms leaves one within it.) A Gomory
 cut's right-hand side is then relaxed by 1e-9·(1 + |lower|), beside the relaxations of its
 derivation (§6.5 steps 2 and 3), and the
 efficacy is tested once more on the relaxed cut: a cut that the point no longer violates by
@@ -2657,6 +2689,21 @@ integral reduced point is integral.
   `expandBasis`;
 - a presolve that proves infeasibility answers `.infeasible` as today; an unbounded column
   answers `.infeasibleOrUnbounded`.
+- (added 2026-12-28 with the repair of §13.17 item 120) the presolve says whether it worked
+  with a bound of a continuous column that it computed and that its numbers do not know to
+  a hundredth of the feasibility tolerance in the rows of the column
+  (`Presolve.restsOnCoarseEnds`). Such a bound can lie inside the model's own, so that the
+  reduced problem has no point, or no better one, says nothing of the model then. A search
+  of a caller that ends behind such a presolve without a proved answer and without a limit
+  of the caller (`.infeasible`, `.infeasibleOrUnbounded`,
+  `.feasible(stoppedBy: .searchExhausted)`) runs once more on the problem as given, as with
+  `.boundsOnly`, in what is left of the caller's time and nodes. The answer is the second
+  run's where it has one; a point of the first run that is better is kept, and is called
+  optimal only where the bound of the second run is not above it by more than 1e-6 of the
+  bound; a second run that a limit or an error ended leaves the first answer. The nodes
+  and the LP iterations are those of both runs, and a warning says that the search ran
+  once more and which run answers. A search that ends `.optimal` is never run again, and
+  the first run is what it is without this bullet (`SecondReducedRun.swift`).
 
 HANDBOOK decision 7 is rewritten by X-03 to say which mode is the default and why.
 
@@ -11656,7 +11703,8 @@ every record, using the solution store and the solu file.
     *Not checked by it:* release builds, the §13.4 script itself (its checker's rule
     is its own function), the time of `auditedExpand` on a large model, the step
     reviews' lists name by name.
-    *H1 and H3 repaired on 2026-12-24, H2 open: item 95. N1 refuted: item 94.*
+    *H1 and H3 repaired on 2026-12-24: item 95. H2 repaired on 2026-12-28: item 117. N1
+    refuted: item 94.*
 
 85. **The second repair pass of the presolve: chains, ends that cross, the cost update;
     and what it met and left open** (2026-12-23, Opus 5.6 at max effort; kit `REP-final`,
@@ -12963,6 +13011,7 @@ every record, using the solution store and the solu file.
     and test support green; liveness 1 of 27 (3 in the inventory, two tests that read a
     clock gone). So no target of the package shows a name that the three kits made red,
     but for the four of item 92 (i) and (j).
+    *(H2 was repaired on 2026-12-28: item 117.)*
     (f) **Open.** **H2 (high, under the audit only) is not repaired**:
     `theAuditNamesNoStepOfAHealthySolveOverEightDecades` stays red. The pass's attempt (the
     audit's replay moved behind the gate) turned 6 of 8 seeds green and named a step for
@@ -15150,7 +15199,9 @@ The kit is in the checkout since 12:42 UTC (`apply-kit.sh`, `rep-limit3f/apply/`
     in mode `.reduceMILP` the rule moves an end out by what the run rounded and not by
     what the numbers of its row leave open, 5e-5 behind sides of 2.3e10; the box leaves
     out the one point on 72 of those 200 siblings. The same test has 83 of 200 siblings of
-    5911 `.feasible` without a proof (low). 4. Of the 37 better answers of the one-line
+    5911 `.feasible` without a proof (low). (Since item 120 the three tests are green:
+    such a search runs once more as with `.boundsOnly`.) 4. Of the 37 better answers of
+    the one-line
     change 16 are kept; the other 21 answer as before, at most 5.4e-7 off (71104:
     2.4e-6). 5. Not checked: a release build, the presolve's own time, a MIPLIB answer
     before and after, the pass's own tests on the state before it (their red is from a
@@ -15419,6 +15470,794 @@ The kit is in the checkout since 12:42 UTC (`apply-kit.sh`, `rep-limit3f/apply/`
     changed. 5. Not checked by anyone: release builds, MIPLIB models, claims on models
     beyond 291 columns. That no optimum lies beyond the margin of an "infeasible" that
     proves is measured (0 of 100,916) and not proved.
+
+117. **Under the `.presolve` audit the replay named a step of a healthy solve (finding H2 of
+    the group review of DEF-01, item 84; what item 95 left of row 9 of the open high
+    findings): repaired and proven. A step is named for what it adds to the answer, and not
+    for what the answer of the reduced problem missed before any step was undone** (pass
+    `rep-def01h2`, brief `rep-def01h2.md`; Opus 5.6 at max effort, 02:01 to 03:10 UTC on
+    2026-12-28; its kit, 3 files, 1 of them a source, is kept in
+    `rep-def01h2/pass/kits/REP-final/`; proven by the session 03:14 to 04:01 UTC, in the
+    checkout since 04:01 UTC on 2026-12-28; papers `handoff/run-2026-12-23/rep-def01h2/`;
+    Lean file `verification/lean/ReplayWithoutTheMisses.lean`, 17 headline theorems, two of
+    them refuted statements, written by the pass without a compiler and compiled by the
+    session with no error and no warning).
+
+    (a) **What was wrong.** `Presolve.auditedExpand` took the answer of the reduced problem
+    where it holds with the engine's own reduced costs, and then measured the answer after
+    every step with the reduced costs that its duals give. The two are apart by the solve
+    for the multipliers (item 95), by 0.116 on a healthy program over eight decades. So a
+    step was named for a miss that the reduced answer had before any step was undone: on
+    seed 199 step 9 of 19 for 0.0002247510747509127, on seed 322 step 17 of 18 for
+    0.11649601520791691, each to the last digit what the reduced answer misses on the
+    reduced problem. An audited solve of a healthy program ended as a numerical failure that
+    named an innocent step: on all 8 seeds of
+    `ReviewDEF01GroupFindingTests/theAuditNamesNoStepOfAHealthySolveOverEightDecades`, on 8
+    of the review's 300 programs, on 41 of 1,020 others over 4, 6 and 8 decades and on 120
+    of 3,000 on seeds that no decision of the design had seen. Only with the audit asked
+    for: a default solve never reaches the replay.
+
+    (b) **What was built.** Only `Sources/ZTronLPCore/Model/Presolve+Audit.swift` changed
+    (70 lines before, 359 now). The measure of the answer after a step is as it was. Where
+    it violates, the step is asked two more questions and is named where the answer to
+    either is yes. First: does the answer violate without what the reduced answer missed?
+    `MissesOfTheReducedAnswer` leaves out the duals that miss (one on a basic row, one of
+    the wrong sign or off the side that its sign names), takes what the reduced costs then
+    miss off the costs of their columns, and the steps are undone on the problem with those
+    costs. The point stays as it is, and each place gets room for what a value beyond a
+    bound, within the tolerance, does to it through the steps (the split of a merged column,
+    a singleton row, a redundant row, a relaxed side, a duplicate row, a free column
+    singleton). Second: has the answer a column whose reduced cost is wrong and is another
+    than the one that the step was handed, by more than the measure allows? "Handed" is the
+    reduced cost with the duals of the replay one step before and the costs of the state
+    after the step; a column that the step itself puts on a bound and that is on none
+    carries nothing. The second question is there because the first is blind to a dual that
+    a step makes of nothing but a miss: a singleton row takes the reduced cost of its column
+    over its entry, with the miss left out that is 0, and 0 turned is 0 (seeds 7124 and
+    2596). The first step, from the last one down, that is named is returned with what the
+    answer violates there as it stands, in the words and with the number of before. The two
+    questions take names away and add none: no solve is named that was not named before,
+    though the step that is named can be another. `auditedExpand` has one caller,
+    `Simplex.certifiedAfterPostsolve`, under the audit and for an optimal answer; without
+    the audit no changed line runs, and an audited healthy solve is the plain one bit for
+    bit (status, point, duals, objective, basis, iterations, second solves) on 1,320
+    programs of the kit's tests. The interior point asks no replay: nothing changed there,
+    and its owed test `underTheAuditTheInteriorPointNamesTheFaultyStep` stays red. No public
+    declaration is new.
+
+    (c) **Why the repair is not the one the brief worded.** The brief asked that a step be
+    faulty only where the answer misses more than `Presolve.carriedMisses` carries to its
+    place. Measured by the pass before a source line was changed: that form still names 11
+    of 993 healthy programs, because a step makes of a small miss one of another size, and
+    it needs a formula for each rule. A dominated column behind a dual of −7.2e-10 with the
+    entry −3.0e9 comes back 1.71 off (seed 6666); a singleton row whose side 10.34375 is
+    left of two terms of 1.63e14 is missed by 0.265, 4.2 units in the last place of their
+    sum (seed 5295); a redundant row behind a value 7.58e-12 below 0 with the entry 730,810
+    by 5.54e-6 (seed 6071); what the split of a merged column cuts off by 1.27e-6 (seed
+    5948). The form with the first question alone names none of the healthy programs and
+    lost two turned duals, and stayed out. The mathematics is in
+    `ReplayWithoutTheMisses.lean`, in exact arithmetic over the rationals: a number taken
+    off a column's cost comes off its reduced cost (`the_costs_take_the_miss_with_them`);
+    what a step gets wrong in the duals moves every reduced cost by the same amount with the
+    misses and without them, which is why the first question gives the reduced costs no room
+    (`a_fault_is_as_large_without_the_misses`); a singleton row's claim leaves 0 and,
+    turned, twice the reduced cost (`a_turned_claim_doubles_the_reduced_cost`); where the
+    reduced cost is the miss alone the turned dual is the right one
+    (`a_dual_made_of_a_miss_is_not_seen_without_it`). Refuted and kept: "question 1 sees
+    every turned dual" (`question_one_does_not_see_every_turned_dual`) and "a step that
+    hands on the reduced cost it was handed did its work"
+    (`a_step_that_hands_on_can_have_left_out_its_work`). Where the claims stop: nothing
+    about doubles; not that a healthy solve is never named (0 of 4,328 measured) and not
+    that every fault is named; the room that a singleton row gets for the rounding of its
+    side counts units in the last place, which is measured and not proved; not that the
+    Swift code meets the hypotheses.
+
+    (d) **Proven by the session.** Every changed source line read; no high finding of the
+    kit's own seen. Four mutants, each built and asked the kit's filter, and no name that
+    had to be red was green. The fix taken out: the finding and 11 of the kit's 12 tests red
+    (`noStepOfAHealthySolveIsNamedOverFourToEightDecades`,
+    `noStepIsNamedOnTheReviews300Programs`, `noStepIsNamedWhereAStepMakesTheMissLarger`,
+    `theAuditNamesNoStepForWhatWasCarried`, `aTurnedDualIsNamedWhereItShows`,
+    `aStepRecordedWrongIsNamedWhereItShows`, `aTurnedDualThatIsMadeOfAMissIsNamed`,
+    `aWrongSignBehindADominatedColumnIsNotItsStepsDoing`,
+    `aRowBehindAValueBeyondItsBoundIsNotItsStepsDoing`,
+    `aSideLeftOfLargeTermsIsNotItsStepsDoing`, `whatASplitCutsOffIsNotItsStepsDoing`). The
+    clause on the bound taken out of the second question:
+    `aColumnThatIsPutOffItsBoundIsNamedBesideAMiss` red, which the pass had never seen red.
+    The second question taken out: that test, `aTurnedDualThatIsMadeOfAMissIsNamed`,
+    `theAuditNamesNoStepForWhatWasCarried` and `aTurnedDualIsNamedWhereItShows` red. A
+    replay that names no step, the repair that trusts too much: eight of the kit's tests and
+    the older `aSolveUnderTheAuditHasSnapshots` red. The kit's filter: 10 red names, each
+    expected (9 older ones, among them
+    `theReplayNamesTheFaultyStepBesideADoubletonEquation`, and the test of (e)). The whole
+    lists against those of item 116: Simplex 99 and 99 (gone: the finding; new: the test of
+    (e)); Core 123, InteriorPoint 17, Optimizer 17, CPSAT 3, pins 1, Numerics 27, the same
+    names; Conditioning, Liveness and TestSupport green. The search target went from 316
+    names to 326 and the integration target from 2 to 1 by names that the kit does not
+    touch: nine tests that read `README.md`, this file or a Lean file, which the lane that
+    was rebuilt after the restart of the machine did not have (green alone once it had
+    them); the two runner tests of the integration target, which are not asked in a lane
+    without the runner; `searchesWithAnUnresolvedLeafAgree` and `aDeadlineEndsTheRun`, which
+    flip; `theObservedEngineIsTheSearchOfSimplexItself`, green alone; and
+    `theModelOfSeed20234` ((f) 3). At the apply (04:01 to 04:10 UTC: 3 files, the checkout
+    and the release runner built, the filter in the checkout red by the same 10 names as in
+    the lane, the integration list red by the two runner findings and
+    `columnIsTheDefaultReading` (item 113) as at item 116, lint 91 lines as before).
+
+    (e) **A new finding, high, not repaired, with a failing test: healthy programs that end
+    without an answer in the default solve.** Found by the pass while it counted its healthy
+    programs; the defect is older than the kit. Of 4,020 healthy programs over 4, 6 and 8
+    decades (seeds 5,000 to 6,699 and 20,000 to 24,999, even seeds dual, odd ones primal) in
+    the default solve, no audit asked, 19 end without their optimum and none with a wrong
+    one; 18 of the 19 are over 8 decades. 12 of the 19 are solved right without presolve
+    (seeds 6121, 6541, 22424, 23146, 5372, 21595, 20374, 23421, 23774, 20895, 20022, 24722),
+    and 9 of those 12 stop at the iteration limit on the presolved problem with no second
+    solve, so this is mostly not finding H1, whose repair (item 95) counted none left on
+    1,800 programs. The other 7 fail without presolve too: 20172, 21045, 24597 and 24997
+    with "an unbounded ray could not be verified", 6224 and 23498 at the iteration limit,
+    20497 at the iteration limit and without presolve with the ray. Bare failing test:
+    `SecondSolveLostAnswerFindingTests/aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms`
+    (6541 with the primal method: "primal feasibility could not be maintained" after a
+    second solve, and right to 7.6e-16 without presolve; 6224 with the dual method: the
+    iteration limit). Row 22 of the open high findings. The count is the pass's, by a
+    diagnostic that is not in the kit
+    (`rep-def01h2/pass/authors/scratch/ZZCountLostTests.swift.txt`); the session did not
+    take it again.
+    (Since item 119 the largest class is repaired: 15 of the 19 have their answer, the
+    test above is green, and the other four have a red test of their own.)
+
+    (f) **Left as it is, and decided without the owner.** 1. By the brief's letter a planted
+    fault that the replay named before and no longer names is a finding against the repair.
+    On the review's own family every fault is named at the same step as before (237 of 237
+    under the default rules, 33 of 33 under `.milp`). On the pass's wider families (1,000
+    programs, and 19 whose reduced answer misses) 315 turned duals that were named before
+    are not named now: each is a dual of 0 or one that is worth less than the allowance, its
+    turning shows nowhere in the answer, and the step that was named is the innocent one
+    that is named without the fault too. The session does not count them against the repair:
+    the name was not the fault's. Another 185 moved from an innocent step to the step where
+    the fault shows. Of the turned duals that show, 4,799 of 4,799 are named at their step
+    (4,614 before); of the steps recorded wrong that show (a value or a ratio off by a part
+    in 1024, a forcing row at its other side, a dual left on the wrong row), 8,457 of 8,458
+    (8,224 before). These are the pass's counts. 2. The one that is not named (seed 7124,
+    step 22, a singleton row made to claim nothing) hands on the 0.0038 that the reduced
+    answer had missed at its column, where it should have taken it away. It adds nothing;
+    before the repair an innocent step was named there. A limit of the replay, low. 3.
+    `ReviewPRE22SearchConfirmationTests/theModelOfSeed20234` writes its model into a scratch
+    folder of an earlier session (`/private/tmp/claude-501/s/894850763072/…`), which the
+    restart of the machine on 2026-12-28 removed: red in the lane and, asked alone, in the
+    checkout since then, by its own path and not by a kit. A defect of the test, low; not
+    edited. 4. The family `decades` of `aTurnedDualIsNamedWhereItShows` is green without the
+    fix too: its helper solves the reduced problem alone and leaves out the answers that
+    miss. A turned dual beside such an answer is held by
+    `theAuditNamesNoStepForWhatWasCarried` and `aTurnedDualThatIsMadeOfAMissIsNamed`. 5.
+    `theReplayNamesTheFaultyStepBesideADoubletonEquation` stays red: a presolve with a
+    doubleton step keeps no snapshots (under `.milp` 90 of 200 and 76 of 200 programs were
+    not replayed for that, before and after). 6. The kit's list named two Finder files
+    (`.DS_Store`) as deleted, which only the pass's base had; the session took the two lines
+    out of the list and deleted nothing. 7. Not checked by anyone: corpus models under the
+    audit; release builds.
+
+118. **Cuts that healthy rows lose (two findings of the closing review of CUT-06, row 14 of
+    the open high findings): repaired and proven. Free columns that share their rows are
+    paid once together, and a cut that the rule of §6.7 leaves with more terms than the
+    limit drops as many raised terms as it has too many** (pass `rep-cuts`, brief
+    `rep-cuts.md`; Opus 5.6 at max effort, 04:23 to 05:28 UTC on 2026-12-28 and, sent back
+    by the session for two guards that no test held, 05:34 to 05:52 UTC; its kit, 7 files, 4
+    of them sources, is kept in `rep-cuts/pass/kits/REP-final-2/`, the kit of the first
+    round in `REP-final/`; proven by the session 05:53 to 06:54 UTC, in the checkout since
+    06:57 UTC on 2026-12-28; papers `handoff/run-2026-12-23/rep-cuts/`; Lean file
+    `verification/lean/GomoryJointPay.lean`, 13 headline theorems, two of them refuted
+    statements, compiled by the pass and again by the session with no error and no warning).
+
+    (a) **What was wrong.** Two findings of `CutReviewFindingTests`, both in code that only
+    the cut separators call; `cuts` is `.none` by default, so the default search runs none
+    of it. 1. `freeColumnsThatOnlyTwoRowsTogetherCanPayKeepTheirCut` (high). §6.5 step 4
+    pays the rounding of a coefficient on a free column by a non-negative multiple of one
+    side of one row that holds the column, one column at a time, and a row that holds a
+    column already paid is not used again. Free columns that share their rows were left
+    without a side, and the row gave no cut (`.unbounded`), although the rows together can
+    pay. On the family of the review (seed 2026, 4,000 problems, 18,420 accepted rows) 889
+    rows ended so, 118 of 2,628 at the optimum with an exact factorization; by an exact
+    linear program 114 of those 118 can be paid by some combination of sides. 2.
+    `coefficientsRaisedForNothingDoNotCostTheCutItsSupport` (low at its step; high by the
+    closing review, for it is the rule of §6.7). The cleaning raises a coefficient below the
+    floor to the floor where the raise takes less of the violation than the drop. At a point
+    where a raise takes nothing every small term was raised and kept, and a cut that then
+    had more than max(100, n/2) terms was rejected, where dropping some of the raised terms
+    leaves a cut within the limit. The counts of this item are the pass's unless it says
+    that the session took them.
+
+    (b) **What was built.** Sources, all in `Sources/ZTronLPBranchAndBound/`.
+    `Cuts/GomoryJointPay.swift` (new) has the step in two parts:
+    `Substitution.payFreeColumnsTogether(of:lp:bounds:basis:)` chooses, in plain doubles,
+    and `payTogether` proves what it is handed and applies it. The first takes the free
+    columns with rounding, every free column that shares a row with one of them, and those
+    rows (step 1; at most `jointPayColumns` = 16 columns, a number that is chosen: no cut of
+    the 4,000 problems needs more than 3); as many of the rows as there are columns and Y,
+    the inverse of their entries, in doubles (step 2; `false` where the columns are not
+    independent in the rows, for no pay exists then, `J8_equal_columns_cannot_be_paid`); and
+    base multipliers λ⁰ (step 4), which bring to 0 a column whose coefficient the cleaning
+    would refuse on a free column and give a row with one side a multiplier of the sign of
+    that side, by a margin. `payTogether` measures how far Y is from an inverse, entry by
+    entry and upward (step 3); finds the targets with their errors E′ and numbers ζ with
+    E′_k + Σ_l G_kl·ζ_l < ζ_k, and from them the margins N_i = Σ_k |Y_ik|·ζ_k (step 5;
+    `false` where no ζ passes); asks of each row with one side that λ⁰_i is at least N_i
+    away from 0 on its side (step 6); and gives every other column of a row λ⁰_i·a_ij with
+    the error N_i·|a_ij| and the constant λ⁰_i times the side with N_i·|side|, or, for a row
+    with two sides where the sign of the multiplier is not known, the error (|λ⁰_i| + N_i)
+    times the larger side (step 7). The free columns then hold their targets with the error
+    0. What `true` means is `J7_free_columns_paid_together` of the Lean file: multipliers
+    that solve the system exactly exist within N of λ⁰ before any point is looked at, so the
+    new cut is implied by the cut before the step and the sides used at every point within
+    the bounds, for any Y, any λ⁰ and any choice of the columns brought to 0. A bad choice
+    costs the cut its strength or the row its cut, never its validity. In
+    `Cuts/GomoryCuts.swift`, `gomoryCut` tries the joint pay once for a row whose first try
+    ends in `.unbounded`, and answers what the first try answered where the second gives no
+    cleaned cut; `Substitution.add` is internal instead of private. In `Cuts/Cut.swift`,
+    `clean` runs the rule of §6.7 first, unchanged; only where the cleaned cut has more than
+    max(100, n/2) terms are as many raised terms as there are too many dropped instead,
+    those first whose drop takes least of the violation beyond the raise, the lower term on
+    a tie; where fewer raised terms have a bound to be dropped at than there are too many,
+    the cut is rejected as before. A drop takes its term off the right-hand side at the
+    bound, as the rule's own drops do (`A4d_cleaned` of
+    `verification/lean/CutAccounting.lean`). `Constants.swift` has `jointPayColumns` and
+    `jointPayPivot` = 2⁻⁴⁰, below which a number is taken for the rounding of a 0 in the two
+    eliminations; no cut's validity rests on it. Tests: `CutTests+JointPay.swift` (suites
+    `CutJointPayTests`, 200 seeded models of the family of finding 1 for each of its two
+    tests, every cut checked without rounding, and `CutSupportLimitTests`, five tests of
+    finding 2) and `CutTests+JointPayParts.swift` (suite `CutJointPayPartsTests`, 16 tests
+    of the step's parts), 28 tests in all; one pin of `CutTests+ReviewGaps.swift` was the
+    finding itself and is read again
+    (`theBoundsHandedInAreTheOnesOfThePayOfTheWeakeningAndOfTheCleaning` expected
+    `.unbounded(column: 1)` and now a cut that is violated by more than 0.99 and differs
+    from the node's; the old value stays in a comment). Measured by the pass on the family:
+    seed 2026, cuts 17,059 to 17,873 and `.unbounded` rows 889 to 75 (at the optimum 118 to
+    6: four that no combination of sides pays and two with an exact coefficient below the
+    floor on a free column that no side brings to 0); seed 777 (2,000 problems), cuts 8,445
+    to 8,732 and `.unbounded` rows 328 to 41. The cuts of before are the same bit for bit.
+    An exact check with fractions finds no violation over 108,500 point pairs and 17,873
+    recession cones of seed 2026, none on seed 777, and none on the 814 and 287 new cuts
+    taken alone; the same check reports 1,000 violations when the right-hand sides of the
+    814 are raised by 1e-6·(1 + |lower|). On netlib with every structural column taken for
+    integer: 388 cuts and the same digest before and after, 0.958 s before and 0.912 s
+    after. In 1,500 searches with Gomory cuts on (seed 9000, 300 nodes) every status is the
+    same and every optimal objective the same to 1e-14; four searches apply one more cut
+    each. The eleven tests of validity by enumeration are green before and after.
+
+    (c) **The gap that the session's audit found, and how it was closed.** The pass's own
+    report of the first round said that two of its twelve one-line changes left every test
+    green: `sign` (step 6 not asked) and `residual` (the inverse taken for exact in step 3).
+    Both are hypotheses of J7 (`hlo` and `hup`, `hG`), so two lines on which the validity of
+    a cut rests were held by the proof and by no test: since step 4 keeps a margin of three,
+    no input of the step reached either. The session sent the same agent back (05:34 UTC) to
+    split the step, so that the part that certifies can be handed a wrong inverse and
+    multipliers of the wrong sign. It came back with `REP-final-2`: no expression changed
+    (step 3 now runs after step 4, and neither reads anything of the other), the dumps of
+    seeds 2026 and 777 are byte for byte those of the first kit and the netlib digest is the
+    same. Five tests go through `payTogether` alone:
+    `anInverseThatIsNotOneIsRefusedAndNothingIsChanged`,
+    `anInverseThatIsOffByAThousandthIsPaidForInTheMargins`,
+    `aWrongInverseTakenForExactWouldCutOffAPoint`,
+    `aRowWithOneSideNeedsTheSignOfItsMultiplierByTheMargin`,
+    `aRowBeyondTheInverseMayHaveTheMultiplierZeroAndNoneOfTheWrongSign`. Two things that the
+    session had assumed in its request did not hold, and the pass said so. An inverse that
+    is off by 1e-3 is not wrong enough by itself: J7 holds for it and the margins grow; it
+    is accepted at ordinary size and refused only where the error falls on the diagonal of
+    the residual beside an entry of 7e5. And `sign` alone cuts off no point: `addSide` asks
+    the sign once more, charges the side that is not there, and `weakenedCut` then refuses
+    the cut for a constant that is not finite. The harm needs both gone: (2^30, 0) is then
+    short of the cut by 1 for the base 0. With `residual`, (2^30, 2^30), which the cut
+    before and the row admit, is short by 0.99902.
+
+    (d) **Proven by the session.** Every changed source line read in both rounds; steps 3,
+    5, 6 and 7 are the hypotheses and the conclusion of J7, the signs are those of the
+    single pay, and the change to `clean` only adds cuts that were rejected for their
+    support; no high finding of the kit's own seen. The Lean file compiled with the 4.36.0
+    binary: 13 lines of axioms, each `propext`, `Classical.choice`, `Quot.sound` and no
+    other, no `sorry`. Six mutants, each built and asked the filter
+    `Cut|Gomory|MIR|Clique|Knapsack|Tableau` over every test target, and each red. The fix
+    taken out (the joint pay not tried, `Cut.swift` of before): the 11 names that the pass
+    had seen red, among them both findings. `sign`: the 2 names of the pass. `residual`: its
+    3. Three of the session's own: every margin 0, red by 5 names
+    (`twoRowsWithEntriesFarApartArePaidTogether`,
+    `aRowWithTwoSidesWhoseSignIsNotKnownIsChargedItsLargerSide`,
+    `aCoefficientFarBelowTheOtherIsPaidOnItsOwnScale`,
+    `aRowWithOneSideNeedsTheSignOfItsMultiplierByTheMargin`,
+    `anInverseThatIsOffByAThousandthIsPaidForInTheMargins`); the dearest raised terms
+    dropped in place of the cheapest, red by
+    `aCutOverTheLimitDropsAsManyTermsAsItHasTooManyAndTheCheapest`; a forced drop that takes
+    nothing off the right-hand side, red by that test, which reads the side to the last bit,
+    and by `aDropThatTakesTheViolationIsRejectedByTheEfficacy` ((f) 5). The kit's filter:
+    152 red names. 146 are the expected ones, the 150 that were red before less the four
+    that the kit turns green (both findings,
+    `aFreeColumnWithARowOfItsOwnDoesNotSpendTheRowOfAnother`,
+    `anExactTinyCoefficientOnAFreeColumnThatNoRowCanBringToZeroKeepsItsCut`); none of the
+    146 is missing. The other six are of targets that the pass's filter, asked of the search
+    target alone, did not reach and that the kit does not touch:
+    `manyCliquesSharingTheirHighestLiteralCostAboutWhatAsManyApartCost`,
+    `manyCliquesWithOneLowestLiteralCostAboutWhatAsManyApartCost` (Core) and
+    `theCheckedBoundOfAWrongCutoffStaysBelowTheOptimum` (Simplex), red in the lists of item
+    117, and the three finding tests of `CutsVerdictFindingTests` in the benchmarks' tests,
+    red in the inventory of 2026-12-24; all six are red under each of the six mutants alike.
+    The whole lists against those of item 117: the search target 319 names to 315 (gone: the
+    four; new: none); Simplex 99, Core 123, InteriorPoint 17, Optimizer 17, CPSAT 3, pins 1,
+    Numerics 27, the same names; Integration, Conditioning, Liveness and TestSupport green.
+    At the apply (06:56 to 07:06 UTC: 7 files, the checkout and the release runner built,
+    the filter in the checkout red by the lane's 152 names and by the two runner findings
+    that a lane without the runner does not ask,
+    `anUnsetVariableLeavesTheInitializersDefault` and
+    `strategiesWithoutCutsCarryNoCutsField`; the integration list red by those two and
+    `columnIsTheDefaultReading` (item 113) as at item 117; lint 91 lines as before).
+
+    (e) **Met on the way, low, older than the kit, no test written.** The pass compared its
+    1,500 searches (seed 9000) with HiGHS and with an exact search over the rationals; the
+    sources of before answer the same. With cuts on, five models (105, 153, 506, 1149, 1198)
+    are "optimal" at 5e14 to 9e16 where the search without cuts and HiGHS say infeasible:
+    exactly, 105 and 1149 have their optimum elsewhere (2.7e15, 3.6e17), 153 and 506 have no
+    point, and 1198 is not settled within 4,000 nodes. Doubles of that size tell no whole
+    numbers apart. Model 800 answers 20.88 with and without cuts where the exact optimum and
+    HiGHS give 99,816.9 (entries of 1e-9 beside 1e10; the pass guesses a point that the rule
+    for incumbents admits by its tolerance, and did not look into it). Neither has a failing
+    test: the pass had no build left. Recorded in row 14 of the open high findings as low
+    and open; the session did not take the counts again.
+
+    (f) **Left as it is, and decided without the owner.** 1. The joint pay is tried for
+    `.unbounded` rows only. On the dump the same step would win 34 of the 47 rows that end
+    `.cleaned` at the optimum; the brief did not ask for it and it is not built. 2. At most
+    16 columns and one try: a second try of steps 4 and 5 wins nothing at an optimum or a
+    node and 2 of 401 rows at random bases. 3. Only raised terms are dropped for the limit,
+    never a term at or above the floor. 4. The third test of row 14,
+    `aFiniteSumWithATermAtTheLargestDoubleIsMeasured` (high by the letter for the reviewer,
+    low for the session), is not touched and stays red. 5. The seeded test of finding 2,
+    `cutsOverTheLimitAreCleanedAndHoldWhereTheyHeld`, stays green under the mutant whose
+    forced drops take nothing off the right-hand side, which the session had expected red:
+    at its corners each raised term that stays gives the cut 2e-6 of slack for each unit
+    that its column is away from its bound, where the mutant takes at most 1.3e-7 in all
+    (the session's reckoning from the ranges of the test, not measured). The accounting of a
+    drop is held by the two tests named in (d), not by the seeded one. 6. The second
+    question of `addSide` for a row with one side has no test of its own; with it alone gone
+    nothing turns red and nothing is harmed while step 6 stands. 7. `payTogether` assumes
+    that the entries it is handed are those of the model; it reads them from step 1 and does
+    not test them. 8. Not checked by anyone: corpus models with cuts on beyond the netlib
+    run above; the times of a release build with cuts on.
+
+119. **Healthy programs that ended without an answer in the default LP solve (the finding of
+    item 117 (e), row 22 of the open high findings): the largest class repaired and proven.
+    Where the run without scaling of §4.2 leaves no answer, the scaled problem is solved
+    again and an optimum that its own duals prove is taken; a presolved solve that still has
+    no answer is made once more without presolve** (pass `rep-lost22`, brief
+    `rep-lost22.md`; Opus 5.6 at max effort, 07:09 to 08:54 UTC on 2026-12-28; its kit, 11
+    files, 4 of them sources, is kept in `rep-lost22/pass/kits/REP-final/`; proven by the
+    session 08:58 to 10:32 UTC, in the checkout since 10:34 UTC on 2026-12-28; papers
+    `handoff/run-2026-12-23/rep-lost22/`; no Lean file, for no new mathematics is claimed).
+
+    (a) **What was wrong.** The finding is
+    `SecondSolveLostAnswerFindingTests/aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms`:
+    of 4,020 healthy programs with a planted optimum over 4 to 8 decades, 19 ended without
+    an answer in the default solve (even seeds by the dual method, odd ones by the primal),
+    none with a wrong one. The brief expected a presolved problem that needs more iterations
+    than the plain one is allowed. It is not that. The pass sorted the 19 by cause before it
+    changed a line. Class 1, 15 programs: the scaled run ends optimal within 7 to 27
+    iterations, its answer misses the problem before scaling by more than the tolerance, and
+    the run without scaling that §4.2 makes after it leaves that optimum and goes in a
+    circle to its limit of 50,000 iterations (the same objective and the same infeasibility
+    at every 100th iteration), or ends in a numerical failure; the scaled answer misses by
+    more than ten tolerances, so the table returns the failure and the answer is lost with
+    it. On 12 of the 15 this happens in the solve of the presolved problem, on 3 (6541,
+    6224, 23498) in a solve without presolve that a later step of the solve makes. Class 2,
+    4 programs (20172 by the dual method; 21045, 24597, 24997 by the primal): the engine
+    stands at the planted optimum and calls the program unbounded, because a reduced cost
+    has the wrong sign by 4.8e-7 to 1.2e-3, the rounding of costs of 1e12 to 1e14; no ray
+    proves the claim and the solve ends in that failure, with presolve and without. The
+    counts of this item are the pass's unless it says that the session took them.
+
+    (b) **What was built.** Sources, all in `Sources/ZTronLPSimplex/`, nothing public added,
+    renamed or removed, nothing in the search. `Simplex+ProvedAnswers.swift` (new) has two
+    steps, and each is asked only where a solve has no answer (`leavesNoAnswer`: a numerical
+    failure, or the iteration limit that a solve has where the caller names none; an
+    optimum, a claim, a cutoff, a stop and a limit of `maxIterations` are left as they are).
+    Step 1, the further runs (`secondRunOrProvedAnswer`, `provedAnswer`, `furtherRuns`,
+    `isProved`): where what the table of §4.2 returns is no answer, the scaled problem is
+    solved again, by the solve's method from the basis of the scaled answer at the
+    feasibility tolerance 1e-9 and then at 1e-11 (`furtherRunTolerances`), then by the other
+    method from the start, then by the other method under the other scaling. The first of
+    these runs that ends optimal at a point that the checker of §13.4 accepts on the problem
+    before scaling and whose own duals put a floor under its objective within 1e-6 of it
+    (`holdsByTheCheck`, the rule of item 95; `a_floor_close_to_the_objective_proves_it` in
+    `verification/lean/CarriedMiss.lean`) is the answer, with a warning that names the run.
+    No optimum without that proof is taken and no claim of such a run. Where none is proved
+    the solve ends as before, with a warning. Each run has at most `furtherRunFactor` = 3
+    times the iterations of the scaled run, or 500 if that is more, and is under the gate of
+    the solve. A problem that arrived with scale factors is left alone, as by the table. On
+    a presolved problem an "unbounded" that no ray proves keeps the step that it has since
+    item 84 (the problem as given is solved without presolve) and is not asked. Step 2
+    (`orWithoutPresolve`), after every other step of the end of a solve: a presolved solve
+    that still has no answer is made once more without presolve, from the caller's own start
+    and under the same deadline, and an optimum of that solve is the answer, by the rules of
+    that solve; a claim of it is not taken, and where it has no optimum the solve ends as it
+    did before it, with a warning. It is not asked under the `.presolve` audit, whose
+    failure names a step and is what the caller asked for, nor of a problem that no presolve
+    changed. `Simplex.swift` asks step 1 after the scaled run and step 2 at both ends of a
+    solve, after `unlessItFallsForEver`; `Simplex+UnscaledCheck.swift` asks step 1 in the
+    second solve after the postsolve; `Constants.swift` has the two constants. The table of
+    §4.2 is not changed, so its theorems stay true of it. What the presolved problem needs
+    is not more iterations but a smaller tolerance where it is well scaled: no limit is
+    raised. Tests: `ProvedAnswersTests.swift` (13 tests: the 15 programs of class 1 and
+    eight that step 2 answers by whole solves, a seeded family of 143 places of which the
+    further runs prove 133 with the worst 1.14e-11 off, and one test for each guard) and
+    `LostAnswersFindingTests.swift` (five bare failing tests, red on purpose: (e)). The
+    finding's own test is not edited and is green. Six pinned counts in five older test
+    files were read again, the old values kept in their comments, each because an answer
+    came where a failure was: `noPlantedProblemIsAskedAgainForItsForcingRows`,
+    `theWidePlantedModelsKeepTheirOptima`, `theModelsWhoseTermsCancelKeepTheirOptima`,
+    `onlyTheWordDiffersAndOnlyBeyondTheCheck`,
+    `whatTheReviewsReadingCountsOnWideProblemsIsNotTheRules`,
+    `onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve`. Measured by the pass
+    before a source line changed, at the 419 places of 11,820 seeded programs where the run
+    without scaling left no optimum (128 presolved, 291 not): the four runs prove an answer
+    at 121 of the presolved places (74 at 1e-9, 27 more at 1e-11, 18 by the other method, 2
+    under the other scaling) and at 240 of the others, none wrong; an optimum taken on the
+    engine's word alone is off by up to 1.2e-4 at some of the places. Measured with the kit
+    on 23,280 solves (5,820 healthy programs, the 4,020 of the finding and the 1,800 of item
+    95, both methods, default and without presolve, debug build): of the 11,640 default
+    solves 67 had no answer and 11 have none; the finding's count goes from 19 to 4, the
+    four of class 2; the 56 new answers are within 2.8e-14 of their planted optimum; of the
+    11,573 others none is lost and one moved, by 7.6e-16 (6541 by the dual method, whose
+    second solve has an answer now). Without presolve 190 solves had no answer and 82 have
+    none, the worst new answer 6.1e-10 off, none lost or moved (taken one build earlier; the
+    change after it is asked of presolved problems only). No default solve is left without
+    an answer where the solve without presolve has one (46 before). Of the 164 new answers
+    156 come from the further runs and 8 from the solve without presolve. 11 of the 56 new
+    default answers miss a row by more than the checker allows, by 0.15 to 2.7 last places
+    of the row's largest term (5e10 to 3e14, beside a side of 0 in nine of them), and each
+    carries the package's warning that says so; added up in doubles 7 of the 11 miss
+    nothing. On three families that the pins count (5,600 solves) the 5,524 answers of
+    before are the same to the bit and 14 are new. Time of the default solves on the family:
+    1,500 s to 1,543 s (+2.8 %), 39 of the 43 s in one solve (548 by the dual method, which
+    fails before and after and now tries the solve without presolve too); iterations +1.6 %.
+    The 13 netlib models of the fixtures, both methods, with presolve and without: 52 solves
+    the same to the bit; none of them makes the run without scaling.
+
+    (c) **What the session's audit looked for.** Every changed source line, the tests and
+    the diff of each mutant were read. A solve that has an answer or a claim is not touched:
+    both steps return what they are handed unless `leavesNoAnswer` says otherwise, and a
+    limit that the caller set is the caller's. The solves that `solveReduced` makes again
+    from within (the certificate of a mapped claim, a point that presolve could not write, a
+    refused record of presolve, an unverified ray) return early and do not reach step 2, and
+    the identity presolve ends it, so step 2 is asked at most once. Nothing was found wrong,
+    and the kit brings no finding of its own. Two guards have no mutant, and no answer rests
+    on either: `!pre.isIdentityMapping` in step 2, which ends a recursion, and the limit of
+    a further run, which bounds time and has a test
+    (`whatStopsTheSolveStopsTheFurtherRunsAndEachHasItsLimit`).
+
+    (d) **Proven by the session.** `prove-kit.sh` with `rep-lost22/session/prove.cfg`, 08:58
+    to 10:32 UTC, in the lane, which differs from the checkout in the kit's files and in no
+    other; logs and lists in `rep-lost22/prove/`. The filter is the brief's with the suites
+    of the kit's two new test files and of the five files with pins, asked of every test
+    target. 1. Thirteen mutants, each the kit with one line of a source changed (`fix-out`:
+    the two files that ask the steps, as they were before the kit), each built without a
+    warning in the kit's files; under each one every test that it owes is red, and with the
+    kit each of those is green. `fix-out`: `aHealthyAnswerIsNotLostToTheRunWithoutScaling`,
+    the finding's own test and `aProgramThatTheSolveWithoutPresolveAnswersIsAnswered`, and
+    with them five of the six pins; the sixth,
+    `noPlantedProblemIsAskedAgainForItsForcingRows`, is an upper limit and is green both
+    ways. `unproved` (`isProved` returns true without `holdsByTheCheck`):
+    `anOptimumThatNoDualsProveIsNotTaken`, and 11 more names. `status` (`isProved` does not
+    ask for an optimum): `aRunWithoutAnOptimumHasNoneThatIsProved`, and 3 more.
+    `answer-of-run` (an optimum of the run without scaling counts as no answer):
+    `anAnswerOfTheRunWithoutScalingIsLeftAsItIs` and `onlyALostAnswerIsAskedForAgain`, and 5
+    more. `claim-of-run` (a claim of that run counts as no answer):
+    `onlyALostAnswerIsAskedForAgain`, and 5 more. `limit-of-run` and `limit-of-solve` (the
+    caller's own iteration limit counts as no answer, of a run and of a solve):
+    `theCallersOwnIterationLimitEndsTheSolve`, and under the second
+    `onlyALostAnswerIsAskedForWithoutPresolve` too. `scale-factors` (a problem with scale
+    factors of its own is asked): `aProblemWithScaleFactorsOfItsOwnIsLeftAlone`.
+    `claim-without-presolve` (whatever the solve without presolve ends with is taken):
+    `onlyAnOptimumOfTheSolveWithoutPresolveIsTaken`. `audit` (step 2 is asked under the
+    `.presolve` audit): `onlyALostAnswerIsAskedForWithoutPresolve`, and
+    `theReplayNamesTheFaultyStep`. `claim-of-solve` (every end of a solve that is no failure
+    counts as no answer): `onlyALostAnswerIsAskedForWithoutPresolve`, and 26 more names.
+    `own-step` (the guard for the step of item 84 taken out) and `A`, the session's (the
+    call after the scaled run says that the problem is not presolved):
+    `anUnprovedClaimOfThePresolvedProblemIsLeftToItsOwnStep`, and
+    `aWithdrawnClaimOfThePresolvedProblemIsNotTheAnswer` under both. Three of the mutants
+    turn a finding's test of (e) green, because they take another answer there
+    (`answer-of-run` and `claim-of-solve` the test of (e) 2, `claim-of-run` the test of (e)
+    1); nothing is claimed from that. 2. The kit's filter: 58 names red, none beyond the
+    names that were red before or are red on purpose; `ProvedAnswersTests` is green, the
+    finding's own test is green and the six pins are green. 3. The whole lists of every
+    target against the lists of before (`rep-cuts/prove/`, 06:26 to 06:54 UTC): Simplex 99
+    names to 103, gone the finding, new the five bare tests of (e) and nothing else (the
+    pass's own list has 102, for its fifth test was written after it); Core 123,
+    InteriorPoint 17, Optimizer 17, CPSAT 3, pins 1 and Numerics 27, the same names;
+    Integration, Conditioning, Liveness and TestSupport none; branch and bound 315 to 314,
+    gone two known flippers (`aDeadlineReturnsTheCandidatesFoundSoFar`,
+    `theObservedEngineIsTheSearchOfSimplexItself`), new
+    `theSearchForAPointFindsThePointOfParityModels`, ten searches under a time limit of 10 s
+    each, red in the lists of two earlier kits (`rep-limit3f`, `rep-row16`), green in the
+    list of before, and green asked alone, in 0.007 s: a flipper under the load of a whole
+    list. The session did not take the pass's counts of (b) again. Applied with
+    `apply-kit.sh`, 10:33 to 10:43 UTC: 11 files, none deleted; Sources and Tests of the
+    checkout are those of the lane, file for file; the checkout builds and the release
+    runner builds; the filter in the checkout has the lane's 58 red names and no other; the
+    integration target has the three names of the runner's tests that are red in the
+    checkout only, the same as at the applies of items 117 and 118
+    (`anUnsetVariableLeavesTheInitializersDefault`, `columnIsTheDefaultReading`,
+    `strategiesWithoutCutsCarryNoCutsField`; the lane's runner is not rebuilt by a proof, so
+    the lane's list does not show them); the lint of the sources has 91 lines before and
+    after.
+
+    (e) **Met on the way and not repaired; each has a red test in
+    `LostAnswersFindingTests.swift` and all are the same before the kit.** 1.
+    `aHealthyProgramIsNotCalledInfeasible`: seed 5748 by the primal method with everything
+    else at its default, and seed 24773 by the dual method without presolve, end
+    "infeasible" although both have their planted optimum. The scaled run had the optimum;
+    the run without scaling after it lost the way and claims "infeasible" with a certificate
+    that passes the check, and the table takes such a claim over the answer. A wrong answer
+    returned as right, critical by the letter of the rules; 1 of 11,640 default solves and 1
+    of 11,640 without presolve. Row 23 of the open high findings. 2.
+    `anAnswerOfTheRunWithoutScalingIsNotOffByMoreThanTheCheckAllows`: seed 110,648 by the
+    primal method ends "optimal" 3.7e-6 off, where the scaled answer was right to 1e-12; the
+    run without scaling ends at another point that holds by the measure, and nothing asks
+    whether its duals prove it. Critical by the letter and small. Row 24. 3.
+    `aHealthyProgramIsNotLostToAnUnboundedClaimThatNoRayProves` (21045 and 24997 by the
+    primal method): class 2 of (a), high, what is left of row 22. The other method, from the
+    start and at the same tolerances, ends at the optimum of the presolved problem in 18 and
+    19 iterations and its duals prove it; a repair could ask there whether the point at hand
+    is proved. 4. `theRunWithoutScalingDoesNotGoInACircleToItsLimit` (21520 by the primal
+    method): 50,010 iterations for a program of some 20 rows, with an answer at the end now.
+    Medium. 215 of the 23,280 solves take more than 5,000 iterations, and nine tenths of the
+    time of all. 5. `anOptimumThatNoPointIsWorthIsReplacedOnTheMixedModelToo`: problem 58 of
+    the mixed family of `CancellingRows` ends "optimal" at -63.934 by the default solve, at
+    a point that misses a row by 89,545 times what the checker allows, with the warning that
+    says so; the optimum is 90.69614 (HiGHS 1.16.1: 90.69617). One of the 64 answers of that
+    family that `theModelsWhoseTermsCancelKeepTheirOptima` counts as beyond the limit; seen
+    because the primal method, which was lost on it, answers it right now. Critical by the
+    letter, with its warning. Row 25. The session did not take these again beyond seeing the
+    five tests red in its own lists.
+
+    (f) **Left as it is, and decided without the owner.** 1. Step 2 does not ask for the
+    proof: an optimum of the solve without presolve is taken by that solve's own rules, as a
+    caller who turns the presolve off gets it. With the proof asked, 3 of the 46 programs
+    that it answers right stay lost (2542, 21699, 1021); in 11,640 solves without presolve
+    none was optimal and off by more than 1e-6. The pass's decision, kept by the session. 2.
+    Only proved optima of a further run are taken. One that is clean by the measure and not
+    proved would bring back 41 more places and none wrong there, but one such answer
+    elsewhere is 3.7e-6 off ((e) 2). 3. A solve that fails costs more: after its failure it
+    is made once more without presolve, under the caller's deadline and iteration limit. On
+    the family that is one solve, which takes 39 s in a debug build where it took 0.004 s
+    (548 by the dual method: it has no answer before or after, and its solve without
+    presolve goes in the circle of (e) 4 to 50,000 iterations, as it does for a caller who
+    turns the presolve off). Nothing but the engine's limit of iterations and the caller's
+    own limits bounds that solve. The owner, told on 2026-12-28 and offered a limit of
+    iterations for it: left as it is and documented; no limit is built.
+    4. Not in the kit, the pass's proposal: a first leg of the run without scaling of
+    max(500, the scaled run's iterations), then the further runs, then the full run as
+    today. Of the 212 places that have an answer today after more than 500 iterations the
+    further runs prove 191, the worst 1.1e-11 off; it would save most of the time of (e) 4
+    and changes the way to answers that are right today, so it is the owner's. 5. The first
+    run that fails on the presolved problem is answered by step 2 only: no other method is
+    asked on the presolved problem. 6. The crossover of the interior point
+    (`InteriorPoint.swift`, its call of `secondRun`) can lose an answer in the same way and
+    is neither measured nor changed. 7. The pass made six builds of its own where the brief
+    allowed five: the whole list after the fifth showed
+    `aWithdrawnClaimOfThePresolvedProblemIsNotTheAnswer` red (seed 1422, where a further run
+    took the place of the step of item 84), and the sixth is the guard for it. 8. Not
+    checked by anyone: release builds, models larger than the netlib fixtures, the solves
+    without presolve on the sources as handed in (they are those of one build earlier). That
+    the doubles of `holdsByTheCheck` bound what they claim is the state of the package since
+    item 95 and was not looked at again.
+
+120. **`.infeasible` behind `presolve: .reduce` on models that have a point (the findings of
+    item 114 (e) 3, row 21 of the open high findings): repaired and proven. A search behind
+    `presolve: .reduce` that ends without a proved answer where its presolve worked with an
+    end of a column that its numbers know less well than the limit runs once more on the
+    problem as given, as with `.boundsOnly`; the first run is what it was, number for
+    number. A first repair, which moved such ends out, was built and refused** (first pass
+    `rep-reduce21`, brief `rep-reduce21.md`, 10:46 to 12:44 UTC on 2026-12-28, kits
+    `REP-final` and `REP-next` in `rep-reduce21/pass/kits/`, not applied; second pass
+    `rep-reduce21b`, brief `rep-reduce21b.md`, 12:52 to 14:02 UTC, its kit, 8 files, 5 of
+    them sources, is kept in `rep-reduce21b/pass/kits/REP-final/`; both Opus 5.6 at max
+    effort; proven by the session 14:10 to 14:51 UTC, in the checkout since 14:53 UTC on
+    2026-12-28; papers `handoff/run-2026-12-23/rep-reduce21/` and `rep-reduce21b/`; Lean
+    file `verification/lean/SecondRun.lean`).
+
+    (a) **What was wrong.** The findings are the three tests of `ReducedEndsFindingTests`:
+    seed 94423 with primal nodes and the family's seed 78427 with both node engines end
+    `.infeasible` behind `presolve: .reduce` where the default search has the optimum
+    (-23309999993.5625 and 233099979.125), and of 200 siblings of 94423 two lose their
+    answer with dual nodes. The cause was a likely one in item 114 and is established now,
+    in the package and not in a replica (first pass): in mode `.reduceMILP` rule M1 moves
+    the end of a continuous column that it computes from a row out by what the run rounded,
+    and not by what the numbers of the row leave open (`PlainEnd.known`). Beside sides of
+    2.3e10 that is 5e-5 of the column. On 94423 the upper end of x3 is computed from row 2
+    as 0.3749974568684896 where the one value that x3 has is 0.375, and it is known to
+    5.1e-5; on 78427 the end of x3 from row 4 is 2.249995867411296 for 2.25, and rule P6
+    then removes x6 and row 4 with it. The reduced problem has no point, and the search says
+    so of the model. The engine is not at fault: item 114 gives it the end as computed only
+    where that is known well enough, but the rules of the presolve work with the end before
+    that.
+
+    (b) **The first form, built and refused.** The first pass wrote such an end moved out by
+    what it is open by and let the rules work with that (kit `REP-final`, 6 sources of
+    `Sources/ZTronLPCore/Model/`; `OpenEnds.lean`, 13 theorems, compiled by the session
+    without a warning). It turns the three findings green and leaves the default search
+    number for number on the seeds 0 to 122,399. Behind `.reduce` with dual nodes 121,602 of
+    those answers are identical, 733 move by less than 1e-9, 60 by up to 1e-6 and 2 by more.
+    On 122,400 seeds that nobody had run (122,400 to 244,799), which the pass ran after its
+    last build, it costs answers that are right today: seed 216511 ends `.optimal` at
+    -3.8815231323 where the optimum is -3.8758010864 and the search has it today, seed
+    231139 ends `.feasible` at 299999995.339 where it is `.optimal` at 299999994.875 today,
+    and seed 68983 moves by 1.24e-6 where 1.14e-6 is allowed. A box that is larger by what
+    an end is open by has points that the model does not have, and beside a cost of 1e13
+    such a point is worth more than any tolerance of the objective; the pass refuted four
+    limits that were to tell the two cases apart (both ends out by four units; by half
+    units; every end moved; a limit weighed by the cost, which spoiled ten reduced
+    problems), and a further kit, `REP-next`, that repairs the two named seeds was
+    type-checked only. The pass reported its own losses first. The session refused the kit
+    by the owner's rule that a repair must not cost a healthy case; nothing of it is in the
+    checkout, and `OpenEnds.lean` stays in the pass's papers, for nothing here uses it.
+
+    (c) **What was built.** Nothing of the presolve's numbers changes, and the first search
+    behind `.reduce` is the search of before. 1. The note. The presolve says whether it
+    worked with a bound of a continuous column that it computed and that its numbers do not
+    know to the limit at which item 114 gives the engine an end as computed: what the end is
+    known to, times the largest entry of the column or what the columns that stand on it
+    through a doubleton equation grow by, is above a hundredth of the feasibility tolerance
+    (`PresolveWorkspace.isCoarse(_:column:)`, the test of item 114 under a name;
+    `hasWorkedWithACoarseEnd`; `Presolve.restsOnCoarseEnds`, `package`). It is set where
+    such an end is noted (`notePlainEnd`), asked again where a doubleton equation gives the
+    column of a noted end larger entries (`asksThePlainEndsAgain(ofColumn:)`), and set where
+    a row that a column has left gives its last column an end that is not noted
+    (`singletonRows()`); it is false where the presolve itself says "infeasible" and in
+    every other mode. 2. The second run
+    (`Sources/ZTronLPBranchAndBound/SecondReducedRun.swift`, new; called in
+    `BranchAndBound.solve`). A search of a caller that ends `.infeasible`,
+    `.infeasibleOrUnbounded` or `.feasible(stoppedBy: .searchExhausted)` with the note set
+    runs once more on the problem as given with `presolve: .boundsOnly`, the searches inside
+    it too, in what is left of the caller's time and nodes; where nothing is left there is
+    none. Never run again: a search that ends `.optimal`, `.unbounded` or in a numerical
+    failure; one that a limit of the caller, its cancellation or its memory ended, the
+    search for a point behind an unbounded root included (`isLeftOpen`); the searches inside
+    a search (for any point, for a better one, in certain parts). 3. What is taken
+    (`TakenOfTwoRuns.of(first:isAdmitted:second:)`). Behind a first run without a point: the
+    second run where it ends `.optimal`, `.feasible`, `.unbounded` or `.infeasible`, and
+    where both say `.infeasibleOrUnbounded`; else the first. Behind a first run with a
+    point: the second run where it is `.unbounded`, where its point is as good or better, or
+    where it has any point and the rule for incumbents does not take the first one on the
+    problem as given; the first point, called `.optimal`, where the second run is `.optimal`
+    at a worse point and its bound is not above the first point by more than two objectives
+    of one answer may differ (`FinalCheck.isBelow`, 1e-6 of the bound); else the first
+    answer as it was, and where the first point lies further below the bound of the second
+    run than that, one of the two is wrong and nothing is called optimal. A second run that
+    a limit or an error ended leaves the first answer. 4. What a caller sees. The nodes and
+    the LP iterations of the answer are those of both runs, and one warning says that the
+    search ran once more and which run answers. Behind a first run without a point the
+    second run reports to a listener as the first did; behind one with a point it is silent,
+    and its better points are reported at its end, so that what a listener sees only gets
+    better. 5. Declarations. Nothing public is added, renamed or removed.
+    `BranchAndBound.presolve` is `public internal(set) var` where it was `public let`, as
+    `nodeLimit` is, so that the second run can be a copy of the strategy; a caller reads it
+    as before and cannot set it. `runSearch` is internal where it was private.
+
+    (d) **Proof.** 1. The count the form stands on, by the pass on the kit's sources, every
+    seed of both samples with both node engines: of the models that were `.optimal` behind
+    `.reduce` before (98,538 with dual nodes and 98,529 with primal nodes on the seeds 0 to
+    122,399; 98,281 and 98,274 on 122,400 to 244,799), 0 have another status, objective or
+    miss after. The seeds that the first form lost or moved are what they were with both
+    engines: 216511 at -3.8758010864257812, 231139 at 299999994.8749922, 68983 at
+    -1.1428563278345845, and 5347, 69688, 58531, 45679. 2. The default search: 0 of 122,400
+    (dual), 40,800 (primal) and 20,400 (`Automatic()`) models differ on either sample, as
+    strings of status, objective and miss; by construction too, for only a search behind
+    `.reduce` has a presolve to read the note from. 3. The answers that changed: 83 (dual)
+    and 85 (primal) on the first sample, 81 and 79 on the second, each now the default
+    search's answer within 1e-6: `.infeasibleOrUnbounded` to `.unbounded` 74 and 74, 73 and
+    73; `.infeasible` to `.optimal` 78427 with both engines and 94423 with primal nodes;
+    `.feasible` to `.optimal` 4 and 4, 6 and 5; the rest `.feasible` before and after with
+    an objective as good or better. 4. The findings, unedited:
+    `thePrimalNodesFindThePointBehindLargeSidesToo`,
+    `theReducedSearchFindsThePointOfSeed78427` and `behindLargeSidesNoAnswerIsLost` (89
+    issues to 0) red on the untouched sources and green with the kit. Green with the kit as
+    well: the open low finding of item 96 (f),
+    `aSideThatIsLeftIsKnownToWhatTheModelsNumbersLeaveOpen` (seed 7063 has its optimum
+    -10.05 by the second run). 5. The kit's own tests: `CoarseEndNoteTests` (7),
+    `SecondReducedRunTests` (18) and `ReducedAnswersThatStayTests` (4, which hold what is
+    right today: the optima of the typed numbers of 231139, 5347, 69688, 58531 and four
+    more, the default's optimum of 216511, the answer of 68983, a model without a point).
+    Ten mutants, each a change of one line but the first: the pass's nine (the fix taken
+    out; the note never set; always set; a run that a limit of the caller ended made again;
+    a run that ended `.optimal` made again; the first point lost to a second run without
+    one; lost to a second run with a worse one; a first point below the second bound called
+    optimal; the second run reducing again), which the pass had seen red through switches in
+    one build and had not built as they are, and the session's tenth (line 663 of
+    `BranchAndBound.swift` without `!isLeftOpen`: a run whose search for a point a limit of
+    the caller left open is made again; the pass had no folder for it and had never seen its
+    two tests red). Each was built by the session, without a warning in the kit's files but
+    for the variable that the tenth no longer reads, and under each every name that has to
+    be red is red: 24 names with the fix out, then 20, 6, 4, 6, 3, 3, 3, 12 and 3, the
+    by-catch of (f) 5 among them each time. With the kit the same filter has that one red
+    name. 6. The whole lists. Every whole list of the session with the kit against the lists
+    of before it (`rep-lost22/prove`): Simplex 103 names and 103, Core 123 and 123,
+    InteriorPoint 17 and 17, CPSAT 3 and 3, Numerics 27 and 27, the pins 1 and 1,
+    Integration, Conditioning, Liveness and TestSupport 0 and 0, each with no name gone and
+    none new; Optimizer 17 and 14 (gone: the three findings and the low finding of item 96
+    (f); new: the by-catch); the search 314 and 314, two names gone and two new, all four
+    tests that read a clock or count on several workers and flip with the load of the
+    machine (gone `searchesWithAnUnresolvedLeafAgree` and
+    `theSearchForAPointFindsThePointOfParityModels`; new
+    `theObservedEngineIsTheSearchOfSimplexItself`, red in lists before, and
+    `theSearchForAPointHoldsOnMixedModelsAndWithSeveralWorkers`, which took 71 s in its list
+    at a load of 31, was red in three earlier lists of this run and is green alone in 0.3
+    s). A first run of the proof, 14:05 to 14:09 UTC, had the ten mutants red and stopped
+    before the kit was built: the kit's list named two Finder files of the pass's base as
+    deleted; they were taken out of the list, nothing is deleted, and `snap.sh` no longer
+    lists such files. 7. Cost, by the pass: second runs on 86 and 88 of 122,400 models of
+    the first sample (dual and primal) and on 83 and 81 of the second, none on a model that
+    truly has no point; the note is set on 9,990 and 9,983 models, of which 9,903 and 9,899
+    end `.optimal` with dual nodes and are not searched again; instructions retired by the
+    family behind `.reduce`, a third of each sample, both engines: 0.73 % and 0.74 % more
+    than with the fix out. Wall time moved with the load of the machine and says nothing.
+
+    (e) **Lean.** `verification/lean/SecondRun.lean` (6 theorems, written and compiled by
+    the pass and compiled again by the session with Lean 4.36.0 without a warning or an
+    error; the standard axioms only): a point of a reduced problem whose box is inside the
+    model's is a point of the model (`a_reduced_point_is_a_point`); a first point that is no
+    worse than the second run's is within the gap that the second run closed
+    (`a_better_point_is_within_the_gap`); with a bound of the second run no point beats the
+    first one by more than the first lies above the bound (`no_point_beats_it_by_more`); a
+    point below a bound contradicts it (`a_point_below_the_bound_contradicts_it`). Refuted:
+    that an empty reduced problem shows an empty model
+    (`an_empty_reduced_problem_proves_nothing`) and that the best point of the reduced
+    problem is the best of the model (`the_best_reduced_point_need_not_be_the_best`). The
+    limit of the note is the one of item 114: `a_point_misses_by_no_more_than_the_limit` in
+    `KnownEnds.lean`. Where the claims stop: exact arithmetic over Rat, nothing about
+    doubles; that the box of the reduced problem is inside the model's is a hypothesis;
+    nothing about whether the note is set wherever an end is too far in, which is measured
+    in (d) and not proved.
+
+    (f) **Left open, decided alone, not checked.** 1. Where a limit of the caller or an
+    error ends the second run, the answer of the first run stands with a warning, an
+    unproved `.infeasible` too: that is the answer of before the repair, and the warning
+    says that the second run had none; no model of the two samples is such a case. 2. A
+    first run that ends in a numerical failure and the searches inside a search are not run
+    again; a search for a point inside `.reduce` whose own presolve alone worked with a
+    coarse end is as before. 3. 23 models of the two samples stay `.infeasible` behind
+    `.reduce` where the default search has an answer (29350, 75057, 169521, 190821
+    `.optimal`, 19 others `.feasible`). They carry no note and are not searched again. In
+    exact fractions none of them has a point, as typed or as stored (the pass; the session
+    did not take it again): the default search's point there is one within the tolerances,
+    and the two searches differ at the edge of them. 4. A first run that ends `.optimal`
+    behind a coarse end is the answer and is not run again, although the best point of a
+    reduced problem need not be the best of the model (the second refuted claim of (e)):
+    what such an answer can be off by is the cost of the column times what the end is known
+    to (item 114). That it is not off is measured and not proved. Seen by the pass without a
+    test, not looked at by the session: of 19,731 models that are `.optimal` behind
+    `.reduce` with the note set, 20 differ from the default search by more than 1e-6; on
+    those that the pass took in exact fractions (103854, 80824, 45160, 196720, 170944 among
+    them) the value behind `.reduce` is the optimum of the typed numbers and the default
+    search's is one that only a point within the tolerances has (103854: -30008.18, where
+    the default search has -3030008.21). A second run after `.optimal` would have spoiled
+    them, which is why there is none; what the default search answers there belongs to the
+    class of row 26 and of item 100 and wants a test of its own before anything is built. 5.
+    New in the checkout and red on purpose:
+    `OnePointThroughPrimalNodesFindingTests/theDefaultSearchFindsTheOnePointThroughPrimalNodes`,
+    the by-catch of the first pass (row 26: the default search with primal nodes calls two
+    small models infeasible whose typed point is within the tolerance); it is not about the
+    presolve and the kit does not repair it. 6. Decided by the pass alone and kept by the
+    session: the rule of (c) 3 for a first point below the second bound; nodes and
+    iterations summed; the note also for rows left with one column and asked again after a
+    doubleton equation; the declaration of `presolve`. 7. Not checked by anyone: the
+    interior point as node engine behind `.reduce`; models outside this family, MIPLIB among
+    them; a release build; what a model costs that runs twice and is large. 8. Applied with
+    `apply-kit.sh`, 14:52 to 15:00 UTC: 8 files, none deleted; Sources and Tests of the
+    checkout are those of the lane, file for file; the checkout builds and the release
+    runner builds; the filter in the checkout has the lane's one red name, the by-catch, and
+    no other; the integration target has the three names of the runner's tests that are red
+    in the checkout only, the same as at the applies of items 117 to 119
+    (`anUnsetVariableLeavesTheInitializersDefault`, `columnIsTheDefaultReading`,
+    `strategiesWithoutCutsCarryNoCutsField`; the lane's runner is not rebuilt by a proof, so
+    the lane's list does not show them); the lint of the sources has 91 lines before and
+    after.
 
 ## Appendix A — Public declarations added
 

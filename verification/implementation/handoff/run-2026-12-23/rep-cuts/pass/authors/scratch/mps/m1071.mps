@@ -1,0 +1,24 @@
+NAME m1071
+ROWS
+ N obj
+ L r0L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -2.0
+ x0 r0L 3.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 3.0
+ x1 r0L -0.1875
+ x2 obj 4.0
+ x2 r0L -0.7142857142857143
+ x3 obj -1.0
+RHS
+ RHS r0L 20.8875
+BOUNDS
+ FR BND x0
+ FR BND x1
+ LO BND x2 4.0
+ UP BND x2 14.0
+ LO BND x3 -3.75
+ UP BND x3 -0.5
+ENDATA

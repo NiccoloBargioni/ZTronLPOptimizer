@@ -1,0 +1,22 @@
+NAME m159
+ROWS
+ N obj
+ L r0L
+ G r1G
+ L r1L
+COLUMNS
+ x0 obj -3.0
+ x0 r0L -2.0
+ x0 r1G 3.0
+ x0 r1L 3.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 3.0
+ MK1B 'MARKER' 'INTEND'
+RHS
+ RHS r0L -11.39
+ RHS r1G 17.09
+ RHS r1L 17.35
+BOUNDS
+ FR BND x0
+ FR BND x1
+ENDATA

@@ -1,0 +1,47 @@
+NAME m724
+ROWS
+ N obj
+ E r0E
+ E r1E
+ G r2G
+ L r3L
+ E r4E
+COLUMNS
+ x0 obj 1.0
+ x0 r0E 5.0
+ x0 r2G 3.0
+ x0 r4E 1.0
+ x1 obj 3.0
+ x1 r1E 0.25
+ x2 obj 3.0
+ x2 r0E -0.49600000000000044
+ x2 r1E -4.0
+ x2 r2G -0.3
+ x2 r3L -0.6666666666666666
+ x2 r4E 0.1
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 1.0
+ x3 r0E 0.5
+ x3 r3L 0.4
+ x3 r4E 1.0
+ MK3B 'MARKER' 'INTEND'
+ x4 obj 3.0
+ x4 r0E 0.001
+ x4 r1E -1.0
+ x4 r3L 1.0
+RHS
+ RHS r0E -1.249
+ RHS r1E 0.0
+ RHS r2G 0.0
+ RHS r3L -0.20000000000000018
+ RHS r4E -3.0
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 4.0
+ LO BND x2 0.0
+ PL BND x2
+ LO BND x3 -4.0
+ UP BND x3 -1.0
+ FR BND x4
+ENDATA

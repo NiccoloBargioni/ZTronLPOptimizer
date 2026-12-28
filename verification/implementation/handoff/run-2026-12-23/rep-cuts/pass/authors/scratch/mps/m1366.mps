@@ -1,0 +1,44 @@
+NAME m1366
+ROWS
+ N obj
+ E r0E
+ E r1E
+ G r2G
+ L r3L
+COLUMNS
+ x0 obj -2.0
+ x0 r0E 0.001
+ x0 r1E 2.0
+ x0 r2G 1.0
+ x0 r3L -1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -1.0
+ x1 r0E 1.0
+ x1 r3L 2.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 0.0
+ x2 r0E -0.07600000000000001
+ x2 r1E -2.0
+ x2 r2G -4.0
+ x3 obj 1.0
+ x3 r1E 0.5
+ x3 r2G 0.25
+ x4 obj 2.0
+ x4 r0E -0.1
+ x4 r2G -4.0
+ x4 r3L 1.0
+RHS
+ RHS r0E 4.332958333333333
+ RHS r1E 0.0
+ RHS r2G 0.0
+ RHS r3L 8.375
+BOUNDS
+ FR BND x0
+ LO BND x1 -1.0
+ UP BND x1 6.0
+ LO BND x2 0.0
+ PL BND x2
+ MI BND x3
+ UP BND x3 1.5
+ FR BND x4
+ENDATA

@@ -1,0 +1,29 @@
+NAME m222
+ROWS
+ N obj
+ G r0G
+ E r1E
+COLUMNS
+ x0 obj 3.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ x1 r1E 1.3
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 2.0
+ x2 r0G 1.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 4.0
+ MK3B 'MARKER' 'INTEND'
+ x4 obj -2.0
+RHS
+ RHS r0G -1.3
+ RHS r1E 9.1
+BOUNDS
+ MI BND x0
+ UP BND x0 11.25
+ FR BND x1
+ FR BND x2
+ FR BND x3
+ MI BND x4
+ UP BND x4 4.55
+ENDATA

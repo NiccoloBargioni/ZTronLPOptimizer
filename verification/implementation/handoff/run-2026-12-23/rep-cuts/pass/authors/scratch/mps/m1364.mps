@@ -1,0 +1,39 @@
+NAME m1364
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+ L r3L
+ G r4G
+COLUMNS
+ x0 obj 1.0
+ x0 r0E -2.0
+ x0 r1E -2.0
+ x0 r2E -2.0
+ x0 r3L -2.0
+ x0 r4G -1.999999999998
+ x1 obj 2.0
+ x1 r2E 1e-08
+ x1 r3L 1e-08
+ x1 r4G 1e-08
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -1.0
+ x2 r0E 1.0
+ x2 r1E 1.0
+ x2 r2E 1.0
+ x2 r3L 1.000000001
+ x2 r4G 1.000000001
+ MK2B 'MARKER' 'INTEND'
+RHS
+ RHS r0E -14.5
+ RHS r1E -14.5
+ RHS r2E -14.499999995
+ RHS r3L -10.749999991
+ RHS r4G -14.4999999909815
+BOUNDS
+ FR BND x0
+ LO BND x1 -3.25
+ UP BND x1 -3.25
+ FR BND x2
+ENDATA

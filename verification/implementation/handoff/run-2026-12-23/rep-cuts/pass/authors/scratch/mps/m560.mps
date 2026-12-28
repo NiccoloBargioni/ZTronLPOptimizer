@@ -1,0 +1,30 @@
+NAME m560
+ROWS
+ N obj
+ L r0L
+ G r1G
+COLUMNS
+ x0 obj 4.0
+ x0 r0L -3.0
+ x0 r1G -1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 4.0
+ x1 r0L -1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 3.0
+ x2 r0L 1.3
+ x2 r1G -2.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 0.0
+ x3 r1G 1.0
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0L -13.73
+ RHS r1G 0.7000000000000002
+BOUNDS
+ MI BND x0
+ UP BND x0 5.0
+ FR BND x1
+ FR BND x2
+ FR BND x3
+ENDATA

@@ -1,0 +1,35 @@
+NAME m1103
+ROWS
+ N obj
+ L r0L
+ E r1E
+ L r2L
+ L r3L
+COLUMNS
+ x0 obj -2.0
+ x0 r0L 0.1
+ x0 r1E 1.0
+ x0 r2L 2.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 2.0
+ x1 r0L 0.20000000000020002
+ x1 r1E 2.0
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -2.0
+ x2 r0L 1.0
+ x2 r2L -0.2
+ x2 r3L 1.0
+ MK2B 'MARKER' 'INTEND'
+RHS
+ RHS r0L 4.25
+ RHS r1E 0.0
+ RHS r2L -0.8
+ RHS r3L 4.0
+BOUNDS
+ FR BND x0
+ LO BND x1 0.0
+ PL BND x1
+ LO BND x2 3.0
+ UP BND x2 6.0
+ENDATA

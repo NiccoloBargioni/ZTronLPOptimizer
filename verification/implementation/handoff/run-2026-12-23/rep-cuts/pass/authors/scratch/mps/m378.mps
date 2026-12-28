@@ -1,0 +1,40 @@
+NAME m378
+ROWS
+ N obj
+ E r0E
+ L r1L
+ L r2L
+COLUMNS
+ x0 obj 3.0
+ x0 r0E -350000.0
+ x0 r1L -1000000.0
+ x0 r2L -3.0
+ x1 obj -3.0
+ x1 r0E -3.0
+ x1 r1L 5.0
+ x1 r2L -3.0
+ x2 obj 3.0
+ x2 r0E 0.7
+ x2 r1L 2.0
+ x3 obj 3.0
+ x3 r0E -1.0
+ x3 r2L -0.3333333333333333
+ MK4A 'MARKER' 'INTORG'
+ x4 obj -3.0
+ x4 r0E 1.0
+ x4 r2L 0.1
+ MK4B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 9.0
+ RHS r1L 0.0
+ RHS r2L 3.4
+BOUNDS
+ LO BND x0 0.0
+ UP BND x0 1000000000.0
+ MI BND x1
+ UP BND x1 -1.0
+ FR BND x2
+ LO BND x3 -1000000000.0
+ UP BND x3 2.0
+ FR BND x4
+ENDATA

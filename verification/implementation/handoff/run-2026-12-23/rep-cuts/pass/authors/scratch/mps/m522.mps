@@ -1,0 +1,32 @@
+NAME m522
+ROWS
+ N obj
+ G r0G
+ G r1G
+ L r1L
+COLUMNS
+ x0 obj 0.0
+ x0 r0G 3.0
+ x0 r1G 1.0
+ x0 r1L 1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -2.0
+ x1 r0G -1.5000000000000013
+ x1 r1G -0.5
+ x1 r1L -0.5
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 0.0
+ x2 r0G 1.0
+ MK2B 'MARKER' 'INTEND'
+RHS
+ RHS r0G 3.75
+ RHS r1G -1.0
+ RHS r1L 0.0
+BOUNDS
+ FR BND x0
+ LO BND x1 0.0
+ PL BND x1
+ LO BND x2 -2.0
+ UP BND x2 8.0
+ENDATA

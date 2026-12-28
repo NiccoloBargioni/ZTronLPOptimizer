@@ -1,0 +1,28 @@
+NAME m37
+ROWS
+ N obj
+ E r0E
+ E r1E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 3.0
+ x0 r0E 0.5
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -2.0
+ x1 r0E -22.5
+ x1 r1E -3.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -1.0
+ x2 r0E 0.75
+ x2 r1E 0.1
+RHS
+ RHS r0E 2.375
+ RHS r1E 0.0
+BOUNDS
+ LO BND x0 -1.0
+ UP BND x0 6.0
+ LO BND x1 -3.0
+ PL BND x1
+ FR BND x2
+ENDATA

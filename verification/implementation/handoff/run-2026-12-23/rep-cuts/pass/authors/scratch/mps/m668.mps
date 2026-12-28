@@ -1,0 +1,45 @@
+NAME m668
+ROWS
+ N obj
+ L r0L
+ G r1G
+ L r1L
+ G r2G
+ L r2L
+ G r3G
+ L r3L
+COLUMNS
+ x0 obj -4.0
+ x0 r0L -1.0
+ x0 r1G 0.25
+ x0 r1L 0.25
+ x0 r2G -0.1
+ x0 r2L -0.1
+ x0 r3G -0.375
+ x0 r3L -0.375
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ x1 r0L 4.0
+ x1 r1G 3.0
+ x1 r1L 3.0
+ x1 r3G 4.0
+ x1 r3L 4.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -4.0
+ x2 r1G 1.3e-07
+ x2 r1L 1.3e-07
+RHS
+ RHS r0L 11.6
+ RHS r1G 9.090000728
+ RHS r1L 9.110000728
+ RHS r2G -0.3733333333333333
+ RHS r2L 5.96
+ RHS r3G 5.85
+ RHS r3L 12.1
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 8.0
+ LO BND x2 4.85
+ UP BND x2 11.35
+ENDATA

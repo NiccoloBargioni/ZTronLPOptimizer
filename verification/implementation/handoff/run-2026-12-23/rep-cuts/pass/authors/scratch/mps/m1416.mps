@@ -1,0 +1,21 @@
+NAME m1416
+ROWS
+ N obj
+ E r0E
+ L r1L
+COLUMNS
+ x0 obj 0.0
+ x0 r0E 1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ x1 r0E 4.0
+ x1 r1L 1.0
+ MK1B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 13.9
+ RHS r1L 2.5
+BOUNDS
+ MI BND x0
+ UP BND x0 7.65
+ FR BND x1
+ENDATA

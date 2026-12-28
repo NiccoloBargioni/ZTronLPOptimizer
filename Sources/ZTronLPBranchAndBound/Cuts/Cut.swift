@@ -246,6 +246,17 @@ struct Cut: Sendable {
     /// 2 then rejects it). With neither bound the cut is rejected: nothing finite is implied
     /// without the term, and the term cannot stay.
     ///
+    /// **When that leaves too many terms.** A raise keeps its term, and a cut can have more than
+    /// `max(supportFloor, lp.n / 2)` of them for that alone: 100 coefficients of 1e-15 beside
+    /// one of 1, each raised because a raise takes nothing at `x` and a drop 1e-15. Then, and
+    /// only then, as many of the raised terms as there are terms too many are dropped instead,
+    /// each at its own bound as above, and the others go the way they went: those for which the
+    /// drop takes least of the violation at `x` beyond what the raise takes, the lower column
+    /// first on a tie. Where fewer raised terms than that have the bound of a drop, no choice
+    /// between the two ways is within the limit and the cut is rejected. What the drops take is
+    /// in `lower`, and the efficacy tests of parts 2 and 3 decide whether the cut is still
+    /// worth its row.
+    ///
     /// **Validity does not depend on the choice**, nor on how the floor and the costs round
     /// (they are computed to nearest): each way gives a cut that holds wherever the cut and
     /// the bounds hold, and so do any number of them together, with any right-hand side that
@@ -264,7 +275,8 @@ struct Cut: Sendable {
     /// - largest over smallest coefficient magnitude above `maxDynamism`. A guard: with no
     ///   coefficient below the floor the ratio is at most 1 / `floorRatio`, and no cut is
     ///   known to reach it;
-    /// - more than `max(supportFloor, lp.n / 2)` terms. A raised coefficient is a term;
+    /// - more than `max(supportFloor, lp.n / 2)` terms, with the drops of part 1 for that. A
+    ///   raised coefficient is a term;
     /// - efficacy at `x` below `minEfficacy`, or NaN. The efficacy is the cleaned cut's and is
     ///   stored in the result.
     ///
@@ -299,36 +311,55 @@ struct Cut: Sendable {
         var largest = 0.0
         for a in coefficients where abs(a) > largest { largest = abs(a) }
         let floor = Cut.floorRatio * largest
-        var cleaned = self
-        cleaned.columns.removeAll(keepingCapacity: true)
-        cleaned.coefficients.removeAll(keepingCapacity: true)
-        for t in columns.indices {
-            let a = coefficients[t]
-            if a == 0 { continue }
-            guard abs(a) < floor else {
-                cleaned.columns.append(columns[t])
-                cleaned.coefficients.append(a)
-                continue
+        /// Part 1, with the terms at the positions `forced` dropped where the rule would raise
+        /// them. `raised`: the terms raised that have the bound of a drop, each with what the
+        /// drop would take of the violation at x beyond what the raise takes.
+        func settled(dropping forced: Set<Int>) -> (cut: Cut, raised: [(term: Int, price: Double)])? {
+            var cleaned = self
+            var raised: [(term: Int, price: Double)] = []
+            cleaned.columns.removeAll(keepingCapacity: true)
+            cleaned.coefficients.removeAll(keepingCapacity: true)
+            for t in columns.indices {
+                let a = coefficients[t]
+                if a == 0 { continue }
+                guard abs(a) < floor else {
+                    cleaned.columns.append(columns[t])
+                    cleaned.coefficients.append(a)
+                    continue
+                }
+                let j = Int(columns[t])
+                // A drop needs the bound where the term is largest, a raise the other one.
+                let (dropAt, raiseAt) = a > 0 ? (xu[j], xl[j]) : (xl[j], xu[j])
+                guard dropAt.isFinite || raiseAt.isFinite else { return nil }
+                // What each way takes of the violation at x. Written so that a tie, and a cost that
+                // is not a number, drop the term; a way without its bound is not taken.
+                let dropCost = abs(a) * (a > 0 ? dropAt - x[j] : x[j] - dropAt)
+                let raiseCost = (floor - abs(a)) * (a > 0 ? x[j] - raiseAt : raiseAt - x[j])
+                if dropAt.isFinite && (forced.contains(t) || !(raiseAt.isFinite && raiseCost < dropCost)) {
+                    cleaned.lower = Cut.loweredBound(cleaned.lower, dropping: a, at: dropAt)
+                } else {
+                    // The term a·x_j goes out at the bound and the term atFloor·x_j comes in at it:
+                    // lower + (atFloor − a)·raiseAt, never above.
+                    let atFloor = a > 0 ? floor : -floor
+                    cleaned.lower = Cut.loweredBound(
+                        Cut.loweredBound(cleaned.lower, dropping: a, at: raiseAt), dropping: -atFloor, at: raiseAt)
+                    cleaned.columns.append(columns[t])
+                    cleaned.coefficients.append(atFloor)
+                    if dropAt.isFinite { raised.append((t, dropCost - raiseCost)) }
+                }
             }
-            let j = Int(columns[t])
-            // A drop needs the bound where the term is largest, a raise the other one.
-            let (dropAt, raiseAt) = a > 0 ? (xu[j], xl[j]) : (xl[j], xu[j])
-            guard dropAt.isFinite || raiseAt.isFinite else { return nil }
-            // What each way takes of the violation at x. Written so that a tie, and a cost that
-            // is not a number, drop the term; a way without its bound is not taken.
-            let dropCost = abs(a) * (a > 0 ? dropAt - x[j] : x[j] - dropAt)
-            let raiseCost = (floor - abs(a)) * (a > 0 ? x[j] - raiseAt : raiseAt - x[j])
-            if dropAt.isFinite && !(raiseAt.isFinite && raiseCost < dropCost) {
-                cleaned.lower = Cut.loweredBound(cleaned.lower, dropping: a, at: dropAt)
-            } else {
-                // The term a·x_j goes out at the bound and the term raised·x_j comes in at it:
-                // lower + (raised − a)·raiseAt, never above.
-                let raised = a > 0 ? floor : -floor
-                cleaned.lower = Cut.loweredBound(
-                    Cut.loweredBound(cleaned.lower, dropping: a, at: raiseAt), dropping: -raised, at: raiseAt)
-                cleaned.columns.append(columns[t])
-                cleaned.coefficients.append(raised)
-            }
+            return (cleaned, raised)
+        }
+
+        let mostTerms = max(Cut.supportFloor, lp.n / 2)
+        guard let byTheRule = settled(dropping: []) else { return nil }
+        var cleaned = byTheRule.cut
+        let excess = cleaned.columns.count - mostTerms
+        if excess > 0 {
+            guard byTheRule.raised.count >= excess else { return nil }
+            let cheapest = byTheRule.raised.sorted { ($0.price, $0.term) < ($1.price, $1.term) }.prefix(excess)
+            guard let within = settled(dropping: Set(cheapest.map(\.term))) else { return nil }
+            cleaned = within.cut
         }
 
         guard cleaned.lower.isFinite, !cleaned.columns.isEmpty else { return nil }
@@ -337,7 +368,7 @@ struct Cut: Sendable {
         var smallest = largest
         for a in cleaned.coefficients where abs(a) < smallest { smallest = abs(a) }
         if largest / smallest > Cut.maxDynamism { return nil }
-        if cleaned.columns.count > max(Cut.supportFloor, lp.n / 2) { return nil }
+        if cleaned.columns.count > mostTerms { return nil }
         cleaned.setEfficacy(at: x)
         guard cleaned.efficacy >= minEfficacy else { return nil }   // false for a NaN as well
 

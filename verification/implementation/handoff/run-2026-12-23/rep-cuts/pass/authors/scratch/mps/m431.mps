@@ -1,0 +1,40 @@
+NAME m431
+ROWS
+ N obj
+ E r0E
+ L r1L
+ E r2E
+ E r4E
+COLUMNS
+ x0 obj -3.0
+ x0 r0E -1.0
+ x0 r1L 1.6666666666666667
+ x0 r2E 0.625
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -2.0
+ x1 r0E -1.0
+ x1 r1L -0.375
+ x1 r2E -0.1875
+ x1 r4E 3.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 0.0
+ x2 r0E -0.1
+ x2 r1L -1.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -4.0
+ x3 r0E -1.0
+ x3 r1L -5.0
+ x3 r4E 2.25
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0E -8.0
+ RHS r1L -13.25
+ RHS r2E 1.3125
+ RHS r4E 12.75
+BOUNDS
+ MI BND x0
+ UP BND x0 8.7
+ FR BND x1
+ FR BND x2
+ FR BND x3
+ENDATA

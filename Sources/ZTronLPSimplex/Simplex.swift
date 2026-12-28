@@ -374,8 +374,11 @@ public struct Simplex: SolverStrategy {
                 whole, on: original, context: context, sink: sink, started: started, deadline: deadline)
             let claimed = try await pastTheCertificate(
                 checked, on: original, context: context, sink: sink, started: started, deadline: deadline)
-            return try await unlessItFallsForEver(
+            let settled = try await unlessItFallsForEver(
                 claimed, on: original, context: context, sink: sink, started: started, deadline: deadline)
+            return try await orWithoutPresolve(
+                settled, presolve: pre, on: original, warmStart: warmStart, context: context, sink: sink,
+                started: started, deadline: deadline)
         case .reduced:
             return try await solveReduced(
                 original: original, pre: pre, warmStart: warmStart, context: context, sink: sink,
@@ -451,15 +454,16 @@ public struct Simplex: SolverStrategy {
         // problem as given, so the answer is measured there (B1-02). Where it does not hold,
         // the unscaled problem is solved from the basis reached: there the engine's
         // tolerances are the model's own. That run may only improve the answer: the table of
-        // specification v0.2 §4.2 chooses between the two (`secondRun`).
+        // specification v0.2 §4.2 chooses between the two (`secondRun`). Where it leaves no answer,
+        // further runs on the scaled problem are asked for one that is proved (`provedAnswer`).
         if scaling != .none, outcome.status == .optimal,
             let violation = Self.unscaledViolation(of: outcome, on: reduced, tolerances: tolerances) {
             let text = Self.unscaledWarning(violation)
             warnings.append(text)
             await sink.warn(text)
-            outcome = try await secondRun(
-                first: outcome, on: reduced, context: context, sink: sink, gate: &gate,
-                faults: SimplexFaultInjection())
+            outcome = try await secondRunOrProvedAnswer(
+                first: outcome, on: reduced, isPresolved: !pre.isIdentityMapping, context: context, sink: sink,
+                gate: &gate)
         }
         // Specification v0.2 §7.5: the reduced problem ended with a ray of the reduced space,
         // and a rule beyond v0.1 fired. The claim is mapped back and measured on the problem as
@@ -579,8 +583,12 @@ public struct Simplex: SolverStrategy {
         // An optimum holds by a tolerance that grows with the terms of the costs, and a problem whose objective
         // falls for ever by less than that has none: where the reduced costs leave room for such a fall, a ray is
         // looked for.
-        return try await unlessItFallsForEver(
+        let settled = try await unlessItFallsForEver(
             claimed, on: original, context: context, sink: sink, started: started, deadline: deadline)
+        // Nothing that was asked of the presolved problem gave an answer: the problem as given is asked.
+        return try await orWithoutPresolve(
+            settled, presolve: pre, on: original, warmStart: warmStart, context: context, sink: sink,
+            started: started, deadline: deadline)
     }
 
     /// The second run of a solve, the one without scaling (specification v0.2 §4.2). `first` is

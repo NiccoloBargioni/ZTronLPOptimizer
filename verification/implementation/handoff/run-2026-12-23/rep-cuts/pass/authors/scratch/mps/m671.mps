@@ -1,0 +1,21 @@
+NAME m671
+ROWS
+ N obj
+ E r0E
+ E r1E
+COLUMNS
+ x0 obj 1.0
+ x0 r0E 7e-08
+ x0 r1E 1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ MK1B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 4.2e-07
+ RHS r1E 6.0
+BOUNDS
+ LO BND x0 5.75
+ UP BND x0 8.0
+ LO BND x1 1.0
+ PL BND x1
+ENDATA

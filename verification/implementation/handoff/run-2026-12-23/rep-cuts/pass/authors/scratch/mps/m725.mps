@@ -1,0 +1,43 @@
+NAME m725
+ROWS
+ N obj
+ E r0E
+ L r1L
+ L r2L
+ E r3E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -1.0
+ x0 r0E 0.5
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 3.0
+ x1 r2L 0.5
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -1.0
+ x2 r0E 1e-09
+ x2 r1L 3.0
+ x3 obj -3.0
+ x3 r0E 0.7500000006666674
+ x3 r1L 2.0
+ x3 r2L -1.0
+ x3 r3E 0.4
+ x4 obj 2.0
+ x4 r0E 0.75
+ x4 r2L -1.0
+ x4 r3E -1.0
+RHS
+ RHS r0E 2.625
+ RHS r1L 0.0
+ RHS r2L 0.0
+ RHS r3E -1.0
+BOUNDS
+ LO BND x0 1.0
+ UP BND x0 6.0
+ LO BND x1 -999999998.0
+ UP BND x1 4.0
+ FR BND x2
+ MI BND x3
+ UP BND x3 0.0
+ FR BND x4
+ENDATA

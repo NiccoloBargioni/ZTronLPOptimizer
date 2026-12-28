@@ -1,0 +1,37 @@
+NAME m582
+ROWS
+ N obj
+ E r0E
+ G r1G
+ L r1L
+ L r2L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 0.0
+ x0 r0E 1.5
+ x0 r1G 2.0
+ x0 r1L 2.0
+ x0 r2L -0.1
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ x1 r0E 0.75
+ x1 r1G 1.0
+ x1 r1L 1.0
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -2.0
+ x2 r0E 2.0
+ MK2B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 1.8
+ RHS r1G -1.0
+ RHS r1L 0.0
+ RHS r2L 0.0
+BOUNDS
+ MI BND x0
+ UP BND x0 0.0
+ FR BND x1
+ LO BND x2 -3.0
+ PL BND x2
+ENDATA

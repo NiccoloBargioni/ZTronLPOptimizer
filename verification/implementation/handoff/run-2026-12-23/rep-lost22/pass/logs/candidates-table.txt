@@ -1,0 +1,79 @@
+1834 places; 1619 with a second run, 215 whose first run ends without an optimum
+== every place with a run without scaling 1619
+cand     run optimal | right: all  clean  near  holds | wrong: all clean near holds | worst off among holds | it. median/max (optimal)
+A       1619   1619 |  1604     0   572   371 |   15    0    0    0 | 1.88e-07 | 22/329
+T9      1619   1548 |  1546  1060  1265   998 |    2    0    0    0 | 1.66e-07 | 2/113
+T9p     1619   1548 |  1546  1060  1265   998 |    2    0    0    0 | 1.66e-07 | 2/113
+T11     1619   1486 |  1486  1279  1359  1033 |    0    0    0    0 | 3.67e-07 | 3/127
+X9      1619   1550 |  1549  1069  1274  1002 |    1    0    0    0 | 1.66e-07 | 2/64
+X11     1619   1484 |  1484  1250  1338  1007 |    0    0    0    0 | 3.67e-07 | 4/230
+O       1619   1605 |  1599  1072  1251  1034 |    6    1    1    0 | 3.67e-07 | 23/329
+O9      1619   1566 |  1564  1358  1435  1216 |    2    0    0    0 | 3.67e-07 | 24/131
+S9      1619   1554 |  1552  1088  1277  1003 |    2    0    0    0 | 1.66e-07 | 24/211
+E       1619   1495 |  1485  1190  1254   970 |   10    0    0    0 | 3.67e-07 | 25/777
+OE      1619   1498 |  1488  1227  1276   993 |   10    1    1    1 | 5.76e-06 | 25/817
+== of these: today that run ends without an answer (8,000 iterations at most) 419
+cand     run optimal | right: all  clean  near  holds | wrong: all clean near holds | worst off among holds | it. median/max (optimal)
+A        419    419 |   415     0     8    16 |    4    0    0    0 | 1.69e-08 | 26/329
+T9       419    394 |   394   284   297   220 |    0    0    0    0 | 5.55e-10 | 2/113
+T9p      419    394 |   394   284   297   220 |    0    0    0    0 | 5.55e-10 | 2/113
+T11      419    375 |   375   330   338   238 |    0    0    0    0 | 7.41e-09 | 5/119
+X9       419    394 |   394   287   302   225 |    0    0    0    0 | 1.75e-11 | 3/64
+X11      419    373 |   373   305   317   224 |    0    0    0    0 | 7.41e-09 | 7/131
+O        419    413 |   413   282   295   230 |    0    0    0    0 | 2.22e-07 | 27/329
+O9       419    403 |   403   351   366   286 |    0    0    0    0 | 3.93e-12 | 29/111
+S9       419    395 |   395   282   299   220 |    0    0    0    0 | 1.75e-11 | 29/140
+E        419    376 |   373   274   280   188 |    3    0    0    0 | 6.03e-09 | 31/777
+OE       419    373 |   371   273   283   190 |    2    0    0    0 | 2.22e-07 | 30/251
+Counter({'iterationLimit': 311, 'the_dual_method_found_on': 33, 'primal_feasibility_could': 28, 'infeasible': 15, 'neither_the_scaled_run_n': 13, 'an_unbounded_ray_could_n': 9, 'the_optimal_basis_could_': 7, 'infeasibility_was_conclu': 3})
+first run without an optimum: Counter({'an_unbounded_ray_could_n': 112, 'the_vertex_of_the_optima': 73, 'infeasible': 13, 'iterationLimit': 9, 'unbounded': 3, 'primal_feasibility_could': 3, 'the_basis_residual_check': 2})
+== first run ends with an unbounded ray that proves nothing 115
+cand     run optimal | right: all  clean  near  holds | wrong: all clean near holds | worst off among holds | it. median/max (optimal)
+A        115      0 |     0     0     0     0 |    0    0    0    0 | 0.00e+00 | 0/0
+O        115     59 |    59    53    55    38 |    0    0    0    0 | 6.14e-14 | 22/63
+O9       115     39 |    39    35    37    26 |    0    0    0    0 | 3.32e-13 | 25/73
+S9       115     12 |    12    12    12     4 |    0    0    0    0 | 1.03e-15 | 40/73
+E        115     41 |    41    39    39    20 |    0    0    0    0 | 2.68e-15 | 27/70
+OE       115     46 |    46    46    46    25 |    0    0    0    0 | 7.77e-14 | 24/74
+== first run ends otherwise without an optimum 100
+cand     run optimal | right: all  clean  near  holds | wrong: all clean near holds | worst off among holds | it. median/max (optimal)
+A        100      0 |     0     0     0     0 |    0    0    0    0 | 0.00e+00 | 0/0
+O        100     88 |    88    80    82    63 |    0    0    0    0 | 3.61e-12 | 28/65
+O9       100     93 |    93    89    90    69 |    0    0    0    0 | 1.56e-14 | 28/74
+S9       100     70 |    70    67    67    57 |    0    0    0    0 | 2.99e-15 | 35/70
+E        100     87 |    86    83    83    53 |    1    0    0    0 | 1.38e-11 | 32/520
+OE       100     89 |    88    85    86    50 |    1    0    0    0 | 2.09e-12 | 32/228
+holds A                                  right 16 wrong 0 left 403 iterations 0 
+holds O                                  right 230 wrong 0 left 189 iterations 12328 
+holds A+O                                right 234 wrong 0 left 185 iterations 11944 
+holds A+T9                               right 223 wrong 0 left 196 iterations 2136 
+holds A+T9p                              right 223 wrong 0 left 196 iterations 2136 
+holds A+T9+O                             right 309 wrong 0 left 110 iterations 7594 
+holds A+T11+O                            right 318 wrong 0 left 101 iterations 9799 
+holds A+X9+O                             right 309 wrong 0 left 110 iterations 7466 
+holds A+O+T9                             right 309 wrong 0 left 110 iterations 12868 
+holds A+O+T9+X9                          right 323 wrong 0 left 96 iterations 13392 
+holds A+O+E                              right 294 wrong 0 left 125 iterations 22753 
+holds A+O+O9                             right 321 wrong 0 left 98 iterations 17982 
+holds A+O+S9                             right 318 wrong 0 left 101 iterations 17913 
+holds A+O+T9+OE                          right 341 wrong 0 left 78 iterations 21520 
+holds A+O+OE                             right 300 wrong 0 left 119 iterations 23716 
+holds A+O+X9                             right 309 wrong 0 left 110 iterations 12913 
+holds A+O+T9p+X9+OE+E+O9+S9              right 381 wrong 0 left 38 iterations 27592 
+clean A                                  right 0 wrong 0 left 419 iterations 0 
+clean O                                  right 282 wrong 0 left 137 iterations 12328 
+clean A+O                                right 282 wrong 0 left 137 iterations 12328 
+clean A+T9                               right 284 wrong 0 left 135 iterations 2200 
+clean A+T9p                              right 284 wrong 0 left 135 iterations 2200 
+clean A+T9+O                             right 363 wrong 0 left 56 iterations 5663 
+clean A+T11+O                            right 378 wrong 0 left 41 iterations 7055 
+clean A+X9+O                             right 365 wrong 0 left 54 iterations 5639 
+clean A+O+T9                             right 363 wrong 0 left 56 iterations 12950 
+clean A+O+T9+X9                          right 370 wrong 0 left 49 iterations 13100 
+clean A+O+E                              right 364 wrong 0 left 55 iterations 21465 
+clean A+O+O9                             right 378 wrong 0 left 41 iterations 16397 
+clean A+O+S9                             right 374 wrong 0 left 45 iterations 16375 
+clean A+O+T9+OE                          right 389 wrong 0 left 30 iterations 17599 
+clean A+O+OE                             right 365 wrong 0 left 54 iterations 20997 
+clean A+O+X9                             right 365 wrong 0 left 54 iterations 12952 
+clean A+O+T9p+X9+OE+E+O9+S9              right 405 wrong 0 left 14 iterations 20131 [(246, 'd', 'P'), (246, 'p', 'P'), (3046, 'd', 'P'), (3046, 'p', 'P'), (109296, 'd', 'N'), (109296, 'p', 'N'), (22924, 'd', 'N'), (22924, 'p', 'N'), (23498, 'd', 'P'), (23498, 'p', 'P'), (5748, 'd', 'N'), (5748, 'p', 'N'), (3747, 'd', 'P'), (3747, 'p', 'P')]

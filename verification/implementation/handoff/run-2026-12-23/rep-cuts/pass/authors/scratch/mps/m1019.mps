@@ -1,0 +1,35 @@
+NAME m1019
+ROWS
+ N obj
+ E r0E
+ L r1L
+ L r2L
+ E r3E
+COLUMNS
+ x0 obj -4.0
+ x0 r0E 0.8571428571428571
+ x0 r2L 4.0
+ x0 r3E -1.0
+ x1 obj -4.0
+ x1 r2L 1.3
+ x2 obj 4.0
+ x2 r0E -1.5
+ x2 r1L -0.125
+ x2 r3E -5.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -1.0
+ x3 r1L 3.0
+ x3 r2L 6.0
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0E -7.414285714285713
+ RHS r1L 11.65
+ RHS r2L 15.75
+ RHS r3E -10.25
+BOUNDS
+ FR BND x0
+ LO BND x1 3.5
+ UP BND x1 7000000005.0
+ FR BND x2
+ FR BND x3
+ENDATA

@@ -1,0 +1,49 @@
+NAME m679
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+ G r3G
+ G r4G
+ L r4L
+COLUMNS
+ x0 obj -2.0
+ x0 r0E -0.14285714285714285
+ x0 r2E 1.0
+ x0 r3G -1.0
+ x1 obj 0.0
+ x1 r0E -699999.4285714285
+ x1 r1E -1.0
+ x1 r2E -2.0
+ x1 r4G -1.0
+ x1 r4L -1.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -2.0
+ x2 r2E 5.0
+ x2 r3G 2.0
+ MK2B 'MARKER' 'INTEND'
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 0.0
+ x3 r0E -1.0
+ MK3B 'MARKER' 'INTEND'
+ x4 obj 1.0
+ x4 r0E 700000.0
+ x4 r1E 1.0
+ x4 r2E -2.0
+RHS
+ RHS r0E 3.6714285713620485
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3G 47.0
+ RHS r4G 2.0
+ RHS r4L 3.0
+BOUNDS
+ FR BND x0
+ LO BND x1 -3.0
+ PL BND x1
+ LO BND x2 4.0
+ UP BND x2 7.0
+ FR BND x3
+ FR BND x4
+ENDATA

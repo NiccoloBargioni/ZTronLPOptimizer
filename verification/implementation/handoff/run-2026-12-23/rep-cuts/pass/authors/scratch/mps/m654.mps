@@ -1,0 +1,40 @@
+NAME m654
+ROWS
+ N obj
+ E r0E
+ L r1L
+ G r2G
+ L r2L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 4.0
+ x0 r0E 1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 3.0
+ x1 r1L 1.0
+ x1 r2G 1.0
+ x1 r2L 1.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 1.0
+ x2 r0E 6.0
+ x2 r2G 1.0
+ x2 r2L 1.0
+ MK2B 'MARKER' 'INTEND'
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 4.0
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 0.0
+ RHS r1L 8.01
+ RHS r2G 6.5
+ RHS r2L 7.01
+BOUNDS
+ LO BND x0 5.0
+ UP BND x0 9.0
+ LO BND x1 3.75
+ UP BND x1 9.75
+ MI BND x2
+ UP BND x2 4.0
+ LO BND x3 9.0
+ UP BND x3 12.0
+ENDATA

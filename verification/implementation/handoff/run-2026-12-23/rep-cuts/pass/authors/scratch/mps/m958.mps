@@ -1,0 +1,46 @@
+NAME m958
+ROWS
+ N obj
+ L r0L
+ E r1E
+ G r2G
+ L r2L
+COLUMNS
+ x0 obj 3.0
+ x0 r0L -0.1
+ x0 r2G -1.0
+ x0 r2L -1.0
+ x1 obj -3.0
+ x1 r0L -0.14285714285714285
+ x1 r1E 2.0
+ x1 r2G -0.1
+ x1 r2L -0.1
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 1.0
+ x2 r0L -1.0
+ MK2B 'MARKER' 'INTEND'
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 0.0
+ x3 r1E 0.5
+ MK3B 'MARKER' 'INTEND'
+ x4 obj -3.0
+ x4 r0L 0.21428571428571427
+ x4 r1E -3.0
+ x4 r2G 0.5
+ x4 r2L 0.5
+RHS
+ RHS r0L -0.40714285714285714
+ RHS r1E 0.0
+ RHS r2G -1.95
+ RHS r2L -1.45
+BOUNDS
+ LO BND x0 -0.5
+ UP BND x0 1.5
+ FR BND x1
+ LO BND x2 -3.0
+ PL BND x2
+ LO BND x3 4.0
+ UP BND x3 4.0
+ LO BND x4 -3.0
+ PL BND x4
+ENDATA

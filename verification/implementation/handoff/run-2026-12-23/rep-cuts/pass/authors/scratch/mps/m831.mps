@@ -1,0 +1,39 @@
+NAME m831
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+COLUMNS
+ x0 obj 0.0
+ x0 r0E 2.0
+ x0 r1E 0.1
+ x0 r2E 0.1
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 2.0
+ x1 r0E 0.5
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 0.0
+ x2 r0E 0.75
+ x2 r1E -1.0
+ x3 obj 1.0
+ x3 r0E -0.75
+ x4 obj 3.0
+ x4 r0E 2.25
+ x4 r1E -3.0
+ x4 r2E 0.6666666666666666
+RHS
+ RHS r0E -2.125
+ RHS r1E 0.0
+ RHS r2E 0.0
+BOUNDS
+ LO BND x0 -2.0
+ UP BND x0 0.0
+ LO BND x1 -4.0
+ PL BND x1
+ FR BND x2
+ LO BND x3 -999999997.5
+ UP BND x3 4.5
+ LO BND x4 0.0
+ PL BND x4
+ENDATA

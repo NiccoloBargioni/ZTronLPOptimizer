@@ -1,0 +1,43 @@
+NAME m301
+ROWS
+ N obj
+ E r0E
+ E r1E
+ G r2G
+ L r2L
+ G r3G
+COLUMNS
+ x0 obj -3.0
+ x0 r0E 0.3
+ x0 r2G 3.0
+ x0 r2L 3.0
+ x0 r3G 0.5
+ x1 obj 2.0
+ x1 r0E -18.199999999999996
+ x1 r1E -3.0
+ x1 r2G -2.0
+ x1 r2L -2.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 3.0
+ x2 r0E 1.0
+ x2 r3G -0.6666666666666666
+ MK2B 'MARKER' 'INTEND'
+ x3 obj -3.0
+ x3 r0E 0.7
+ x3 r1E 0.1
+ x3 r2G 1.0
+ x3 r2L 1.0
+RHS
+ RHS r0E 2.5
+ RHS r1E 0.0
+ RHS r2G -1.0
+ RHS r2L 0.0
+ RHS r3G -1.3333333333333333
+BOUNDS
+ FR BND x0
+ LO BND x1 0.0
+ PL BND x1
+ LO BND x2 -2.0
+ UP BND x2 3.0
+ FR BND x3
+ENDATA

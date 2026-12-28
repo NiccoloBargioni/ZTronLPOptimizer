@@ -1,0 +1,29 @@
+NAME m813
+ROWS
+ N obj
+ E r0E
+ L r1L
+COLUMNS
+ x0 obj 3.0
+ x0 r0E 0.1
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 4.0
+ x1 r0E -2.0
+ x1 r1L 0.1
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -4.0
+ x2 r1L -1.0
+ x3 obj 2.0
+ x3 r0E 2.0
+ x3 r1L 0.7000000000000001
+RHS
+ RHS r0E -18.25
+ RHS r1L -1.1400000000000001
+BOUNDS
+ FR BND x0
+ LO BND x1 6.0
+ UP BND x1 14.0
+ LO BND x2 -2.75
+ UP BND x2 5.5
+ FR BND x3
+ENDATA

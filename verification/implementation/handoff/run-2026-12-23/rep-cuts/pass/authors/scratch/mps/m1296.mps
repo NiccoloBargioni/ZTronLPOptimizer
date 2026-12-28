@@ -1,0 +1,24 @@
+NAME m1296
+ROWS
+ N obj
+ L r0L
+COLUMNS
+ x0 obj 1.0
+ x1 obj 4.0
+ x2 obj 4.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 0.0
+ x3 r0L 1.0
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0L 8.0
+BOUNDS
+ LO BND x0 -1.95
+ PL BND x0
+ LO BND x1 -2.8
+ UP BND x1 -2.8
+ LO BND x2 -3.9166666666666665
+ PL BND x2
+ LO BND x3 -2.0
+ UP BND x3 4.0
+ENDATA

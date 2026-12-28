@@ -1,0 +1,35 @@
+NAME m624
+ROWS
+ N obj
+ G r0G
+ G r1G
+ L r1L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 0.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -1.0
+ x1 r0G -2.8
+ x1 r1G -4.0
+ x1 r1L -4.0
+ x2 obj 1.0
+ x2 r0G 0.7
+ x2 r1G 1.0
+ x2 r1L 1.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -2.0
+ x3 r0G 0.5
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0G 0.125
+ RHS r1G -0.5
+ RHS r1L 0.0
+BOUNDS
+ LO BND x0 -2.0
+ UP BND x0 4.0
+ LO BND x1 -1000000000000.0
+ PL BND x1
+ FR BND x2
+ LO BND x3 -3.0
+ UP BND x3 5.0
+ENDATA

@@ -1,0 +1,49 @@
+NAME m426
+ROWS
+ N obj
+ E r0E
+ G r1G
+ L r1L
+ G r2G
+COLUMNS
+ x0 obj -2.0
+ x0 r1G -0.25
+ x0 r1L -0.25
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ x1 r0E -1050000.0
+ x1 r1G -3.0
+ x1 r1L -3.0
+ x1 r2G 0.1
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -1.0
+ x2 r0E 1.0
+ x2 r2G 0.4
+ MK2B 'MARKER' 'INTEND'
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -3.0
+ x3 r0E -0.3333333333333333
+ x3 r1G -0.25
+ x3 r1L -0.25
+ MK3B 'MARKER' 'INTEND'
+ x4 obj -2.0
+ x4 r0E 700000.0
+ x4 r1G 2.0
+ x4 r1L 2.0
+RHS
+ RHS r0E 525000.3333333334
+ RHS r1G -3.0
+ RHS r1L 0.0
+ RHS r2G 0.4
+BOUNDS
+ LO BND x0 3.0
+ PL BND x0
+ MI BND x1
+ UP BND x1 0.0
+ LO BND x2 -2.0
+ PL BND x2
+ LO BND x3 2.0
+ UP BND x3 6.0
+ FR BND x4
+ENDATA

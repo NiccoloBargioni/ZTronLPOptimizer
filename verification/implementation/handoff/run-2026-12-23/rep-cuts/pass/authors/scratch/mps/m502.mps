@@ -1,0 +1,20 @@
+NAME m502
+ROWS
+ N obj
+ L r0L
+ L r1L
+COLUMNS
+ x0 obj -3.0
+ x0 r0L -5.0
+ x0 r1L 1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ MK1B 'MARKER' 'INTEND'
+RHS
+ RHS r0L -20.4
+ RHS r1L 4.1
+BOUNDS
+ FR BND x0
+ LO BND x1 -9.0
+ UP BND x1 -3.0
+ENDATA

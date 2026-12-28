@@ -1,0 +1,26 @@
+NAME m697
+ROWS
+ N obj
+ L r0L
+ E r1E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 1.0
+ x0 r0L 1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 0.0
+ x1 r0L 0.75
+ x1 r1E -1.0
+ x2 obj 1.0
+ x2 r0L 3.0
+ x2 r1E -4.0
+RHS
+ RHS r0L 6.25
+ RHS r1E 0.0
+BOUNDS
+ LO BND x0 2.0
+ UP BND x0 11.0
+ MI BND x1
+ UP BND x1 0.0
+ FR BND x2
+ENDATA

@@ -1,0 +1,31 @@
+NAME m951
+ROWS
+ N obj
+ E r0E
+ E r1E
+COLUMNS
+ x0 obj 0.0
+ x0 r0E -699999.9993
+ x0 r1E -1000000.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 2.0
+ x1 r1E 0.5
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 3.0
+ x2 r0E -1.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 3.0
+ x3 r0E 0.7
+ x3 r1E 1.0
+RHS
+ RHS r0E 1.75
+ RHS r1E 0.0
+BOUNDS
+ MI BND x0
+ UP BND x0 0.0
+ LO BND x1 1.0
+ PL BND x1
+ FR BND x2
+ FR BND x3
+ENDATA

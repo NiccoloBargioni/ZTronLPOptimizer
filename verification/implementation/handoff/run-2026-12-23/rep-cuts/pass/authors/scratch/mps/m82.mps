@@ -1,0 +1,31 @@
+NAME m82
+ROWS
+ N obj
+ G r0G
+ L r1L
+ E r2E
+ E r3E
+ E r4E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -1.0
+ x0 r1L 4.0
+ x0 r2E -0.7142857142857143
+ x0 r4E 6.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 3.0
+ x1 r0G 1.0
+ x1 r1L 4.0
+ x1 r3E 1.0
+RHS
+ RHS r0G -4.25
+ RHS r1L 13.0
+ RHS r2E -5.0
+ RHS r3E -4.25
+ RHS r4E 42.0
+BOUNDS
+ LO BND x0 1.0
+ UP BND x0 13.0
+ LO BND x1 -7.25
+ PL BND x1
+ENDATA

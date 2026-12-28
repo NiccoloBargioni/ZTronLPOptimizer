@@ -1,0 +1,29 @@
+NAME m51
+ROWS
+ N obj
+ E r0E
+ G r1G
+COLUMNS
+ x0 obj -2.0
+ x0 r0E 0.3
+ x0 r1G -1.0
+ x1 obj 2.0
+ x1 r0E 0.15
+ x1 r1G -0.5
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -2.0
+ x2 r0E -1.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj -2.0
+ x3 r1G -0.3333333333333333
+RHS
+ RHS r0E -4.95
+ RHS r1G -1.3877787807814457e-16
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 5.0
+ FR BND x2
+ LO BND x3 -1.5
+ UP BND x3 3.5
+ENDATA

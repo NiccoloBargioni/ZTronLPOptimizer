@@ -72,7 +72,13 @@ import ZTronLPTestSupport
     /// again for one. The most that such slacks are worth is 2.3e-12 of max(1, |objective|), on problem 337, where
     /// 1e-6 is let pass. And 218 of them are solved again for the reasons that there were before, no one more: a
     /// defense that asks a healthy problem twice costs a solve.
-    @Test(arguments: zip(0..<8, [32, 34, 34, 24, 27, 19, 22, 26]))
+    ///
+    /// (Since 2026-12-28 1,993 of them end optimal and 225 of those are solved again: 34, 35, 35, 24, 28, 19, 22 and
+    /// 28 by slice, where it was 32, 34, 34, 24, 27, 19, 22 and 26. The seven more are the problems 17, 395, 647,
+    /// 1021, 2274, 3197 and 3324. They were solved again without scaling before too, were lost in that run, and have
+    /// an answer since a solve asks for one once more: `Simplex.provedAnswer`, and on 1021
+    /// `Simplex.orWithoutPresolve`.)
+    @Test(arguments: zip(0..<8, [34, 35, 35, 24, 28, 19, 22, 28]))
     func noPlantedProblemIsAskedAgainForItsForcingRows(_ slice: Int, _ before: Int) async throws {
         var rows = 0, asked: [Int] = [], again = 0, worst = 0.0
         for k in 0..<3334 where (k / 5) % 5 >= 2 && (k / 25) % 8 == slice {

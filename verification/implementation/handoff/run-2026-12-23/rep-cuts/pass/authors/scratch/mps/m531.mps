@@ -1,0 +1,31 @@
+NAME m531
+ROWS
+ N obj
+ E r0E
+ G r2G
+ E r3E
+COLUMNS
+ x0 obj 4.0
+ x0 r2G -5.0
+ x0 r3E -5.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -1.0
+ x1 r0E 4.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 3.0
+ x3 obj 1.0
+ x3 r3E 1.0
+RHS
+ RHS r0E 4.0
+ RHS r2G 22.5
+ RHS r3E 23.5
+BOUNDS
+ LO BND x0 -6.0
+ PL BND x0
+ LO BND x1 -3.0
+ UP BND x1 7.0
+ MI BND x2
+ UP BND x2 6.75
+ LO BND x3 -4.25
+ PL BND x3
+ENDATA

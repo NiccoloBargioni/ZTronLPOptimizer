@@ -1,0 +1,29 @@
+NAME m1184
+ROWS
+ N obj
+ G r0G
+ L r1L
+COLUMNS
+ x0 obj 4.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -2.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 1.0
+ x2 r0G 2.5
+ x2 r1L -2.3333333333333335
+ x3 obj -4.0
+ x3 r0G -2.0
+ x4 obj 4.0
+ x4 r0G 3.0
+RHS
+ RHS r0G -6.293333333333333
+ RHS r1L -9.5
+BOUNDS
+ FR BND x0
+ LO BND x1 -6.0
+ PL BND x1
+ LO BND x2 0.5
+ PL BND x2
+ FR BND x3
+ FR BND x4
+ENDATA

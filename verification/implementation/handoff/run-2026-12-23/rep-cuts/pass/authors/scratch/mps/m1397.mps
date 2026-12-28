@@ -1,0 +1,36 @@
+NAME m1397
+ROWS
+ N obj
+ G r0G
+ L r0L
+ E r1E
+COLUMNS
+ x0 obj 2.0
+ x0 r0G 0.3
+ x0 r0L 0.3
+ x0 r1E 0.5
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -3.0
+ x2 r0G -4.8
+ x2 r0L -4.8
+ x2 r1E -8.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 0.0
+ x3 r0G 0.5
+ x3 r0L 0.5
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0G 1.75
+ RHS r0L 2.75
+ RHS r1E 0.0
+BOUNDS
+ FR BND x0
+ LO BND x1 3.0
+ PL BND x1
+ MI BND x2
+ UP BND x2 10000000000.0
+ LO BND x3 2.0
+ UP BND x3 10.0
+ENDATA

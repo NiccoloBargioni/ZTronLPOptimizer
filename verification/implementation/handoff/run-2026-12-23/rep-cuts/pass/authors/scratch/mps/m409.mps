@@ -1,0 +1,31 @@
+NAME m409
+ROWS
+ N obj
+ E r0E
+ L r1L
+ L r2L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -1.0
+ x0 r0E -1.0
+ x0 r2L 1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -1.0
+ x1 r0E 0.7
+ x1 r1L 1.0
+ x1 r2L -0.6666666666666666
+ x2 obj 2.0
+ x2 r0E -5.6
+ x2 r1L -8.0
+ x2 r2L 0.5
+RHS
+ RHS r0E -0.75
+ RHS r1L 0.0
+ RHS r2L 0.0
+BOUNDS
+ LO BND x0 -3.0
+ UP BND x0 3.0
+ FR BND x1
+ LO BND x2 0.0
+ PL BND x2
+ENDATA

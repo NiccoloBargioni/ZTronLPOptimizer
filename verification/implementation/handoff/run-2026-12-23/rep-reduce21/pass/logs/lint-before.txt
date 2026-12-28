@@ -1,0 +1,200 @@
+lint: nonisolated(unsafe) is banned (rule C2):
+Tests/ZTronLPSimplexTests/ReviewSPX01Step3Tests.swift:103:private nonisolated(unsafe) var countedSize = 0
+Tests/ZTronLPSimplexTests/ReviewSPX01Step3Tests.swift:104:private nonisolated(unsafe) var countedRequests = 0
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:438:nonisolated(unsafe) private var traceFrames = UnsafeMutablePointer<UnsafeMutableRawPointer?>.allocate(capacity: 28 * 80_000)
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:439:nonisolated(unsafe) private var traceLengths = UnsafeMutablePointer<Int32>.allocate(capacity: 80_000)
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:440:nonisolated(unsafe) private var traceSizes = UnsafeMutablePointer<Int>.allocate(capacity: 80_000)
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:441:nonisolated(unsafe) private var traceCount = 0
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:442:nonisolated(unsafe) private var traceRequests = 0
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:443:nonisolated(unsafe) private var traceBytes = 0
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:444:nonisolated(unsafe) private var traceBusy = false
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:446:nonisolated(unsafe) private var traceSmall = 0
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:447:nonisolated(unsafe) private var traceFloor = 256
+@unchecked Sendable occurrences (rule C3):
+  Sources/ZTronLPNumerics/Sparse.swift:329
+  Tests/ZTronLPInteriorPointTests/ReviewDEF01Step6Tests.swift:32
+lint: Tests/ZTronLPInteriorPointTests/ReviewDEF01Step6Tests.swift:32: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:283
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:283: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:346
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:346: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewMPR02Step1Tests.swift:45
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewMPR02Step1Tests.swift:45: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewTRE02Step6Tests.swift:21
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewTRE02Step6Tests.swift:21: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewDEF01GroupTests.swift:15
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewDEF01GroupTests.swift:15: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewTRE03Step3Tests.swift:24
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewTRE03Step3Tests.swift:24: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/NodeBoundExactTests.swift:198
+lint: Tests/ZTronLPBranchAndBoundTests/NodeBoundExactTests.swift:198: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/CutSearchReviewFindingTests.swift:90
+lint: Tests/ZTronLPBranchAndBoundTests/CutSearchReviewFindingTests.swift:90: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:151
+lint: Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:151: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:179
+lint: Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:179: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/NodeHotStartReviewTests.swift:681
+lint: Tests/ZTronLPBranchAndBoundTests/NodeHotStartReviewTests.swift:681: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewSPX01GroupSearchTests.swift:229
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewSPX01GroupSearchTests.swift:229: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPBranchAndBoundTests/ReviewMPR02GroupTests.swift:146
+lint: Tests/ZTronLPBranchAndBoundTests/ReviewMPR02GroupTests.swift:146: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPSimplexTests/ReviewSPX01Step6Tests.swift:25
+lint: Tests/ZTronLPSimplexTests/ReviewSPX01Step6Tests.swift:25: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPSimplexTests/ReviewSPX01Step3Tests.swift:14
+lint: Tests/ZTronLPSimplexTests/ReviewSPX01Step3Tests.swift:14: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:332
+lint: Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:332: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1632
+lint: Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1632: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPSimplexTests/SimplexOlderFindingTests.swift:107
+lint: Tests/ZTronLPSimplexTests/SimplexOlderFindingTests.swift:107: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPSimplexTests/SimplexOlderFindingTests.swift:184
+lint: Tests/ZTronLPSimplexTests/SimplexOlderFindingTests.swift:184: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  Tests/ZTronLPOptimizerTests/ReviewAUT01Tests.swift:84
+lint: Tests/ZTronLPOptimizerTests/ReviewAUT01Tests.swift:84: @unchecked Sendable without an // INVARIANT: comment directly above it (rule C3)
+  22 in total
+lint: blocking primitive matching /NS(Recursive)?Lock|os_unfair_lock|OSAllocatedUnfairLock|pthread_(mutex|rwlock|cond)_/ (rule C6):
+Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:284:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/ReviewUNB01GroupTests.swift:347:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/ReviewMPR02Step1Tests.swift:46:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/ReviewTRE02Step6Tests.swift:22:        private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/ReviewDEF01GroupTests.swift:16:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/ReviewTRE03Step3Tests.swift:25:        private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/NodeBoundExactTests.swift:217:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/CutSearchReviewFindingTests.swift:91:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:152:    private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/EngineStubTests.swift:180:        private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/NodeHotStartReviewTests.swift:682:        private let lock = NSLock()
+Tests/ZTronLPBranchAndBoundTests/ReviewMPR02GroupTests.swift:147:    private let lock = NSLock()
+Tests/ZTronLPSimplexTests/ReviewSPX01GroupTests.swift:333:    private let lock = NSLock()
+Tests/ZTronLPSimplexTests/UnscaledResolveTests.swift:1633:        private let lock = NSLock()
+Tests/ZTronLPOptimizerTests/ReviewAUT01Tests.swift:85:    private let lock = NSLock()
+lint: blocking primitive matching /(Thread|Darwin|Glibc|Foundation)\.(u|nano)?sleep/ (rule C6):
+Tests/ZTronLPOptimizerTests/ReviewAUT01Tests.swift:338:            if run >= 5 { listening.progress = { _ in Thread.sleep(forTimeInterval: 0.005) } }
+lint: raw tolerance literal 1e-3 in Sources/ZTronLPBenchmarks/main.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPBenchmarks/main.swift:245
+lint: raw tolerance literal 1e-4 in Sources/ZTronLPBranchAndBound/BranchAndBound.swift: 3 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPBranchAndBound/BranchAndBound.swift:141
+  Sources/ZTronLPBranchAndBound/BranchAndBound.swift:460
+  Sources/ZTronLPBranchAndBound/BranchAndBound.swift:1691
+lint: raw tolerance literal 1e-6 in Sources/ZTronLPBranchAndBound/BranchAndBound.swift: 3 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPBranchAndBound/BranchAndBound.swift:141
+  Sources/ZTronLPBranchAndBound/BranchAndBound.swift:460
+  Sources/ZTronLPBranchAndBound/BranchAndBound.swift:1691
+lint: raw tolerance literal 1e-5 in Sources/ZTronLPBranchAndBound/Cuts/Cuts.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPBranchAndBound/Cuts/Cuts.swift:38
+  Sources/ZTronLPBranchAndBound/Cuts/Cuts.swift:70
+lint: raw tolerance literal 1e-9 in Sources/ZTronLPBranchAndBound/SearchTree.swift: 4 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPBranchAndBound/SearchTree.swift:528
+  Sources/ZTronLPBranchAndBound/SearchTree.swift:608
+  Sources/ZTronLPBranchAndBound/SearchTree.swift:797
+  Sources/ZTronLPBranchAndBound/SearchTree.swift:1028
+lint: raw tolerance literal 1e-6 in Sources/ZTronLPBranchAndBound/TreeSearch.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPBranchAndBound/TreeSearch.swift:1589
+  Sources/ZTronLPBranchAndBound/TreeSearch.swift:1589
+lint: raw tolerance literal 1e-9 in Sources/ZTronLPBranchAndBound/TreeSearch.swift: 5 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPBranchAndBound/TreeSearch.swift:189
+  Sources/ZTronLPBranchAndBound/TreeSearch.swift:496
+  Sources/ZTronLPBranchAndBound/TreeSearch.swift:1125
+  Sources/ZTronLPBranchAndBound/TreeSearch.swift:1130
+  Sources/ZTronLPBranchAndBound/TreeSearch.swift:1136
+lint: raw tolerance literal 1e-6 in Sources/ZTronLPCPSAT/CPSAT.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPCPSAT/CPSAT.swift:384
+  Sources/ZTronLPCPSAT/CPSAT.swift:391
+lint: raw tolerance literal 1e-100 in Sources/ZTronLPCPSAT/CPWorker.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPCPSAT/CPWorker.swift:841
+  Sources/ZTronLPCPSAT/CPWorker.swift:842
+lint: raw tolerance literal 1e-20 in Sources/ZTronLPCPSAT/CPWorker.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPCPSAT/CPWorker.swift:852
+  Sources/ZTronLPCPSAT/CPWorker.swift:853
+lint: raw tolerance literal 1e-3 in Sources/ZTronLPCPSAT/CPWorker.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPCPSAT/CPWorker.swift:364
+lint: raw tolerance literal 1e-11 in Sources/ZTronLPCPSAT/LPRelaxation.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPCPSAT/LPRelaxation.swift:439
+  Sources/ZTronLPCPSAT/LPRelaxation.swift:441
+lint: raw tolerance literal 1e-6 in Sources/ZTronLPCPSAT/LPRelaxation.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPCPSAT/LPRelaxation.swift:338
+  Sources/ZTronLPCPSAT/LPRelaxation.swift:409
+lint: raw tolerance literal 1e-9 in Sources/ZTronLPConditioning/ConditioningAnalyzer.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPConditioning/ConditioningAnalyzer.swift:40
+lint: raw tolerance literal 1e-14 in Sources/ZTronLPCore/Model/Compile.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPCore/Model/Compile.swift:17
+lint: raw tolerance literal 1e-9 in Sources/ZTronLPCore/Model/Compile.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPCore/Model/Compile.swift:139
+  Sources/ZTronLPCore/Model/Compile.swift:139
+lint: raw tolerance literal 1e-9 in Sources/ZTronLPCore/Model/PresolveWorkspace.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPCore/Model/PresolveWorkspace.swift:1345
+lint: raw tolerance literal 1e-7 in Sources/ZTronLPCore/Solve/Analysis.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPCore/Solve/Analysis.swift:236
+lint: raw tolerance literal 1e-10 in Sources/ZTronLPInteriorPoint/IPMWorker.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPInteriorPoint/IPMWorker.swift:422
+  Sources/ZTronLPInteriorPoint/IPMWorker.swift:777
+lint: raw tolerance literal 1e-14 in Sources/ZTronLPInteriorPoint/IPMWorker.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPInteriorPoint/IPMWorker.swift:523
+lint: raw tolerance literal 1e-300 in Sources/ZTronLPInteriorPoint/IPMWorker.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPInteriorPoint/IPMWorker.swift:422
+lint: raw tolerance literal 1e-4 in Sources/ZTronLPInteriorPoint/IPMWorker.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPInteriorPoint/IPMWorker.swift:646
+  Sources/ZTronLPInteriorPoint/IPMWorker.swift:647
+lint: raw tolerance literal 1e-6 in Sources/ZTronLPInteriorPoint/IPMWorker.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPInteriorPoint/IPMWorker.swift:797
+lint: raw tolerance literal 1e-10 in Sources/ZTronLPInteriorPoint/InteriorPoint.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPInteriorPoint/InteriorPoint.swift:41
+lint: raw tolerance literal 1e-8 in Sources/ZTronLPInteriorPoint/InteriorPoint.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPInteriorPoint/InteriorPoint.swift:41
+lint: raw tolerance literal 1e-11 in Sources/ZTronLPNumerics/BasisFactorization.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPNumerics/BasisFactorization.swift:135
+lint: raw tolerance literal 1e-14 in Sources/ZTronLPNumerics/BasisFactorization.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPNumerics/BasisFactorization.swift:135
+  Sources/ZTronLPNumerics/BasisFactorization.swift:222
+lint: raw tolerance literal 1e-11 in Sources/ZTronLPNumerics/Dense.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPNumerics/Dense.swift:460
+lint: raw tolerance literal 1e-4 in Sources/ZTronLPNumerics/Sparse.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPNumerics/Sparse.swift:179
+lint: raw tolerance literal 1e-9 in Sources/ZTronLPSimplex/SimplexEngine+Crossover.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPSimplex/SimplexEngine+Crossover.swift:143
+  Sources/ZTronLPSimplex/SimplexEngine+Crossover.swift:174
+lint: raw tolerance literal 1e-6 in Sources/ZTronLPSimplex/SimplexEngine+Driver.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPSimplex/SimplexEngine+Driver.swift:1095
+lint: raw tolerance literal 1e-11 in Sources/ZTronLPSimplex/SimplexEngine+Dual.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPSimplex/SimplexEngine+Dual.swift:831
+lint: raw tolerance literal 1e-12 in Sources/ZTronLPSimplex/SimplexEngine+Dual.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPSimplex/SimplexEngine+Dual.swift:789
+  Sources/ZTronLPSimplex/SimplexEngine+Dual.swift:804
+lint: raw tolerance literal 1e-3 in Sources/ZTronLPSimplex/SimplexEngine+Dual.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPSimplex/SimplexEngine+Dual.swift:830
+lint: raw tolerance literal 1e-4 in Sources/ZTronLPSimplex/SimplexEngine+Dual.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPSimplex/SimplexEngine+Dual.swift:882
+  Sources/ZTronLPSimplex/SimplexEngine+Dual.swift:883
+lint: raw tolerance literal 1e-6 in Sources/ZTronLPSimplex/SimplexEngine+Dual.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPSimplex/SimplexEngine+Dual.swift:340
+  Sources/ZTronLPSimplex/SimplexEngine+Dual.swift:830
+lint: raw tolerance literal 1e-9 in Sources/ZTronLPSimplex/SimplexEngine+Dual.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPSimplex/SimplexEngine+Dual.swift:917
+lint: raw tolerance literal 1e-11 in Sources/ZTronLPSimplex/SimplexEngine+Primal.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPSimplex/SimplexEngine+Primal.swift:964
+lint: raw tolerance literal 1e-12 in Sources/ZTronLPSimplex/SimplexEngine+Primal.swift: 5 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPSimplex/SimplexEngine+Primal.swift:374
+  Sources/ZTronLPSimplex/SimplexEngine+Primal.swift:374
+  Sources/ZTronLPSimplex/SimplexEngine+Primal.swift:395
+  Sources/ZTronLPSimplex/SimplexEngine+Primal.swift:417
+  Sources/ZTronLPSimplex/SimplexEngine+Primal.swift:469
+lint: raw tolerance literal 1e-3 in Sources/ZTronLPSimplex/SimplexEngine+Primal.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPSimplex/SimplexEngine+Primal.swift:971
+lint: raw tolerance literal 1e-300 in Sources/ZTronLPSimplex/SimplexEngine+Primal.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPSimplex/SimplexEngine+Primal.swift:614
+lint: raw tolerance literal 1e-6 in Sources/ZTronLPSimplex/SimplexEngine+Primal.swift: 3 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPSimplex/SimplexEngine+Primal.swift:653
+  Sources/ZTronLPSimplex/SimplexEngine+Primal.swift:656
+  Sources/ZTronLPSimplex/SimplexEngine+Primal.swift:971
+lint: raw tolerance literal 1e-9 in Sources/ZTronLPSimplex/SimplexEngine+Primal.swift: 2 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPSimplex/SimplexEngine+Primal.swift:612
+  Sources/ZTronLPSimplex/SimplexEngine+Primal.swift:1021
+lint: raw tolerance literal 1e-6 in Sources/ZTronLPSimplex/SimplexEngine.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPSimplex/SimplexEngine.swift:828
+lint: raw tolerance literal 1e-9 in Sources/ZTronLPTestSupport/Enumeration.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPTestSupport/Enumeration.swift:28
+lint: raw tolerance literal 1e-6 in Sources/ZTronLPTestSupport/ReferenceValues.swift: 1 in the code, 0 on Scripts/tolerance-allowlist.txt (rule D14); name it in the target's Constants.swift or use Tolerances:
+  Sources/ZTronLPTestSupport/ReferenceValues.swift:37

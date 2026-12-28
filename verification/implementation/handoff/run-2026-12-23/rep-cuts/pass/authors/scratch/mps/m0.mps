@@ -1,0 +1,40 @@
+NAME m0
+ROWS
+ N obj
+ E r0E
+ G r1G
+ E r2E
+COLUMNS
+ x0 obj 1.0
+ x0 r0E 700000.0
+ x0 r2E 0.5
+ x1 obj -1.0
+ x1 r0E -11200001.866666667
+ x1 r1G -8.0
+ x1 r2E -8.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 3.0
+ x2 r0E 0.7
+ x2 r1G 3.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 3.0
+ x3 r1G 0.2
+ x3 r2E 0.6666666666666666
+ MK4A 'MARKER' 'INTORG'
+ x4 obj -1.0
+ x4 r0E -1.0
+ MK4B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 0.75
+ RHS r1G 0.0
+ RHS r2E 0.0
+BOUNDS
+ FR BND x0
+ LO BND x1 0.0
+ PL BND x1
+ FR BND x2
+ MI BND x3
+ UP BND x3 0.0
+ LO BND x4 -2.0
+ UP BND x4 2.0
+ENDATA

@@ -1,0 +1,50 @@
+NAME m518
+ROWS
+ N obj
+ L r0L
+ E r1E
+ E r2E
+ G r3G
+ L r3L
+COLUMNS
+ x0 obj -2.0
+ x0 r0L -0.002999999997
+ x0 r1E -3.0
+ x0 r3G 0.4
+ x0 r3L 0.4
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ x1 r0L 2.0
+ x1 r2E -0.1
+ x1 r3G 0.3333333333333333
+ x1 r3L 0.3333333333333333
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 3.0
+ x2 r0L 0.001
+ x2 r1E 1.0
+ x2 r3G 0.6666666666666666
+ x2 r3L 0.6666666666666666
+ x3 obj -3.0
+ x3 r1E -0.75
+ x3 r2E 2.0
+ x4 obj -2.0
+ x4 r0L 5.0
+ x4 r1E 0.1
+ x4 r2E 0.2
+RHS
+ RHS r0L 17.502
+ RHS r1E 0.0
+ RHS r2E 6.3
+ RHS r3G 1.5
+ RHS r3L 2.0
+BOUNDS
+ MI BND x0
+ UP BND x0 0.0
+ LO BND x1 -1.0
+ PL BND x1
+ FR BND x2
+ LO BND x3 0.0
+ UP BND x3 3.0
+ LO BND x4 2.5
+ UP BND x4 5.5
+ENDATA

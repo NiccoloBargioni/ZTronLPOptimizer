@@ -1,0 +1,38 @@
+NAME m500
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+COLUMNS
+ x0 obj 1.0
+ x0 r0E 0.2
+ x0 r1E 1.25
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ x1 r0E 0.5
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 1.0
+ x2 r0E 0.000999999700001
+ x2 r1E -1000000.0
+ x2 r2E -0.3
+ x3 obj 0.0
+ x3 r0E 1e-09
+ x3 r1E -1.0
+ x4 obj 0.0
+ x4 r0E 1e-09
+ x4 r2E 1.0
+RHS
+ RHS r0E -0.5499999956249999
+ RHS r1E 0.0
+ RHS r2E 0.0
+BOUNDS
+ LO BND x0 3.5
+ PL BND x0
+ LO BND x1 -8.0
+ UP BND x1 -1.0
+ LO BND x2 0.0
+ UP BND x2 1000000000000.0
+ FR BND x3
+ FR BND x4
+ENDATA

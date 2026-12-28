@@ -1,0 +1,41 @@
+NAME m549
+ROWS
+ N obj
+ E r0E
+ G r1G
+ L r1L
+ E r2E
+ L r3L
+COLUMNS
+ x0 obj 0.0
+ x0 r0E 3.0
+ x0 r2E 1.0
+ x0 r3L 1.0
+ x1 obj 3.0
+ x1 r0E 0.001
+ x1 r1G -1.0
+ x1 r1L -1.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 1.0
+ x2 r0E 0.5
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 3.0
+ x3 r0E 994.0
+ x3 r1G -1000000.0
+ x3 r1L -1000000.0
+ x3 r2E -2.0
+ x3 r3L 2.0
+RHS
+ RHS r0E 2.875
+ RHS r1G -1.0
+ RHS r1L 0.0
+ RHS r2E 0.0
+ RHS r3L 0.0
+BOUNDS
+ FR BND x0
+ FR BND x1
+ LO BND x2 1.0
+ UP BND x2 9.0
+ MI BND x3
+ UP BND x3 0.0
+ENDATA

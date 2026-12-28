@@ -1,0 +1,47 @@
+NAME m330
+ROWS
+ N obj
+ L r0L
+ G r1G
+ L r1L
+ E r2E
+ L r3L
+COLUMNS
+ x0 obj 2.0
+ x0 r0L 0.02
+ x0 r1G 2.0
+ x0 r1L 2.0
+ x0 r2E 1.0
+ x0 r3L 0.5
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -2.0
+ x1 r0L -3.0
+ x1 r1G 0.2
+ x1 r1L 0.2
+ x1 r2E -1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -1.0
+ x2 r0L 0.001
+ x2 r1G 0.1
+ x2 r1L 0.1
+ x2 r2E -1.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -3.0
+ x3 r0L 1.0
+ x3 r3L 1.3333333333333333
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0L 7.752
+ RHS r1G -0.5
+ RHS r1L 0.0
+ RHS r2E -1.0
+ RHS r3L 5.333333333333333
+BOUNDS
+ LO BND x0 0.0
+ PL BND x0
+ LO BND x1 -2.0
+ UP BND x1 2.0
+ FR BND x2
+ LO BND x3 1.0
+ PL BND x3
+ENDATA

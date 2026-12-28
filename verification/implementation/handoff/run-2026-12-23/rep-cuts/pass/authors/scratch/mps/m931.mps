@@ -1,0 +1,27 @@
+NAME m931
+ROWS
+ N obj
+ G r0G
+ E r1E
+ E r2E
+COLUMNS
+ x0 obj 3.0
+ x0 r1E 0.5625
+ x0 r2E 1.0
+ x1 obj 1.0
+ x1 r0G 6.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -4.0
+ x2 r0G 1.0
+ x2 r1E -0.5
+ MK2B 'MARKER' 'INTEND'
+RHS
+ RHS r0G 30.49
+ RHS r1E -2.3875
+ RHS r2E 0.2
+BOUNDS
+ LO BND x0 -0.3
+ UP BND x0 -0.3
+ FR BND x1
+ FR BND x2
+ENDATA

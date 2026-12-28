@@ -1,0 +1,26 @@
+NAME m487
+ROWS
+ N obj
+ E r0E
+ G r1G
+COLUMNS
+ x0 obj 3.0
+ x0 r0E -0.5
+ x0 r1G -0.5
+ x1 obj 3.0
+ x1 r0E 1.0
+ x1 r1G 1.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -2.0
+ x2 r0E 1.0
+ MK2B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 0.3
+ RHS r1G 0.0
+BOUNDS
+ MI BND x0
+ UP BND x0 0.0
+ FR BND x1
+ LO BND x2 -3.0
+ PL BND x2
+ENDATA

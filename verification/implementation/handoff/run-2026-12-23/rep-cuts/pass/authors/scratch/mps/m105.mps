@@ -1,0 +1,37 @@
+NAME m105
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+COLUMNS
+ x0 obj -2.0
+ x0 r0E 1.0
+ x0 r2E 3.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -2.0
+ x1 r0E 1.0
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 1.0
+ x2 r0E 1.4
+ x2 r1E -2.0
+ x2 r2E -0.3
+ MK2B 'MARKER' 'INTEND'
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 2.0
+ x3 r0E 3.0
+ x3 r1E -4.0
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 2.25
+ RHS r1E 0.0
+ RHS r2E 0.0
+BOUNDS
+ FR BND x0
+ LO BND x1 0.0
+ UP BND x1 6.0
+ MI BND x2
+ UP BND x2 5.0
+ FR BND x3
+ENDATA

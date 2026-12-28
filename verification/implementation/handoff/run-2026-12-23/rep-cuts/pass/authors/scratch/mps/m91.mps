@@ -1,0 +1,27 @@
+NAME m91
+ROWS
+ N obj
+ E r0E
+COLUMNS
+ x0 obj -2.0
+ x1 obj 1.0
+ x1 r0E -1.0
+ x2 obj 4.0
+ x2 r0E -0.75
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -1.0
+ MK3B 'MARKER' 'INTEND'
+ MK4A 'MARKER' 'INTORG'
+ x4 obj 3.0
+ MK4B 'MARKER' 'INTEND'
+RHS
+ RHS r0E -6.4875
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 1000000003.3
+ FR BND x2
+ FR BND x3
+ MI BND x4
+ UP BND x4 1.0
+ENDATA

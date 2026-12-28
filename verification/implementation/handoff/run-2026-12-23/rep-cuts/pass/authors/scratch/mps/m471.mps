@@ -1,0 +1,40 @@
+NAME m471
+ROWS
+ N obj
+ E r0E
+ G r1G
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -2.0
+ x0 r0E -1.0
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -1.0
+ x1 r0E -8.0
+ x1 r1G -8.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 2.0
+ x2 r0E 1.0
+ x2 r1G 1.0
+ x3 obj 2.0
+ x3 r0E 0.2
+ x3 r1G -0.75
+ MK4A 'MARKER' 'INTORG'
+ x4 obj -3.0
+ x4 r0E -1.0
+ x4 r1G -3.0
+ MK4B 'MARKER' 'INTEND'
+RHS
+ RHS r0E -1.2
+ RHS r1G 0.0
+BOUNDS
+ LO BND x0 0.0
+ UP BND x0 6.0
+ LO BND x1 0.0
+ PL BND x1
+ FR BND x2
+ LO BND x3 -2.0
+ PL BND x3
+ MI BND x4
+ UP BND x4 2.0
+ENDATA

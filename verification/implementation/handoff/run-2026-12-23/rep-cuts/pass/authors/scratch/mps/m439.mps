@@ -1,0 +1,28 @@
+NAME m439
+ROWS
+ N obj
+ E r0E
+ E r1E
+COLUMNS
+ x0 obj 2.0
+ x0 r0E -2.0
+ x0 r1E -3.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -2.0
+ x2 r0E -0.7142857142857143
+ x2 r1E 4.5
+ x3 obj -2.0
+ x3 r0E 6.0
+ x3 r1E 2.0
+RHS
+ RHS r0E -26.833333333333332
+ RHS r1E -20.0
+BOUNDS
+ FR BND x0
+ LO BND x1 3.0
+ UP BND x1 8.0
+ FR BND x2
+ FR BND x3
+ENDATA

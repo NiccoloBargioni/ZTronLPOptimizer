@@ -1,0 +1,38 @@
+NAME m1263
+ROWS
+ N obj
+ E r0E
+ G r1G
+ E r2E
+COLUMNS
+ x0 obj -3.0
+ x0 r0E 0.3333333333333333
+ x0 r1G 5.0
+ x0 r2E -1.0
+ x1 obj 1.0
+ x1 r0E -100000.0
+ x1 r1G -1000000.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 3.0
+ x2 r0E 2.0
+ x2 r2E 1.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 0.0
+ x3 r0E 0.3
+ x3 r1G 3.0
+ x4 obj -1.0
+ x4 r0E 5.0
+RHS
+ RHS r0E 17.708333333333332
+ RHS r1G 0.0
+ RHS r2E 2.25
+BOUNDS
+ LO BND x0 -1000000001.25
+ UP BND x0 0.75
+ LO BND x1 0.0
+ PL BND x1
+ FR BND x2
+ FR BND x3
+ LO BND x4 2.0
+ UP BND x4 4.0
+ENDATA

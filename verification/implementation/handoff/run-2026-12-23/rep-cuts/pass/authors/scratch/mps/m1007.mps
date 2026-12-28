@@ -1,0 +1,27 @@
+NAME m1007
+ROWS
+ N obj
+ G r0G
+ L r1L
+COLUMNS
+ x0 obj -1.0
+ x0 r0G 0.5
+ x0 r1L 1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -2.0
+ x1 r0G 1.0
+ x1 r1L 0.375
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -4.0
+ MK2B 'MARKER' 'INTEND'
+RHS
+ RHS r0G 2.24
+ RHS r1L 3.375
+BOUNDS
+ LO BND x0 -1.5
+ UP BND x0 0.5
+ FR BND x1
+ LO BND x2 -2.0
+ PL BND x2
+ENDATA

@@ -1,0 +1,48 @@
+NAME m639
+ROWS
+ N obj
+ L r0L
+ E r1E
+ E r2E
+ E r3E
+COLUMNS
+ x0 obj -3.0
+ x0 r0L 700000.0
+ x0 r1E -4.0
+ x0 r3E 0.1
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 2.0
+ x1 r0L 1.0
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -1.0
+ x2 r1E 0.25
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 0.0
+ x3 r0L 175000.0
+ x3 r1E -3.0
+ x3 r2E -0.5
+ x3 r3E -0.5
+ x4 obj -2.0
+ x4 r0L -1.0
+ x4 r3E -1.5
+ x5 obj -2.0
+ x5 r0L 700000.0
+ x5 r2E 1.0
+RHS
+ RHS r0L -87497.35
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3E 1.1125
+BOUNDS
+ FR BND x0
+ LO BND x1 -2.0
+ PL BND x1
+ LO BND x2 -5.0
+ UP BND x2 0.0
+ LO BND x3 0.0
+ PL BND x3
+ LO BND x4 -0.75
+ PL BND x4
+ FR BND x5
+ENDATA

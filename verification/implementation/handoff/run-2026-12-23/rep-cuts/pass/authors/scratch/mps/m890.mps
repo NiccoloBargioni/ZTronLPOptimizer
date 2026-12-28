@@ -1,0 +1,60 @@
+NAME m890
+ROWS
+ N obj
+ L r0L
+ E r1E
+ E r2E
+ G r3G
+ L r4L
+COLUMNS
+ x0 obj 1.0
+ x0 r0L 1.0
+ x0 r1E 1.0
+ x0 r2E 0.1
+ x0 r4L -1.5
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 2.0
+ x1 r0L 3.0
+ x1 r2E 0.5
+ x1 r4L -0.3333333333333333
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 0.0
+ x2 r0L 0.6666666666666666
+ x2 r2E 5.0
+ x2 r3G 2.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 3.0
+ x3 r0L 0.5
+ x3 r3G -1.0
+ x3 r4L -1.0
+ MK3B 'MARKER' 'INTEND'
+ MK4A 'MARKER' 'INTORG'
+ x4 obj 3.0
+ x4 r0L -6000001.199999999
+ x4 r1E -3.0
+ x4 r2E -1000000.0
+ x4 r4L -0.1
+ MK4B 'MARKER' 'INTEND'
+ x5 obj 3.0
+ x5 r0L -0.30000000000000004
+ x5 r1E -0.25
+ x5 r2E 0.2
+ x5 r3G 1.0
+ x5 r4L -1.0
+RHS
+ RHS r0L -24.375
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3G 0.25
+ RHS r4L -7.09375
+BOUNDS
+ FR BND x0
+ FR BND x1
+ LO BND x2 0.75
+ UP BND x2 2.75
+ FR BND x3
+ LO BND x4 0.0
+ PL BND x4
+ LO BND x5 2.75
+ UP BND x5 6.75
+ENDATA

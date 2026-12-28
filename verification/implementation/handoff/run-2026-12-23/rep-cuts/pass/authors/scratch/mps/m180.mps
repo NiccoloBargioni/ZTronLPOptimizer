@@ -1,0 +1,44 @@
+NAME m180
+ROWS
+ N obj
+ L r0L
+ G r1G
+ E r2E
+COLUMNS
+ x0 obj 3.0
+ x0 r0L 5.0
+ x0 r2E -4.0
+ x1 obj 0.0
+ x1 r0L 4.666666664
+ x1 r1G -8.0
+ x1 r2E -4.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -2.0
+ x2 r0L 1.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj -2.0
+ x3 r0L 1e-09
+ x3 r1G 3.0
+ x3 r2E 0.1
+ x4 obj 3.0
+ x4 r2E 0.1
+ MK5A 'MARKER' 'INTORG'
+ x5 obj -3.0
+ x5 r0L -0.25
+ x5 r2E 1.0
+ MK5B 'MARKER' 'INTEND'
+RHS
+ RHS r0L -3.5
+ RHS r1G 0.0
+ RHS r2E 0.0
+BOUNDS
+ FR BND x0
+ LO BND x1 0.0
+ UP BND x1 1000000000.0
+ FR BND x2
+ FR BND x3
+ LO BND x4 -999999998.0
+ UP BND x4 4.0
+ LO BND x5 -4.0
+ UP BND x5 1.0
+ENDATA

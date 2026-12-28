@@ -1,0 +1,55 @@
+LOCK taken by reduce21 at 11:46:55 UTC
+build 4 start 11:46:55 12:46  up 10:15, 2 users, load averages: 1.88 2.24 2.74
+build 4 done 11:47:47 12:47  up 10:16, 2 users, load averages: 3.30 2.56 2.83
+ends done 11:47:54
+a forcing row behind a large side, .reduce: lost 0 of 400, taken in 200 of 200
+behind large sides, .reduce: without an optimum [0, 0] of [200, 200], off [0, 0]
+pinned columns that stay, behind .reduce: 0 of 240 off, at worst by 0.0 of the optimum
+the point as typed: outside the box of 0 of 3000, at most by 0.0
+behind large sides, .reduce: lost [0, 0, 0, 0] of [200, 200, 400, 400]
+✘ Test run with 17 tests in 3 suites failed after 2.020 seconds with 2 issues.
+ends as typed: 5957 known to more than the limit, 1524 of them inside as computed, 5957 nearer
+✔ Test run with 17 tests in 2 suites passed after 0.188 seconds.
+aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy()
+others 
+@@O forcing default primal: ["infeasible": 2] off 2 refused 2 ["56: infeasible,nan,nan,nan for -597795622.875", "134: infeasible,nan,nan,nan for -649258027.0"]
+others forcing-bounds
+@@O forcing default primal: ["infeasible": 2] off 2 refused 2 ["56: infeasible,nan,nan,nan for -597795622.875", "134: infeasible,nan,nan,nan for -649258027.0"]
+others fix-out
+@@O at least reduce dual: ["infeasible": 26] off 26 refused 26 ["3: infeasible,nan,nan,nan for -6389999999.375", "14: infeasible,nan,nan,nan for -6240000020.375", "25: infeasible,nan,nan,nan for -3300000017.375"]
+@@O at least reduce primal: ["infeasible": 64] off 64 refused 64 ["3: infeasible,nan,nan,nan for -6389999999.375", "14: infeasible,nan,nan,nan for -6240000020.375", "24: infeasible,nan,nan,nan for -19680000008.5625"]
+@@O 78427 reduce dual: ["infeasible": 28] off 28 refused 28 ["18: infeasible,nan,nan,nan for 450000069.125", "19: infeasible,nan,nan,nan for 89999997.125", "21: infeasible,nan,nan,nan for 60000198.125"]
+@@O 78427 reduce primal: ["infeasible": 28] off 28 refused 28 ["18: infeasible,nan,nan,nan for 450000069.125", "19: infeasible,nan,nan,nan for 89999997.125", "21: infeasible,nan,nan,nan for 60000198.125"]
+@@O forcing reduce primal: ["infeasible": 1] off 1 refused 1 ["134: infeasible,nan,nan,nan for -649258027.0"]
+@@O forcing default primal: ["infeasible": 2] off 2 refused 2 ["56: infeasible,nan,nan,nan for -597795622.875", "134: infeasible,nan,nan,nan for -649258027.0"]
+== fix-out: aColumnThatIsPutOnItsEndGivesItsRowsWhatTheEndIsOpenBy() aForcingRowBehindALargeSideKeepsThePoint() aForcingRowPutsAColumnWhereTheRowHolds() anEndThatIsNotWorthWritingOnceItIsMovedOutIsNotWritten() anInnerEndStaysBehindTheBoundOfARowThatIsLeftWithOneColumn() behindLargeSidesNoAnswerIsLost() everyPartOfWhatIsOpenCounts() noModelBehindLargeSidesLosesItsPoint() theEngineHasEveryEndAsTyped() thePrimalNodesFindThePointBehindLargeSidesToo() theReducedProblemHasThePointAsTyped() theReducedSearchFindsThePointOfSeed78427() theRunAndTheEngineHaveTheEndAsTyped() twoEndsThatMeetAreOneValueOnlyWhereNoRowTellsThemApart() whatAnEndIsOpenByGoesOnToTheNextOne() whatTheNumbersOfARowLeaveOpenIsKept() 
+== every-end: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() anEndThatIsKnownWellStaysWhereItWas() 
+== run-half: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() aForcingRowPutsAColumnWhereTheRowHolds() anEndThatIsNotWorthWritingOnceItIsMovedOutIsNotWritten() anInnerEndStaysBehindTheBoundOfARowThatIsLeftWithOneColumn() theRunAndTheEngineHaveTheEndAsTyped() whatTheNumbersOfARowLeaveOpenIsKept() 
+== beyond: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() aModelWithoutAPointIsStillCalledSo() 
+== worth: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() anEndThatIsNotWorthWritingOnceItIsMovedOutIsNotWritten() 
+== meet-always: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() twoEndsThatMeetAreOneValueOnlyWhereNoRowTellsThemApart() 
+== meet-units: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() twoEndsThatMeetAreOneValueOnlyWhereNoRowTellsThemApart() 
+== meet-tolerance: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() twoEndsThatMeetAreOneValueOnlyWhereNoRowTellsThemApart() 
+== engine-known: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() theEngineGetsTheNearerOfTheTwoEnds(_:_:) theRunAndTheEngineHaveTheEndAsTyped() whatAnEndIsOpenByGoesOnToTheNextOne() whatTheNumbersOfARowLeaveOpenIsKept() 
+== cap: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() anEndIsHandedOnAsFarInAsItIsKnown() anInnerEndStaysBehindTheBoundOfARowThatIsLeftWithOneColumn() theOtherRulesSayWhatTheirEndsAreKnownTo() 
+== kept: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() anInnerEndStaysBehindTheBoundOfARowThatIsLeftWithOneColumn() 
+== upward: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() whatAnEndIsOpenByIsRoundedUpward() 
+== inherited: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() whatAnEndIsOpenByGoesOnToTheNextOne() 
+== near: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() theEngineHasEveryEndAsTyped() 
+== run-side: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() everyPartOfWhatIsOpenCounts() 
+== side-half: anInnerEndStaysBehindTheBoundOfARowThatIsLeftWithOneColumn() noModelBehindLargeSidesLosesItsPoint() theEngineHasEveryEndAsTyped() theReducedProblemHasThePointAsTyped() theReducedSearchFindsThePointOfSeed78427() theRunAndTheEngineHaveTheEndAsTyped() twoEndsThatMeetAreOneValueOnlyWhereNoRowTellsThemApart() whatAnEndIsOpenByGoesOnToTheNextOne() whatAnEndIsOpenByIsRoundedUpward() whatTheNumbersOfARowLeaveOpenIsKept() 
+== terms-half: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() theEngineHasEveryEndAsTyped() 
+== own-half: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() everyPartOfWhatIsOpenCounts() 
+== moved-side: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() everyPartOfWhatIsOpenCounts() 
+== carry: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() anInnerEndIsNotLostToTheNextRow(_:_:) anInnerEndStaysBehindTheBoundOfARowThatIsLeftWithOneColumn() 
+== placed-distance: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() aColumnThatIsPutOnItsEndGivesItsRowsWhatTheEndIsOpenBy() aForcingRowPutsAColumnWhereTheRowHolds() 
+== placed-nothing: aColumnThatIsPutOnItsEndGivesItsRowsWhatTheEndIsOpenBy() aForcingRowPutsAColumnWhereTheRowHolds() 
+== dominated-distance: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() aColumnThatIsPutOnItsEndGivesItsRowsWhatTheEndIsOpenBy() 
+== duplicate-distance: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() aColumnThatIsPutOnItsEndGivesItsRowsWhatTheEndIsOpenBy() 
+== forced-distance: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() aForcingRowPutsAColumnWhereTheRowHolds() 
+== forcing-bounds: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() aForcingRowPutsAColumnWhereTheRowHolds() 
+== forcing-near: aColumnPutOnItsEndGivesTheRowsWhatItIsOpenBy() aForcingRowPutsAColumnWhereTheRowHolds() 
+mutants done 11:50:39
+family done 11:53:05 12:53  up 10:21, 2 users, load averages: 7.37 4.83 3.67
+✘ Test run with 1 test in 1 suite failed after 142.950 seconds with 22 issues.
+LOCK released by reduce21 after 370 s

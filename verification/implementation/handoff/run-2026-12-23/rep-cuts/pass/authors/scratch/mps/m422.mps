@@ -1,0 +1,55 @@
+NAME m422
+ROWS
+ N obj
+ L r0L
+ G r1G
+ L r1L
+ E r2E
+ E r3E
+COLUMNS
+ x0 obj 1.0
+ x0 r0L 0.7
+ x0 r2E -1.0
+ x0 r3E 0.6666666666666666
+ x1 obj -3.0
+ x1 r0L -13999998.6
+ x1 r1G -2.0
+ x1 r1L -2.0
+ x1 r2E -4.0
+ x1 r3E -0.6666666666666666
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 0.0
+ x2 r2E -1.0
+ x2 r3E 2.0
+ MK2B 'MARKER' 'INTEND'
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 1.0
+ x3 r0L 1.0
+ x3 r3E -2.0
+ MK3B 'MARKER' 'INTEND'
+ x4 obj -3.0
+ x4 r0L 700000.0
+ x4 r1G 0.1
+ x4 r1L 0.1
+ x4 r2E 0.1
+ x5 obj -3.0
+ x5 r2E 2.0
+ x5 r3E 4.0
+RHS
+ RHS r0L -1.5500000029802323
+ RHS r1G -0.5
+ RHS r1L 0.0
+ RHS r2E 0.0
+ RHS r3E 12.666666666666666
+BOUNDS
+ FR BND x0
+ LO BND x1 -3.0
+ PL BND x1
+ LO BND x2 1.0
+ UP BND x2 5.0
+ LO BND x3 -4.0
+ UP BND x3 3.0
+ FR BND x4
+ LO BND x5 0.25
+ PL BND x5
+ENDATA

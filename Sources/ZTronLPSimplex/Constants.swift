@@ -124,6 +124,21 @@ enum SimplexConstants {
     /// excuse what the postsolve added.
     static let carriedMissFactor = 2.0
 
+    /// `Simplex.furtherRuns`: the feasibility tolerances of the runs that go on from the scaled run's answer
+    /// where the run without scaling left none (§4.2), a hundredth of the default and a hundredth of that.
+    /// Measured on 2026-12-28 at the 128 places of 11,820 seeded LPs, solved by both methods, where a presolved
+    /// problem lost its answer so: the first gives a proved one at 74 of them, the second at 27 more.
+    /// Protects: an answer that a factor of the scaling makes miss the problem as given from being lost to a
+    /// run without scaling that goes in a circle.
+    static let furtherRunTolerances = [1e-9, 1e-11]
+
+    /// `Simplex.provedAnswer(inPlaceOf:first:on:context:sink:gate:)`: how many times the iterations of the
+    /// scaled run one further run may take, `checkedRunIterations` at least. The other method can need more of
+    /// them than the one that ended first: 1.8 times as many at most on the netlib models of the package. The runs
+    /// that gave a proved answer at the places above took 63 at most, and 118 on the problems without presolve.
+    /// Protects: the time of a solve whose further runs do not end either.
+    static let furtherRunFactor = 3
+
     /// `Simplex.missBeyondTheCheck(_:on:)`, `Simplex.holdsByTheCheck(x:y:on:tolerances:)`: what the
     /// independent checker allows a bound or a row, times max(1, |bound|), and an objective,
     /// relative to it (§13.4).

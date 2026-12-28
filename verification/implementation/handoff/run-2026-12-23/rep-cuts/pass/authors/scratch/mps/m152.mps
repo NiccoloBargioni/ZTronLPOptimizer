@@ -1,0 +1,39 @@
+NAME m152
+ROWS
+ N obj
+ G r0G
+ G r1G
+ L r2L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 1.0
+ x0 r0G 1.0
+ x0 r1G 1.0
+ x0 r2L -3.0
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ x1 r1G -3.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -1.0
+ x2 r1G -5000000.0
+ x3 obj 0.0
+ x3 r1G -0.7142857142857143
+ x4 obj -2.0
+ x4 r0G -5.0
+ x4 r1G -0.1
+ x4 r2L 1.0
+RHS
+ RHS r0G -26.0
+ RHS r1G 11499988.60357143
+ RHS r2L -3.25
+BOUNDS
+ FR BND x0
+ LO BND x1 3.0
+ UP BND x1 3.0
+ LO BND x2 -7.55
+ UP BND x2 -7.55
+ LO BND x3 -7.75
+ UP BND x3 2.5
+ FR BND x4
+ENDATA

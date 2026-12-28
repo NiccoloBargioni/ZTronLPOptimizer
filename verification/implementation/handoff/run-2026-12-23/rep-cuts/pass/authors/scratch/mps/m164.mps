@@ -1,0 +1,25 @@
+NAME m164
+ROWS
+ N obj
+ L r0L
+COLUMNS
+ x0 obj 3.0
+ x0 r0L -0.7142857142857143
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 0.0
+ x2 r0L 1.0
+ x3 obj -1.0
+ x4 obj 3.0
+RHS
+ RHS r0L 3.0
+BOUNDS
+ FR BND x0
+ LO BND x1 -2.0
+ UP BND x1 5.0
+ FR BND x2
+ FR BND x3
+ LO BND x4 0.75
+ PL BND x4
+ENDATA

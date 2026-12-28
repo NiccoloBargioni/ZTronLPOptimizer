@@ -1,0 +1,49 @@
+NAME m213
+ROWS
+ N obj
+ E r0E
+ G r1G
+ L r1L
+ E r2E
+ L r3L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -1.0
+ x0 r0E -1.0
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ x1 r0E 0.6669666666666666
+ x1 r1G -2.0
+ x1 r1L -2.0
+ x1 r2E -0.3
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -2.0
+ x2 r0E 0.001
+ x2 r2E -1.0
+ x2 r3L -0.2
+ x3 obj 3.0
+ x3 r2E 2.0
+ x4 obj -1.0
+ x4 r0E 0.3333333333333333
+ x4 r1G -1.0
+ x4 r1L -1.0
+ x5 obj 2.0
+RHS
+ RHS r0E -6.7435
+ RHS r1G -0.5
+ RHS r1L 0.0
+ RHS r2E 0.0
+ RHS r3L -1.3
+BOUNDS
+ LO BND x0 5.0
+ UP BND x0 10.0
+ MI BND x1
+ UP BND x1 0.0
+ FR BND x2
+ LO BND x3 2.25
+ UP BND x3 5.25
+ FR BND x4
+ LO BND x5 -999999997.0
+ UP BND x5 5.0
+ENDATA

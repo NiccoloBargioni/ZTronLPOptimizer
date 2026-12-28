@@ -1,0 +1,47 @@
+LOCK taken by reduce21 at 11:53:14 UTC
+build 5 start 11:53:14 12:53  up 10:21, 2 users, load averages: 6.69 4.77 3.66
+build 5 done 11:54:08 12:54  up 10:22, 2 users, load averages: 4.68 4.54 3.63
+ends done 11:54:14
+a forcing row behind a large side, .reduce: lost 0 of 400, taken in 200 of 200
+behind large sides, .reduce: without an optimum [0, 0] of [200, 200], off [0, 0]
+pinned columns that stay, behind .reduce: 0 of 240 off, at worst by 0.0 of the optimum
+the point as typed: outside the box of 0 of 3000, at most by 0.0
+behind large sides, .reduce: lost [0, 0, 0, 0] of [200, 200, 400, 400]
+✘ Test run with 18 tests in 4 suites failed after 2.041 seconds with 2 issues.
+ends as typed: 5957 known to more than the limit, 1524 of them inside as computed, 5957 nearer
+✔ Test run with 17 tests in 2 suites passed after 0.190 seconds.
+theDefaultSearchFindsTheOnePointThroughPrimalNodes()
+others 
+@@O forcing default primal: ["infeasible": 2] off 2 refused 2 ["56: infeasible,nan,nan,nan for -597795622.875", "134: infeasible,nan,nan,nan for -649258027.0"]
+== fix-out: aColumnThatIsPutOnItsEndGivesItsRowsWhatTheRunRounded() aForcingRowBehindALargeSideKeepsThePoint() aForcingRowPutsAColumnWhereTheRowHolds() anEndThatIsNotWorthWritingOnceItIsMovedOutIsNotWritten() anInnerEndStaysBehindTheBoundOfARowThatIsLeftWithOneColumn() behindLargeSidesNoAnswerIsLost() everyPartOfWhatIsOpenCounts() noModelBehindLargeSidesLosesItsPoint() theDefaultSearchFindsTheOnePointThroughPrimalNodes() theEngineHasEveryEndAsTyped() thePrimalNodesFindThePointBehindLargeSidesToo() theReducedProblemHasThePointAsTyped() theReducedSearchFindsThePointOfSeed78427() theRunAndTheEngineHaveTheEndAsTyped() twoEndsThatMeetAreOneValueOnlyWhereNoRowTellsThemApart() whatAnEndIsOpenByGoesOnToTheNextOne() whatTheNumbersOfARowLeaveOpenIsKept() 
+== every-end: anEndThatIsKnownWellStaysWhereItWas() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+== run-half: aForcingRowPutsAColumnWhereTheRowHolds() anEndThatIsNotWorthWritingOnceItIsMovedOutIsNotWritten() anInnerEndStaysBehindTheBoundOfARowThatIsLeftWithOneColumn() theDefaultSearchFindsTheOnePointThroughPrimalNodes() theRunAndTheEngineHaveTheEndAsTyped() whatTheNumbersOfARowLeaveOpenIsKept() 
+== beyond: aModelWithoutAPointIsStillCalledSo() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+== worth: anEndThatIsNotWorthWritingOnceItIsMovedOutIsNotWritten() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+== meet-always: theDefaultSearchFindsTheOnePointThroughPrimalNodes() twoEndsThatMeetAreOneValueOnlyWhereNoRowTellsThemApart() 
+== meet-units: theDefaultSearchFindsTheOnePointThroughPrimalNodes() twoEndsThatMeetAreOneValueOnlyWhereNoRowTellsThemApart() 
+== meet-tolerance: theDefaultSearchFindsTheOnePointThroughPrimalNodes() twoEndsThatMeetAreOneValueOnlyWhereNoRowTellsThemApart() 
+== engine-known: theDefaultSearchFindsTheOnePointThroughPrimalNodes() theEngineGetsTheNearerOfTheTwoEnds(_:_:) theRunAndTheEngineHaveTheEndAsTyped() whatAnEndIsOpenByGoesOnToTheNextOne() whatTheNumbersOfARowLeaveOpenIsKept() 
+== cap: anEndIsHandedOnAsFarInAsItIsKnown() anInnerEndStaysBehindTheBoundOfARowThatIsLeftWithOneColumn() theDefaultSearchFindsTheOnePointThroughPrimalNodes() theOtherRulesSayWhatTheirEndsAreKnownTo() 
+== kept: anInnerEndStaysBehindTheBoundOfARowThatIsLeftWithOneColumn() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+== upward: theDefaultSearchFindsTheOnePointThroughPrimalNodes() whatAnEndIsOpenByIsRoundedUpward() 
+== inherited: theDefaultSearchFindsTheOnePointThroughPrimalNodes() whatAnEndIsOpenByGoesOnToTheNextOne() 
+== near: theDefaultSearchFindsTheOnePointThroughPrimalNodes() theEngineHasEveryEndAsTyped() 
+== run-side: everyPartOfWhatIsOpenCounts() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+== side-half: anInnerEndStaysBehindTheBoundOfARowThatIsLeftWithOneColumn() noModelBehindLargeSidesLosesItsPoint() theDefaultSearchFindsTheOnePointThroughPrimalNodes() theEngineHasEveryEndAsTyped() theReducedProblemHasThePointAsTyped() theReducedSearchFindsThePointOfSeed78427() theRunAndTheEngineHaveTheEndAsTyped() twoEndsThatMeetAreOneValueOnlyWhereNoRowTellsThemApart() whatAnEndIsOpenByGoesOnToTheNextOne() whatAnEndIsOpenByIsRoundedUpward() whatTheNumbersOfARowLeaveOpenIsKept() 
+== terms-half: theDefaultSearchFindsTheOnePointThroughPrimalNodes() theEngineHasEveryEndAsTyped() 
+== own-half: everyPartOfWhatIsOpenCounts() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+== moved-side: everyPartOfWhatIsOpenCounts() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+== carry: anInnerEndIsNotLostToTheNextRow(_:_:) anInnerEndStaysBehindTheBoundOfARowThatIsLeftWithOneColumn() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+== placed-distance: aColumnPutOnItsEndGivesTheRowsWhatTheRunRounded() aColumnThatIsPutOnItsEndGivesItsRowsWhatTheRunRounded() aForcingRowPutsAColumnWhereTheRowHolds() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+== placed-open: aColumnPutOnItsEndGivesTheRowsWhatTheRunRounded() aColumnThatIsPutOnItsEndGivesItsRowsWhatTheRunRounded() aForcingRowPutsAColumnWhereTheRowHolds() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+== placed-nothing: aColumnThatIsPutOnItsEndGivesItsRowsWhatTheRunRounded() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+== dominated-distance: aColumnPutOnItsEndGivesTheRowsWhatTheRunRounded() aColumnThatIsPutOnItsEndGivesItsRowsWhatTheRunRounded() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+== duplicate-distance: aColumnThatIsPutOnItsEndGivesItsRowsWhatTheRunRounded() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+== forced-distance: aForcingRowPutsAColumnWhereTheRowHolds() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+== forcing-bounds: aForcingRowPutsAColumnWhereTheRowHolds() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+== forcing-near: aForcingRowPutsAColumnWhereTheRowHolds() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+mutants done 11:56:37
+family done 11:59:07 12:59  up 10:27, 2 users, load averages: 8.73 6.39 4.62
+✘ Test run with 1 test in 1 suite failed after 146.828 seconds with 22 issues.
+LOCK released by reduce21 after 353 s

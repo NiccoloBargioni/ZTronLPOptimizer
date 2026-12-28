@@ -1,0 +1,26 @@
+NAME m379
+ROWS
+ N obj
+ E r0E
+ L r1L
+COLUMNS
+ x0 obj -3.0
+ x0 r0E -0.1
+ x0 r1L 3.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -3.0
+ x1 r0E 1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -2.0
+ x2 r0E 0.13333333333333333
+ x2 r1L -4.0
+RHS
+ RHS r0E -0.5
+ RHS r1L 0.0
+BOUNDS
+ FR BND x0
+ LO BND x1 -4.0
+ UP BND x1 4.0
+ LO BND x2 0.0
+ PL BND x2
+ENDATA

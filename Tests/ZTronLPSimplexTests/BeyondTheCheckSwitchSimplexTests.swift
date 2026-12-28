@@ -48,8 +48,10 @@ import ZTronLPTestSupport
     /// (`WithinTheCheckTests.miss`). Each answer that is renamed is one that said so by default.
     /// No ".optimal" that is left has a point beyond the limit. (498 and 497 were optimal before a
     /// solve went on from a claim of "infeasible" that nothing proves, `Simplex.pastTheCertificate`:
-    /// one failure became the optimum.)
-    @Test(arguments: [(Simplex.Method.dual, 499, 117), (.primal, 498, 118)])
+    /// one failure became the optimum. And 499 and 498, with 117 and 118 renamed, before a solve that ends
+    /// without an answer asked for one once more, `Simplex.provedAnswer` and `Simplex.orWithoutPresolve`:
+    /// one failure of each method became an optimum.)
+    @Test(arguments: [(Simplex.Method.dual, 500, 118), (.primal, 499, 118)])
     func onlyTheWordDiffersAndOnlyBeyondTheCheck(_ set: (method: Simplex.Method, optimal: Int, renamed: Int)) async throws {
         var optimal = 0, renamed = 0
         for k in 0..<500 {

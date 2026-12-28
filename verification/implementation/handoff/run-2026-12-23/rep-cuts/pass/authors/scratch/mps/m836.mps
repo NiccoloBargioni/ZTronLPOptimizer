@@ -1,0 +1,51 @@
+NAME m836
+ROWS
+ N obj
+ E r0E
+ G r1G
+ L r1L
+ E r2E
+ G r3G
+ G r4G
+COLUMNS
+ x0 obj -1.0
+ x0 r0E 3.0
+ x0 r2E -1.0
+ x0 r3G 0.2
+ x0 r4G 2.0
+ x1 obj -1.0
+ x1 r0E 0.3333333333333333
+ x1 r1G 0.5
+ x1 r1L 0.5
+ x1 r4G -0.2
+ x2 obj 0.0
+ x2 r0E 0.5
+ x2 r3G -1.0
+ x2 r4G -0.1
+ x3 obj 1.0
+ x3 r0E 2.8
+ x3 r1G -0.3
+ x3 r1L -0.3
+ x3 r2E -1.0
+ x3 r4G -1.5
+ MK4A 'MARKER' 'INTORG'
+ x4 obj 3.0
+ x4 r0E 1.0
+ MK4B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 0.5
+ RHS r1G -3.0
+ RHS r1L 0.0
+ RHS r2E 0.0
+ RHS r3G -2000000001.5
+ RHS r4G -36200000000.15
+BOUNDS
+ FR BND x0
+ FR BND x1
+ LO BND x2 -0.5
+ UP BND x2 3.5
+ MI BND x3
+ UP BND x3 10000000000.0
+ LO BND x4 -6.0
+ UP BND x4 2.0
+ENDATA

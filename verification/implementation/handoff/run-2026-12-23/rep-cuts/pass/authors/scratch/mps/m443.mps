@@ -1,0 +1,63 @@
+NAME m443
+ROWS
+ N obj
+ G r0G
+ G r1G
+ G r2G
+ L r2L
+ L r3L
+ E r4E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -1.0
+ x0 r2G -0.1
+ x0 r2L -0.1
+ x0 r3L -1.0
+ x0 r4E -1.5
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -3.0
+ x1 r0G 1.0
+ x1 r4E -0.2
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 3.0
+ x2 r0G -1.0
+ x2 r3L -2.0
+ x2 r4E -0.6666666666666666
+ x3 obj 0.0
+ x3 r0G 1.0
+ x3 r1G -4.0
+ x3 r4E -0.30000000000000004
+ x4 obj -3.0
+ x4 r0G 3.25
+ x4 r1G 2.0
+ x4 r2G -3.0
+ x4 r2L -3.0
+ x4 r3L 0.2
+ MK5A 'MARKER' 'INTORG'
+ x5 obj -2.0
+ x5 r0G 5.0
+ x5 r2G -4.0
+ x5 r2L -4.0
+ x5 r3L -3.0
+ x5 r4E 0.3333333333333333
+ MK5B 'MARKER' 'INTEND'
+RHS
+ RHS r0G -1.2
+ RHS r1G 0.0
+ RHS r2G -0.5
+ RHS r2L 0.0
+ RHS r3L -1.0
+ RHS r4E -0.1333333333333333
+BOUNDS
+ MI BND x0
+ UP BND x0 0.0
+ LO BND x1 -6.0
+ UP BND x1 1.0
+ LO BND x2 -2.5
+ UP BND x2 2.5
+ FR BND x3
+ LO BND x4 0.0
+ PL BND x4
+ FR BND x5
+ENDATA

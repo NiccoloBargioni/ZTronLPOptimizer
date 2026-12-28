@@ -1,0 +1,30 @@
+NAME m67
+ROWS
+ N obj
+ G r0G
+ L r0L
+ E r1E
+COLUMNS
+ x0 obj -3.0
+ x0 r0G 1.0
+ x0 r0L 1.0
+ x0 r1E -4.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ x1 r0G -1.0
+ x1 r0L -1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 1.0
+ x2 r0G 0.4999999995
+ x2 r0L 0.4999999995
+ x2 r1E -2.0
+RHS
+ RHS r0G 0.25
+ RHS r0L 0.75
+ RHS r1E 0.0
+BOUNDS
+ FR BND x0
+ FR BND x1
+ LO BND x2 0.0
+ PL BND x2
+ENDATA

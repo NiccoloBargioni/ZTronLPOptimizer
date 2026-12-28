@@ -1,0 +1,56 @@
+NAME m279
+ROWS
+ N obj
+ E r0E
+ G r1G
+ L r1L
+ L r2L
+ E r3E
+ G r4G
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 2.0
+ x0 r0E 0.2
+ x0 r1G 1.25
+ x0 r1L 1.25
+ x0 r2L 2.0
+ x0 r3E -1.0
+ x0 r4G -0.2
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ x1 r0E -1.0
+ x1 r3E -1.0
+ x1 r4G -0.1
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -1.0
+ x2 r0E 0.75
+ x2 r1G -1.0
+ x2 r1L -1.0
+ x2 r4G -1.0
+ x3 obj -3.0
+ x3 r0E 0.001
+ x3 r2L 1.0
+ x4 obj 3.0
+ x4 r0E -1001.5
+ x4 r1G 2.0
+ x4 r1L 2.0
+ x4 r2L -1000000.0
+ x4 r3E -2.0
+RHS
+ RHS r0E -3.3855000000000004
+ RHS r1G -3.0
+ RHS r1L 0.0
+ RHS r2L 0.0
+ RHS r3E -1.0
+ RHS r4G 1.25
+BOUNDS
+ LO BND x0 -4.0
+ UP BND x0 2.0
+ LO BND x1 -1.0
+ UP BND x1 4.0
+ FR BND x2
+ FR BND x3
+ LO BND x4 0.0
+ PL BND x4
+ENDATA

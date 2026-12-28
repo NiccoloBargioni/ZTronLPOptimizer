@@ -1,0 +1,47 @@
+NAME m1161
+ROWS
+ N obj
+ G r0G
+ E r1E
+ L r2L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 3.0
+ x0 r0G 1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -1.0
+ x1 r0G 700000.0
+ x1 r1E 2.0
+ x1 r2L 0.5
+ x2 obj -2.0
+ x2 r0G -0.25
+ x2 r1E 5.0
+ x2 r2L 0.6666666666666666
+ x3 obj -2.0
+ x3 r0G 2.0
+ x3 r2L 1.25
+ x4 obj 0.0
+ x4 r0G -0.1
+ x4 r2L -4.0
+ MK5A 'MARKER' 'INTORG'
+ x5 obj 2.0
+ x5 r0G -175000.196875
+ x5 r1E -0.5
+ x5 r2L -8.0
+ MK5B 'MARKER' 'INTEND'
+RHS
+ RHS r0G 3062496.3
+ RHS r1E 0.0
+ RHS r2L 0.0
+BOUNDS
+ LO BND x0 -1.0
+ UP BND x0 7.0
+ FR BND x1
+ LO BND x2 -3.75
+ UP BND x2 -1.75
+ LO BND x3 3.75
+ PL BND x3
+ FR BND x4
+ LO BND x5 -1000000000000.0
+ PL BND x5
+ENDATA

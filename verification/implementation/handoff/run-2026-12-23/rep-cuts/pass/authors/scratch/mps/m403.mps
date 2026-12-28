@@ -1,0 +1,30 @@
+NAME m403
+ROWS
+ N obj
+ L r0L
+ E r1E
+ G r2G
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 2.0
+ x0 r0L 1.0
+ x0 r2G -1.5
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 2.0
+ x1 r0L 1.0
+ x1 r1E 2.0
+ x2 obj 0.0
+ x2 r0L -1.5
+ x2 r1E -3.0
+ x2 r2G -0.2
+RHS
+ RHS r0L 3.3
+ RHS r1E 0.0
+ RHS r2G -4.5
+BOUNDS
+ LO BND x0 2.0
+ UP BND x0 7.0
+ FR BND x1
+ MI BND x2
+ UP BND x2 0.0
+ENDATA

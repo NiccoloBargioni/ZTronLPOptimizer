@@ -1,0 +1,32 @@
+NAME m1480
+ROWS
+ N obj
+ E r0E
+ E r1E
+ G r2G
+ L r2L
+COLUMNS
+ x0 obj -2.0
+ x0 r0E -700000.0
+ x0 r1E -1.0
+ x1 obj -2.0
+ x1 r0E 700000.0
+ x1 r1E 1.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 3.0
+ x2 r0E 1.0
+ x2 r2G -1.0
+ x2 r2L -1.0
+ MK2B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 2.3
+ RHS r1E 0.0
+ RHS r2G -3.0
+ RHS r2L -2.0
+BOUNDS
+ LO BND x0 0.0
+ PL BND x0
+ FR BND x1
+ LO BND x2 1.0
+ UP BND x2 5.0
+ENDATA

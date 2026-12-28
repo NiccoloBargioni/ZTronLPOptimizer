@@ -1,0 +1,39 @@
+NAME m1193
+ROWS
+ N obj
+ L r0L
+ E r1E
+ E r2E
+ L r3L
+ E r4E
+COLUMNS
+ x0 obj 0.0
+ x0 r0L 0.3333333333333333
+ x0 r2E 1.0
+ x0 r3L -1.5
+ x0 r4E -0.30000000000000004
+ x1 obj -1.0
+ x1 r0L 0.3
+ x1 r1E 0.5
+ x2 obj -3.0
+ x2 r0L -0.39999999999999997
+ x2 r1E -0.5
+ x2 r2E -0.3
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -3.0
+ x3 r0L 1.0
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0L -0.75
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3L 0.0
+ RHS r4E 0.0
+BOUNDS
+ FR BND x0
+ FR BND x1
+ LO BND x2 0.0
+ PL BND x2
+ LO BND x3 -4.0
+ PL BND x3
+ENDATA

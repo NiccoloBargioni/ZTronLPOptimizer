@@ -1,0 +1,60 @@
+NAME m1347
+ROWS
+ N obj
+ E r0E
+ E r1E
+ G r2G
+ L r2L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -1.0
+ x0 r2G 1.0
+ x0 r2L 1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 3.0
+ x1 r2G -3.0
+ x1 r2L -3.0
+ x2 obj -1.0
+ x2 r0E -0.1
+ x2 r1E -0.1
+ x2 r2G -1.0
+ x2 r2L -1.0
+ x3 obj -4.0
+ x3 r0E 4.0
+ x3 r1E 0.8571428571428571
+ x4 obj -3.0
+ x4 r0E -2.0
+ MK5A 'MARKER' 'INTORG'
+ x5 obj 2.0
+ x5 r0E 2.0
+ x5 r1E -1.3333333333333333
+ x5 r2G -1.0
+ x5 r2L -1.0
+ MK5B 'MARKER' 'INTEND'
+ MK6A 'MARKER' 'INTORG'
+ x6 obj 0.0
+ x6 r0E 0.625
+ x6 r1E 4.0
+ x6 r2G 0.5
+ x6 r2L 0.5
+ MK6B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 30.875
+ RHS r1E 9.25
+ RHS r2G -25.333333333333332
+ RHS r2L -24.5
+BOUNDS
+ LO BND x0 -1.0
+ PL BND x0
+ LO BND x1 5.166666666666667
+ PL BND x1
+ LO BND x2 1.75
+ UP BND x2 7.25
+ LO BND x3 -2.5
+ UP BND x3 2.0
+ LO BND x4 -2.25
+ UP BND x4 4.25
+ LO BND x5 9.0
+ PL BND x5
+ FR BND x6
+ENDATA

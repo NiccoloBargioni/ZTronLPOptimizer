@@ -1,0 +1,35 @@
+NAME m465
+ROWS
+ N obj
+ L r0L
+ L r1L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 2.0
+ x0 r1L -0.7142857142857143
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -1.0
+ x1 r1L -3.0
+ x2 obj -3.0
+ x2 r1L 6.0
+ x3 obj 4.0
+ x3 r1L 1.5
+ x4 obj 1.0
+ x4 r0L -5.0
+ MK5A 'MARKER' 'INTORG'
+ x5 obj 0.0
+ MK5B 'MARKER' 'INTEND'
+RHS
+ RHS r0L -4.9
+ RHS r1L 20.767857142857142
+BOUNDS
+ LO BND x0 2.0
+ PL BND x0
+ FR BND x1
+ LO BND x2 1.5
+ UP BND x2 4.5
+ FR BND x3
+ FR BND x4
+ LO BND x5 2.0
+ UP BND x5 9.0
+ENDATA

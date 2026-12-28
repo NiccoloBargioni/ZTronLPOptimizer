@@ -1,0 +1,49 @@
+NAME m955
+ROWS
+ N obj
+ G r0G
+ L r0L
+ G r1G
+ L r1L
+COLUMNS
+ x0 obj -1.0
+ x0 r0G 1.0
+ x0 r0L 1.0
+ x0 r1G 1.0
+ x0 r1L 1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ x1 r1G 0.3333333333333333
+ x1 r1L 0.3333333333333333
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -2.0
+ x2 r0G 0.5
+ x2 r0L 0.5
+ x2 r1G 1.0
+ x2 r1L 1.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 3.0
+ x3 r0G -1.0
+ x3 r0L -1.0
+ MK3B 'MARKER' 'INTEND'
+ x4 obj 0.0
+ x4 r0G -8.0
+ x4 r0L -8.0
+ x4 r1G -8.0
+ x4 r1L -8.0
+RHS
+ RHS r0G -6.833333333333333
+ RHS r0L -6.333333333333333
+ RHS r1G -3.0
+ RHS r1L 0.0
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 -2.0
+ MI BND x2
+ UP BND x2 0.5
+ LO BND x3 4.0
+ UP BND x3 10.0
+ LO BND x4 0.0
+ PL BND x4
+ENDATA

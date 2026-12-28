@@ -1,0 +1,34 @@
+NAME m475
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+ E r3E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 3.0
+ x0 r0E 0.001
+ x0 r1E -1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -3.0
+ x1 r0E 0.0003
+ x1 r1E -0.3
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 1.0
+ x2 r0E -1.0
+ x2 r2E 0.4
+ x2 r3E 1.0
+ MK2B 'MARKER' 'INTEND'
+RHS
+ RHS r0E -3.9
+ RHS r1E 0.0
+ RHS r2E 1.2000000000000002
+ RHS r3E 3.0
+BOUNDS
+ FR BND x0
+ LO BND x1 0.0
+ PL BND x1
+ LO BND x2 0.0
+ UP BND x2 7.0
+ENDATA

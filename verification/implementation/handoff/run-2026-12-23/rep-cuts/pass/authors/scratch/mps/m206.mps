@@ -1,0 +1,27 @@
+NAME m206
+ROWS
+ N obj
+ L r0L
+ E r1E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 1.0
+ x0 r0L -1.0
+ x0 r1E -1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -1.0
+ x1 r0L 3.0
+ x1 r1E 3.999999999997
+ x2 obj 4.0
+ x2 r0L -1.5
+ x2 r1E -1.5
+RHS
+ RHS r0L 23.76
+ RHS r1E 32.749999999973
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 12.25
+ MI BND x2
+ UP BND x2 1.5
+ENDATA

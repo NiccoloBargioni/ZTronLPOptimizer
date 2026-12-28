@@ -1,0 +1,34 @@
+NAME m513
+ROWS
+ N obj
+ G r0G
+ L r1L
+ G r2G
+COLUMNS
+ x0 obj -2.0
+ x0 r0G -0.1
+ x0 r1L 1.0
+ x0 r2G 0.1
+ x1 obj 3.0
+ x1 r0G 1000.0999
+ x1 r1L -1.0
+ x1 r2G -1000000.0
+ x2 obj -1.0
+ x2 r0G 0.001
+ x2 r2G -1.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 3.0
+ x3 r0G 1.0
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0G -0.09999999999999998
+ RHS r1L 0.0
+ RHS r2G 0.0
+BOUNDS
+ FR BND x0
+ LO BND x1 0.0
+ PL BND x1
+ FR BND x2
+ LO BND x3 -6.0
+ UP BND x3 4.0
+ENDATA

@@ -1,0 +1,29 @@
+NAME m1238
+ROWS
+ N obj
+ G r0G
+ E r1E
+ L r2L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -1.0
+ x0 r0G 2.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -3.0
+ x1 r0G -0.375
+ x1 r1E -0.5
+ x2 obj 3.0
+ x2 r0G 0.75
+ x2 r1E 1.0
+ x2 r2L 0.5
+RHS
+ RHS r0G 11.0
+ RHS r1E 0.0
+ RHS r2L 0.0
+BOUNDS
+ LO BND x0 4.0
+ UP BND x0 6.0
+ LO BND x1 0.0
+ UP BND x1 1000000000000.0
+ FR BND x2
+ENDATA

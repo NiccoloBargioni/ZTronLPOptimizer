@@ -1,0 +1,63 @@
+NAME m194
+ROWS
+ N obj
+ G r0G
+ L r0L
+ L r1L
+ G r2G
+ L r2L
+ G r3G
+ E r4E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 0.0
+ x0 r0G 0.5
+ x0 r0L 0.5
+ x0 r3G -1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -2.0
+ x1 r0G 700000.0
+ x1 r0L 700000.0
+ x1 r1L 1.0
+ x1 r2G 0.1
+ x1 r2L 0.1
+ x1 r3G -1.5
+ x1 r4E 0.6666666666666666
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -1.0
+ x2 r0G 0.5
+ x2 r0L 0.5
+ x2 r2G -0.30000000000000004
+ x2 r2L -0.30000000000000004
+ x2 r4E -3.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 2.0
+ x3 r0G 0.3
+ x3 r0L 0.3
+ x3 r2G 2.0
+ x3 r2L 2.0
+ x3 r4E -1.5
+ x4 obj 3.0
+ x4 r0G -1400000.12
+ x4 r0L -1400000.12
+ x4 r1L -2.0
+ x4 r2G -1.0
+ x4 r2L -1.0
+ x4 r3G 0.3333333333333333
+RHS
+ RHS r0G 0.4950000000000001
+ RHS r0L 3.495
+ RHS r1L 0.0
+ RHS r2G -0.5
+ RHS r2L 0.0
+ RHS r3G -5.0
+ RHS r4E -3.225
+BOUNDS
+ FR BND x0
+ FR BND x1
+ MI BND x2
+ UP BND x2 1.0
+ FR BND x3
+ LO BND x4 0.0
+ PL BND x4
+ENDATA

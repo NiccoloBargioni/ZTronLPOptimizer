@@ -1,0 +1,29 @@
+NAME m611
+ROWS
+ N obj
+ G r0G
+ E r1E
+ E r2E
+ E r3E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 0.0
+ x0 r2E 3.0
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -4.0
+ x1 r0G 6.0
+ x1 r1E -1.0
+ x1 r2E 1.125
+ x1 r3E 1.0
+ MK1B 'MARKER' 'INTEND'
+RHS
+ RHS r0G 10.0
+ RHS r1E -2.0
+ RHS r2E 8.25
+ RHS r3E 2.0
+BOUNDS
+ LO BND x0 0.0
+ UP BND x0 0.0
+ FR BND x1
+ENDATA

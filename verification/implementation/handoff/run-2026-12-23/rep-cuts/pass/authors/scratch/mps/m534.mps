@@ -1,0 +1,26 @@
+NAME m534
+ROWS
+ N obj
+ G r0G
+ E r1E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 0.0
+ x0 r0G -1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -3.0
+ x1 r0G 6.0
+ x1 r1E -2.0
+ x2 obj 0.0
+ x2 r0G 3.0
+ x2 r1E -1.0
+RHS
+ RHS r0G 0.7
+ RHS r1E 0.0
+BOUNDS
+ LO BND x0 -6.0
+ UP BND x0 3.0
+ LO BND x1 0.0
+ UP BND x1 1000000000000.0
+ FR BND x2
+ENDATA

@@ -1,0 +1,25 @@
+NAME m879
+ROWS
+ N obj
+ G r0G
+ E r1E
+ E r2E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 1.0
+ x0 r0G 1.0
+ x0 r1E 0.30000000000000004
+ x0 r2E 1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 2.0
+ x1 r0G -2.0
+ x1 r1E 2.0
+ x1 r2E -3.0
+RHS
+ RHS r0G -5.0
+ RHS r1E 15.7
+ RHS r2E -10.5
+BOUNDS
+ FR BND x0
+ FR BND x1
+ENDATA

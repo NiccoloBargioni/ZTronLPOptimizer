@@ -1,0 +1,28 @@
+NAME m1402
+ROWS
+ N obj
+ E r0E
+COLUMNS
+ x0 obj -1.0
+ x0 r0E -9e-06
+ x1 obj -1.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 0.0
+ x2 r0E -8.149072527885437e-10
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 2.0
+ x4 obj -3.0
+ x5 obj 3.0
+RHS
+ RHS r0E -6.0757334165275096e-05
+BOUNDS
+ FR BND x0
+ LO BND x1 -2.0
+ UP BND x1 4.0
+ LO BND x2 9.0
+ UP BND x2 9.0
+ LO BND x3 5.75
+ UP BND x3 5.75
+ FR BND x4
+ FR BND x5
+ENDATA

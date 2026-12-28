@@ -1,0 +1,29 @@
+NAME m1460
+ROWS
+ N obj
+ L r1L
+ E r2E
+ E r3E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 1.0
+ x0 r1L -500000.0
+ x0 r2E 6.0
+ x0 r3E -3.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -3.0
+ x1 r1L 0.1875
+ x2 obj -4.0
+ x2 r1L 4.0
+ x2 r3E -3.0
+RHS
+ RHS r1L -2999980.08375
+ RHS r2E 36.0
+ RHS r3E -33.0
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 5.0
+ LO BND x2 2.75
+ UP BND x2 2.75
+ENDATA

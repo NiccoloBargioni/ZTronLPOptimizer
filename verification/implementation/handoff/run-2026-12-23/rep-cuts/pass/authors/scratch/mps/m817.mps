@@ -1,0 +1,43 @@
+NAME m817
+ROWS
+ N obj
+ E r0E
+ G r1G
+ L r1L
+ L r2L
+ G r3G
+COLUMNS
+ x0 obj -2.0
+ x0 r0E 0.7
+ x0 r1G 0.5
+ x0 r1L 0.5
+ x0 r2L 0.6666666666666666
+ x1 obj 0.0
+ x1 r0E -0.42
+ x1 r1G -0.3
+ x1 r1L -0.3
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 3.0
+ x2 r0E 1.0
+ x2 r2L 2.0
+ x2 r3G 2.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 1.0
+ x3 r1G -3.0
+ x3 r1L -3.0
+ x3 r3G -1.0
+RHS
+ RHS r0E 15.9
+ RHS r1G -1.0
+ RHS r1L 0.0
+ RHS r2L 18.0
+ RHS r3G 3.0
+BOUNDS
+ FR BND x0
+ LO BND x1 0.0
+ PL BND x1
+ LO BND x2 0.0
+ UP BND x2 6.0
+ MI BND x3
+ UP BND x3 3.0
+ENDATA

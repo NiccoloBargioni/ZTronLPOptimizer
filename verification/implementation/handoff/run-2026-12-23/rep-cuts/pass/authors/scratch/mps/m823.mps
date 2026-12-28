@@ -1,0 +1,40 @@
+NAME m823
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+COLUMNS
+ x0 obj 0.0
+ x0 r0E 0.7
+ x0 r2E -1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ x1 r0E 699999.0
+ x1 r1E -3.0
+ x1 r2E -1000000.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 2.0
+ x2 r0E 0.3333333333333333
+ x2 r1E 1.0
+ x3 obj -1.0
+ x3 r0E 0.2
+ x3 r2E -0.1
+ MK4A 'MARKER' 'INTORG'
+ x4 obj -2.0
+ x4 r0E 2.0
+ MK4B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 4.925
+ RHS r1E 0.0
+ RHS r2E 0.0
+BOUNDS
+ FR BND x0
+ LO BND x1 0.0
+ PL BND x1
+ FR BND x2
+ LO BND x3 -0.5
+ UP BND x3 4.5
+ LO BND x4 -1.0
+ PL BND x4
+ENDATA

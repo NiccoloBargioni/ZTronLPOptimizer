@@ -1,0 +1,28 @@
+NAME m709
+ROWS
+ N obj
+ L r0L
+COLUMNS
+ x0 obj -1.0
+ x0 r0L 6e-12
+ x1 obj 3.0
+ x1 r0L -2.0
+ x2 obj -3.0
+ x3 obj -3.0
+ x3 r0L -3.333333333333333e-10
+ MK4A 'MARKER' 'INTORG'
+ x4 obj -2.0
+ x4 r0L -100.0
+ MK4B 'MARKER' 'INTEND'
+RHS
+ RHS r0L -496.50000000064864
+BOUNDS
+ MI BND x0
+ UP BND x0 3.0
+ LO BND x1 0.25
+ UP BND x1 5.5
+ MI BND x2
+ UP BND x2 15.25
+ FR BND x3
+ FR BND x4
+ENDATA

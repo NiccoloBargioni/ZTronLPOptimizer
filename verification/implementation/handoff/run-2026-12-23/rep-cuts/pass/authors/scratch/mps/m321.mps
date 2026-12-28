@@ -1,0 +1,43 @@
+NAME m321
+ROWS
+ N obj
+ E r0E
+ G r1G
+ E r2E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -1.0
+ x0 r0E -1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 3.0
+ x1 r0E 3.0
+ x1 r1G 1.0
+ x1 r2E 1.0
+ x2 obj 3.0
+ x2 r0E -0.1
+ x2 r2E 2.0
+ x3 obj -1.0
+ MK4A 'MARKER' 'INTORG'
+ x4 obj -2.0
+ x4 r0E 50006.100000000006
+ x4 r1G 2.0
+ x4 r2E -1000000.0
+ MK4B 'MARKER' 'INTEND'
+ x5 obj -3.0
+ x5 r0E 0.25
+RHS
+ RHS r0E -1.8
+ RHS r1G 0.0
+ RHS r2E 0.0
+BOUNDS
+ LO BND x0 -2.0
+ UP BND x0 7.0
+ FR BND x1
+ FR BND x2
+ MI BND x3
+ UP BND x3 -1.0
+ LO BND x4 0.0
+ PL BND x4
+ LO BND x5 -1.0
+ UP BND x5 4.0
+ENDATA

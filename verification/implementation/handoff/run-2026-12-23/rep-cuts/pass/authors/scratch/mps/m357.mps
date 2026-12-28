@@ -1,0 +1,40 @@
+NAME m357
+ROWS
+ N obj
+ G r0G
+ G r1G
+ L r1L
+ E r2E
+ E r3E
+COLUMNS
+ x0 obj -3.0
+ x0 r0G 0.1
+ x0 r1G -4.0
+ x0 r1L -4.0
+ x0 r2E 1.0
+ x1 obj 2.0
+ x1 r0G 3.0
+ x1 r2E 2.0
+ x1 r3E -3.0
+ x2 obj 0.0
+ x2 r0G -4.399999995600001
+ x2 r1G -4.0
+ x2 r1L -4.0
+ x2 r2E -2.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 0.0
+ x3 r0G 1.0
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0G 3.333333302533338
+ RHS r1G -0.5
+ RHS r1L 0.0
+ RHS r2E 0.0
+ RHS r3E 31.5
+BOUNDS
+ FR BND x0
+ FR BND x1
+ MI BND x2
+ UP BND x2 -7.0
+ FR BND x3
+ENDATA

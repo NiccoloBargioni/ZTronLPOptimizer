@@ -1,0 +1,58 @@
+NAME m811
+ROWS
+ N obj
+ G r0G
+ E r1E
+ E r2E
+ G r3G
+ G r4G
+ L r4L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -2.0
+ x0 r0G 2.0
+ x0 r3G 0.6666666666666666
+ x0 r4G -0.1
+ x0 r4L -0.1
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 1.0
+ x1 r0G -31.5
+ x1 r1E 2.0
+ x1 r2E -3.0
+ x1 r3G -0.5
+ x1 r4G -0.5
+ x1 r4L -0.5
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 1.0
+ x2 r0G 0.75
+ x2 r2E 0.1
+ MK2B 'MARKER' 'INTEND'
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -2.0
+ x3 r0G -1.0
+ x3 r2E 2.0
+ MK3B 'MARKER' 'INTEND'
+ x4 obj 1.0
+ x4 r0G 3.0
+ x4 r1E 1.0
+ x4 r2E 1.0
+ x4 r3G -0.6666666666666666
+ x4 r4G -1.0
+ x4 r4L -1.0
+RHS
+ RHS r0G 3.0
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3G -5.166666666666665
+ RHS r4G -11.6
+ RHS r4L -10.6
+BOUNDS
+ LO BND x0 -2.0
+ PL BND x0
+ MI BND x1
+ UP BND x1 -7.0
+ FR BND x2
+ LO BND x3 0.0
+ UP BND x3 1.0
+ FR BND x4
+ENDATA

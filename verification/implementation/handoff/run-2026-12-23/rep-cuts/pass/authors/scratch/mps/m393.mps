@@ -1,0 +1,34 @@
+NAME m393
+ROWS
+ N obj
+ G r0G
+ L r0L
+ L r1L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 2.0
+ x0 r0G 0.3
+ x0 r0L 0.3
+ x0 r1L -4.0
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ x1 r0G 1.0
+ x1 r0L 1.0
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 0.0
+ x2 r0G 0.3
+ x2 r0L 0.3
+ x2 r1L -4.0
+ MK2B 'MARKER' 'INTEND'
+RHS
+ RHS r0G 2.3
+ RHS r0L 5.3
+ RHS r1L 0.0
+BOUNDS
+ FR BND x0
+ FR BND x1
+ LO BND x2 0.0
+ PL BND x2
+ENDATA

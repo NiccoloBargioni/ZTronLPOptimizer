@@ -1,0 +1,31 @@
+NAME m305
+ROWS
+ N obj
+ G r0G
+ G r1G
+ L r2L
+ E r3E
+ E r4E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 2.0
+ x0 r1G -2.0
+ x0 r2L 1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 3.0
+ x1 r0G 2.0
+ x1 r1G 0.375
+ x1 r2L 1.0
+ x1 r3E 6.0
+ x1 r4E -1.0
+RHS
+ RHS r0G -0.01
+ RHS r1G -6.0
+ RHS r2L 0.5
+ RHS r3E 0.0
+ RHS r4E 0.0
+BOUNDS
+ LO BND x0 -1.0
+ UP BND x0 2.0
+ FR BND x1
+ENDATA

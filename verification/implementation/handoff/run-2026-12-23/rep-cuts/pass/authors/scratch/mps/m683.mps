@@ -1,0 +1,35 @@
+NAME m683
+ROWS
+ N obj
+ L r0L
+ L r1L
+ E r2E
+ L r3L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 1.0
+ x0 r0L 1.0
+ x0 r2E 0.6666666666666666
+ x0 r3L -0.6666666666666666
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -2.0
+ x1 r0L 3.0
+ x1 r1L 1.0
+ x1 r2E -3.0
+ x2 obj 1.0
+ x2 r0L -9.0
+ x2 r1L -3.0
+ x2 r2E -1.0
+ x2 r3L 0.2
+RHS
+ RHS r0L 0.75
+ RHS r1L 0.0
+ RHS r2E 0.0
+ RHS r3L 0.0
+BOUNDS
+ LO BND x0 -3.0
+ PL BND x0
+ FR BND x1
+ LO BND x2 0.0
+ PL BND x2
+ENDATA

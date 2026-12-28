@@ -1,0 +1,42 @@
+NAME m161
+ROWS
+ N obj
+ L r0L
+ E r1E
+ G r2G
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 1.0
+ x0 r0L -0.075
+ x0 r1E -0.5
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 1.0
+ x1 r0L 0.5
+ x1 r1E 0.5
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 3.0
+ x2 r0L -1.0
+ x2 r2G -0.1
+ MK2B 'MARKER' 'INTEND'
+ x3 obj -3.0
+ x3 r0L 0.3
+ x3 r1E 2.0
+ MK4A 'MARKER' 'INTORG'
+ x4 obj -3.0
+ x4 r2G -1.0
+ MK4B 'MARKER' 'INTEND'
+RHS
+ RHS r0L 2.99375
+ RHS r1E 0.0
+ RHS r2G 2.3
+BOUNDS
+ LO BND x0 2.0
+ PL BND x0
+ LO BND x1 1.75
+ UP BND x1 3.75
+ LO BND x2 -6.0
+ UP BND x2 1.0
+ FR BND x3
+ MI BND x4
+ UP BND x4 -2.0
+ENDATA

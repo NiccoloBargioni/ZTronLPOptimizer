@@ -527,6 +527,21 @@ enum BranchAndBoundConstants {
     /// Protects: a row's error from a remainder that rounded to 0 and so proved nothing.
     static let smallestCertifiedProduct = 0x1p-968
 
+    // MARK: - The joint pay of the free columns of a Gomory cut (§6.5 step 4)
+
+    /// `GomoryCuts.Substitution.jointPayColumns`: the most columns without a bound that one combination of rows makes
+    /// exact together: 16. The number is chosen, not derived: on the 4,000 problems of the review's generator (seed 2026)
+    /// no cut needs more than 3.
+    /// Protects: the separation from a dense system whose work grows with the square of its columns, for one row's cut.
+    static let jointPayColumns = 16
+
+    /// `GomoryCuts.Substitution.jointPayPivot`: 2⁻⁴⁰, the size below which a number is taken for the rounding of a 0 in the
+    /// two eliminations of the joint pay: a pivot relative to the largest entry of its row, what a line has left to meet
+    /// relative to the largest number that went into it.
+    /// Protects: the two eliminations from a division by rounding. What comes of one would be refused by the tests behind
+    /// them (`verification/lean/GomoryJointPay.lean`, `Tested`): this saves the work, no cut's validity rests on it.
+    static let jointPayPivot = 0x1p-40
+
     // MARK: - Feasibility Jump (§8.3)
 
     /// `FeasibilityJump.samples`: how many columns with a positive score are drawn for one

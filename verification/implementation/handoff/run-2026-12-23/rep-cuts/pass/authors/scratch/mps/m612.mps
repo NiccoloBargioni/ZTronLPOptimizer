@@ -1,0 +1,39 @@
+NAME m612
+ROWS
+ N obj
+ L r0L
+ E r1E
+ G r2G
+ L r2L
+COLUMNS
+ x0 obj 1.0
+ x0 r0L 0.3
+ x0 r1E 0.5
+ x0 r2G -2.0
+ x0 r2L -2.0
+ x1 obj -1.0
+ x1 r0L 3.0
+ x1 r2G 1.0
+ x1 r2L 1.0
+ x2 obj -1.0
+ x2 r0L -3000037.796999962
+ x2 r1E -3.0
+ x2 r2G -1000000.0
+ x2 r2L -1000000.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 2.0
+ x3 r0L 2.0
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0L 7.0
+ RHS r1E 0.0
+ RHS r2G -1.0
+ RHS r2L 0.0
+BOUNDS
+ FR BND x0
+ FR BND x1
+ MI BND x2
+ UP BND x2 0.0
+ LO BND x3 2.0
+ UP BND x3 6.0
+ENDATA

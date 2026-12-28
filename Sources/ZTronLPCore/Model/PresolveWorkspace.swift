@@ -127,6 +127,15 @@ struct PresolveWorkspace: Sendable {
     /// walk of the rows that have none (`hasPlainEnd(row:)`), and `plainOffset(column:atUpper:)`
     /// says what holds.
     private(set) var plainEndRows: [Bool] = []
+    /// Whether the run has worked with a bound of a continuous column that it computed and that is known
+    /// less well than the limit at which the engine is given an end as computed (`isCoarse(_:column:)`),
+    /// in mode `.reduceMILP`. Such a bound can be inside the model's
+    /// (`an_end_as_computed_may_cut_off_the_only_point` in `verification/lean/KnownEnds.lean`), and the
+    /// rules and the engine have read it: that the reduced problem has no point, or no better one, is then
+    /// not known of the model. Set where such an end is noted (`notePlainEnd`), where a column whose end is
+    /// noted gets larger entries (`asksThePlainEndsAgain(ofColumn:)`), and where a row that a column has left gives
+    /// one that is not noted (`singletonRows()`); never taken back.
+    private(set) var hasWorkedWithACoarseEnd = false
 
     /// Whether a column of row `row` has had an end noted (`notePlainEnd`) in this run. O(1).
     func hasPlainEnd(row: Int) -> Bool { !plainEndRows.isEmpty && plainEndRows[row] }
@@ -837,8 +846,30 @@ struct PresolveWorkspace: Sendable {
             end.isKept = isKept && other.isKept
         }
         if isLower { plainLowerEnds[column] = end } else { plainUpperEnds[column] = end }
+        if !end.isKept, isCoarse(end.known, column: column) { hasWorkedWithACoarseEnd = true }
         if plainEndRows.isEmpty { plainEndRows = [Bool](repeating: false, count: lp.m) }
         for entry in entries(ofColumn: column) { plainEndRows[Int(entry.row)] = true }
+    }
+
+    /// Whether an end of column `j` that is known to `known` is known less well than the engine is
+    /// given an end as computed: `known`, times the largest entry of the column, or times what the columns
+    /// that stand on it grow by (`DoubletonLoad.growth`), is above `coarseEnd`. Up to there a point of the
+    /// model misses no row by more than that limit for it (`a_point_misses_by_no_more_than_the_limit` in
+    /// `verification/lean/KnownEnds.lean`). O(column length).
+    func isCoarse(_ known: Double, column j: Int) -> Bool {
+        guard known != 0 else { return false }
+        return !(known <= coarseEnd / Swift.max(reach(ofColumn: j), doubletonLoads[j]?.growth ?? 1))
+    }
+
+    /// Asks the ends that stand noted behind column `j` once more whether they are known well enough
+    /// (`hasWorkedWithACoarseEnd`), once a doubleton equation has given the column other entries and
+    /// columns that stand on it: what an end is known to is worth more behind a larger entry
+    /// (`the_limit_is_of_no_use_without_the_entry` in `verification/lean/KnownEnds.lean`). O(column length).
+    mutating func asksThePlainEndsAgain(ofColumn j: Int) {
+        for (end, bound) in [(plainLowerEnds[j], xl[j]), (plainUpperEnds[j], xu[j])] {
+            guard let end, end.written == bound, !end.isKept else { continue }
+            if isCoarse(end.known, column: j) { hasWorkedWithACoarseEnd = true }
+        }
     }
 
     /// Where a rule puts column `column` that fixes it at its working lower or upper bound: at
@@ -875,6 +906,8 @@ struct PresolveWorkspace: Sendable {
     ///   x3 = 0.375 alone, and the working upper end is 0.3749974568684896, known to 5e-5. The
     ///   engine's answer rests on rounding there: "optimal" with the working ends, "infeasible"
     ///   with the two other ends that were computed, known to 1.3e-6 and 5.9e-6, as computed.
+    ///   The run says that it worked with such an end (`Presolve.restsOnCoarseEnds`), and a search that ends
+    ///   without a proof behind it is run once more, as with `presolve: .boundsOnly`.
     /// - **The bound that the column had**, where the run kept it (`PlainEnd.isKept`). An end that is
     ///   better by less than it is known to is none to the run, and none to the engine. Handed on,
     ///   0.010101020000009148 for the own bound 0.01010102 of a column was multiplied by 1e8 in a
@@ -899,9 +932,7 @@ struct PresolveWorkspace: Sendable {
             return bound
         }
         let plain = placed(column: j, atUpper: atUpper)
-        guard end.known > 0 else { return plain }
-        let reach = Swift.max(reach(ofColumn: j), doubletonLoads[j]?.growth ?? 1)
-        if end.known <= coarseEnd / reach { return plain }
+        guard end.known > 0, isCoarse(end.known, column: j) else { return plain }
         return atUpper ? Swift.min((plain + end.known).nextUp, bound) : Swift.max((plain - end.known).nextDown, bound)
     }
 
@@ -1749,6 +1780,17 @@ struct PresolveWorkspace: Sendable {
                     known.upper = endDoubt(
                         plain.upper, isLower: false, row: i, column: column, coefficient: coefficient, doubts: &doubts).inside
                 }
+            } else if tightensWhereItRemoves, rl[i] != lp.rl[i] || ru[i] != lp.ru[i] {
+                // (The ends are written as they were computed, and nothing is noted: no rule has computed an end before,
+                // the column is whole, or it takes one value. Where a column has left the row they are differences all the
+                // same, and what it left open is what they are known to.)
+                var doubts: RowDoubts?
+                for (end, isLower) in [(impliedLower, true), (impliedUpper, false)]
+                where end.isFinite && (isLower ? tightenedLower : tightenedUpper) {
+                    let doubt = endDoubt(
+                        end, isLower: isLower, row: i, column: column, coefficient: coefficient, doubts: &doubts)
+                    if isCoarse(doubt.inside, column: column) { hasWorkedWithACoarseEnd = true }
+                }
             }
             if let takes {
                 if xl[column] != takes || xu[column] != takes { setBounds(column: column, lower: takes, upper: takes) }
@@ -2216,7 +2258,7 @@ struct PresolveWorkspace: Sendable {
             rl: rowOrigin.map { handedOnSide(row: Int($0), side: .lower) },
             ru: rowOrigin.map { handedOnSide(row: Int($0), side: .upper) },
             integerColumns: integerColumns, names: names, scaling: nil)
-        return Presolve(
+        var result = Presolve(
             outcome: reducedN == 0 && reducedM == 0 ? .solved : .reduced, original: lp, reduced: reduced,
             columnOrigin: columnOrigin, rowOrigin: rowOrigin, steps: steps, removedValue: removedValue,
             unboundedColumn: unboundedColumn, unboundedDirection: unboundedDirection,
@@ -2226,5 +2268,7 @@ struct PresolveWorkspace: Sendable {
             cliqueTable: withCliqueTable && tightensWhereItRemoves
                 ? cliqueTable(of: reduced, columnOrigin: columnOrigin) : nil,
             dualFeasibility: dualFeasibility)
+        result.restsOnCoarseEnds = hasWorkedWithACoarseEnd
+        return result
     }
 }

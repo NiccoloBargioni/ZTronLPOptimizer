@@ -1,0 +1,58 @@
+NAME m598
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+ L r3L
+ E r4E
+COLUMNS
+ x0 obj -2.0
+ x0 r0E 0.75
+ x0 r2E -1.0
+ x0 r3L -3.0
+ x0 r4E -2.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 3.0
+ x1 r0E 0.5
+ x1 r3L 2.0
+ x1 r4E 0.3333333333333333
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -3.0
+ x2 r0E -1.5000000003
+ x2 r1E -0.3
+ x2 r2E 2.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj -2.0
+ x3 r0E 0.3333333333333333
+ x3 r2E -0.3333333333333333
+ x3 r3L 0.1
+ x4 obj -1.0
+ x4 r0E 1e-09
+ x4 r1E 1.0
+ MK5A 'MARKER' 'INTORG'
+ x5 obj 0.0
+ x5 r0E 1.25
+ x5 r2E 1.0
+ x5 r3L -0.1
+ x5 r4E 0.4
+ MK5B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 8.0
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3L -11.1
+ RHS r4E -4.7333333333333325
+BOUNDS
+ FR BND x0
+ LO BND x1 -3.0
+ UP BND x1 3.0
+ MI BND x2
+ UP BND x2 0.0
+ LO BND x3 0.0
+ UP BND x3 6.0
+ FR BND x4
+ LO BND x5 1.0
+ UP BND x5 6.0
+ENDATA

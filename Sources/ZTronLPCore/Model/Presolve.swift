@@ -604,6 +604,15 @@ public struct Presolve: Sendable {
     /// run without the rule computes the same slack as a difference of rounded numbers, and is off
     /// by a part of it. `nil` for every other result.
     package var forcedFloor: Double? = nil
+    /// Whether the run, one of mode `.reduceMILP`, worked with a bound of a continuous column that it
+    /// computed and that its numbers do not know to a hundredth of the feasibility tolerance in the rows of
+    /// the column (`PresolveWorkspace.hasWorkedWithACoarseEnd`, §13.17 item 100 (g)). Such a bound can be a little
+    /// inside the model's: a point of the reduced problem is one of the model as before, and that the
+    /// reduced problem has none, or no better one, says nothing of the model. `BranchAndBound` reads it
+    /// where a search behind `presolve: .reduce` ends without a proved answer. False for an infeasible result, which is
+    /// one only where the model's own rows show it or a run that computes no end finds it too (`verdict`), and
+    /// in every other mode.
+    package var restsOnCoarseEnds = false
     /// The number of steps the rules recorded; the postsolve undoes them last first.
     package var stepCount: Int { steps.count }
 

@@ -229,10 +229,13 @@ enum CancellingRows {
     /// The seeded families of the repair, 1,600 solves of LPs with rows whose terms cancel. Before
     /// the repair the same number was optimal, and 127, 127, 71 and 68 of the points were beyond the
     /// limit. (One more is optimal in each of the first two, which had 498 and 497, since a solve goes on
-    /// from a claim of "infeasible" that nothing proves, `Simplex.pastTheCertificate`.)
+    /// from a claim of "infeasible" that nothing proves, `Simplex.pastTheCertificate`. And one more in
+    /// each but the third, which had 499, 498 and 297 with 117, 118 and 65 beyond the limit, since a solve
+    /// that ends without an answer asks for one once more, `Simplex.provedAnswer` and
+    /// `Simplex.orWithoutPresolve`.)
     @Test(arguments: [
-        (mixed: false, method: Simplex.Method.dual, optimal: 499, beyond: 117), (false, .primal, 498, 118),
-        (true, .dual, 299, 64), (true, .primal, 297, 65),
+        (mixed: false, method: Simplex.Method.dual, optimal: 500, beyond: 118), (false, .primal, 499, 118),
+        (true, .dual, 299, 64), (true, .primal, 298, 65),
     ])
     func theModelsWhoseTermsCancelKeepTheirOptima(_ set: (mixed: Bool, method: Simplex.Method, optimal: Int, beyond: Int)) async throws {
         var optimal = 0, beyond = 0
@@ -251,10 +254,13 @@ enum CancellingRows {
 
     /// 1,995 healthy LPs with a planted optimum whose rows and columns are spread over 4, 6 and 8
     /// decades: every optimum stays the planted one. Before the repair the same number was optimal
-    /// and 26, 26, 23, 21, 26, 15, 22 and 23 of the points were beyond the limit.
+    /// and 26, 26, 23, 21, 26, 15, 22 and 23 of the points were beyond the limit. (253, 254, 254, 255, 254,
+    /// 239, 239 and 238 were optimal, with 21 beyond the limit in the second slice, before a solve that ends
+    /// without an answer asked for one once more, `Simplex.provedAnswer` and `Simplex.orWithoutPresolve`: the
+    /// seven more are the problems 17, 395, 647, 1021, 2274, 3197 and 3324.)
     @Test(arguments: [
-        (index: 0, optimal: 253, beyond: 21), (1, 254, 21), (2, 254, 20), (3, 255, 17), (4, 254, 24), (5, 239, 12),
-        (6, 239, 20), (7, 238, 17),
+        (index: 0, optimal: 255, beyond: 21), (1, 255, 22), (2, 255, 20), (3, 255, 17), (4, 255, 24), (5, 239, 12),
+        (6, 239, 20), (7, 240, 17),
     ])
     func theWidePlantedModelsKeepTheirOptima(_ slice: (index: Int, optimal: Int, beyond: Int)) async throws {
         var optimal = 0, beyond = 0

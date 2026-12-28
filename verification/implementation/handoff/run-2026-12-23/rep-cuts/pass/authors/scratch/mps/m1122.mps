@@ -1,0 +1,30 @@
+NAME m1122
+ROWS
+ N obj
+ E r0E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 4.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 3.0
+ x2 obj -1.0
+ x3 obj -2.0
+ x4 obj 3.0
+ x4 r0E 0.6666666666666666
+ x5 obj -3.0
+ x6 obj -4.0
+ x6 r0E 6.0
+RHS
+ RHS r0E -2.233333333333334
+BOUNDS
+ FR BND x0
+ FR BND x1
+ MI BND x2
+ UP BND x2 6.4
+ FR BND x3
+ FR BND x4
+ LO BND x5 -0.25
+ UP BND x5 5.75
+ LO BND x6 -5.9
+ UP BND x6 1.85
+ENDATA

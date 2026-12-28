@@ -1,0 +1,46 @@
+NAME m307
+ROWS
+ N obj
+ G r0G
+ E r1E
+ E r2E
+ E r3E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 2.0
+ x0 r0G 5.0
+ x0 r1E -1.0
+ x0 r2E -1.0
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 2.0
+ x1 r0G 0.3
+ x1 r2E 1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -1.0
+ x2 r0G -299999.4
+ x2 r1E -1000000.0
+ x2 r2E 2.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 0.0
+ x3 r0G 1.0
+ x3 r3E -0.5
+ MK3B 'MARKER' 'INTEND'
+ x4 obj -2.0
+ x4 r0G 0.75
+ x4 r1E 2.0
+ x4 r2E 0.5
+RHS
+ RHS r0G 26.333333333333332
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3E 1.0
+BOUNDS
+ LO BND x0 5.0
+ PL BND x0
+ FR BND x1
+ LO BND x2 0.0
+ PL BND x2
+ FR BND x3
+ FR BND x4
+ENDATA

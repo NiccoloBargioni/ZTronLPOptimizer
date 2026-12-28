@@ -1,0 +1,28 @@
+NAME m727
+ROWS
+ N obj
+ E r0E
+ E r1E
+ G r2G
+COLUMNS
+ x0 obj -1.0
+ x0 r0E -0.1
+ x0 r1E 1.0
+ x0 r2G -1.5
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -1.0
+ x1 r0E 1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -3.0
+ x2 r0E -0.19999999980000002
+ x2 r1E 2.0
+RHS
+ RHS r0E 0.9
+ RHS r1E 0.0
+ RHS r2G 0.0
+BOUNDS
+ FR BND x0
+ FR BND x1
+ LO BND x2 0.0
+ UP BND x2 1000000000000.0
+ENDATA

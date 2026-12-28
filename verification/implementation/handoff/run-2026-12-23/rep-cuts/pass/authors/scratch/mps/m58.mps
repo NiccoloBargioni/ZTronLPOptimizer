@@ -1,0 +1,16 @@
+NAME m58
+ROWS
+ N obj
+COLUMNS
+ x0 obj -3.0
+ x1 obj -1.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -1.0
+ MK2B 'MARKER' 'INTEND'
+RHS
+BOUNDS
+ MI BND x0
+ UP BND x0 14.0
+ FR BND x1
+ FR BND x2
+ENDATA

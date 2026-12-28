@@ -1,0 +1,36 @@
+NAME m839
+ROWS
+ N obj
+ E r0E
+ L r1L
+ G r2G
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 2.0
+ x0 r0E 1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -3.0
+ x1 r0E -0.41600000000000004
+ x1 r1L -8.0
+ x1 r2G -8.0
+ x2 obj 2.0
+ x2 r0E 0.001
+ x2 r1L 0.1
+ x2 r2G -2.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 1.0
+ x3 r0E 0.001
+ x3 r2G 0.5
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 0.5
+ RHS r1L 0.0
+ RHS r2G 0.0
+BOUNDS
+ LO BND x0 -4.0
+ UP BND x0 1.0
+ LO BND x1 0.0
+ PL BND x1
+ FR BND x2
+ FR BND x3
+ENDATA

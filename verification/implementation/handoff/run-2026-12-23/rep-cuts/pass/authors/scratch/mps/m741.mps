@@ -1,0 +1,28 @@
+NAME m741
+ROWS
+ N obj
+ G r0G
+ L r0L
+ G r1G
+ L r3L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 1.0
+ x0 r1G -5.0
+ x0 r3L 1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 4.0
+ x1 r0G 2.0
+ x1 r0L 2.0
+ x1 r1G -0.1
+RHS
+ RHS r0G 3.25
+ RHS r0L 7.5
+ RHS r1G 19.15
+ RHS r3L -3.0
+BOUNDS
+ LO BND x0 -5.0
+ UP BND x0 1.0
+ LO BND x1 0.5
+ UP BND x1 0.5
+ENDATA

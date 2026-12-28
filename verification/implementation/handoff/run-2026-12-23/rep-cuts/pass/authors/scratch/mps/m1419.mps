@@ -1,0 +1,32 @@
+NAME m1419
+ROWS
+ N obj
+ G r0G
+ L r1L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -1.0
+ x0 r0G 1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 2.0
+ x1 r0G 0.1
+ x1 r1L 0.5
+ x2 obj -1.0
+ x2 r0G -0.06
+ x2 r1L -0.3
+ x3 obj -3.0
+ x4 obj 2.0
+RHS
+ RHS r0G 4.25
+ RHS r1L 0.0
+BOUNDS
+ LO BND x0 -1.0
+ UP BND x0 8.0
+ FR BND x1
+ LO BND x2 0.0
+ UP BND x2 1000000000000000.0
+ LO BND x3 3.75
+ PL BND x3
+ LO BND x4 -0.5
+ UP BND x4 -0.5
+ENDATA

@@ -1,0 +1,42 @@
+NAME m353
+ROWS
+ N obj
+ L r0L
+ E r1E
+ E r2E
+ G r3G
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 2.0
+ x0 r0L 1.25
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -3.0
+ x1 r0L -0.6
+ x1 r1E -4.0
+ x1 r2E -1.5
+ x1 r3G -0.2
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 0.0
+ x2 r0L 0.3
+ x2 r1E 2.0
+ x2 r2E 1.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -2.0
+ x3 r0L 2.0
+ x3 r3G 2.0
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0L 0.25
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3G -4.0
+BOUNDS
+ LO BND x0 2.0
+ UP BND x0 5.0
+ LO BND x1 0.0
+ PL BND x1
+ FR BND x2
+ LO BND x3 -5.0
+ PL BND x3
+ENDATA

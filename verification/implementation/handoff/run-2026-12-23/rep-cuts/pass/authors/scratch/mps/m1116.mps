@@ -1,0 +1,50 @@
+NAME m1116
+ROWS
+ N obj
+ E r0E
+ G r1G
+ G r2G
+ L r2L
+ G r3G
+ E r4E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 0.0
+ x0 r0E 1.0
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ x1 r1G -0.75
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -3.0
+ x2 r0E 0.7
+ x2 r1G 0.5
+ x2 r3G 4.0
+ x2 r4E 0.3333333333333333
+ x3 obj -1.0
+ x3 r0E 1e-09
+ x3 r2G 2.0
+ x3 r2L 2.0
+ x3 r3G -0.3333333333333333
+ x4 obj 3.0
+ x4 r0E -2.7999999989999997
+ x4 r1G -2.0
+ x4 r2G 2.0
+ x4 r2L 2.0
+RHS
+ RHS r0E 1.3
+ RHS r1G 0.0
+ RHS r2G -3.0
+ RHS r2L 0.0
+ RHS r3G 0.0
+ RHS r4E 0.0
+BOUNDS
+ LO BND x0 -4.0
+ UP BND x0 4.0
+ LO BND x1 0.0
+ UP BND x1 1.0
+ FR BND x2
+ FR BND x3
+ LO BND x4 0.0
+ UP BND x4 1000000000000.0
+ENDATA

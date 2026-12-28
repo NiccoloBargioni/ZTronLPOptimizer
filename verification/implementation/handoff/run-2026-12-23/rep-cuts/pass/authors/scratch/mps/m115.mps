@@ -1,0 +1,51 @@
+NAME m115
+ROWS
+ N obj
+ G r0G
+ G r1G
+ L r1L
+ G r2G
+ L r2L
+ E r3E
+ G r4G
+COLUMNS
+ x0 obj 1.0
+ x0 r0G 3.0
+ x0 r2G 3.0
+ x0 r2L 3.0
+ x0 r3E -0.5
+ x0 r4G 1.0
+ x1 obj 0.0
+ x1 r0G -50000000.25
+ x1 r1G -1000000.0
+ x1 r1L -1000000.0
+ x1 r2G -0.3
+ x1 r2L -0.3
+ x1 r3E -3.0
+ x1 r4G 0.6666666666666666
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -3.0
+ x2 r0G 1.0
+ x2 r3E 2.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 0.0
+ x3 r0G 5.0
+ x3 r1G 0.1
+ x3 r1L 0.1
+ x3 r3E -0.2
+RHS
+ RHS r0G -0.6000000238418579
+ RHS r1G -0.5
+ RHS r1L 0.0
+ RHS r2G -0.5
+ RHS r2L 0.0
+ RHS r3E 14000019.35
+ RHS r4G -5.366666666666666
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 -7.0
+ LO BND x2 -3.0
+ UP BND x2 2.0
+ FR BND x3
+ENDATA

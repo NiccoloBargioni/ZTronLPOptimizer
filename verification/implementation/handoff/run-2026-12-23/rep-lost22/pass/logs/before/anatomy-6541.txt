@@ -1,0 +1,44 @@
+ZZ ANATOMY s6541 primal minimize rows 25 columns 36 reduced 15 x 20, planted 10018596698.126925
+  default: numericalFailure("primal_feasibility_could_not_be_maintained") iterations 765 phase1 631 refactorizations 99 second 1 checks 1 violation Optional(ZTronLPCore.OptimalityViolation(primal: 1.7211356038814457e-05, dual: 0.0, complementarity: 0.0, basicCount: 0)) cap 50000
+    warning: the answer that the presolve's postsolve returned does not hold on the problem as given (a bound exceeded by 1.7211356038814457e-05, a reduced cost of the wrong sign by 0.0, a reduced cost of 0.0 off its bound, 0 basic entries beyond one per row), by more than 10.0 times the tolerances, and is not returned: the problem was solved again without presolve, from the basis of that answer, and that run ended in a numerical failure (primal feasibility could not be maintained); there is no answer that holds
+    warning: the basis that is optimal for the scaled problem is not optimal for the problem as given: unscaled, a bound is exceeded by 1.7211356038814457e-05 and a reduced cost has the wrong sign by 0.0, beyond the tolerances; solved again without scaling, from that basis
+    warning: the primal method concluded infeasibility with a dual ray that does not prove it; the dual method decides, from the all-logical basis
+    warning: the scaled run's answer is not returned: on the problem as given it misses by more than 10.0 times the tolerances (a bound exceeded by 1.7211356038814457e-05, a reduced cost of the wrong sign by 0.0), and the run without scaling, which was to repair it, ended in a numerical failure: primal feasibility could not be maintained
+    warning: defense: the postsolved answer was wrong and was solved again (presolve rules that fired: redundantRows 3, forcingRows 2, dominatedColumns 5, slackColumns 1, freeColumnSingletons 3, duplicateRows 2, duplicateColumns 3; the postsolved answer left a bound exceeded by 1.7211356038814457e-05, a reduced cost of the wrong sign by 0.0, a reduced cost of 0.0 off its bound, 0 basic entries beyond one per row; neither answer was taken)
+    defense: DefenseEvent(kind: the postsolved answer was wrong and was solved again, detail: "presolve rules that fired: redundantRows 3, forcingRows 2, dominatedColumns 5, slackColumns 1, freeColumnSingletons 3, duplicateRows 2, duplicateColumns 3; the postsolved answer left a bound exceeded by 1.7211356038814457e-05, a reduced cost of the wrong sign by 0.0, a reduced cost of 0.0 off its bound, 0 basic entries beyond one per row; neither answer was taken")
+    event 0:p1 f -11259569177.934908 i 944035.534159785
+    event 0:p2 f 10018596698.126932 i 0.0
+    event 0:p1 f 10018596697.004147 i 25.996596714262463
+    event 100:p1 f 10018596700.683569 i 9.148214914711517e-06
+    event 200:p1 f 10018596700.88815 i 1.5236074935032207e-07
+    event 300:p1 f 10018596700.88815 i 1.5236074935032207e-07
+    event 400:p1 f 10018596700.88815 i 1.5236074935032207e-07
+    event 500:p1 f 10018596700.88815 i 1.5236074935032207e-07
+    event 600:p1 f 10018596698.127396 i 1.9431655462476272e-07
+    event 700:p1 f 10018596698.127396 i 1.9431655462476272e-07
+  reduced as-is: optimal iterations 21 off 3.8076163564286356e-16
+  reduced other: optimal iterations 14 off 5.711424534642954e-16
+  reduced dantzig: optimal iterations 21 off 3.8076163564286356e-16
+  reduced steepest: optimal iterations 19 off 3.8076163564286356e-16
+  reduced pert-off: optimal iterations 21 off 3.8076163564286356e-16
+  reduced pert-always: optimal iterations 23 off 5.711424534642954e-16
+  reduced unscaled: optimal iterations 66 off 9.51904089107159e-16
+  reduced equilibrated: optimal iterations 30 off 3.8076163564286356e-16
+  reduced other-unscaled: optimal iterations 34 off 1.9038081782143178e-16
+  reduced qr: optimal iterations 21 off 3.8076163564286356e-16
+  reduced refactoring: optimal iterations 21 off 3.8076163564286356e-16
+  reduced 1e-9: optimal iterations 22 off 3.8076163564286356e-16
+  reduced 1e-6: optimal iterations 21 off 3.8076163564286356e-16
+  plain as-is: optimal iterations 27 off 7.615232712857271e-16
+  plain other: optimal iterations 20 off 7.615232712857271e-16
+  plain dantzig: optimal iterations 28 off 7.615232712857271e-16
+  plain steepest: optimal iterations 25 off 7.615232712857271e-16
+  plain pert-off: optimal iterations 27 off 7.615232712857271e-16
+  plain pert-always: noSolution(stoppedBy:_ZTronLPCore.StopReason.iterationLimit) iterations 4028 off nan
+  plain unscaled: feasible(stoppedBy:_ZTronLPCore.StopReason.iterationLimit) iterations 4000 off 1.3326657247500224e-15
+  plain equilibrated: optimal iterations 28 off 7.615232712857271e-16
+  plain other-unscaled: numericalFailure("primal_feasibility_could_not_be_maintained") iterations 238 off nan
+  plain qr: optimal iterations 27 off 7.615232712857271e-16
+  plain refactoring: optimal iterations 26 off 7.615232712857271e-16
+  plain 1e-9: noSolution(stoppedBy:_ZTronLPCore.StopReason.iterationLimit) iterations 4027 off nan
+  plain 1e-6: optimal iterations 26 off 7.615232712857271e-16

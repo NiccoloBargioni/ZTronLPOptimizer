@@ -1,0 +1,52 @@
+NAME m959
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+ G r3G
+ L r4L
+COLUMNS
+ x0 obj 1.0
+ x0 r0E 0.75
+ x0 r1E 0.5
+ x0 r2E 1.0
+ x0 r3G 4.0
+ x0 r4L -0.30000000000000004
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -2.0
+ x1 r0E 0.5
+ x1 r4L 0.1
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -3.0
+ x2 r0E 0.3333333333333333
+ x2 r2E -4.0
+ x2 r4L 0.4
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -3.0
+ x3 r0E -6.833333333333333
+ x3 r1E -4.0
+ x3 r2E 2.0
+ x3 r3G -3.0
+ MK3B 'MARKER' 'INTEND'
+ MK4A 'MARKER' 'INTORG'
+ x4 obj -2.0
+ x4 r0E 1.0
+ x4 r4L 2.0
+ MK4B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 6.0
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3G -87.0
+ RHS r4L 14.3
+BOUNDS
+ FR BND x0
+ LO BND x1 -2.0
+ UP BND x1 2.0
+ FR BND x2
+ LO BND x3 -3.0
+ PL BND x3
+ LO BND x4 2.0
+ PL BND x4
+ENDATA

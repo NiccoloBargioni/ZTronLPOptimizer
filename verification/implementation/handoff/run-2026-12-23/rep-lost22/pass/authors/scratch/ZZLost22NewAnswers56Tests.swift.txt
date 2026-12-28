@@ -1,0 +1,27 @@
+// Diagnostic of the pass rep-lost22: where the points of the new default answers stand against the checker. Not in the kit.
+import Testing
+import ZTronLPCore
+@testable import ZTronLPSimplex
+
+@Suite struct ZZLost22NewAnswersTests {
+    static let new: [(Int, Simplex.Method)] = [
+        (17, .dual), (322, .primal), (395, .dual), (548, .primal), (566, .primal), (647, .dual),
+        (1021, .dual), (1896, .primal), (2274, .dual), (2542, .primal), (2870, .primal), (3166, .primal),
+        (3197, .dual), (3324, .dual), (3346, .dual), (3473, .dual), (3495, .dual), (3495, .primal),
+        (4171, .dual), (4271, .primal), (4274, .dual), (4296, .dual), (5021, .dual), (5146, .primal),
+        (5372, .dual), (5496, .primal), (5497, .dual), (5795, .dual), (6121, .primal), (6224, .dual),
+        (6541, .primal), (6646, .primal), (20022, .dual), (20149, .dual), (20245, .dual), (20374, .dual),
+        (20497, .primal), (20895, .primal), (21520, .primal), (21595, .primal), (21699, .dual), (22171, .dual),
+        (22424, .dual), (22473, .dual), (22749, .dual), (23047, .dual), (23146, .dual), (23421, .primal),
+        (23446, .primal), (23498, .dual), (23498, .primal), (23774, .dual), (24098, .primal), (24423, .dual),
+        (24722, .dual), (24998, .primal),
+    ]
+
+    @Test(arguments: ZZLost22NewAnswersTests.new) func newAnswers(s: Int, method: Simplex.Method) async throws {
+        let planted = ReviewDEF01Group.healthy(s)
+        let a = try await Simplex(method).solve(planted.lp)
+        let off = ReviewDEF01Group.relative(a.objectiveValue, planted.objective)
+        let miss = WithinTheCheckTests.miss(a.primal ?? [], planted.lp)
+        print("ZZ NEW \(s) \(method) \(a.status) off \(off) miss \(miss) warned \(WithinTheCheckTests.isWarned(a))")
+    }
+}

@@ -1,0 +1,57 @@
+NAME m708
+ROWS
+ N obj
+ E r0E
+ G r1G
+ E r2E
+ E r3E
+ L r4L
+COLUMNS
+ x0 obj 2.0
+ x0 r0E -0.06666666666666671
+ x0 r1G -2.0
+ x0 r2E -4.0
+ x0 r3E -0.30000000000000004
+ x1 obj 0.0
+ x1 r0E 0.3333333333333333
+ x1 r2E -4.0
+ x1 r3E 1.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -1.0
+ x2 r0E -1.0
+ x2 r2E -0.25
+ x2 r4L -1.5
+ MK2B 'MARKER' 'INTEND'
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -3.0
+ x3 r0E 1.0
+ x3 r3E 2.0
+ MK3B 'MARKER' 'INTEND'
+ x4 obj -3.0
+ x4 r0E 0.1
+ x4 r1G 0.5
+ x4 r3E 2.0
+ x4 r4L -1.0
+ MK5A 'MARKER' 'INTORG'
+ x5 obj 2.0
+ x5 r3E 1.0
+ x5 r4L -1.0
+ MK5B 'MARKER' 'INTEND'
+RHS
+ RHS r0E -0.7708333333333335
+ RHS r1G 0.0
+ RHS r2E 0.0
+ RHS r3E -45.9625
+ RHS r4L 25.5
+BOUNDS
+ MI BND x0
+ UP BND x0 -7.0
+ FR BND x1
+ LO BND x2 1.0
+ PL BND x2
+ LO BND x3 -4.0
+ UP BND x3 1.0
+ FR BND x4
+ MI BND x5
+ UP BND x5 1.0
+ENDATA

@@ -1,0 +1,23 @@
+NAME m428
+ROWS
+ N obj
+ G r0G
+ L r0L
+COLUMNS
+ x0 obj 2.0
+ x1 obj 0.0
+ x1 r0G 0.25
+ x1 r0L 0.25
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 0.0
+ MK2B 'MARKER' 'INTEND'
+RHS
+ RHS r0G 0.74
+ RHS r0L 1.25
+BOUNDS
+ LO BND x0 -5.1
+ UP BND x0 -5.1
+ FR BND x1
+ LO BND x2 -7.0
+ PL BND x2
+ENDATA

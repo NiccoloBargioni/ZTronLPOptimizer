@@ -1,0 +1,14 @@
+LOCK taken by lost22 at 07:45:57 UTC
+BUILD 4: Build complete! (18,26 s)
+KIT TESTS done Mon Dec 28 07:46:49 UTC 2026
+✘ Test anAnswerOfTheRunWithoutScalingIsNotOffByMoreThanTheCheckAllows() recorded an issue at LostAnswersFindingTests.swift:44:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+✘ Test aHealthyProgramIsNotLostToAnUnboundedClaimThatNoRayProves(s:method:) recorded an issue with 2 arguments s → 21045, method → .primal at LostAnswersFindingTests.swift:21:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+✘ Test aHealthyProgramIsNotLostToAnUnboundedClaimThatNoRayProves(s:method:) recorded an issue with 2 arguments s → 24997, method → .primal at LostAnswersFindingTests.swift:21:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+✘ Test aHealthyProgramIsNotCalledInfeasible(s:method:presolve:) recorded an issue with 3 arguments s → 24773, method → .dual, presolve → false at LostAnswersFindingTests.swift:35:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+PROVED 143 places, 133 proved, worst 1.1378251212089877e-11 off, 2086 iterations, left ["20172 primal", "20942 dual", "20942 primal", "21871 dual", "22274 dual", "22547 primal", "23021 dual", "23021 primal", "23498 dual", "23498 primal"]
+✘ Test theRunWithoutScalingDoesNotGoInACircleToItsLimit() recorded an issue at LostAnswersFindingTests.swift:53:9: Expectation failed: answer.iterations <= 5_000
+✘ Test aHealthyProgramIsNotCalledInfeasible(s:method:presolve:) recorded an issue with 3 arguments s → 5748, method → .primal, presolve → true at LostAnswersFindingTests.swift:35:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+✘ Test run with 17 tests in 3 suites failed after 29.729 seconds with 6 issues.
+BASELINE AFTER done Mon Dec 28 07:49:44 UTC 2026
+ 8:49  up  6:17, 2 users, load averages: 8.57 5.62 4.67
+LOCK released by lost22 after 227 s

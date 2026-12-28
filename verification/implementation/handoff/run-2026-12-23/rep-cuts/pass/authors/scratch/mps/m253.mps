@@ -1,0 +1,35 @@
+NAME m253
+ROWS
+ N obj
+ E r0E
+ G r1G
+ G r2G
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -2.0
+ x0 r0E 0.1
+ x0 r2G -1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -3.0
+ x1 r0E 0.001
+ x1 r1G 3.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 3.0
+ x2 r0E -1.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 1.0
+ x3 r0E -333.1333333333333
+ x3 r1G -1000000.0
+ x3 r2G -2.0
+RHS
+ RHS r0E -0.3
+ RHS r1G 0.0
+ RHS r2G 0.0
+BOUNDS
+ FR BND x0
+ FR BND x1
+ LO BND x2 -3.0
+ PL BND x2
+ LO BND x3 0.0
+ PL BND x3
+ENDATA

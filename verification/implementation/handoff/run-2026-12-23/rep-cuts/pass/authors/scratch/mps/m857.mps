@@ -1,0 +1,26 @@
+NAME m857
+ROWS
+ N obj
+ G r0G
+ E r1E
+COLUMNS
+ x0 obj -3.0
+ x0 r0G 2.25
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -4.0
+ x1 r0G 0.75
+ x1 r1E 6.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -1.0
+ x2 r1E 1400000.0
+ x3 obj 0.0
+RHS
+ RHS r0G 7.49
+ RHS r1E 7933339.333333334
+BOUNDS
+ FR BND x0
+ FR BND x1
+ FR BND x2
+ LO BND x3 -7.25
+ UP BND x3 -2.75
+ENDATA

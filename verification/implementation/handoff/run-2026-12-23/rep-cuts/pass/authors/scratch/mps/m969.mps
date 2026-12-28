@@ -1,0 +1,32 @@
+NAME m969
+ROWS
+ N obj
+ G r0G
+ G r1G
+ L r1L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 3.0
+ x0 r0G -1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 3.0
+ x1 r0G -0.5
+ x1 r1G -0.5
+ x1 r1L -0.5
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 3.0
+ x2 r0G 1.0
+ x2 r1G 1.0
+ x2 r1L 1.0
+ MK2B 'MARKER' 'INTEND'
+RHS
+ RHS r0G -5.75
+ RHS r1G -0.5
+ RHS r1L 0.0
+BOUNDS
+ LO BND x0 0.0
+ UP BND x0 9.0
+ LO BND x1 2.0
+ PL BND x1
+ FR BND x2
+ENDATA

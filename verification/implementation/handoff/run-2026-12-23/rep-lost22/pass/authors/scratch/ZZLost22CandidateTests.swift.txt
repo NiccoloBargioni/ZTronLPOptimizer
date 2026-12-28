@@ -1,0 +1,140 @@
+// Diagnostic of the pass rep-lost22 (row 22 of the open high findings). Not in the kit.
+// What each candidate repair gives at every place where a solve makes the run without scaling (specification
+// v0.2 §4.2), whether that run ends with an answer today or not.
+import Foundation
+import Testing
+@testable import ZTronLPCore
+import ZTronLPNumerics
+@testable import ZTronLPSimplex
+@testable import ZTronLPTestSupport
+
+enum ZZCandidates {
+    static func tolerances(_ level: Double, pivot: Double) -> Tolerances {
+        .refined(from: .default, primal: level, dual: level, pivot: pivot)
+    }
+
+    static func run(
+        _ strategy: Simplex, on lp: CompiledLP, scaling: ScalingMode, start: WarmStart
+    ) async throws -> SimplexOutcome {
+        let scaled = Scaler.scale(lp, mode: scaling)
+        var engine = strategy.engine(on: scaled, given: lp, context: SolveContext(), sink: nil)
+        var gate = WorkGate(deadline: .none)
+        return try await engine.run(
+            method: strategy.method, warmStart: start, cutoff: nil, iterationLimit: nil, gate: &gate)
+    }
+
+    /// `status:flags:iterations:off`, the flags c (holds by the measure), n (near), p (the checker accepts the
+    /// point), h (holds by the checker's rule: the point is accepted and the duals prove the objective).
+    static func verdict(
+        _ o: SimplexOutcome, on lp: CompiledLP, presolve pre: Presolve, original: CompiledLP, planted: Double
+    ) -> String {
+        guard case .optimal = o.status else {
+            var text = "\(o.status)".replacingOccurrences(of: " ", with: "_")
+            if text.hasPrefix("numericalFailure") { text = String(text.dropFirst(18).prefix(24)) }
+            return "\(text):----:\(o.iterations):nan"
+        }
+        let clean = Simplex.unscaledViolation(of: o, on: lp, tolerances: .default) == nil
+        let near = Simplex.isNear(o, on: lp, tolerances: .default)
+        let accepted = Simplex.missBeyondTheCheck(o.x, on: lp) == 0
+        let holds = Simplex.holdsByTheCheck(x: o.x, y: o.y, on: lp, tolerances: .default)
+        let x = pre.isIdentityMapping ? o.x : pre.expandPrimal(o.x)
+        let off = ReviewDEF01Group.relative(original.objective(at: x), planted)
+        return "optimal:\(clean ? "c" : "-")\(near ? "n" : "-")\(accepted ? "p" : "-")\(holds ? "h" : "-"):\(o.iterations):\(off)"
+    }
+
+    static func candidates(_ method: Simplex.Method, cap: Int) -> [(name: String, strategy: Simplex, scaling: ScalingMode, warm: Bool)] {
+        let other: Simplex.Method = method == .dual ? .primal : .dual
+        let usual = ScalingMode.geometricEquilibration
+        return [
+            ("T9", Simplex(method, maxIterations: cap, presolve: false, tolerances: tolerances(1e-9, pivot: 1e-7)), usual, true),
+            ("T9p", Simplex(method, maxIterations: cap, presolve: false, tolerances: tolerances(1e-9, pivot: 1e-9)), usual, true),
+            ("T11", Simplex(method, maxIterations: cap, presolve: false, tolerances: tolerances(1e-11, pivot: 1e-7)), usual, true),
+            ("X9", Simplex(other, maxIterations: cap, presolve: false, tolerances: tolerances(1e-9, pivot: 1e-7)), usual, true),
+            ("X11", Simplex(other, maxIterations: cap, presolve: false, tolerances: tolerances(1e-11, pivot: 1e-7)), usual, true),
+            ("O", Simplex(other, maxIterations: cap, presolve: false), usual, false),
+            ("O9", Simplex(other, maxIterations: cap, presolve: false, tolerances: tolerances(1e-9, pivot: 1e-7)), usual, false),
+            ("S9", Simplex(method, maxIterations: cap, presolve: false, tolerances: tolerances(1e-9, pivot: 1e-7)), usual, false),
+            ("E", Simplex(method, maxIterations: cap, presolve: false), .equilibration, false),
+            ("OE", Simplex(other, maxIterations: cap, presolve: false), .equilibration, false),
+        ]
+    }
+
+    /// The line of one solve, `nil` where its first run holds.
+    static func line(
+        _ name: String, _ method: Simplex.Method, presolve: Bool, on problem: CompiledLP, planted: Double
+    ) async throws -> String? {
+        let original = problem.relaxed()
+        let pre = presolve ? Presolve.run(original, tolerances: .default, mode: .full) : .identity(original)
+        guard case .reduced = pre.outcome else { return nil }
+        let lp = pre.reduced
+        let strategy = Simplex(method)
+        let first = try await run(strategy, on: lp, scaling: strategy.scaling, start: .none)
+        var out = "\(name) \(method) \(presolve ? "P" : "N") \(lp.m)x\(lp.n)"
+        func said(_ o: SimplexOutcome) -> String { verdict(o, on: lp, presolve: pre, original: original, planted: planted) }
+        var warm = WarmStart.none
+        if case .optimal = first.status {
+            guard let v = Simplex.unscaledViolation(of: first, on: lp, tolerances: .default) else { return nil }
+            var gate = WorkGate(deadline: .none)
+            // Today's run has 50,000 iterations at least; what it ends as with all of them is in the baseline.
+            let second = try await Simplex(method, maxIterations: 8_000).secondRun(
+                first: first, on: lp, context: SolveContext(), sink: nil, gate: &gate, faults: SimplexFaultInjection())
+            out += " far \(v.primal) \(v.dual) A=\(said(first)) today=\(said(second))"
+            warm = .incremental(parent: first.basis, changes: [])
+        } else {
+            out += " none 0 0 A=\(said(first)) today=\(said(first))"
+        }
+        for candidate in candidates(method, cap: 2_000) {
+            if case .none = warm, candidate.warm { continue }
+            let o = try await run(
+                candidate.strategy, on: lp, scaling: candidate.scaling, start: candidate.warm ? warm : .none)
+            out += " \(candidate.name)=\(said(o))"
+        }
+        return out
+    }
+}
+
+@Suite struct ZZLost22CandidateTests {
+    /// The 5,820 programs, and 6,000 fresh ones over 6 and 8 decades.
+    @Test(arguments: 0..<16) func candidates(chunk: Int) async throws {
+        var lines: [String] = []
+        var seeds = ZZLost22.seeds
+        for s in 100_000..<115_000 where (s / 5) % 5 >= 3 { seeds.append(s) }
+        for k in stride(from: chunk, to: seeds.count, by: 16) {
+            let planted = ReviewDEF01Group.healthy(seeds[k])
+            for method in [Simplex.Method.dual, .primal] {
+                for presolve in [true, false] {
+                    if let line = try await ZZCandidates.line(
+                        "\(seeds[k])", method, presolve: presolve, on: planted.lp, planted: planted.objective) {
+                        lines.append(line)
+                    }
+                }
+            }
+        }
+        try ZZLost22.write(lines.joined(separator: "\n") + "\n", to: "candidates-\(chunk).txt")
+        print("ZZ CAND chunk \(chunk): \(lines.count) places")
+    }
+
+    /// The netlib models of the package: the default solve and the one without presolve, both methods, and the
+    /// candidates where the run without scaling is made.
+    @Test func netlib() async throws {
+        var lines: [String] = []
+        for name in NetlibFixtures.names {
+            let lp = try NetlibFixtures.load(name)
+            guard let reference = ReferenceValues.netlib(named: name) else { continue }
+            for method in [Simplex.Method.dual, .primal] {
+                for presolve in [true, false] {
+                    let a = try await Simplex(method, presolve: presolve).solve(lp)
+                    let bits = a.objectiveValue.map { String($0.bitPattern, radix: 16) } ?? "-"
+                    lines.append(
+                        "\(name) \(method) \(presolve ? "P" : "N") \(ZZLost22.short(a.status)) \(bits) \(a.iterations) \(a.phase1Iterations) \(a.postsolveRepairs) \(ReviewDEF01Group.relative(a.objectiveValue, reference.optimalObjective)) \(ZZLost22.hash(a.primal)) \(ZZLost22.hash(a.dual)) \(a.seconds)")
+                    if let line = try await ZZCandidates.line(
+                        name, method, presolve: presolve, on: lp, planted: reference.optimalObjective) {
+                        print("ZZ NETLIB PLACE \(line)")
+                    }
+                }
+            }
+        }
+        try ZZLost22.write(lines.joined(separator: "\n") + "\n", to: "netlib.txt")
+        print("ZZ NETLIB \(lines.count) solves")
+    }
+}

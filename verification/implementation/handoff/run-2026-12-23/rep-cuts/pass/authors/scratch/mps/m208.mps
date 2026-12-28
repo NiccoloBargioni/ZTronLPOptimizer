@@ -1,0 +1,38 @@
+NAME m208
+ROWS
+ N obj
+ E r0E
+ E r1E
+ L r2L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -3.0
+ x0 r0E 2.0
+ x0 r2L 1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 1.0
+ x1 r0E 700000.0
+ x1 r1E 0.1
+ x1 r2L -0.2
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 2.0
+ x2 r0E 14000000.0
+ x2 r1E 2.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj -1.0
+ x3 r0E 1.25
+ x3 r1E 1.25
+ x3 r2L -0.1
+RHS
+ RHS r0E 8749993.75
+ RHS r1E 0.0
+ RHS r2L -5.4
+BOUNDS
+ LO BND x0 -8.0
+ UP BND x0 -2.0
+ FR BND x1
+ LO BND x2 0.0
+ PL BND x2
+ LO BND x3 -3.0
+ UP BND x3 2.0
+ENDATA

@@ -1,0 +1,31 @@
+LOCK taken by reduce21b at 13:30:05 UTC
+build-3 start 13:30:05 14:30  up 11:58, 2 users, load averages: 33.85 23.82 16.12
+build-3 done 13:31:00 14:31  up 11:59, 2 users, load averages: 18.43 21.40 15.71
+✘ Test run with 22 tests in 4 suites failed after 3.053 seconds with 3 issues.
+✔ Test run with 13 tests in 2 suites passed after 0.002 seconds.
+red: aPointSearchThatALimitEndedIsNotMadeAgain() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+✘ Test aPointSearchThatALimitEndedIsNotMadeAgain() recorded an issue at SecondReducedRunTests.swift:351:9: Expectation failed: answer.status == .infeasibleOrUnbounded && !Second.ranTwice(answer)
+✘ Test theDefaultSearchFindsTheOnePointThroughPrimalNodes() recorded an issue at OnePointThroughPrimalNodesFindingTests.swift:48:13: Expectation failed: answer.status == "optimal"
+note-never: aListenerSeesOneSearch() aPointSearchThatALimitEndedIsNotMadeAgain() aRunThatALimitEndedIsNotMadeAgain() behindLargeSidesNoAnswerIsLost() noSiblingLosesItsAnswer(_:_:) onlyTheSearchOfACallerIsAskedOnceMore() theBetterOfTwoPointsIsTheAnswer() theFirstAnswerStandsBesideASecondRunWithoutOne() theLimitIsThatOfTheEndThatIsHandedOn() theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) theNoteIsSetOnAsManyModelsOfTheFamilyAsItWas() theNoteIsSetWhereAnEndIsKnownTooCoarsely() thePrimalNodesFindThePointBehindLargeSidesToo() theReducedSearchFindsThePointOfSeed78427() theSecondRunIsTheSearchWithBoundsOnly(_:_:) whatTheSecondRunProvesWithoutAPointIsTheAnswer() withoutACoarseEndOrWithAProofThereIsOneRun() 
+note-always: aPointSearchThatALimitEndedIsNotMadeAgain() noOtherModeSetsIt() theLimitIsThatOfTheEndThatIsHandedOn() theNoteIsSetOnAsManyModelsOfTheFamilyAsItWas() theNoteIsSetWhereAnEndIsKnownTooCoarsely() withoutACoarseEndOrWithAProofThereIsOneRun() 
+after-a-limit: aPointSearchThatALimitEndedIsNotMadeAgain() aRunThatALimitEndedIsNotMadeAgain() aRunThatTheMemoryEndedIsNotMadeAgain() onlyTheSearchOfACallerIsAskedOnceMore() 
+after-optimal: aPointSearchThatALimitEndedIsNotMadeAgain() noSiblingLosesItsAnswer(_:_:) onlyTheSearchOfACallerIsAskedOnceMore() theAnswerOfSeed68983IsTheOneOfBefore() theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) withoutACoarseEndOrWithAProofThereIsOneRun() 
+lost-point: aPointSearchThatALimitEndedIsNotMadeAgain() theFirstAnswerStandsBesideASecondRunWithoutOne() theRuleForEveryPairOfEnds() 
+worse-point: aPointSearchThatALimitEndedIsNotMadeAgain() theBetterOfTwoPointsIsTheAnswer() theRuleForEveryPairOfEnds() 
+contradiction: aPointSearchThatALimitEndedIsNotMadeAgain() theBetterOfTwoPointsIsTheAnswer() theRuleForEveryPairOfEnds() 
+as-reduced: aListenerSeesOneSearch() aPointSearchThatALimitEndedIsNotMadeAgain() aRunThatALimitEndedIsNotMadeAgain() behindLargeSidesNoAnswerIsLost() noSiblingLosesItsAnswer(_:_:) theBetterOfTwoPointsIsTheAnswer() theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) thePrimalNodesFindThePointBehindLargeSidesToo() theReducedSearchFindsThePointOfSeed78427() theSecondRunIsTheSearchWithBoundsOnly(_:_:) 
+no-singleton-note: aPointSearchThatALimitEndedIsNotMadeAgain() aRowThatAColumnHasLeftSaysWhatItsEndIsKnownTo() theNoteIsSetOnAsManyModelsOfTheFamilyAsItWas() 
+sample 0, note-never: start 13:31:57 14:31  up 12 hrs, 2 users, load averages: 10.61 18.67 15.05
+( ZZ_MUTANT=$m ZZ_FROM=$from ZZ_PER=5100 swift test --skip-build --filter  2>)  300.59s user 2.65s system 622% cpu 48.727 total
+✔ Test run with 1 test in 1 suite passed after 46.245 seconds.
+sample 0, -: start 13:32:46 14:32  up 12 hrs, 2 users, load averages: 14.87 18.56 15.21
+( ZZ_MUTANT=$m ZZ_FROM=$from ZZ_PER=5100 swift test --skip-build --filter  2>)  314.21s user 3.44s system 598% cpu 53.058 total
+✔ Test run with 1 test in 1 suite passed after 50.284 seconds.
+sample 122400, note-never: start 13:33:39 14:33  up 12:01, 2 users, load averages: 19.28 19.30 15.70
+( ZZ_MUTANT=$m ZZ_FROM=$from ZZ_PER=5100 swift test --skip-build --filter  2>)  321.65s user 3.71s system 544% cpu 59.745 total
+✔ Test run with 1 test in 1 suite passed after 56.719 seconds.
+sample 122400, -: start 13:34:39 14:34  up 12:02, 2 users, load averages: 61.61 30.61 20.11
+( ZZ_MUTANT=$m ZZ_FROM=$from ZZ_PER=5100 swift test --skip-build --filter  2>)  322.33s user 4.20s system 543% cpu 1:00.12 total
+✔ Test run with 1 test in 1 suite passed after 57.051 seconds.
+samples done 13:35:39 14:35  up 12:03, 2 users, load averages: 43.51 31.11 21.01
+LOCK released by reduce21b after 334 s

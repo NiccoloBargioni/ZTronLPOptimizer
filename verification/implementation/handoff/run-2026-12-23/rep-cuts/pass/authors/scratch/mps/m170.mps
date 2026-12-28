@@ -1,0 +1,42 @@
+NAME m170
+ROWS
+ N obj
+ L r0L
+ E r1E
+ G r2G
+ L r2L
+ L r3L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -2.0
+ x0 r0L -6.666666666666667e-10
+ x0 r1E -2.0
+ x0 r2G -0.5
+ x0 r2L -0.5
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 3.0
+ x1 r0L 1.0
+ x1 r2G 0.1
+ x1 r2L 0.1
+ x1 r3L 0.2
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 3.0
+ x2 r0L 1e-09
+ x2 r1E 3.0
+ x2 r2G -1.0
+ x2 r2L -1.0
+ x2 r3L 0.5
+RHS
+ RHS r0L 0.75
+ RHS r1E 0.0
+ RHS r2G -0.5
+ RHS r2L 0.0
+ RHS r3L 0.0
+BOUNDS
+ LO BND x0 0.0
+ UP BND x0 1000000000.0
+ LO BND x1 -5.0
+ UP BND x1 2.0
+ FR BND x2
+ENDATA

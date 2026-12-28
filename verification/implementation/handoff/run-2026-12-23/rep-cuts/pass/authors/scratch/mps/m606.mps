@@ -1,0 +1,52 @@
+NAME m606
+ROWS
+ N obj
+ E r0E
+ G r1G
+ G r2G
+ L r2L
+ E r3E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 2.0
+ x0 r0E -1.0
+ x0 r3E 1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 3.0
+ x1 r0E -0.25
+ x1 r2G -3.0
+ x1 r2L -3.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 0.0
+ x2 r0E 1e-09
+ x2 r1G -1.0
+ MK2B 'MARKER' 'INTEND'
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -2.0
+ x3 r0E 1e-09
+ x3 r1G -1.0
+ x3 r2G -2.0
+ x3 r2L -2.0
+ MK3B 'MARKER' 'INTEND'
+ MK4A 'MARKER' 'INTORG'
+ x4 obj -3.0
+ x4 r2G -0.5
+ x4 r2L -0.5
+ MK4B 'MARKER' 'INTEND'
+RHS
+ RHS r0E -2.925
+ RHS r1G 0.0
+ RHS r2G -9.5
+ RHS r2L -8.5
+ RHS r3E 2.0
+BOUNDS
+ LO BND x0 -1.0
+ UP BND x0 5.0
+ LO BND x1 2.5
+ UP BND x1 5.5
+ FR BND x2
+ MI BND x3
+ UP BND x3 0.0
+ LO BND x4 2.0
+ PL BND x4
+ENDATA

@@ -1,0 +1,41 @@
+NAME m245
+ROWS
+ N obj
+ E r0E
+ G r1G
+ E r2E
+ L r3L
+ G r4G
+COLUMNS
+ x0 obj 0.0
+ x0 r0E 3.0
+ x0 r2E 1.0
+ x0 r4G -0.2
+ x1 obj 0.0
+ x1 r0E 0.75
+ x1 r1G 0.5
+ x1 r2E 1.0
+ x1 r3L 0.4
+ x2 obj -3.0
+ x2 r0E 4500006.0
+ x2 r1G -1000000.0
+ x2 r2E 2.0
+ x2 r4G -2.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -1.0
+ x3 r0E 1.0
+ x3 r4G -0.2
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 5.333333333333333
+ RHS r1G 0.0
+ RHS r2E 0.0
+ RHS r3L 1600000.0
+ RHS r4G 799995.8
+BOUNDS
+ FR BND x0
+ FR BND x1
+ LO BND x2 2.0
+ PL BND x2
+ FR BND x3
+ENDATA

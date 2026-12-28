@@ -1613,8 +1613,10 @@ extension CutTests {
     /// with those bounds; the test of CUT-06.4 used a node whose upper bounds equal the
     /// problem's. Two problems whose own bounds are wider where it matters:
     /// - generated problem 860 (the row of x₁; x₃ free in the problem, in [−50, 50] at the
-    ///   node): within the problem's bounds the row is refused, `.unbounded(column: 1)`, the
-    ///   finding still open; with x₃ bounded there is nothing to pay and the row has its cut;
+    ///   node): within the problem's bounds x₁ and x₃, which share the second row, are paid
+    ///   together, and the row has another cut (it was refused there, `.unbounded(column: 1)`,
+    ///   until the repair of `freeColumnsThatOnlyTwoRowsTogetherCanPayKeepTheirCut`,
+    ///   2026-12-28); with x₃ bounded there is nothing to pay;
     /// - a row x₀ + 5e-8·x₁ ≤ 2.5 with x₁ at its upper bound 5, which only the node has:
     ///   the cut's coefficient on x₁ is below the floor and is raised at the upper bound,
     ///   where it costs nothing; with the problem's +∞ it would be dropped at the lower one.
@@ -1638,8 +1640,10 @@ extension CutTests {
         let handed = try cut(wide, node)
         #expect((try? handed.get()) != nil, "\(handed)")
         #expect(closingSame(handed, try cut(declared, nil)), "\(handed)")
-        #expect(
-            refusalOfACut(try cut(wide, nil)) == .unbounded(column: 1), "within the problem's own bounds: the open finding")
+        // Until 2026-12-28: `refusalOfACut(try cut(wide, nil)) == .unbounded(column: 1)`, the finding then open.
+        let within = try cut(wide, nil)
+        let own = try #require(try? within.get(), "within the problem's own bounds: \(within)")
+        #expect(own.violation(at: point) > 0.99 && !closingSame(within, handed), "\(within)")
 
         // The small coefficient at an upper bound that only the node has: the problem of
         // finding 1 of the closing review (the cut is (1e-9, −2, −2e-9) before the cleaning,

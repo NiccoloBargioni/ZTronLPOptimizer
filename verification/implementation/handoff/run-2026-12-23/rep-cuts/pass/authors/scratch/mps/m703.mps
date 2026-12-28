@@ -1,0 +1,47 @@
+NAME m703
+ROWS
+ N obj
+ E r0E
+ G r1G
+ E r2E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 1.0
+ x0 r0E -0.25
+ x0 r1G -0.30000000000000004
+ x0 r2E -0.25
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ x1 r0E 1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -2.0
+ x2 r0E 1.0
+ x2 r2E -0.75
+ x3 obj -1.0
+ x3 r0E 5.0
+ x3 r1G 3.0
+ x3 r2E 1.0
+ x4 obj 2.0
+ x4 r0E -699999766668.3333
+ x4 r1G -1.0
+ x4 r2E -1000000.0
+ x5 obj 3.0
+ x5 r0E 700000.0
+ x5 r2E 1.0
+RHS
+ RHS r0E 839999.0
+ RHS r1G 0.0
+ RHS r2E 0.0
+BOUNDS
+ LO BND x0 -999999997.0
+ UP BND x0 5.0
+ LO BND x1 -6.0
+ PL BND x1
+ LO BND x2 1.0
+ PL BND x2
+ FR BND x3
+ LO BND x4 0.0
+ PL BND x4
+ FR BND x5
+ENDATA

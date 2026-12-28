@@ -78,6 +78,12 @@ private let delta = 9e-11
     ///
     /// The comparisons allow 3 either way: the dense solve of the system library is not the same
     /// to the last bit in every process (§13.17 item 77 (i)).
+    ///
+    /// (Since 2026-12-28 all 255 are optimal in each of the three ways, where 253, 253 and 250 were: a
+    /// solve that ends without an answer asks for one once more, `Simplex.provedAnswer` and
+    /// `Simplex.orWithoutPresolve`. With the answers that are new the reading counts 31 on 24 models, 32
+    /// on 25 and 39 on 26, and 8, 8 and 17 are beyond the allowance; it was 30 on 23, 31 on 24 and 36 on
+    /// 23, and 7, 7 and 16.)
     @Test func whatTheReviewsReadingCountsOnWideProblemsIsNotTheRules() async throws {
         var seen: [(optimal: Int, models: Int, costs: Int, beyond: Int)] = []
         var carried = 0, solvedAgain = 0
@@ -117,15 +123,15 @@ private let delta = 9e-11
         }
         print("NEARMEASURE the first slice, near multiples taken inside their range, left, without presolve: \(seen); "
             + "\(carried) optima carry a miss of the reduced answer, \(solvedAgain) solved a second time")
-        #expect(seen[0].optimal == 253 && seen[1].optimal == 253, "\(seen)")
-        #expect(Swift.abs(seen[0].costs - 30) <= 3 && Swift.abs(seen[0].models - 23) <= 3, "\(seen[0])")
-        #expect(Swift.abs(seen[1].costs - 31) <= 3 && Swift.abs(seen[1].models - 24) <= 3, "\(seen[1])")
-        #expect(Swift.abs(seen[2].costs - 36) <= 3 && Swift.abs(seen[2].models - 23) <= 3, "\(seen[2])")
+        #expect(seen[0].optimal == 255 && seen[1].optimal == 255, "\(seen)")
+        #expect(Swift.abs(seen[0].costs - 31) <= 3 && Swift.abs(seen[0].models - 24) <= 3, "\(seen[0])")
+        #expect(Swift.abs(seen[1].costs - 32) <= 3 && Swift.abs(seen[1].models - 25) <= 3, "\(seen[1])")
+        #expect(Swift.abs(seen[2].costs - 39) <= 3 && Swift.abs(seen[2].models - 26) <= 3, "\(seen[2])")
         // As many with the near multiples left, and no fewer without presolve.
         #expect(Swift.abs(seen[1].costs - seen[0].costs) <= 3 && seen[2].costs >= seen[0].costs - 3, "\(seen)")
         // Beyond the allowance of the measure of an answer: the engine's, with the rule and without.
-        #expect(Swift.abs(seen[0].beyond - 7) <= 3 && Swift.abs(seen[1].beyond - seen[0].beyond) <= 3, "\(seen)")
-        #expect(Swift.abs(seen[2].beyond - 16) <= 3, "\(seen[2])")
+        #expect(Swift.abs(seen[0].beyond - 8) <= 3 && Swift.abs(seen[1].beyond - seen[0].beyond) <= 3, "\(seen)")
+        #expect(Swift.abs(seen[2].beyond - 17) <= 3, "\(seen[2])")
         #expect(Swift.abs(carried - 10) <= 3 && solvedAgain == 0, "\(carried), \(solvedAgain)")
     }
 }

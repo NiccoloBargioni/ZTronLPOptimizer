@@ -1,0 +1,26 @@
+NAME m600
+ROWS
+ N obj
+ G r0G
+ E r1E
+ G r2G
+ L r2L
+COLUMNS
+ x0 obj -2.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -1.0
+ x1 r0G -5.0
+ x1 r1E -5.0
+ x1 r2G -5.0
+ x1 r2L -5.0
+ MK1B 'MARKER' 'INTEND'
+RHS
+ RHS r0G -20.25
+ RHS r1E -20.0
+ RHS r2G -20.01
+ RHS r2L -19.0
+BOUNDS
+ MI BND x0
+ UP BND x0 6.9
+ FR BND x1
+ENDATA

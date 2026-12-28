@@ -1,0 +1,62 @@
+NAME m896
+ROWS
+ N obj
+ G r0G
+ L r0L
+ E r1E
+ E r2E
+ E r3E
+COLUMNS
+ x0 obj -1.0
+ x0 r0G 5.0
+ x0 r0L 5.0
+ x0 r1E 2.0
+ x0 r2E 0.1
+ x0 r3E -3.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ x1 r0G 2.0
+ x1 r0L 2.0
+ x1 r3E -3.0
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 3.0
+ x2 r0G 1.0
+ x2 r0L 1.0
+ x2 r1E 1.0
+ x2 r2E 5.0
+ x2 r3E 0.1
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 3.0
+ x3 r0G -0.1
+ x3 r0L -0.1
+ x3 r1E 0.6666666666666666
+ x3 r2E 0.6666666666666666
+ x4 obj -2.0
+ x4 r0G -8.1375
+ x4 r0L -8.1375
+ x4 r1E -3.0
+ x4 r2E -1.0
+ x5 obj 1.0
+ x5 r0G 0.75
+ x5 r0L 0.75
+ x5 r2E 1.0
+ x5 r3E -0.30000000000000004
+RHS
+ RHS r0G -5.997919082641602
+ RHS r0L -2.9979190826416016
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3E -47550000005.0475
+BOUNDS
+ FR BND x0
+ LO BND x1 -1.0
+ UP BND x1 6.0
+ LO BND x2 1.0
+ PL BND x2
+ LO BND x3 1.25
+ UP BND x3 4.25
+ MI BND x4
+ UP BND x4 10000000000.0
+ FR BND x5
+ENDATA

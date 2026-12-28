@@ -1,0 +1,30 @@
+NAME m1273
+ROWS
+ N obj
+ E r0E
+ E r1E
+ L r2L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 1.0
+ x0 r0E -1.0
+ x0 r2L -1.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 3.0
+ x1 r0E -0.1
+ x1 r1E 2.0
+ x1 r2L 0.4
+ x2 obj 3.0
+ x2 r0E 0.2
+ x2 r1E -4.0
+RHS
+ RHS r0E -6.25
+ RHS r1E 0.0
+ RHS r2L -4.4
+BOUNDS
+ LO BND x0 4.0
+ UP BND x0 8.0
+ FR BND x1
+ LO BND x2 2.0
+ PL BND x2
+ENDATA

@@ -1,0 +1,46 @@
+NAME m1065
+ROWS
+ N obj
+ E r0E
+ G r1G
+ L r1L
+ G r2G
+COLUMNS
+ x0 obj 0.0
+ x0 r0E -6.0000000000060005
+ x0 r1G -2.0
+ x0 r1L -2.0
+ x0 r2G 0.4
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ x1 r0E -0.25
+ x1 r1G 0.5
+ x1 r1L 0.5
+ x1 r2G -2.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -1.0
+ x2 r0E 3.0
+ x2 r1G 1.0
+ x2 r1L 1.0
+ x3 obj -1.0
+ x3 r2G -1.5
+ MK4A 'MARKER' 'INTORG'
+ x4 obj 3.0
+ x4 r0E 1.0
+ MK4B 'MARKER' 'INTEND'
+RHS
+ RHS r0E -2.1666666666666665
+ RHS r1G -3.0
+ RHS r1L 0.0
+ RHS r2G -3.625
+BOUNDS
+ LO BND x0 0.0
+ UP BND x0 1000000000000.0
+ LO BND x1 0.0
+ UP BND x1 3.0
+ FR BND x2
+ LO BND x3 -1000000000.25
+ UP BND x3 1.75
+ LO BND x4 -2.0
+ PL BND x4
+ENDATA

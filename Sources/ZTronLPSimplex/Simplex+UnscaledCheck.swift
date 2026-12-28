@@ -320,7 +320,8 @@ extension Simplex {
     /// near answer is let pass too where the largest miss of the reduced one accounts for it
     /// (`accounts`). Otherwise `original` is solved again without presolve, as a solve without
     /// presolve is made, scaled as this one and with §4.2's run without scaling after it where the
-    /// scaled answer does not hold, from the basis of the answer and under the same deadline. An
+    /// scaled answer does not hold (and the further runs where that one leaves no answer:
+    /// `secondRunOrProvedAnswer`), from the basis of the answer and under the same deadline. An
     /// answer of a problem that arrived with scale factors is in the numbers of that problem, and
     /// everything here is done in them (`withoutScaleFactors`).
     ///
@@ -422,8 +423,8 @@ extension Simplex {
             let text = Self.unscaledWarning(left)
             second.warnings.append(text)
             await sink.warn(text)
-            second = try await secondRun(
-                first: second, on: original, context: context, sink: sink, gate: &gate, faults: SimplexFaultInjection())
+            second = try await secondRunOrProvedAnswer(
+                first: second, on: original, isPresolved: false, context: context, sink: sink, gate: &gate)
         }
 
         var own: OptimalityViolation? = nil

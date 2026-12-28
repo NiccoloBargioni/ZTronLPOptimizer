@@ -1,0 +1,42 @@
+NAME m737
+ROWS
+ N obj
+ E r0E
+ L r1L
+ L r2L
+ E r3E
+ L r4L
+COLUMNS
+ x0 obj -1.0
+ x0 r0E -0.1
+ x0 r1L -1.0
+ x0 r2L -2.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ x1 r0E 1.0
+ x1 r3E 1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 3.0
+ x2 r0E 700000.0
+ x2 r2L 1.0
+ x2 r4L 0.2
+ x3 obj 0.0
+ x3 r0E 9099999.2
+ x3 r1L -8.0
+ x3 r2L -3.0
+ x3 r3E -1.0
+ x3 r4L 1.0
+RHS
+ RHS r0E 4.5
+ RHS r1L 0.0
+ RHS r2L 0.0
+ RHS r3E 4.0
+ RHS r4L 0.0
+BOUNDS
+ FR BND x0
+ LO BND x1 3.0
+ UP BND x1 8.0
+ FR BND x2
+ LO BND x3 0.0
+ UP BND x3 1000000000.0
+ENDATA

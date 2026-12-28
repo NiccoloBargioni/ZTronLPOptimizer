@@ -1,0 +1,46 @@
+NAME m1147
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+COLUMNS
+ x0 obj 3.0
+ x0 r0E 5.0
+ x0 r1E -4.0
+ x0 r2E 0.5
+ x1 obj -3.0
+ x1 r0E 5.35
+ x1 r1E -4.0
+ x1 r2E 2.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 2.0
+ x2 r0E 0.7
+ x2 r2E 3.0
+ MK2B 'MARKER' 'INTEND'
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 2.0
+ x3 r0E 0.5
+ MK3B 'MARKER' 'INTEND'
+ x4 obj -2.0
+ x4 r1E -1.0
+ x4 r2E 0.6666666666666666
+ x5 obj 0.0
+ x5 r0E 0.2
+ x5 r2E -1.0
+RHS
+ RHS r0E 0.2704861111111111
+ RHS r1E 0.0
+ RHS r2E -1.1102230246251565e-15
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 5.0
+ FR BND x2
+ LO BND x3 -7.0
+ UP BND x3 -1.0
+ MI BND x4
+ UP BND x4 -1.25
+ LO BND x5 -0.75
+ PL BND x5
+ENDATA

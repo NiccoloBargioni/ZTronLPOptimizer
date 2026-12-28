@@ -1,0 +1,44 @@
+NAME m1270
+ROWS
+ N obj
+ L r0L
+ L r1L
+ E r2E
+ L r3L
+ G r4G
+COLUMNS
+ x0 obj -1.0
+ x0 r0L 0.3
+ x0 r1L 2.0
+ x0 r3L 0.2
+ x0 r4G 1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ x1 r0L 1.0
+ x1 r3L -1.0
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -3.0
+ x2 r0L -0.6166666666666666
+ x2 r1L -3.0
+ x2 r2E -1.0
+ x2 r4G -0.5
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 3.0
+ x3 r0L 0.3333333333333333
+ x3 r2E 2.0
+ x3 r4G -3.0
+RHS
+ RHS r0L 2.25
+ RHS r1L 0.0
+ RHS r2E 0.0
+ RHS r3L -2.0
+ RHS r4G 0.0
+BOUNDS
+ FR BND x0
+ LO BND x1 -2.0
+ UP BND x1 6.0
+ LO BND x2 0.0
+ PL BND x2
+ FR BND x3
+ENDATA

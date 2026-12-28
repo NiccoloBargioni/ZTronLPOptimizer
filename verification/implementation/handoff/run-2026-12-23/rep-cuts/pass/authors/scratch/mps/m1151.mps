@@ -1,0 +1,36 @@
+NAME m1151
+ROWS
+ N obj
+ G r0G
+ L r0L
+ E r1E
+ E r2E
+ L r3L
+COLUMNS
+ x0 obj -1.0
+ x0 r0G 2.5
+ x0 r0L 2.5
+ x0 r1E 3.0
+ x0 r2E -0.75
+ x0 r3L 3.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ x1 r0G -2.0
+ x1 r0L -2.0
+ x1 r1E 1.0
+ x1 r2E 0.1875
+ x1 r3L 4.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 0.0
+RHS
+ RHS r0G 18.625
+ RHS r0L 25.625
+ RHS r1E 22.75
+ RHS r2E -6.5625
+ RHS r3L 16.75
+BOUNDS
+ FR BND x0
+ FR BND x1
+ LO BND x2 8.5
+ UP BND x2 10.0
+ENDATA

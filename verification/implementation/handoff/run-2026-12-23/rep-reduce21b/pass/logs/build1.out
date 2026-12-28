@@ -1,0 +1,61 @@
+LOCK taken by reduce21b at 12:53:45 UTC
+build 1 start 12:53:45 13:53  up 11:21, 2 users, load averages: 1.77 2.61 6.21
+build 1 done 12:55:06 13:55  up 11:23, 2 users, load averages: 5.27 3.52 6.24
+named done 12:55:12
+✘ Test run with 7 tests in 3 suites failed after 0.296 seconds with 93 issues.
+behindLargeSidesNoAnswerIsLost()
+theDefaultSearchFindsTheOnePointThroughPrimalNodes()
+thePrimalNodesFindThePointBehindLargeSidesToo()
+theReducedSearchFindsThePointOfSeed78427()
+siblings done 12:55:24
+@@S 94423 dual default optimal right : 200 
+@@S 94423 dual reduce infeasible off refused: 2 [128, 161]
+@@S 94423 dual reduce optimal right : 198 
+@@S 94423 primal default optimal right : 200 
+@@S 94423 primal reduce infeasible off refused: 28 [24, 33, 37, 45, 52, 74, 91, 100, 106, 113, 118, 121, 128, 133, 138, 144, 148, 156, 158, 161, 163, 170, 171, 182, 183, 185, 192, 198]
+@@S 94423 primal reduce optimal right : 172 
+@@S 5911 dual default optimal right : 200 
+@@S 5911 dual reduce feasible right : 83 
+@@S 5911 dual reduce optimal right : 117 
+@@S 5911 primal default optimal right : 200 
+@@S 5911 primal reduce feasible right : 83 
+@@S 5911 primal reduce optimal right : 117 
+@@S 78427 dual default optimal right : 200 
+@@S 78427 dual reduce infeasible off refused: 28 [18, 19, 21, 26, 33, 39, 46, 52, 59, 66, 76, 79, 83, 103, 110, 116, 120, 122, 126, 142, 146, 153, 154, 157, 175, 179, 187, 197]
+@@S 78427 dual reduce optimal right : 172 
+@@S 78427 primal default optimal right : 200 
+@@S 78427 primal reduce infeasible off refused: 28 [18, 19, 21, 26, 33, 39, 46, 52, 59, 66, 76, 79, 83, 103, 110, 116, 120, 122, 126, 142, 146, 153, 154, 157, 175, 179, 187, 197]
+@@S 78427 primal reduce optimal right : 172 
+@@S atLeast dual default optimal right : 200 
+@@S atLeast dual reduce infeasible off refused: 26 [3, 14, 25, 46, 48, 49, 58, 59, 75, 84, 96, 101, 107, 108, 109, 111, 124, 128, 135, 150, 151, 153, 154, 161, 164, 180]
+@@S atLeast dual reduce optimal right : 174 
+@@S atLeast primal default optimal right : 200 
+@@S atLeast primal reduce infeasible off refused: 64 
+@@S atLeast primal reduce optimal right : 136 
+@@S 58531 dual default optimal right : 200 
+@@S 58531 dual reduce optimal right : 200 
+@@S 58531 primal default optimal right : 200 
+@@S 58531 primal reduce optimal right : 200 
+@@S forcing dual default optimal right : 200 
+@@S forcing dual reduce optimal right : 200 
+@@S forcing primal default infeasible off refused: 2 [56, 134]
+@@S forcing primal default optimal right : 198 
+@@S forcing primal reduce infeasible off refused: 1 [134]
+@@S forcing primal reduce optimal right : 199 
+== .reduce alone, both samples, dual and primal on every seed
+from 0: start 12:55:24 13:55  up 11:23, 2 users, load averages: 5.43 3.64 6.23
+( ZZ_FROM=$from ZZ_PER=5100 swift test --skip-build --filter  2>&1 | strip > )  285.71s user 2.51s system 643% cpu 44.798 total
+✔ Test run with 1 test in 1 suite passed after 41.647 seconds.
+from 122400: start 12:56:09 13:56  up 11:24, 2 users, load averages: 11.13 5.28 6.69
+( ZZ_FROM=$from ZZ_PER=5100 swift test --skip-build --filter  2>&1 | strip > )  294.03s user 3.71s system 555% cpu 53.639 total
+✔ Test run with 1 test in 1 suite passed after 50.421 seconds.
+== the family's own test on the second sample 12:57:03 13:57  up 11:25, 2 users, load averages: 27.39 10.62 8.57
+✘ Test run with 1 test in 1 suite failed after 190.829 seconds with 24 issues.
+family done 13:00:17 14:00  up 11:28, 2 users, load averages: 30.26 20.16 12.98
+filter done 13:03:11 14:03  up 11:31, 2 users, load averages: 12.27 14.81 11.95
+✘ Test run with 6 tests in 2 suites failed after 1.835 seconds with 2 issues.
+✘ Test run with 39 tests in 8 suites failed after 131.173 seconds with 95 issues.
+✘ Test run with 304 tests in 24 suites failed after 29.997 seconds with 48 issues.
+✘ Test run with 51 tests in 11 suites failed after 8.367 seconds with 11 issues.
+      47
+LOCK released by reduce21b after 566 s

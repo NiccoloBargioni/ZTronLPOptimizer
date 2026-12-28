@@ -1,0 +1,44 @@
+NAME m83
+ROWS
+ N obj
+ G r0G
+ E r1E
+ E r2E
+ G r3G
+ L r4L
+COLUMNS
+ x0 obj 2.0
+ x0 r0G 0.3
+ x0 r1E 2.0
+ x0 r4L -0.30000000000000004
+ x1 obj 3.0
+ x1 r0G 0.75
+ x1 r2E 3.0
+ x1 r3G 2.0
+ x1 r4L -1.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -2.0
+ x2 r0G 1.0
+ x2 r3G -0.2
+ x2 r4L 0.4
+ MK2B 'MARKER' 'INTEND'
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 2.0
+ x3 r0G 0.22499999999999998
+ x3 r1E 2.0
+ x3 r2E -0.3
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0G 0.9
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3G 0.0
+ RHS r4L 0.0
+BOUNDS
+ FR BND x0
+ FR BND x1
+ LO BND x2 -3.0
+ PL BND x2
+ MI BND x3
+ UP BND x3 0.0
+ENDATA

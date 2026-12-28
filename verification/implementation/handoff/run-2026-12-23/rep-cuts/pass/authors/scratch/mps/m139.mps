@@ -1,0 +1,33 @@
+NAME m139
+ROWS
+ N obj
+ E r0E
+ E r1E
+ G r2G
+ L r3L
+COLUMNS
+ x0 obj 2.0
+ x0 r0E -3.0
+ x0 r1E -3.0
+ x0 r2G -1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ x1 r0E 1.0
+ x1 r3L 1.3333333333333333
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -1.0
+ x2 r0E 1.0
+ x2 r1E 1.0
+ x2 r2G -0.1
+RHS
+ RHS r0E 2.3
+ RHS r1E 0.0
+ RHS r2G 0.0
+ RHS r3L 2.6666666666666665
+BOUNDS
+ LO BND x0 0.0
+ PL BND x0
+ LO BND x1 -1.0
+ UP BND x1 4.0
+ FR BND x2
+ENDATA

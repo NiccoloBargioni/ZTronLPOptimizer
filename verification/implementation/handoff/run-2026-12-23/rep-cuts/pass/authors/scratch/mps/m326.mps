@@ -1,0 +1,49 @@
+NAME m326
+ROWS
+ N obj
+ L r0L
+ E r1E
+ E r2E
+ G r3G
+ G r4G
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 0.0
+ x0 r0L 2.0
+ x0 r3G 2.0
+ x0 r4G 0.5
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 0.0
+ x1 r0L -1000000.4
+ x1 r1E -4.0
+ x1 r2E -1000000.0
+ x1 r4G 2.0
+ x2 obj 2.0
+ x2 r0L 3.0
+ x2 r2E 3.0
+ x2 r4G 4.0
+ x3 obj 1.0
+ x3 r0L 1.0
+ x3 r1E 1.0
+ x3 r3G 1.3333333333333333
+ x3 r4G -0.6666666666666666
+ x4 obj 1.0
+ x4 r0L 0.1
+ x4 r1E 1.0
+ x4 r4G 1.0
+RHS
+ RHS r0L 0.55
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3G -0.6666666666666666
+ RHS r4G 0.8333333333333333
+BOUNDS
+ LO BND x0 -1.0
+ UP BND x0 5.0
+ LO BND x1 0.0
+ PL BND x1
+ FR BND x2
+ LO BND x3 -0.5
+ PL BND x3
+ FR BND x4
+ENDATA

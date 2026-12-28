@@ -1,0 +1,44 @@
+NAME m1391
+ROWS
+ N obj
+ E r0E
+ G r1G
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -2.0
+ x0 r0E -1.5714285714285714
+ x0 r1G -1.5714285714285714
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -2.0
+ x1 r0E -1.5
+ x1 r1G -1.5
+ x2 obj -3.0
+ x2 r1G 1.0
+ x3 obj -4.0
+ x3 r0E 1.0
+ x3 r1G 1.0
+ x4 obj -1.0
+ x5 obj 1.0
+ x5 r0E -0.14285714285714285
+ x5 r1G -0.14285714285714285
+ x6 obj 2.0
+ x6 r0E -1.0
+ x6 r1G -1.0
+RHS
+ RHS r0E -8.5
+ RHS r1G -4.75
+BOUNDS
+ FR BND x0
+ LO BND x1 0.04999999999999982
+ UP BND x1 6.8
+ LO BND x2 3.25
+ UP BND x2 5.75
+ LO BND x3 -2.6
+ PL BND x3
+ LO BND x4 -3.05
+ PL BND x4
+ LO BND x5 -3.85
+ PL BND x5
+ LO BND x6 5.0
+ UP BND x6 5.0
+ENDATA

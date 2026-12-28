@@ -1,0 +1,25 @@
+NAME m1153
+ROWS
+ N obj
+ E r0E
+ G r1G
+COLUMNS
+ x0 obj -1.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -1.0
+ x1 r0E -0.7142857142857143
+ x1 r1G 0.75
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -4.0
+ x2 r1G -5.0
+RHS
+ RHS r0E -5.0
+ RHS r1G -5.75
+BOUNDS
+ LO BND x0 1.25
+ PL BND x0
+ MI BND x1
+ UP BND x1 10.0
+ MI BND x2
+ UP BND x2 4.5
+ENDATA

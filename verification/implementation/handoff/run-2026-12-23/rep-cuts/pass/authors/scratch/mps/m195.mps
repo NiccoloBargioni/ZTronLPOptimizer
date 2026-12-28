@@ -1,0 +1,43 @@
+NAME m195
+ROWS
+ N obj
+ E r0E
+ E r1E
+ G r2G
+ L r3L
+COLUMNS
+ x0 obj 2.0
+ x0 r0E 5.0
+ x0 r2G 1.0
+ x0 r3L -1.5
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -2.0
+ x1 r0E -1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 1.0
+ x2 r0E 3.0
+ x2 r1E -1.0
+ x3 obj 0.0
+ x3 r0E 0.25
+ MK4A 'MARKER' 'INTORG'
+ x4 obj 3.0
+ x4 r0E 34.0
+ x4 r1E -8.0
+ x4 r2G 2.0
+ x4 r3L -2.0
+ MK4B 'MARKER' 'INTEND'
+RHS
+ RHS r0E -1.4
+ RHS r1E 0.0
+ RHS r2G 0.0
+ RHS r3L 0.0
+BOUNDS
+ FR BND x0
+ LO BND x1 -1.0
+ UP BND x1 2.0
+ FR BND x2
+ LO BND x3 -1.0
+ UP BND x3 3.0
+ LO BND x4 0.0
+ PL BND x4
+ENDATA

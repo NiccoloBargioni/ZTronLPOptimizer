@@ -1,0 +1,48 @@
+NAME m1332
+ROWS
+ N obj
+ E r0E
+ G r1G
+ G r2G
+ L r2L
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 0.0
+ x0 r0E 1.0
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -2.0
+ x1 r0E -0.1
+ x1 r1G 1.0
+ x1 r2G 0.5
+ x1 r2L 0.5
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 0.0
+ x2 r2G 0.2
+ x2 r2L 0.2
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 1.0
+ x3 r0E -0.20000009000000002
+ x3 r1G 2.0
+ x3 r2G -8.0
+ x3 r2L -8.0
+ x4 obj 1.0
+ x4 r0E 1e-09
+ x4 r2G 0.1
+ x4 r2L 0.1
+RHS
+ RHS r0E 1.8999999939999999
+ RHS r1G 0.0
+ RHS r2G -1.0
+ RHS r2L 0.0
+BOUNDS
+ LO BND x0 -2.0
+ PL BND x0
+ FR BND x1
+ LO BND x2 0.0
+ UP BND x2 4.0
+ LO BND x3 0.0
+ PL BND x3
+ FR BND x4
+ENDATA

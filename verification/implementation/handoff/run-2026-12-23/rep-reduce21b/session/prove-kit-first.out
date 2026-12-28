@@ -1,0 +1,276 @@
+prove-kit rep-reduce21b/REP-final starts 14:05:34 UTC; load averages: 2.49 9.48 21.12
+the kit: 8 files (5 sources), 2 deleted
+the mutant fix-out is the kit with these files changed: Sources/ZTronLPBranchAndBound/BranchAndBound.swift Sources/ZTronLPCore/Model/PresolveRules+Doubleton.swift Sources/ZTronLPCore/Model/PresolveWorkspace.swift 
+built mutant-fix-out in 20 s, warnings in the kit's files: 0 [14:05:54]
+mutant-fix-out-filter: � Test run with 13 tests in 2 suites failed after 0.012 seconds with 14 issues. | red names 24 [7 s, 14:06:01; 3.68]
+   red under the mutant-fix-out (24): aDoubletonEquationAsksItsKeptColumn() aListenerSeesOneSearch() aModelThatFallsForEverIsCalledSoByTheSecondRun() aRowThatAColumnHasLeftSaysWhatItsEndIsKnownTo() aRunThatALimitEndedIsNotMadeAgain() anEndIsAskedAgainWhereItsColumnGetsALargerEntry() anEndThatWasNotTakenIsNotNoted() behindLargeSidesNoAnswerIsLost() noSiblingLosesItsAnswer(_:_:) onlyTheSearchOfACallerIsAskedOnceMore() severalWorkersFindThePointToo(_:_:) theBetterOfTwoPointsIsTheAnswer() theDefaultSearchFindsTheOnePointThroughPrimalNodes() theFirstAnswerStandsBesideASecondRunWithoutOne() theLimitIsThatOfTheEndThatIsHandedOn() theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) theNoteIsSetOnAsManyModelsOfTheFamilyAsItWas() theNoteIsSetWhereAnEndIsKnownTooCoarsely() thePrimalNodesFindThePointBehindLargeSidesToo() theReducedSearchFindsThePointOfSeed78427() theSecondRunHasWhatIsLeftOfTheTime() theSecondRunIsTheSearchWithBoundsOnly(_:_:) whatTheSecondRunProvesWithoutAPointIsTheAnswer() withoutACoarseEndOrWithAProofThereIsOneRun() 
+   of the names that have to be red under the mutant-fix-out, GREEN: (end)
+aDoubletonEquationAsksItsKeptColumn() recorded an issue at CoarseEndNoteTests.swift:139:9: Expectation failed: ws.hasWorkedWithACoarseEnd
+aListenerSeesOneSearch() recorded an issue at SecondReducedRunTests.swift:277:9: Expectation failed: Second.ranTwice(answer) && started == 1 && finished == 1 && last
+aListenerSeesOneSearch() recorded an issue at SecondReducedRunTests.swift:278:9: Expectation failed: !points.isEmpty && points == points.sorted(by: >) && points.last == answer.objectiveValue
+aModelThatFallsForEverIsCalledSoByTheSecondRun() recorded an issue at SecondReducedRunTests.swift:372:9: Expectation failed: answer.status == .unbounded && Second.ranTwice(answer)
+aModelThatFallsForEverIsCalledSoByTheSecondRun() recorded an issue at SecondReducedRunTests.swift:375:9: Expectation failed: answer.status == .infeasibleOrUnbounded && Second.ranTwice(answer)
+aRowThatAColumnHasLeftSaysWhatItsEndIsKnownTo() recorded an issue at CoarseEndNoteTests.swift:49:17: Expectation failed: ws.hasWorkedWithACoarseEnd == coarse
+aRunThatALimitEndedIsNotMadeAgain() recorded an issue at SecondReducedRunTests.swift:315:13: Expectation failed: whole.status == .optimal && whole.nodesProcessed > 11
+anEndIsAskedAgainWhereItsColumnGetsALargerEntry() recorded an issue at CoarseEndNoteTests.swift:115:13: Expectation failed: ws.hasWorkedWithACoarseEnd == coarse
+anEndThatWasNotTakenIsNotNoted() recorded an issue at CoarseEndNoteTests.swift:101:9: Expectation failed: ws.hasWorkedWithACoarseEnd
+anEndThatWasNotTakenIsNotNoted() recorded an issue at CoarseEndNoteTests.swift:99:9: Expectation failed: ws.hasWorkedWithACoarseEnd
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:278:13: Expectation failed: answer.status == "optimal"
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:279:13: Expectation failed: abs(answer.objective - made.optimum) <= made.allowance
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:282:13: Expectation failed: answer.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "5911", primal → false at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "5911", primal → false at SecondReducedRunTests.swift:186:9: Expectation failed: kind == "58531" || kind == "94423" && !primal || twice > 0
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "5911", primal → true at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "5911", primal → true at SecondReducedRunTests.swift:186:9: Expectation failed: kind == "58531" || kind == "94423" && !primal || twice > 0
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → false at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → false at SecondReducedRunTests.swift:180:13: Expectation failed: abs(judged.objective - made.optimum) <= made.allowance
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → false at SecondReducedRunTests.swift:186:9: Expectation failed: kind == "58531" || kind == "94423" && !primal || twice > 0
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → true at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → true at SecondReducedRunTests.swift:180:13: Expectation failed: abs(judged.objective - made.optimum) <= made.allowance
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → true at SecondReducedRunTests.swift:186:9: Expectation failed: kind == "58531" || kind == "94423" && !primal || twice > 0
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423", primal → true at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423", primal → true at SecondReducedRunTests.swift:180:13: Expectation failed: abs(judged.objective - made.optimum) <= made.allowance
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423", primal → true at SecondReducedRunTests.swift:186:9: Expectation failed: kind == "58531" || kind == "94423" && !primal || twice > 0
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → false at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → false at SecondReducedRunTests.swift:180:13: Expectation failed: abs(judged.objective - made.optimum) <= made.allowance
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → false at SecondReducedRunTests.swift:186:9: Expectation failed: kind == "58531" || kind == "94423" && !primal || twice > 0
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → true at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → true at SecondReducedRunTests.swift:180:13: Expectation failed: abs(judged.objective - made.optimum) <= made.allowance
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → true at SecondReducedRunTests.swift:186:9: Expectation failed: kind == "58531" || kind == "94423" && !primal || twice > 0
+onlyTheSearchOfACallerIsAskedOnceMore() recorded an issue at SecondReducedRunTests.swift:527:9: Expectation failed: first.status == .optimal && first.restsOnCoarseEnds && !strategy.isAskedOnceMore(first)
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 78427, optimum: 233099979.125), primal → false at SecondReducedRunTests.swift:341:9: Expectation failed: answer.status == .optimal
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 78427, optimum: 233099979.125), primal → false at SecondReducedRunTests.swift:342:9: Expectation failed: abs((answer.objectiveValue ?? .nan) - model.optimum) <= 1e-12 * abs(model.optimum)
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 78427, optimum: 233099979.125), primal → true at SecondReducedRunTests.swift:341:9: Expectation failed: answer.status == .optimal
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 78427, optimum: 233099979.125), primal → true at SecondReducedRunTests.swift:342:9: Expectation failed: abs((answer.objectiveValue ?? .nan) - model.optimum) <= 1e-12 * abs(model.optimum)
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 94423, optimum: -23309999993.5625), primal → true at SecondReducedRunTests.swift:341:9: Expectation failed: answer.status == .optimal
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 94423, optimum: -23309999993.5625), primal → true at SecondReducedRunTests.swift:342:9: Expectation failed: abs((answer.objectiveValue ?? .nan) - model.optimum) <= 1e-12 * abs(model.optimum)
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:447:9: Expectation failed: answer.status == .optimal && answer.objectiveValue == optimum
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:448:9: Expectation failed: answer.warnings.first == BranchAndBound<PlannedRoots>.secondRunWarning(.feasible(stoppedBy: .searchExhausted))
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:455:9: Expectation failed: announced.count == 2 && announced == announced.sorted(by: >) && announced.last == optimum
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:456:9: Expectation failed: answer.incumbentHistory.map(\.objective) == announced && answer.incumbents == 2
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:457:9: Expectation failed: answer.nodesProcessed == 2 && answer.incumbentHistory.last?.node == 1
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:463:9: Expectation failed: answer.status == .optimal
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:465:9: Expectation failed: answer.bound == answer.objectiveValue && answer.gap == 0
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:466:9: Expectation failed: answer.warnings.last == BranchAndBound<PlannedRoots>.provedBySecondRunWarning
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:473:9: Expectation failed: answer.warnings.last?.contains("this is the answer of the first") == true
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:480:13: Expectation failed: abs((answer.objectiveValue ?? .nan) - optimum) <= 1e-9
+theDefaultSearchFindsTheOnePointThroughPrimalNodes() recorded an issue at OnePointThroughPrimalNodesFindingTests.swift:48:13: Expectation failed: answer.status == "optimal"
+theFirstAnswerStandsBesideASecondRunWithoutOne() recorded an issue at SecondReducedRunTests.swift:403:17: Expectation failed: await engine.tally.roots == 2 && Second.ranTwice(answer)
+theFirstAnswerStandsBesideASecondRunWithoutOne() recorded an issue at SecondReducedRunTests.swift:416:13: Expectation failed: answer.warnings.last?.contains("this is the answer of the first") == true
+theLimitIsThatOfTheEndThatIsHandedOn() recorded an issue at CoarseEndNoteTests.swift:81:17: Expectation failed: one.hasWorkedWithACoarseEnd == coarse
+theLimitIsThatOfTheEndThatIsHandedOn() recorded an issue at CoarseEndNoteTests.swift:82:17: Expectation failed: one.assemble().restsOnCoarseEnds == coarse
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → false at SecondReducedRunTests.swift:216:13: Expectation failed: answer.status == .unbounded
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → false at SecondReducedRunTests.swift:224:13: Expectation failed: abs(judged.objective - plain.objective) <= 1e-6 * Swift.max(1, abs(plain.objective)) && judged.miss <= 1
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → false at SecondReducedRunTests.swift:229:9: Expectation failed: twice == 169
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → true at SecondReducedRunTests.swift:216:13: Expectation failed: answer.status == .unbounded
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → true at SecondReducedRunTests.swift:224:13: Expectation failed: abs(judged.objective - plain.objective) <= 1e-6 * Swift.max(1, abs(plain.objective)) && judged.miss <= 1
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → true at SecondReducedRunTests.swift:229:9: Expectation failed: twice == 169
+the mutant note-never is the kit with these files changed: Sources/ZTronLPCore/Model/PresolveWorkspace.swift 
+built mutant-note-never in 21 s, warnings in the kit's files: 0 [14:06:22]
+mutant-note-never-filter: � Test run with 13 tests in 2 suites failed after 0.011 seconds with 6 issues. | red names 20 [8 s, 14:06:30; 3.98]
+   red under the mutant-note-never (20): aListenerSeesOneSearch() aModelThatFallsForEverIsCalledSoByTheSecondRun() aRunThatALimitEndedIsNotMadeAgain() behindLargeSidesNoAnswerIsLost() noSiblingLosesItsAnswer(_:_:) onlyTheSearchOfACallerIsAskedOnceMore() severalWorkersFindThePointToo(_:_:) theBetterOfTwoPointsIsTheAnswer() theDefaultSearchFindsTheOnePointThroughPrimalNodes() theFirstAnswerStandsBesideASecondRunWithoutOne() theLimitIsThatOfTheEndThatIsHandedOn() theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) theNoteIsSetOnAsManyModelsOfTheFamilyAsItWas() theNoteIsSetWhereAnEndIsKnownTooCoarsely() thePrimalNodesFindThePointBehindLargeSidesToo() theReducedSearchFindsThePointOfSeed78427() theSecondRunHasWhatIsLeftOfTheTime() theSecondRunIsTheSearchWithBoundsOnly(_:_:) whatTheSecondRunProvesWithoutAPointIsTheAnswer() withoutACoarseEndOrWithAProofThereIsOneRun() 
+   of the names that have to be red under the mutant-note-never, GREEN: (end)
+aListenerSeesOneSearch() recorded an issue at SecondReducedRunTests.swift:277:9: Expectation failed: Second.ranTwice(answer) && started == 1 && finished == 1 && last
+aListenerSeesOneSearch() recorded an issue at SecondReducedRunTests.swift:278:9: Expectation failed: !points.isEmpty && points == points.sorted(by: >) && points.last == answer.objectiveValue
+aModelThatFallsForEverIsCalledSoByTheSecondRun() recorded an issue at SecondReducedRunTests.swift:372:9: Expectation failed: answer.status == .unbounded && Second.ranTwice(answer)
+aModelThatFallsForEverIsCalledSoByTheSecondRun() recorded an issue at SecondReducedRunTests.swift:375:9: Expectation failed: answer.status == .infeasibleOrUnbounded && Second.ranTwice(answer)
+aRunThatALimitEndedIsNotMadeAgain() recorded an issue at SecondReducedRunTests.swift:315:13: Expectation failed: whole.status == .optimal && whole.nodesProcessed > 11
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:278:13: Expectation failed: answer.status == "optimal"
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:279:13: Expectation failed: abs(answer.objective - made.optimum) <= made.allowance
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:282:13: Expectation failed: answer.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "5911", primal → false at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "5911", primal → false at SecondReducedRunTests.swift:186:9: Expectation failed: kind == "58531" || kind == "94423" && !primal || twice > 0
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "5911", primal → true at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "5911", primal → true at SecondReducedRunTests.swift:186:9: Expectation failed: kind == "58531" || kind == "94423" && !primal || twice > 0
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → false at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → false at SecondReducedRunTests.swift:180:13: Expectation failed: abs(judged.objective - made.optimum) <= made.allowance
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → false at SecondReducedRunTests.swift:186:9: Expectation failed: kind == "58531" || kind == "94423" && !primal || twice > 0
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → true at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → true at SecondReducedRunTests.swift:180:13: Expectation failed: abs(judged.objective - made.optimum) <= made.allowance
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → true at SecondReducedRunTests.swift:186:9: Expectation failed: kind == "58531" || kind == "94423" && !primal || twice > 0
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423", primal → true at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423", primal → true at SecondReducedRunTests.swift:180:13: Expectation failed: abs(judged.objective - made.optimum) <= made.allowance
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423", primal → true at SecondReducedRunTests.swift:186:9: Expectation failed: kind == "58531" || kind == "94423" && !primal || twice > 0
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → false at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → false at SecondReducedRunTests.swift:180:13: Expectation failed: abs(judged.objective - made.optimum) <= made.allowance
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → false at SecondReducedRunTests.swift:186:9: Expectation failed: kind == "58531" || kind == "94423" && !primal || twice > 0
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → true at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → true at SecondReducedRunTests.swift:180:13: Expectation failed: abs(judged.objective - made.optimum) <= made.allowance
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → true at SecondReducedRunTests.swift:186:9: Expectation failed: kind == "58531" || kind == "94423" && !primal || twice > 0
+onlyTheSearchOfACallerIsAskedOnceMore() recorded an issue at SecondReducedRunTests.swift:527:9: Expectation failed: first.status == .optimal && first.restsOnCoarseEnds && !strategy.isAskedOnceMore(first)
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 78427, optimum: 233099979.125), primal → false at SecondReducedRunTests.swift:341:9: Expectation failed: answer.status == .optimal
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 78427, optimum: 233099979.125), primal → false at SecondReducedRunTests.swift:342:9: Expectation failed: abs((answer.objectiveValue ?? .nan) - model.optimum) <= 1e-12 * abs(model.optimum)
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 78427, optimum: 233099979.125), primal → true at SecondReducedRunTests.swift:341:9: Expectation failed: answer.status == .optimal
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 78427, optimum: 233099979.125), primal → true at SecondReducedRunTests.swift:342:9: Expectation failed: abs((answer.objectiveValue ?? .nan) - model.optimum) <= 1e-12 * abs(model.optimum)
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 94423, optimum: -23309999993.5625), primal → true at SecondReducedRunTests.swift:341:9: Expectation failed: answer.status == .optimal
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 94423, optimum: -23309999993.5625), primal → true at SecondReducedRunTests.swift:342:9: Expectation failed: abs((answer.objectiveValue ?? .nan) - model.optimum) <= 1e-12 * abs(model.optimum)
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:447:9: Expectation failed: answer.status == .optimal && answer.objectiveValue == optimum
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:448:9: Expectation failed: answer.warnings.first == BranchAndBound<PlannedRoots>.secondRunWarning(.feasible(stoppedBy: .searchExhausted))
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:455:9: Expectation failed: announced.count == 2 && announced == announced.sorted(by: >) && announced.last == optimum
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:456:9: Expectation failed: answer.incumbentHistory.map(\.objective) == announced && answer.incumbents == 2
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:457:9: Expectation failed: answer.nodesProcessed == 2 && answer.incumbentHistory.last?.node == 1
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:463:9: Expectation failed: answer.status == .optimal
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:465:9: Expectation failed: answer.bound == answer.objectiveValue && answer.gap == 0
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:466:9: Expectation failed: answer.warnings.last == BranchAndBound<PlannedRoots>.provedBySecondRunWarning
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:473:9: Expectation failed: answer.warnings.last?.contains("this is the answer of the first") == true
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:480:13: Expectation failed: abs((answer.objectiveValue ?? .nan) - optimum) <= 1e-9
+theDefaultSearchFindsTheOnePointThroughPrimalNodes() recorded an issue at OnePointThroughPrimalNodesFindingTests.swift:48:13: Expectation failed: answer.status == "optimal"
+theFirstAnswerStandsBesideASecondRunWithoutOne() recorded an issue at SecondReducedRunTests.swift:403:17: Expectation failed: await engine.tally.roots == 2 && Second.ranTwice(answer)
+theFirstAnswerStandsBesideASecondRunWithoutOne() recorded an issue at SecondReducedRunTests.swift:416:13: Expectation failed: answer.warnings.last?.contains("this is the answer of the first") == true
+theLimitIsThatOfTheEndThatIsHandedOn() recorded an issue at CoarseEndNoteTests.swift:82:17: Expectation failed: one.assemble().restsOnCoarseEnds == coarse
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → false at SecondReducedRunTests.swift:216:13: Expectation failed: answer.status == .unbounded
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → false at SecondReducedRunTests.swift:224:13: Expectation failed: abs(judged.objective - plain.objective) <= 1e-6 * Swift.max(1, abs(plain.objective)) && judged.miss <= 1
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → false at SecondReducedRunTests.swift:229:9: Expectation failed: twice == 169
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → true at SecondReducedRunTests.swift:216:13: Expectation failed: answer.status == .unbounded
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → true at SecondReducedRunTests.swift:224:13: Expectation failed: abs(judged.objective - plain.objective) <= 1e-6 * Swift.max(1, abs(plain.objective)) && judged.miss <= 1
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → true at SecondReducedRunTests.swift:229:9: Expectation failed: twice == 169
+theNoteIsSetOnAsManyModelsOfTheFamilyAsItWas() recorded an issue at SecondReducedRunTests.swift:242:9: Expectation failed: noted.count == 493
+theNoteIsSetWhereAnEndIsKnownTooCoarsely() recorded an issue at CoarseEndNoteTests.swift:32:13: Expectation failed: Self.run(Self.beside(1e8 + 3, zLeaves: zLeaves)).restsOnCoarseEnds
+theNoteIsSetWhereAnEndIsKnownTooCoarsely() recorded an issue at CoarseEndNoteTests.swift:34:13: Expectation failed: Self.run(Self.beside(1e4 + 3, other: 1e4, zLeaves: zLeaves)).restsOnCoarseEnds
+thePrimalNodesFindThePointBehindLargeSidesToo() recorded an issue at ReducedEndsTests.swift:257:9: Expectation failed: answer.status == "optimal"
+theReducedSearchFindsThePointOfSeed78427() recorded an issue at ReducedEndsTests.swift:247:9: Expectation failed: answer.status == "optimal"
+theSecondRunHasWhatIsLeftOfTheTime() recorded an issue at SecondReducedRunTests.swift:331:13: Expectation failed: limits.count == 2 && limits[0] == Support.context().timeLimit
+the mutant note-always is the kit with these files changed: Sources/ZTronLPCore/Model/PresolveWorkspace.swift 
+built mutant-note-always in 18 s, warnings in the kit's files: 0 [14:06:48]
+mutant-note-always-filter: � Test run with 13 tests in 2 suites failed after 0.008 seconds with 5 issues. | red names 6 [8 s, 14:06:56; 3.44]
+   red under the mutant-note-always (6): noOtherModeSetsIt() theDefaultSearchFindsTheOnePointThroughPrimalNodes() theLimitIsThatOfTheEndThatIsHandedOn() theNoteIsSetOnAsManyModelsOfTheFamilyAsItWas() theNoteIsSetWhereAnEndIsKnownTooCoarsely() withoutACoarseEndOrWithAProofThereIsOneRun() 
+   of the names that have to be red under the mutant-note-always, GREEN: (end)
+noOtherModeSetsIt() recorded an issue at CoarseEndNoteTests.swift:63:13: Expectation failed: !Self.run(Self.beside(1e8 + 3), mode).restsOnCoarseEnds
+theDefaultSearchFindsTheOnePointThroughPrimalNodes() recorded an issue at OnePointThroughPrimalNodesFindingTests.swift:48:13: Expectation failed: answer.status == "optimal"
+theLimitIsThatOfTheEndThatIsHandedOn() recorded an issue at CoarseEndNoteTests.swift:82:17: Expectation failed: one.assemble().restsOnCoarseEnds == coarse
+theNoteIsSetOnAsManyModelsOfTheFamilyAsItWas() recorded an issue at SecondReducedRunTests.swift:242:9: Expectation failed: noted.count == 493
+theNoteIsSetWhereAnEndIsKnownTooCoarsely() recorded an issue at CoarseEndNoteTests.swift:33:13: Expectation failed: !Self.run(Self.beside(1e4 + 3, zLeaves: zLeaves)).restsOnCoarseEnds
+withoutACoarseEndOrWithAProofThereIsOneRun() recorded an issue at SecondReducedRunTests.swift:291:13: Expectation failed: answer.status == status
+withoutACoarseEndOrWithAProofThereIsOneRun() recorded an issue at SecondReducedRunTests.swift:292:13: Expectation failed: await engine.tally.roots == 1 && !Second.ranTwice(answer)
+the mutant after-a-limit is the kit with these files changed: Sources/ZTronLPBranchAndBound/SecondReducedRun.swift 
+built mutant-after-a-limit in 19 s, warnings in the kit's files: 0 [14:07:15]
+mutant-after-a-limit-filter: � Test run with 13 tests in 2 suites passed after 0.002 seconds. | red names 4 [8 s, 14:07:23; 4.41]
+   red under the mutant-after-a-limit (4): aRunThatALimitEndedIsNotMadeAgain() aRunThatTheMemoryEndedIsNotMadeAgain() onlyTheSearchOfACallerIsAskedOnceMore() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+   of the names that have to be red under the mutant-after-a-limit, GREEN: (end)
+aRunThatALimitEndedIsNotMadeAgain() recorded an issue at SecondReducedRunTests.swift:309:13: Expectation failed: answer.status == .noSolution(stoppedBy: reason)
+aRunThatALimitEndedIsNotMadeAgain() recorded an issue at SecondReducedRunTests.swift:310:13: Expectation failed: await engine.tally.roots == 1 && !Second.ranTwice(answer)
+onlyTheSearchOfACallerIsAskedOnceMore() recorded an issue at SecondReducedRunTests.swift:542:13: Expectation failed: !strategy.isAskedOnceMore(first)
+theDefaultSearchFindsTheOnePointThroughPrimalNodes() recorded an issue at OnePointThroughPrimalNodesFindingTests.swift:48:13: Expectation failed: answer.status == "optimal"
+the mutant after-optimal is the kit with these files changed: Sources/ZTronLPBranchAndBound/SecondReducedRun.swift 
+built mutant-after-optimal in 16 s, warnings in the kit's files: 0 [14:07:39]
+mutant-after-optimal-filter: � Test run with 13 tests in 2 suites passed after 0.002 seconds. | red names 6 [7 s, 14:07:47; 4.81]
+   red under the mutant-after-optimal (6): noSiblingLosesItsAnswer(_:_:) onlyTheSearchOfACallerIsAskedOnceMore() theAnswerOfSeed68983IsTheOneOfBefore() theDefaultSearchFindsTheOnePointThroughPrimalNodes() theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) withoutACoarseEndOrWithAProofThereIsOneRun() 
+   of the names that have to be red under the mutant-after-optimal, GREEN: (end)
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "58531", primal → false at SecondReducedRunTests.swift:185:9: Expectation failed: kind != "58531" || twice == 0
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "58531", primal → true at SecondReducedRunTests.swift:185:9: Expectation failed: kind != "58531" || twice == 0
+onlyTheSearchOfACallerIsAskedOnceMore() recorded an issue at SecondReducedRunTests.swift:527:9: Expectation failed: first.status == .optimal && first.restsOnCoarseEnds && !strategy.isAskedOnceMore(first)
+theAnswerOfSeed68983IsTheOneOfBefore() recorded an issue at SecondReducedRunTests.swift:148:13: Expectation failed: !SecondReducedRun.ranTwice(answer)
+theDefaultSearchFindsTheOnePointThroughPrimalNodes() recorded an issue at OnePointThroughPrimalNodesFindingTests.swift:48:13: Expectation failed: answer.status == "optimal"
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → false at SecondReducedRunTests.swift:229:9: Expectation failed: twice == 169
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → true at SecondReducedRunTests.swift:229:9: Expectation failed: twice == 169
+withoutACoarseEndOrWithAProofThereIsOneRun() recorded an issue at SecondReducedRunTests.swift:292:13: Expectation failed: await engine.tally.roots == 1 && !Second.ranTwice(answer)
+the mutant lost-point is the kit with these files changed: Sources/ZTronLPBranchAndBound/SecondReducedRun.swift 
+built mutant-lost-point in 17 s, warnings in the kit's files: 0 [14:08:04]
+mutant-lost-point-filter: � Test run with 13 tests in 2 suites passed after 0.002 seconds. | red names 3 [7 s, 14:08:11; 4.83]
+   red under the mutant-lost-point (3): theDefaultSearchFindsTheOnePointThroughPrimalNodes() theFirstAnswerStandsBesideASecondRunWithoutOne() theRuleForEveryPairOfEnds() 
+   of the names that have to be red under the mutant-lost-point, GREEN: (end)
+theDefaultSearchFindsTheOnePointThroughPrimalNodes() recorded an issue at OnePointThroughPrimalNodesFindingTests.swift:48:13: Expectation failed: answer.status == "optimal"
+theFirstAnswerStandsBesideASecondRunWithoutOne() recorded an issue at SecondReducedRunTests.swift:402:17: Expectation failed: answer.status == status
+theFirstAnswerStandsBesideASecondRunWithoutOne() recorded an issue at SecondReducedRunTests.swift:404:17: Expectation failed: (answer.primal != nil) == (status.stopReason == .searchExhausted)
+theFirstAnswerStandsBesideASecondRunWithoutOne() recorded an issue at SecondReducedRunTests.swift:415:13: Expectation failed: answer.status == status
+theFirstAnswerStandsBesideASecondRunWithoutOne() recorded an issue at SecondReducedRunTests.swift:416:13: Expectation failed: answer.warnings.last?.contains("this is the answer of the first") == true
+theRuleForEveryPairOfEnds() recorded an issue at SecondReducedRunTests.swift:505:13: Expectation failed: taken(exhausted, 5, second) == .first && taken(exhausted, 5, second, admitted: false) == .first
+the mutant worse-point is the kit with these files changed: Sources/ZTronLPBranchAndBound/SecondReducedRun.swift 
+built mutant-worse-point in 16 s, warnings in the kit's files: 0 [14:08:28]
+mutant-worse-point-filter: � Test run with 13 tests in 2 suites passed after 0.003 seconds. | red names 3 [8 s, 14:08:36; 4.32]
+   red under the mutant-worse-point (3): theBetterOfTwoPointsIsTheAnswer() theDefaultSearchFindsTheOnePointThroughPrimalNodes() theRuleForEveryPairOfEnds() 
+   of the names that have to be red under the mutant-worse-point, GREEN: (end)
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:464:9: Expectation failed: abs((answer.objectiveValue ?? .nan) - optimum) <= 1e-12
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:466:9: Expectation failed: answer.warnings.last == BranchAndBound<PlannedRoots>.provedBySecondRunWarning
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:471:9: Expectation failed: answer.status == .feasible(stoppedBy: .searchExhausted)
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:472:9: Expectation failed: abs((answer.objectiveValue ?? .nan) - optimum) <= 1e-12
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:473:9: Expectation failed: answer.warnings.last?.contains("this is the answer of the first") == true
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:480:13: Expectation failed: abs((answer.objectiveValue ?? .nan) - optimum) <= 1e-9
+theDefaultSearchFindsTheOnePointThroughPrimalNodes() recorded an issue at OnePointThroughPrimalNodesFindingTests.swift:48:13: Expectation failed: answer.status == "optimal"
+theRuleForEveryPairOfEnds() recorded an issue at SecondReducedRunTests.swift:510:13: Expectation failed: taken(exhausted, 5, second, 6, bound: 6) == .first
+theRuleForEveryPairOfEnds() recorded an issue at SecondReducedRunTests.swift:514:9: Expectation failed: taken(exhausted, 5, .optimal, 5.0004, bound: 4.9999) == .firstPointBySecondBound
+theRuleForEveryPairOfEnds() recorded an issue at SecondReducedRunTests.swift:515:9: Expectation failed: taken(exhausted, 5, .optimal, 5.000004, bound: 5.000004) == .firstPointBySecondBound
+theRuleForEveryPairOfEnds() recorded an issue at SecondReducedRunTests.swift:516:9: Expectation failed: taken(exhausted, 5, .optimal, 5.000006, bound: 5.000006) == .first
+theRuleForEveryPairOfEnds() recorded an issue at SecondReducedRunTests.swift:517:9: Expectation failed: taken(exhausted, 5, .optimal, 5.000004) == .firstPointBySecondBound && taken(exhausted, 5, .optimal, 5.1) == .first
+theRuleForEveryPairOfEnds() recorded an issue at SecondReducedRunTests.swift:518:9: Expectation failed: taken(exhausted, 5, exhausted, 5.0004, bound: 4.9999) == .first && taken(exhausted, 5, late, 5.0004, bound: 4.9999) == .first
+the mutant contradiction is the kit with these files changed: Sources/ZTronLPBranchAndBound/SecondReducedRun.swift 
+built mutant-contradiction in 16 s, warnings in the kit's files: 0 [14:08:52]
+mutant-contradiction-filter: � Test run with 13 tests in 2 suites passed after 0.003 seconds. | red names 3 [7 s, 14:08:59; 4.95]
+   red under the mutant-contradiction (3): theBetterOfTwoPointsIsTheAnswer() theDefaultSearchFindsTheOnePointThroughPrimalNodes() theRuleForEveryPairOfEnds() 
+   of the names that have to be red under the mutant-contradiction, GREEN: (end)
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:471:9: Expectation failed: answer.status == .feasible(stoppedBy: .searchExhausted)
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:473:9: Expectation failed: answer.warnings.last?.contains("this is the answer of the first") == true
+theDefaultSearchFindsTheOnePointThroughPrimalNodes() recorded an issue at OnePointThroughPrimalNodesFindingTests.swift:48:13: Expectation failed: answer.status == "optimal"
+theRuleForEveryPairOfEnds() recorded an issue at SecondReducedRunTests.swift:510:13: Expectation failed: taken(exhausted, 5, second, 6, bound: 6) == .first
+theRuleForEveryPairOfEnds() recorded an issue at SecondReducedRunTests.swift:516:9: Expectation failed: taken(exhausted, 5, .optimal, 5.000006, bound: 5.000006) == .first
+theRuleForEveryPairOfEnds() recorded an issue at SecondReducedRunTests.swift:517:9: Expectation failed: taken(exhausted, 5, .optimal, 5.000004) == .firstPointBySecondBound && taken(exhausted, 5, .optimal, 5.1) == .first
+the mutant as-reduced is the kit with these files changed: Sources/ZTronLPBranchAndBound/SecondReducedRun.swift 
+built mutant-as-reduced in 16 s, warnings in the kit's files: 0 [14:09:15]
+mutant-as-reduced-filter: � Test run with 13 tests in 2 suites passed after 0.002 seconds. | red names 12 [8 s, 14:09:23; 9.79]
+   red under the mutant-as-reduced (12): aListenerSeesOneSearch() aModelThatFallsForEverIsCalledSoByTheSecondRun() aRunThatALimitEndedIsNotMadeAgain() behindLargeSidesNoAnswerIsLost() noSiblingLosesItsAnswer(_:_:) severalWorkersFindThePointToo(_:_:) theBetterOfTwoPointsIsTheAnswer() theDefaultSearchFindsTheOnePointThroughPrimalNodes() theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) thePrimalNodesFindThePointBehindLargeSidesToo() theReducedSearchFindsThePointOfSeed78427() theSecondRunIsTheSearchWithBoundsOnly(_:_:) 
+   of the names that have to be red under the mutant-as-reduced, GREEN: (end)
+aListenerSeesOneSearch() recorded an issue at SecondReducedRunTests.swift:278:9: Expectation failed: !points.isEmpty && points == points.sorted(by: >) && points.last == answer.objectiveValue
+aModelThatFallsForEverIsCalledSoByTheSecondRun() recorded an issue at SecondReducedRunTests.swift:372:9: Expectation failed: answer.status == .unbounded && Second.ranTwice(answer)
+aRunThatALimitEndedIsNotMadeAgain() recorded an issue at SecondReducedRunTests.swift:315:13: Expectation failed: whole.status == .optimal && whole.nodesProcessed > 11
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:278:13: Expectation failed: answer.status == "optimal"
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:279:13: Expectation failed: abs(answer.objective - made.optimum) <= made.allowance
+behindLargeSidesNoAnswerIsLost() recorded an issue at ReducedEndsTests.swift:282:13: Expectation failed: answer.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "5911", primal → false at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "5911", primal → true at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → false at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → false at SecondReducedRunTests.swift:180:13: Expectation failed: abs(judged.objective - made.optimum) <= made.allowance
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → true at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "78427", primal → true at SecondReducedRunTests.swift:180:13: Expectation failed: abs(judged.objective - made.optimum) <= made.allowance
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423", primal → true at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423", primal → true at SecondReducedRunTests.swift:180:13: Expectation failed: abs(judged.objective - made.optimum) <= made.allowance
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → false at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → false at SecondReducedRunTests.swift:180:13: Expectation failed: abs(judged.objective - made.optimum) <= made.allowance
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → true at SecondReducedRunTests.swift:179:13: Expectation failed: judged.status == "optimal" && judged.miss <= 1
+noSiblingLosesItsAnswer(_:_:) recorded an issue with 2 arguments kind → "94423, an inequality", primal → true at SecondReducedRunTests.swift:180:13: Expectation failed: abs(judged.objective - made.optimum) <= made.allowance
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 78427, optimum: 233099979.125), primal → false at SecondReducedRunTests.swift:341:9: Expectation failed: answer.status == .optimal
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 78427, optimum: 233099979.125), primal → false at SecondReducedRunTests.swift:342:9: Expectation failed: abs((answer.objectiveValue ?? .nan) - model.optimum) <= 1e-12 * abs(model.optimum)
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 78427, optimum: 233099979.125), primal → true at SecondReducedRunTests.swift:341:9: Expectation failed: answer.status == .optimal
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 78427, optimum: 233099979.125), primal → true at SecondReducedRunTests.swift:342:9: Expectation failed: abs((answer.objectiveValue ?? .nan) - model.optimum) <= 1e-12 * abs(model.optimum)
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 94423, optimum: -23309999993.5625), primal → true at SecondReducedRunTests.swift:341:9: Expectation failed: answer.status == .optimal
+severalWorkersFindThePointToo(_:_:) recorded an issue with 2 arguments model → (seed: 94423, optimum: -23309999993.5625), primal → true at SecondReducedRunTests.swift:342:9: Expectation failed: abs((answer.objectiveValue ?? .nan) - model.optimum) <= 1e-12 * abs(model.optimum)
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:447:9: Expectation failed: answer.status == .optimal && answer.objectiveValue == optimum
+theBetterOfTwoPointsIsTheAnswer() recorded an issue at SecondReducedRunTests.swift:455:9: Expectation failed: announced.count == 2 && announced == announced.sorted(by: >) && announced.last == optimum
+theDefaultSearchFindsTheOnePointThroughPrimalNodes() recorded an issue at OnePointThroughPrimalNodesFindingTests.swift:48:13: Expectation failed: answer.status == "optimal"
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → false at SecondReducedRunTests.swift:216:13: Expectation failed: answer.status == .unbounded
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → false at SecondReducedRunTests.swift:224:13: Expectation failed: abs(judged.objective - plain.objective) <= 1e-6 * Swift.max(1, abs(plain.objective)) && judged.miss <= 1
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → true at SecondReducedRunTests.swift:216:13: Expectation failed: answer.status == .unbounded
+theModelsOfTheFamilyThatRunTwiceHaveTheDefaultSearchsAnswer(_:) recorded an issue with 1 argument primal → true at SecondReducedRunTests.swift:224:13: Expectation failed: abs(judged.objective - plain.objective) <= 1e-6 * Swift.max(1, abs(plain.objective)) && judged.miss <= 1
+thePrimalNodesFindThePointBehindLargeSidesToo() recorded an issue at ReducedEndsTests.swift:257:9: Expectation failed: answer.status == "optimal"
+theReducedSearchFindsThePointOfSeed78427() recorded an issue at ReducedEndsTests.swift:247:9: Expectation failed: answer.status == "optimal"
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 78427, primal → false at SecondReducedRunTests.swift:252:9: Expectation failed: answer.status == .optimal && plain.status == .optimal
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 78427, primal → false at SecondReducedRunTests.swift:253:9: Expectation failed: answer.objectiveValue == plain.objectiveValue && answer.primal == plain.primal && answer.bound == plain.bound
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 78427, primal → false at SecondReducedRunTests.swift:254:9: Expectation failed: answer.gap == plain.gap && answer.root.objectiveValue == plain.root.objectiveValue
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 78427, primal → false at SecondReducedRunTests.swift:255:9: Expectation failed: answer.warnings == [Search.secondRunWarning(.infeasible)] + plain.warnings
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 78427, primal → false at SecondReducedRunTests.swift:256:9: Expectation failed: answer.incumbentHistory.map(\.objective) == plain.incumbentHistory.map(\.objective)
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 78427, primal → false at SecondReducedRunTests.swift:258:9: Expectation failed: answer.finalChecks == 1
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 78427, primal → true at SecondReducedRunTests.swift:252:9: Expectation failed: answer.status == .optimal && plain.status == .optimal
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 78427, primal → true at SecondReducedRunTests.swift:253:9: Expectation failed: answer.objectiveValue == plain.objectiveValue && answer.primal == plain.primal && answer.bound == plain.bound
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 78427, primal → true at SecondReducedRunTests.swift:254:9: Expectation failed: answer.gap == plain.gap && answer.root.objectiveValue == plain.root.objectiveValue
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 78427, primal → true at SecondReducedRunTests.swift:255:9: Expectation failed: answer.warnings == [Search.secondRunWarning(.infeasible)] + plain.warnings
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 78427, primal → true at SecondReducedRunTests.swift:256:9: Expectation failed: answer.incumbentHistory.map(\.objective) == plain.incumbentHistory.map(\.objective)
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 78427, primal → true at SecondReducedRunTests.swift:258:9: Expectation failed: answer.finalChecks == 1
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 94423, primal → true at SecondReducedRunTests.swift:252:9: Expectation failed: answer.status == .optimal && plain.status == .optimal
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 94423, primal → true at SecondReducedRunTests.swift:253:9: Expectation failed: answer.objectiveValue == plain.objectiveValue && answer.primal == plain.primal && answer.bound == plain.bound
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 94423, primal → true at SecondReducedRunTests.swift:254:9: Expectation failed: answer.gap == plain.gap && answer.root.objectiveValue == plain.root.objectiveValue
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 94423, primal → true at SecondReducedRunTests.swift:255:9: Expectation failed: answer.warnings == [Search.secondRunWarning(.infeasible)] + plain.warnings
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 94423, primal → true at SecondReducedRunTests.swift:256:9: Expectation failed: answer.incumbentHistory.map(\.objective) == plain.incumbentHistory.map(\.objective)
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 94423, primal → true at SecondReducedRunTests.swift:257:9: Expectation failed: answer.nodesProcessed >= plain.nodesProcessed && answer.lpIterations > plain.lpIterations
+theSecondRunIsTheSearchWithBoundsOnly(_:_:) recorded an issue with 2 arguments seed → 94423, primal → true at SecondReducedRunTests.swift:258:9: Expectation failed: answer.finalChecks == 1
+the mutant left-open is the kit with these files changed: Sources/ZTronLPBranchAndBound/BranchAndBound.swift 
+built mutant-left-open in 19 s, warnings in the kit's files: 1 [14:09:42]
+mutant-left-open-filter: � Test run with 13 tests in 2 suites passed after 0.002 seconds. | red names 3 [8 s, 14:09:50; 7.77]
+   red under the mutant-left-open (3): aPointSearchBehindTheModelsOwnRayThatALimitEndedIsNotMadeAgain() aPointSearchThatALimitEndedIsNotMadeAgain() theDefaultSearchFindsTheOnePointThroughPrimalNodes() 
+   of the names that have to be red under the mutant-left-open, GREEN: (end)
+aPointSearchBehindTheModelsOwnRayThatALimitEndedIsNotMadeAgain() recorded an issue at SecondReducedRunTests.swift:388:9: Expectation failed: answer.status == .infeasibleOrUnbounded && !Second.ranTwice(answer)
+aPointSearchThatALimitEndedIsNotMadeAgain() recorded an issue at SecondReducedRunTests.swift:361:9: Expectation failed: answer.status == .infeasibleOrUnbounded
+aPointSearchThatALimitEndedIsNotMadeAgain() recorded an issue at SecondReducedRunTests.swift:362:9: Expectation failed: await engine.tally.roots == 2 && !Second.ranTwice(answer)
+theDefaultSearchFindsTheOnePointThroughPrimalNodes() recorded an issue at OnePointThroughPrimalNodesFindingTests.swift:48:13: Expectation failed: answer.status == "optimal"
+THE LANE AND THE CHECKOUT DIFFER OTHERWISE:
+0a1,2
+> Sources/.DS_Store
+> Sources/CLAPACKShim/.DS_Store

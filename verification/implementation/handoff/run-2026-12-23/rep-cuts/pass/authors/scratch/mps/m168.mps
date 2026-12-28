@@ -1,0 +1,47 @@
+NAME m168
+ROWS
+ N obj
+ L r0L
+ E r1E
+ G r2G
+ E r3E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -2.0
+ x0 r0L -0.002
+ x0 r1E -1.0
+ x0 r3E 0.5
+ MK0B 'MARKER' 'INTEND'
+ x1 obj 3.0
+ x1 r0L -0.3333333333333333
+ x1 r2G -0.2
+ x2 obj 0.0
+ x2 r0L 0.001
+ x2 r1E 0.5
+ x2 r2G -0.2
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 0.0
+ x3 r0L -1.0
+ x3 r2G -2.0
+ MK3B 'MARKER' 'INTEND'
+ MK4A 'MARKER' 'INTORG'
+ x4 obj -2.0
+ x4 r0L 1.0
+ x4 r1E 0.5
+ MK4B 'MARKER' 'INTEND'
+RHS
+ RHS r0L -7.315666666666667
+ RHS r1E 0.0
+ RHS r2G -11.25
+ RHS r3E 1.0
+BOUNDS
+ LO BND x0 2.0
+ PL BND x0
+ LO BND x1 1.25
+ UP BND x1 1.25
+ FR BND x2
+ LO BND x3 2.0
+ PL BND x3
+ LO BND x4 -4.0
+ UP BND x4 -1.0
+ENDATA

@@ -1,0 +1,37 @@
+NAME m506
+ROWS
+ N obj
+ E r0E
+ E r1E
+ L r2L
+ G r3G
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj 1.0
+ x0 r0E 0.75
+ x0 r1E 1.0
+ x0 r2L -0.5
+ x0 r3G 1.0
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj -1.0
+ x1 r0E 1.0
+ x1 r2L 2.0
+ x1 r3G -2.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 1.0
+ x2 r0E -750000.0
+ x2 r1E -1000000.0
+ x2 r3G -0.5
+RHS
+ RHS r0E 0.3
+ RHS r1E 0.0
+ RHS r2L 1500000.0
+ RHS r3G -2999998.5
+BOUNDS
+ FR BND x0
+ LO BND x1 -3.0
+ PL BND x1
+ LO BND x2 -3.0
+ PL BND x2
+ENDATA

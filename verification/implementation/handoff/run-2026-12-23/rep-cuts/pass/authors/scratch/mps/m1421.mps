@@ -1,0 +1,28 @@
+NAME m1421
+ROWS
+ N obj
+ G r0G
+ E r1E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -2.0
+ x0 r0G 0.3
+ x0 r1E -0.3
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 1.0
+ x1 r0G -1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 2.0
+ x2 r0G 1.0
+ x2 r1E -1.0
+RHS
+ RHS r0G -2.9
+ RHS r1E 0.0
+BOUNDS
+ MI BND x0
+ UP BND x0 5.0
+ LO BND x1 -1.0
+ UP BND x1 4.0
+ FR BND x2
+ENDATA

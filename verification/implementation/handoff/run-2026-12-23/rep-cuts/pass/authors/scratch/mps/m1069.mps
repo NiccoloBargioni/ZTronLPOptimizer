@@ -1,0 +1,50 @@
+NAME m1069
+ROWS
+ N obj
+ G r0G
+ L r0L
+ G r1G
+ E r2E
+COLUMNS
+ x0 obj 3.0
+ x0 r1G 2.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ x1 r0G 1.0
+ x1 r0L 1.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 1.0
+ x2 r0G 5.0
+ x2 r0L 5.0
+ x2 r2E -1.0
+ x3 obj 0.0
+ x3 r0G -0.75
+ x3 r0L -0.75
+ x3 r1G 0.25
+ x4 obj 1.0
+ x4 r0G 0.7
+ x4 r0L 0.7
+ x4 r1G -4.0
+ x4 r2E -2.0
+ x5 obj 1.0
+ x5 r0G -28.6
+ x5 r0L -28.6
+ x5 r1G -8.0
+ x5 r2E 2.0
+RHS
+ RHS r0G -16.604166666666664
+ RHS r0L -15.604166666666666
+ RHS r1G 0.0
+ RHS r2E 0.0
+BOUNDS
+ LO BND x0 4.0
+ UP BND x0 6.0
+ LO BND x1 -3.0
+ PL BND x1
+ FR BND x2
+ LO BND x3 -5.0
+ UP BND x3 0.0
+ FR BND x4
+ LO BND x5 0.0
+ UP BND x5 1000000000000.0
+ENDATA

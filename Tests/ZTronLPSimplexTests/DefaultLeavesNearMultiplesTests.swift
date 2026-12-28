@@ -120,6 +120,12 @@ enum SeededNearMultiples {
     /// The numbers of the reading `.acceptedInsideRange` are pinned as what it costs; a repair
     /// of the reading moves them. All the counts of answers allow 3 either way, for the reason
     /// above.
+    ///
+    /// Since 2026-12-28 a presolved problem whose solve ends without an answer is solved without
+    /// presolve (`Simplex.orWithoutPresolve`). By the default that changes nothing here, where the solve
+    /// without presolve fails on the same problems. Behind `.acceptedInsideRange` 6 problems of each method
+    /// are left without an answer where 11 and 10 were, none is answered by the default alone where 5 and 4
+    /// were, and the answer is another one than without presolve on 207 and 209 where it was on 212 and 213.
     @Test(arguments: [Simplex.Method.dual, .primal])
     func onTheSeededNearMultiplesTheDefaultAnswersAsWithoutPresolve(_ method: Simplex.Method) async throws {
         var apartByDefault: [String] = []
@@ -181,8 +187,10 @@ enum SeededNearMultiples {
         func near(_ a: Int, _ b: Int) -> Bool { Swift.abs(a - b) <= 3 }
         // (75, 53, 224, 151, 36) and (72, 55, 222, 153, 31) before the engine went on from a claim that nothing
         // proves, with 3 where 4 is asked below and 14 where 5 is.
+        // (10, 11, 212, 169, 4) and (11, 10, 213, 172, 5), with 5 where 0 is asked below, before a presolved
+        // problem without an answer was solved without presolve.
         let measured: (failures: Int, failuresInsideRange: Int, apart: Int, far: Int, lost: Int) =
-            method == .dual ? (10, 11, 212, 169, 4) : (11, 10, 213, 172, 5)
+            method == .dual ? (10, 6, 207, 169, 4) : (11, 6, 209, 172, 5)
         // The default: nothing of the rule's on this family, and the answers of the engine alone.
         #expect(fired == 0, "\(fired)")
         #expect(apartByDefault.count <= 3, "\(apartByDefault.count) of 400: \(apartByDefault.prefix(8))")
@@ -190,7 +198,7 @@ enum SeededNearMultiples {
         #expect(near(above[0], above[2]) && near(above[2], 4), "\(above)")
         #expect(wellAbove[0] == 0 && wellAbove[2] == 0 && largest[0] <= 1e-5 && largest[2] <= 1e-5, "\(wellAbove), \(largest)")
         // What the default costs on it: the answers that the other reading has and it has not.
-        #expect(near(onlyInsideRange, measured.lost) && near(onlyByDefault, 5), "\(onlyInsideRange), \(onlyByDefault)")
+        #expect(near(onlyInsideRange, measured.lost) && near(onlyByDefault, 0), "\(onlyInsideRange), \(onlyByDefault)")
         // What the reading `.acceptedInsideRange` costs on it.
         #expect(firedInsideRange == 1786 && modelsInsideRange == 378, "\(firedInsideRange) on \(modelsInsideRange)")
         #expect(near(failures[1], measured.failuresInsideRange), "\(failures)")

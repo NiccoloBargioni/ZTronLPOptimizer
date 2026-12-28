@@ -1,0 +1,24 @@
+// Diagnostic, not in the kit: how many healthy programs end without their optimum in the default solve.
+import Testing
+@testable import ZTronLPSimplex
+import ZTronLPCore
+
+@Suite struct ZZCountLostTests {
+    @Test(arguments: 0..<8) func lost(chunk: Int) async throws {
+        let all = ((5_000..<6_700).map { $0 } + (20_000..<25_000).map { $0 }).filter { ($0 / 5) % 5 >= 2 }
+        var count = 0, second = 0, lost = 0
+        for s in stride(from: chunk, to: all.count, by: 8).map({ all[$0] }) {
+            let planted = ReviewDEF01Group.healthy(s)
+            let method: Simplex.Method = s % 2 == 0 ? .dual : .primal
+            let a = try await Simplex(method).solve(planted.lp)
+            let off = ReviewDEF01Group.relative(a.objectiveValue, planted.objective)
+            count += 1
+            if a.postsolveRepairs > 0 { second += 1 }
+            guard a.status != .optimal || !(off <= 1e-6) else { continue }
+            lost += 1
+            let b = try await Simplex(method, presolve: false).solve(planted.lp)
+            print("ZZ LOST s\(s) \(method) decades \([0, 2, 4, 6, 8][(s / 5) % 5]): \(a.status), \(off) off, \(a.postsolveRepairs) second solves; without presolve \(b.status), \(ReviewDEF01Group.relative(b.objectiveValue, planted.objective)) off")
+        }
+        print("ZZ SUM LOST chunk \(chunk): \(count) programs, \(second) solved a second time, \(lost) without their optimum")
+    }
+}

@@ -1,0 +1,215 @@
+prove-kit rep-def01h2/REP-final starts 03:14:07 UTC; load averages: 1.68 2.66 4.10
+the kit: 3 files (1 sources), 0 deleted
+the mutant A is the kit with these files changed: Sources/ZTronLPCore/Model/Presolve+Audit.swift 
+built mutant-A in 22 s, warnings in the kit's files: 0 [03:14:29]
+mutant-A-filter: � Test run with 4 tests in 2 suites failed after 70.991 seconds with 2 issues. | red names 22 [153 s, 03:17:03; 4.79]
+   red under the mutant-A (22): aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) aMovedMergedColumnIsSeenUnderTheMILPRules(seed:) aRowBehindAValueBeyondItsBoundIsNotItsStepsDoing() aSideLeftOfLargeTermsIsNotItsStepsDoing() aStepRecordedWrongIsNamedWhereItShows(chunk:) aTurnedDualIsNamedWhereItShows(family:) aTurnedDualThatIsMadeOfAMissIsNamed() aWrongSignBehindADominatedColumnIsNotItsStepsDoing() anAuditPastTheBudgetSaysThatItDidNotRun() anInteriorAnswerThatIsNoOptimumDoesNotPassTheMeasure() noBoundOfAnOptimalNodeIsAboveTheNodesOptimum() noStepIsNamedOnTheReviews300Programs(chunk:) noStepIsNamedWhereAStepMakesTheMissLarger(s:) noStepOfAHealthySolveIsNamedOverFourToEightDecades(chunk:) theAuditNamesNoStepForWhatWasCarried() theAuditNamesNoStepOfAHealthySolveOverEightDecades(s:) theBoundOfASearchIsNotAboveThePointOfAnother() theHookHasAFaultAtEveryStepKind() theReplayNamesTheFaultyStepBesideADoubletonEquation() theSpecificationSaysThatTheRelaxationOfSupportcase35IsUnbounded() underTheAuditTheInteriorPointNamesTheFaultyStep() whatASplitCutsOffIsNotItsStepsDoing() 
+   of the names that have to be red under the mutant-A, GREEN: (end)
+aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) recorded an issue with 2 arguments s → 6224, method → .dual at SecondSolveLostAnswerFindingTests.swift:23:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) recorded an issue with 2 arguments s → 6541, method → .primal at SecondSolveLostAnswerFindingTests.swift:23:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+aMovedMergedColumnIsSeenUnderTheMILPRules(seed:) recorded an issue with 1 argument seed → 27 at ReviewDEF01GroupTests.swift:657:9: Expectation failed: tried > 0 && passed == 0
+aMovedMergedColumnIsSeenUnderTheMILPRules(seed:) recorded an issue with 1 argument seed → 35 at ReviewDEF01GroupTests.swift:657:9: Expectation failed: tried > 0 && passed == 0
+aRowBehindAValueBeyondItsBoundIsNotItsStepsDoing() recorded an issue at PresolveAuditCarriedTests.swift:358:9: Expectation failed: pre.auditedExpand(x: [5e-8, 10], y: [], d: [-1, -1], basis: basis) == nil
+aSideLeftOfLargeTermsIsNotItsStepsDoing() recorded an issue at PresolveAuditCarriedTests.swift:375:9: Expectation failed: pre.auditedExpand(x: [end], y: [], d: [1], basis: basis) == nil
+aStepRecordedWrongIsNamedWhereItShows(chunk:) recorded an issue with 1 argument chunk → 1 at PresolveAuditCarriedTests.swift:271:9: Expectation failed: shown >= 200 && wrong.isEmpty
+aTurnedDualIsNamedWhereItShows(family:) recorded an issue with 1 argument family → .decadesUnderTheMILPRules at PresolveAuditCarriedTests.swift:207:9: Expectation failed: shown >= least && wrong.isEmpty
+aTurnedDualThatIsMadeOfAMissIsNamed() recorded an issue at PresolveAuditCarriedTests.swift:400:9: Expectation failed: pre.auditedExpand(x: [3, 0], y: [0.999], d: [0, 4, 0.999], basis: basis) == nil
+aWrongSignBehindADominatedColumnIsNotItsStepsDoing() recorded an issue at PresolveAuditCarriedTests.swift:323:9: Expectation failed: pre.auditedExpand(x: [0, 3], y: y, d: d, basis: basis) == nil
+anAuditPastTheBudgetSaysThatItDidNotRun() recorded an issue at ReviewDEF01Step7Tests.swift:122:9: Expectation failed: answer.warnings.contains { $0.contains("audit") }
+anInteriorAnswerThatIsNoOptimumDoesNotPassTheMeasure() recorded an issue at ReviewDEF01GroupTests.swift:207:9: Expectation failed: seen != nil
+noBoundOfAnOptimalNodeIsAboveTheNodesOptimum() recorded an issue at ReviewDEF01GroupTests.swift:355:9: Expectation failed: audit.boundsAbove == 0
+noStepIsNamedOnTheReviews300Programs(chunk:) recorded an issue with 1 argument chunk → 0 at PresolveAuditCarriedTests.swift:67:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepIsNamedOnTheReviews300Programs(chunk:) recorded an issue with 1 argument chunk → 1 at PresolveAuditCarriedTests.swift:67:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepIsNamedOnTheReviews300Programs(chunk:) recorded an issue with 1 argument chunk → 2 at PresolveAuditCarriedTests.swift:67:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepIsNamedWhereAStepMakesTheMissLarger(s:) recorded an issue with 1 argument s → 5149 at PresolveAuditCarriedTests.swift:78:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepIsNamedWhereAStepMakesTheMissLarger(s:) recorded an issue with 1 argument s → 5295 at PresolveAuditCarriedTests.swift:78:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepIsNamedWhereAStepMakesTheMissLarger(s:) recorded an issue with 1 argument s → 5399 at PresolveAuditCarriedTests.swift:78:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepIsNamedWhereAStepMakesTheMissLarger(s:) recorded an issue with 1 argument s → 5466 at PresolveAuditCarriedTests.swift:78:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepIsNamedWhereAStepMakesTheMissLarger(s:) recorded an issue with 1 argument s → 5720 at PresolveAuditCarriedTests.swift:78:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepIsNamedWhereAStepMakesTheMissLarger(s:) recorded an issue with 1 argument s → 5948 at PresolveAuditCarriedTests.swift:78:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepIsNamedWhereAStepMakesTheMissLarger(s:) recorded an issue with 1 argument s → 6020 at PresolveAuditCarriedTests.swift:78:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepIsNamedWhereAStepMakesTheMissLarger(s:) recorded an issue with 1 argument s → 6071 at PresolveAuditCarriedTests.swift:78:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepIsNamedWhereAStepMakesTheMissLarger(s:) recorded an issue with 1 argument s → 6224 at PresolveAuditCarriedTests.swift:78:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepIsNamedWhereAStepMakesTheMissLarger(s:) recorded an issue with 1 argument s → 6541 at PresolveAuditCarriedTests.swift:78:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepIsNamedWhereAStepMakesTheMissLarger(s:) recorded an issue with 1 argument s → 6666 at PresolveAuditCarriedTests.swift:78:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepOfAHealthySolveIsNamedOverFourToEightDecades(chunk:) recorded an issue with 1 argument chunk → 0 at PresolveAuditCarriedTests.swift:60:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepOfAHealthySolveIsNamedOverFourToEightDecades(chunk:) recorded an issue with 1 argument chunk → 1 at PresolveAuditCarriedTests.swift:60:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepOfAHealthySolveIsNamedOverFourToEightDecades(chunk:) recorded an issue with 1 argument chunk → 2 at PresolveAuditCarriedTests.swift:60:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepOfAHealthySolveIsNamedOverFourToEightDecades(chunk:) recorded an issue with 1 argument chunk → 3 at PresolveAuditCarriedTests.swift:60:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepOfAHealthySolveIsNamedOverFourToEightDecades(chunk:) recorded an issue with 1 argument chunk → 4 at PresolveAuditCarriedTests.swift:60:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepOfAHealthySolveIsNamedOverFourToEightDecades(chunk:) recorded an issue with 1 argument chunk → 5 at PresolveAuditCarriedTests.swift:60:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepOfAHealthySolveIsNamedOverFourToEightDecades(chunk:) recorded an issue with 1 argument chunk → 6 at PresolveAuditCarriedTests.swift:60:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepOfAHealthySolveIsNamedOverFourToEightDecades(chunk:) recorded an issue with 1 argument chunk → 7 at PresolveAuditCarriedTests.swift:60:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepOfAHealthySolveIsNamedOverFourToEightDecades(chunk:) recorded an issue with 1 argument chunk → 8 at PresolveAuditCarriedTests.swift:60:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+noStepOfAHealthySolveIsNamedOverFourToEightDecades(chunk:) recorded an issue with 1 argument chunk → 9 at PresolveAuditCarriedTests.swift:60:9: Expectation failed: found.named.isEmpty && found.different.isEmpty
+theAuditNamesNoStepForWhatWasCarried() recorded an issue at PresolveAuditCarriedTests.swift:112:9: Expectation failed: solved == 125 && carried >= 1 && faults >= 60 && named.isEmpty && unnamed.isEmpty
+theAuditNamesNoStepOfAHealthySolveOverEightDecades(s:) recorded an issue with 1 argument s → 199 at ReviewDEF01GroupTests.swift:570:9: Expectation failed: !named
+theAuditNamesNoStepOfAHealthySolveOverEightDecades(s:) recorded an issue with 1 argument s → 220 at ReviewDEF01GroupTests.swift:570:9: Expectation failed: !named
+theAuditNamesNoStepOfAHealthySolveOverEightDecades(s:) recorded an issue with 1 argument s → 322 at ReviewDEF01GroupTests.swift:570:9: Expectation failed: !named
+theAuditNamesNoStepOfAHealthySolveOverEightDecades(s:) recorded an issue with 1 argument s → 499 at ReviewDEF01GroupTests.swift:570:9: Expectation failed: !named
+theAuditNamesNoStepOfAHealthySolveOverEightDecades(s:) recorded an issue with 1 argument s → 721 at ReviewDEF01GroupTests.swift:570:9: Expectation failed: !named
+theAuditNamesNoStepOfAHealthySolveOverEightDecades(s:) recorded an issue with 1 argument s → 745 at ReviewDEF01GroupTests.swift:570:9: Expectation failed: !named
+theAuditNamesNoStepOfAHealthySolveOverEightDecades(s:) recorded an issue with 1 argument s → 748 at ReviewDEF01GroupTests.swift:570:9: Expectation failed: !named
+theAuditNamesNoStepOfAHealthySolveOverEightDecades(s:) recorded an issue with 1 argument s → 871 at ReviewDEF01GroupTests.swift:570:9: Expectation failed: !named
+theBoundOfASearchIsNotAboveThePointOfAnother() recorded an issue at ReviewDEF01GroupTests.swift:396:13: Expectation failed: bound <= cheapest + 1e-6 * Swift.max(1, Swift.abs(cheapest))
+theHookHasAFaultAtEveryStepKind() recorded an issue at ReviewDEF01GroupOwedTests.swift:67:9: Expectation failed: without.isEmpty
+theReplayNamesTheFaultyStepBesideADoubletonEquation() recorded an issue at ReviewDEF01GroupOwedTests.swift:99:9: Expectation failed: named == tried
+theSpecificationSaysThatTheRelaxationOfSupportcase35IsUnbounded() recorded an issue at ReviewDEF01GroupOwedTests.swift:35:9: Expectation failed: !text.contains("The relaxation's optimum is −76,800")
+underTheAuditTheInteriorPointNamesTheFaultyStep() recorded an issue at ReviewDEF01GroupTests.swift:255:9: Expectation failed: tried > 0 && named == tried
+whatASplitCutsOffIsNotItsStepsDoing() recorded an issue at PresolveAuditCarriedTests.swift:415:9: Expectation failed: pre.auditedExpand(x: [5e-8, 1 - 5e-4], y: [0], d: [-1, 0, 0], basis: basis) == nil
+the mutant B is the kit with these files changed: Sources/ZTronLPCore/Model/Presolve+Audit.swift 
+built mutant-B in 152 s, warnings in the kit's files: 0 [03:19:35]
+mutant-B-filter: � Test run with 4 tests in 2 suites failed after 72.905 seconds with 2 issues. | red names 11 [160 s, 03:22:15; 4.72]
+   red under the mutant-B (11): aColumnThatIsPutOffItsBoundIsNamedBesideAMiss() aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) aMovedMergedColumnIsSeenUnderTheMILPRules(seed:) anAuditPastTheBudgetSaysThatItDidNotRun() anInteriorAnswerThatIsNoOptimumDoesNotPassTheMeasure() noBoundOfAnOptimalNodeIsAboveTheNodesOptimum() theBoundOfASearchIsNotAboveThePointOfAnother() theHookHasAFaultAtEveryStepKind() theReplayNamesTheFaultyStepBesideADoubletonEquation() theSpecificationSaysThatTheRelaxationOfSupportcase35IsUnbounded() underTheAuditTheInteriorPointNamesTheFaultyStep() 
+   of the names that have to be red under the mutant-B, GREEN: (end)
+aColumnThatIsPutOffItsBoundIsNamedBesideAMiss() recorded an issue at PresolveAuditCarriedTests.swift:345:9: Expectation failed: wrong.auditedExpand(x: [0, 3], y: y, d: d, basis: basis)?.index == 0
+aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) recorded an issue with 2 arguments s → 6224, method → .dual at SecondSolveLostAnswerFindingTests.swift:23:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) recorded an issue with 2 arguments s → 6541, method → .primal at SecondSolveLostAnswerFindingTests.swift:23:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+aMovedMergedColumnIsSeenUnderTheMILPRules(seed:) recorded an issue with 1 argument seed → 27 at ReviewDEF01GroupTests.swift:657:9: Expectation failed: tried > 0 && passed == 0
+aMovedMergedColumnIsSeenUnderTheMILPRules(seed:) recorded an issue with 1 argument seed → 35 at ReviewDEF01GroupTests.swift:657:9: Expectation failed: tried > 0 && passed == 0
+anAuditPastTheBudgetSaysThatItDidNotRun() recorded an issue at ReviewDEF01Step7Tests.swift:122:9: Expectation failed: answer.warnings.contains { $0.contains("audit") }
+anInteriorAnswerThatIsNoOptimumDoesNotPassTheMeasure() recorded an issue at ReviewDEF01GroupTests.swift:207:9: Expectation failed: seen != nil
+noBoundOfAnOptimalNodeIsAboveTheNodesOptimum() recorded an issue at ReviewDEF01GroupTests.swift:355:9: Expectation failed: audit.boundsAbove == 0
+theBoundOfASearchIsNotAboveThePointOfAnother() recorded an issue at ReviewDEF01GroupTests.swift:396:13: Expectation failed: bound <= cheapest + 1e-6 * Swift.max(1, Swift.abs(cheapest))
+theHookHasAFaultAtEveryStepKind() recorded an issue at ReviewDEF01GroupOwedTests.swift:67:9: Expectation failed: without.isEmpty
+theReplayNamesTheFaultyStepBesideADoubletonEquation() recorded an issue at ReviewDEF01GroupOwedTests.swift:99:9: Expectation failed: named == tried
+theSpecificationSaysThatTheRelaxationOfSupportcase35IsUnbounded() recorded an issue at ReviewDEF01GroupOwedTests.swift:35:9: Expectation failed: !text.contains("The relaxation's optimum is −76,800")
+underTheAuditTheInteriorPointNamesTheFaultyStep() recorded an issue at ReviewDEF01GroupTests.swift:255:9: Expectation failed: tried > 0 && named == tried
+the mutant C is the kit with these files changed: Sources/ZTronLPCore/Model/Presolve+Audit.swift 
+built mutant-C in 10 s, warnings in the kit's files: 0 [03:22:25]
+mutant-C-filter: � Test run with 4 tests in 2 suites failed after 71.605 seconds with 2 issues. | red names 14 [159 s, 03:25:04; 4.80]
+   red under the mutant-C (14): aColumnThatIsPutOffItsBoundIsNamedBesideAMiss() aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) aMovedMergedColumnIsSeenUnderTheMILPRules(seed:) aTurnedDualIsNamedWhereItShows(family:) aTurnedDualThatIsMadeOfAMissIsNamed() anAuditPastTheBudgetSaysThatItDidNotRun() anInteriorAnswerThatIsNoOptimumDoesNotPassTheMeasure() noBoundOfAnOptimalNodeIsAboveTheNodesOptimum() theAuditNamesNoStepForWhatWasCarried() theBoundOfASearchIsNotAboveThePointOfAnother() theHookHasAFaultAtEveryStepKind() theReplayNamesTheFaultyStepBesideADoubletonEquation() theSpecificationSaysThatTheRelaxationOfSupportcase35IsUnbounded() underTheAuditTheInteriorPointNamesTheFaultyStep() 
+   of the names that have to be red under the mutant-C, GREEN: (end)
+aColumnThatIsPutOffItsBoundIsNamedBesideAMiss() recorded an issue at PresolveAuditCarriedTests.swift:345:9: Expectation failed: wrong.auditedExpand(x: [0, 3], y: y, d: d, basis: basis)?.index == 0
+aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) recorded an issue with 2 arguments s → 6224, method → .dual at SecondSolveLostAnswerFindingTests.swift:23:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) recorded an issue with 2 arguments s → 6541, method → .primal at SecondSolveLostAnswerFindingTests.swift:23:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+aMovedMergedColumnIsSeenUnderTheMILPRules(seed:) recorded an issue with 1 argument seed → 27 at ReviewDEF01GroupTests.swift:657:9: Expectation failed: tried > 0 && passed == 0
+aMovedMergedColumnIsSeenUnderTheMILPRules(seed:) recorded an issue with 1 argument seed → 35 at ReviewDEF01GroupTests.swift:657:9: Expectation failed: tried > 0 && passed == 0
+aTurnedDualIsNamedWhereItShows(family:) recorded an issue with 1 argument family → .decades at PresolveAuditCarriedTests.swift:207:9: Expectation failed: shown >= least && wrong.isEmpty
+aTurnedDualThatIsMadeOfAMissIsNamed() recorded an issue at PresolveAuditCarriedTests.swift:404:9: Expectation failed: found?.index == 0 && found?.rule == .singletonRows
+anAuditPastTheBudgetSaysThatItDidNotRun() recorded an issue at ReviewDEF01Step7Tests.swift:122:9: Expectation failed: answer.warnings.contains { $0.contains("audit") }
+anInteriorAnswerThatIsNoOptimumDoesNotPassTheMeasure() recorded an issue at ReviewDEF01GroupTests.swift:207:9: Expectation failed: seen != nil
+noBoundOfAnOptimalNodeIsAboveTheNodesOptimum() recorded an issue at ReviewDEF01GroupTests.swift:355:9: Expectation failed: audit.boundsAbove == 0
+theAuditNamesNoStepForWhatWasCarried() recorded an issue at PresolveAuditCarriedTests.swift:112:9: Expectation failed: solved == 125 && carried >= 1 && faults >= 60 && named.isEmpty && unnamed.isEmpty
+theBoundOfASearchIsNotAboveThePointOfAnother() recorded an issue at ReviewDEF01GroupTests.swift:396:13: Expectation failed: bound <= cheapest + 1e-6 * Swift.max(1, Swift.abs(cheapest))
+theHookHasAFaultAtEveryStepKind() recorded an issue at ReviewDEF01GroupOwedTests.swift:67:9: Expectation failed: without.isEmpty
+theReplayNamesTheFaultyStepBesideADoubletonEquation() recorded an issue at ReviewDEF01GroupOwedTests.swift:99:9: Expectation failed: named == tried
+theSpecificationSaysThatTheRelaxationOfSupportcase35IsUnbounded() recorded an issue at ReviewDEF01GroupOwedTests.swift:35:9: Expectation failed: !text.contains("The relaxation's optimum is −76,800")
+underTheAuditTheInteriorPointNamesTheFaultyStep() recorded an issue at ReviewDEF01GroupTests.swift:255:9: Expectation failed: tried > 0 && named == tried
+the mutant D is the kit with these files changed: Sources/ZTronLPCore/Model/Presolve+Audit.swift 
+built mutant-D in 10 s, warnings in the kit's files: 0 [03:25:14]
+mutant-D-filter: � Test run with 4 tests in 2 suites failed after 72.323 seconds with 2 issues. | red names 19 [166 s, 03:28:00; 4.72]
+   red under the mutant-D (19): aColumnThatIsPutOffItsBoundIsNamedBesideAMiss() aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) aMovedMergedColumnIsSeenUnderTheMILPRules(seed:) aRowBehindAValueBeyondItsBoundIsNotItsStepsDoing() aSideLeftOfLargeTermsIsNotItsStepsDoing() aSolveUnderTheAuditHasSnapshots() aStepRecordedWrongIsNamedWhereItShows(chunk:) aTurnedDualIsNamedWhereItShows(family:) aTurnedDualThatIsMadeOfAMissIsNamed() aWrongSignBehindADominatedColumnIsNotItsStepsDoing() anAuditPastTheBudgetSaysThatItDidNotRun() anInteriorAnswerThatIsNoOptimumDoesNotPassTheMeasure() noBoundOfAnOptimalNodeIsAboveTheNodesOptimum() theAuditNamesNoStepForWhatWasCarried() theBoundOfASearchIsNotAboveThePointOfAnother() theHookHasAFaultAtEveryStepKind() theReplayNamesTheFaultyStepBesideADoubletonEquation() theSpecificationSaysThatTheRelaxationOfSupportcase35IsUnbounded() underTheAuditTheInteriorPointNamesTheFaultyStep() 
+   of the names that have to be red under the mutant-D, GREEN: (end)
+aColumnThatIsPutOffItsBoundIsNamedBesideAMiss() recorded an issue at PresolveAuditCarriedTests.swift:345:9: Expectation failed: wrong.auditedExpand(x: [0, 3], y: y, d: d, basis: basis)?.index == 0
+aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) recorded an issue with 2 arguments s → 6224, method → .dual at SecondSolveLostAnswerFindingTests.swift:23:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) recorded an issue with 2 arguments s → 6541, method → .primal at SecondSolveLostAnswerFindingTests.swift:23:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+aMovedMergedColumnIsSeenUnderTheMILPRules(seed:) recorded an issue with 1 argument seed → 27 at ReviewDEF01GroupTests.swift:657:9: Expectation failed: tried > 0 && passed == 0
+aMovedMergedColumnIsSeenUnderTheMILPRules(seed:) recorded an issue with 1 argument seed → 35 at ReviewDEF01GroupTests.swift:657:9: Expectation failed: tried > 0 && passed == 0
+aRowBehindAValueBeyondItsBoundIsNotItsStepsDoing() recorded an issue at PresolveAuditCarriedTests.swift:360:9: Expectation failed: wrong?.index == 0 && wrong?.rule == .redundantRows && (wrong?.violation.primal ?? 0) > 1
+aSideLeftOfLargeTermsIsNotItsStepsDoing() recorded an issue at PresolveAuditCarriedTests.swift:378:9: Expectation failed: turned.auditedExpand(x: [end], y: [], d: [1], basis: basis)?.index == 1
+aSideLeftOfLargeTermsIsNotItsStepsDoing() recorded an issue at PresolveAuditCarriedTests.swift:388:9: Expectation failed: far.auditedExpand(x: [9], y: [], d: [1], basis: basis)?.index == 1
+aSolveUnderTheAuditHasSnapshots() recorded an issue at ReviewDEF01Step7Tests.swift:300:25: Issue recorded
+aStepRecordedWrongIsNamedWhereItShows(chunk:) recorded an issue with 1 argument chunk → 0 at PresolveAuditCarriedTests.swift:271:9: Expectation failed: shown >= 200 && wrong.isEmpty
+aStepRecordedWrongIsNamedWhereItShows(chunk:) recorded an issue with 1 argument chunk → 1 at PresolveAuditCarriedTests.swift:271:9: Expectation failed: shown >= 200 && wrong.isEmpty
+aStepRecordedWrongIsNamedWhereItShows(chunk:) recorded an issue with 1 argument chunk → 2 at PresolveAuditCarriedTests.swift:271:9: Expectation failed: shown >= 200 && wrong.isEmpty
+aStepRecordedWrongIsNamedWhereItShows(chunk:) recorded an issue with 1 argument chunk → 3 at PresolveAuditCarriedTests.swift:271:9: Expectation failed: shown >= 200 && wrong.isEmpty
+aTurnedDualIsNamedWhereItShows(family:) recorded an issue with 1 argument family → .decades at PresolveAuditCarriedTests.swift:207:9: Expectation failed: shown >= least && wrong.isEmpty
+aTurnedDualIsNamedWhereItShows(family:) recorded an issue with 1 argument family → .decadesUnderTheMILPRules at PresolveAuditCarriedTests.swift:207:9: Expectation failed: shown >= least && wrong.isEmpty
+aTurnedDualIsNamedWhereItShows(family:) recorded an issue with 1 argument family → .hook at PresolveAuditCarriedTests.swift:207:9: Expectation failed: shown >= least && wrong.isEmpty
+aTurnedDualIsNamedWhereItShows(family:) recorded an issue with 1 argument family → .hookUnderTheMILPRules at PresolveAuditCarriedTests.swift:207:9: Expectation failed: shown >= least && wrong.isEmpty
+aTurnedDualThatIsMadeOfAMissIsNamed() recorded an issue at PresolveAuditCarriedTests.swift:404:9: Expectation failed: found?.index == 0 && found?.rule == .singletonRows
+aWrongSignBehindADominatedColumnIsNotItsStepsDoing() recorded an issue at PresolveAuditCarriedTests.swift:325:9: Expectation failed: wrong?.index == 0 && wrong?.rule == .dominatedColumns && (wrong?.violation.dual ?? 0) > 0.05
+anAuditPastTheBudgetSaysThatItDidNotRun() recorded an issue at ReviewDEF01Step7Tests.swift:122:9: Expectation failed: answer.warnings.contains { $0.contains("audit") }
+anInteriorAnswerThatIsNoOptimumDoesNotPassTheMeasure() recorded an issue at ReviewDEF01GroupTests.swift:207:9: Expectation failed: seen != nil
+noBoundOfAnOptimalNodeIsAboveTheNodesOptimum() recorded an issue at ReviewDEF01GroupTests.swift:355:9: Expectation failed: audit.boundsAbove == 0
+theAuditNamesNoStepForWhatWasCarried() recorded an issue at PresolveAuditCarriedTests.swift:112:9: Expectation failed: solved == 125 && carried >= 1 && faults >= 60 && named.isEmpty && unnamed.isEmpty
+theBoundOfASearchIsNotAboveThePointOfAnother() recorded an issue at ReviewDEF01GroupTests.swift:396:13: Expectation failed: bound <= cheapest + 1e-6 * Swift.max(1, Swift.abs(cheapest))
+theHookHasAFaultAtEveryStepKind() recorded an issue at ReviewDEF01GroupOwedTests.swift:67:9: Expectation failed: without.isEmpty
+theReplayNamesTheFaultyStepBesideADoubletonEquation() recorded an issue at ReviewDEF01GroupOwedTests.swift:99:9: Expectation failed: named == tried
+theSpecificationSaysThatTheRelaxationOfSupportcase35IsUnbounded() recorded an issue at ReviewDEF01GroupOwedTests.swift:35:9: Expectation failed: !text.contains("The relaxation's optimum is −76,800")
+underTheAuditTheInteriorPointNamesTheFaultyStep() recorded an issue at ReviewDEF01GroupTests.swift:255:9: Expectation failed: tried > 0 && named == tried
+the lane differs from the checkout in the kit's files and in no other
+built kit in 11 s, warnings in the kit's files: 0 [03:28:11]
+kit-filter: � Test run with 4 tests in 2 suites failed after 74.476 seconds with 2 issues. | red names 10 [161 s, 03:30:52; 5.06]
+   red with the kit (10): aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) aMovedMergedColumnIsSeenUnderTheMILPRules(seed:) anAuditPastTheBudgetSaysThatItDidNotRun() anInteriorAnswerThatIsNoOptimumDoesNotPassTheMeasure() noBoundOfAnOptimalNodeIsAboveTheNodesOptimum() theBoundOfASearchIsNotAboveThePointOfAnother() theHookHasAFaultAtEveryStepKind() theReplayNamesTheFaultyStepBesideADoubletonEquation() theSpecificationSaysThatTheRelaxationOfSupportcase35IsUnbounded() underTheAuditTheInteriorPointNamesTheFaultyStep() 
+aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) recorded an issue with 2 arguments s → 6224, method → .dual at SecondSolveLostAnswerFindingTests.swift:23:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) recorded an issue with 2 arguments s → 6541, method → .primal at SecondSolveLostAnswerFindingTests.swift:23:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+aMovedMergedColumnIsSeenUnderTheMILPRules(seed:) recorded an issue with 1 argument seed → 27 at ReviewDEF01GroupTests.swift:657:9: Expectation failed: tried > 0 && passed == 0
+aMovedMergedColumnIsSeenUnderTheMILPRules(seed:) recorded an issue with 1 argument seed → 35 at ReviewDEF01GroupTests.swift:657:9: Expectation failed: tried > 0 && passed == 0
+anAuditPastTheBudgetSaysThatItDidNotRun() recorded an issue at ReviewDEF01Step7Tests.swift:122:9: Expectation failed: answer.warnings.contains { $0.contains("audit") }
+anInteriorAnswerThatIsNoOptimumDoesNotPassTheMeasure() recorded an issue at ReviewDEF01GroupTests.swift:207:9: Expectation failed: seen != nil
+noBoundOfAnOptimalNodeIsAboveTheNodesOptimum() recorded an issue at ReviewDEF01GroupTests.swift:355:9: Expectation failed: audit.boundsAbove == 0
+theBoundOfASearchIsNotAboveThePointOfAnother() recorded an issue at ReviewDEF01GroupTests.swift:396:13: Expectation failed: bound <= cheapest + 1e-6 * Swift.max(1, Swift.abs(cheapest))
+theHookHasAFaultAtEveryStepKind() recorded an issue at ReviewDEF01GroupOwedTests.swift:67:9: Expectation failed: without.isEmpty
+theReplayNamesTheFaultyStepBesideADoubletonEquation() recorded an issue at ReviewDEF01GroupOwedTests.swift:99:9: Expectation failed: named == tried
+theSpecificationSaysThatTheRelaxationOfSupportcase35IsUnbounded() recorded an issue at ReviewDEF01GroupOwedTests.swift:35:9: Expectation failed: !text.contains("The relaxation's optimum is −76,800")
+underTheAuditTheInteriorPointNamesTheFaultyStep() recorded an issue at ReviewDEF01GroupTests.swift:255:9: Expectation failed: tried > 0 && named == tried
+   red under mutant-A and not with the kit: aRowBehindAValueBeyondItsBoundIsNotItsStepsDoing() aSideLeftOfLargeTermsIsNotItsStepsDoing() aStepRecordedWrongIsNamedWhereItShows(chunk:) aTurnedDualIsNamedWhereItShows(family:) aTurnedDualThatIsMadeOfAMissIsNamed() aWrongSignBehindADominatedColumnIsNotItsStepsDoing() noStepIsNamedOnTheReviews300Programs(chunk:) noStepIsNamedWhereAStepMakesTheMissLarger(s:) noStepOfAHealthySolveIsNamedOverFourToEightDecades(chunk:) theAuditNamesNoStepForWhatWasCarried() theAuditNamesNoStepOfAHealthySolveOverEightDecades(s:) whatASplitCutsOffIsNotItsStepsDoing() 
+   red with the kit and not under mutant-A: 
+   red under mutant-B and not with the kit: aColumnThatIsPutOffItsBoundIsNamedBesideAMiss() 
+   red with the kit and not under mutant-B: 
+   red under mutant-C and not with the kit: aColumnThatIsPutOffItsBoundIsNamedBesideAMiss() aTurnedDualIsNamedWhereItShows(family:) aTurnedDualThatIsMadeOfAMissIsNamed() theAuditNamesNoStepForWhatWasCarried() 
+   red with the kit and not under mutant-C: 
+   red under mutant-D and not with the kit: aColumnThatIsPutOffItsBoundIsNamedBesideAMiss() aRowBehindAValueBeyondItsBoundIsNotItsStepsDoing() aSideLeftOfLargeTermsIsNotItsStepsDoing() aSolveUnderTheAuditHasSnapshots() aStepRecordedWrongIsNamedWhereItShows(chunk:) aTurnedDualIsNamedWhereItShows(family:) aTurnedDualThatIsMadeOfAMissIsNamed() aWrongSignBehindADominatedColumnIsNotItsStepsDoing() theAuditNamesNoStepForWhatWasCarried() 
+   red with the kit and not under mutant-D: 
+   red with the kit beyond the names that are red on purpose: none; of those, green: none
+whole-Simplex: � Test run with 1072 tests in 185 suites failed after 284.214 seconds with 531 issues (including 3 | red names 99 [287 s, 03:35:49; 6.42]
+whole-Core: � Test run with 1646 tests in 175 suites failed after 73.298 seconds with 202 issues (including 18 | red names 123 [76 s, 03:37:20; 8.52]
+whole-InteriorPoint: � Test run with 194 tests in 70 suites failed after 27.696 seconds with 73 issues. | red names 17 [30 s, 03:38:05; 7.30]
+whole-bb1: � Test run with 768 tests in 56 suites failed after 70.235 seconds with 170 issues. | red names 123 [72 s, 03:39:32; 7.35]
+whole-bb2: � Test run with 447 tests in 49 suites failed after 178.967 seconds with 130 issues. | red names 71 [181 s, 03:42:49; 9.33]
+whole-bb3: � Test run with 298 tests in 49 suites failed after 32.214 seconds with 225 issues (including 16 k | red names 36 [35 s, 03:43:39; 7.93]
+whole-bb4: � Test run with 107 tests in 25 suites failed after 76.959 seconds with 40 issues. | red names 33 [79 s, 03:45:13; 5.67]
+whole-bb5: � Test run with 306 tests in 65 suites failed after 69.977 seconds with 105 issues. | red names 57 [73 s, 03:46:41; 5.73]
+whole-bb6: � Test run with 57 tests in 14 suites failed after 3.492 seconds with 36 issues. | red names 6 [6 s, 03:47:02; 5.12]
+whole-Optimizer: � Test run with 209 tests in 55 suites failed after 126.493 seconds with 113 issues. | red names 17 [129 s, 03:49:26; 2.58]
+whole-CPSAT: � Test run with 139 tests in 22 suites failed after 21.957 seconds with 4 issues. | red names 3 [24 s, 03:50:05; 2.68]
+whole-Integration: � Test run with 50 tests in 12 suites failed after 171.311 seconds with 3 issues (including 2 know | red names 1 [174 s, 03:53:14; 8.82]
+whole-pins: � Test run with 17 tests in 2 suites failed after 113.797 seconds with 2 issues. | red names 1 [116 s, 03:55:25; 2.86]
+whole-Conditioning: � Test run with 37 tests in 3 suites passed after 1.712 seconds. | red names 0 [4 s, 03:55:44; 2.68]
+whole-Liveness: � Test run with 27 tests in 12 suites passed after 130.860 seconds. | red names 0 [133 s, 03:58:12; 6.33]
+whole-Numerics: � Test run with 357 tests in 40 suites failed after 21.457 seconds with 29 issues. | red names 27 [24 s, 03:58:51; 7.79]
+whole-TestSupport: � Test run with 43 tests in 5 suites passed after 8.330 seconds. | red names 0 [11 s, 03:59:17; 6.62]
+LISTS DONE 03:59:32
+The lane with the kit rep-def01h2/REP-final (lists of 2026-12-28, prove-kit.sh) against the lists of before (/Users/admin/Documents/ZTronLPOptimizer/verification/implementation/handoff/run-2026-12-23/rep-pre18/prove).
+Simplex: before (99 names) -> with the kit (99)
+   GONE since before (1): theAuditNamesNoStepOfAHealthySolveOverEightDecades(s:) 
+   NEW since before (1): aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) 
+Core: before (123 names) -> with the kit (123)
+   GONE since before (0): 
+   NEW since before (0): 
+InteriorPoint: before (17 names) -> with the kit (17)
+   GONE since before (0): 
+   NEW since before (0): 
+bb: before (316 names) -> with the kit (326)
+   GONE since before (1): aDeadlineEndsTheRun() 
+   NEW since before (11): noDocumentSaysThatTheSearchDoesNotDecide() searchesWithAnUnresolvedLeafAgree() theAdmittedCapacityCoversTheRulesAsTheyAreComputed() theModelOfSeed20234() theObservedEngineIsTheSearchOfSimplexItself(_:) theProofsTheReviewersOfTheCoverStepsWrote() theReadmeNamesTheFinalCheckAmongTheNumericalFailures() theSentencesOnWhatThePaysReach() theSequenceOfPaysTheMultiplierAndTheChainHaveTheirProof() theTheoremsTheCommentsOfCleanedNameExist() theUpwardRoundingOfTheKnapsackRowHasItsProof() 
+Optimizer: before (17 names) -> with the kit (17)
+   GONE since before (0): 
+   NEW since before (0): 
+CPSAT: before (3 names) -> with the kit (3)
+   GONE since before (0): 
+   NEW since before (0): 
+Integration: before (2 names) -> with the kit (1)
+   GONE since before (2): anUnsetVariableLeavesTheInitializersDefault() strategiesWithoutCutsCarryNoCutsField() 
+   NEW since before (1): theTableInTheReadmeIsWhatTheEnginesReturn() 
+pins: before (1 names) -> with the kit (1)
+   GONE since before (0): 
+   NEW since before (0): 
+Conditioning: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+Liveness: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+Numerics: before (27 names) -> with the kit (27)
+   GONE since before (0): 
+   NEW since before (0): 
+TestSupport: before (0 names) -> with the kit (0)
+   GONE since before (0): 
+   NEW since before (0): 
+alone-new: � Test run with 11 tests in 7 suites failed after 3.953 seconds with 35 issues. | red names 11 [7 s, 03:59:39; 5.05]
+   the names that are new in a list, asked alone, red: noDocumentSaysThatTheSearchDoesNotDecide() searchesWithAnUnresolvedLeafAgree() theAdmittedCapacityCoversTheRulesAsTheyAreComputed() theModelOfSeed20234() theProofsTheReviewersOfTheCoverStepsWrote() theReadmeNamesTheFinalCheckAmongTheNumericalFailures() theSentencesOnWhatThePaysReach() theSequenceOfPaysTheMultiplierAndTheChainHaveTheirProof() theTableInTheReadmeIsWhatTheEnginesReturn() theTheoremsTheCommentsOfCleanedNameExist() theUpwardRoundingOfTheKnapsackRowHasItsProof() (end)
+the lane keeps the kit; done prove-kit 03:59:39 UTC; load averages: 5.05 5.49 5.92
+prove-kit exit 0

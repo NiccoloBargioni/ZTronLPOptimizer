@@ -1,0 +1,42 @@
+NAME m232
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+ G r3G
+COLUMNS
+ x0 obj -2.0
+ x0 r0E 0.3333333333333333
+ x0 r2E 1.0
+ x1 obj 3.0
+ x1 r0E -1.000000016
+ x1 r1E -8.0
+ x1 r2E -3.0
+ x1 r3G -0.2
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -1.0
+ x2 r0E -1.0
+ x2 r3G -3.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 3.0
+ x3 r0E 1e-09
+ x3 r1E 0.5
+ x4 obj -1.0
+ x4 r2E -0.3333333333333333
+ x4 r3G -0.5
+RHS
+ RHS r0E -3.6666666666666656
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3G -6.85
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 -7.0
+ LO BND x2 0.0
+ PL BND x2
+ FR BND x3
+ LO BND x4 -1.5
+ PL BND x4
+ENDATA

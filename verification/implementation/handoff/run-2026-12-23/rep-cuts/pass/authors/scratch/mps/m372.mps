@@ -1,0 +1,31 @@
+NAME m372
+ROWS
+ N obj
+ L r0L
+ E r1E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -3.0
+ x0 r0L 0.004
+ x0 r1E -4.0
+ MK0B 'MARKER' 'INTEND'
+ x1 obj -1.0
+ x2 obj -2.0
+ x2 r0L 0.001
+ x2 r1E -1.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 1.0
+ x3 r0L 1.0
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0L 0.9
+ RHS r1E 0.0
+BOUNDS
+ LO BND x0 0.0
+ UP BND x0 1000000000000.0
+ LO BND x1 -1.75
+ UP BND x1 1.25
+ FR BND x2
+ LO BND x3 -3.0
+ PL BND x3
+ENDATA

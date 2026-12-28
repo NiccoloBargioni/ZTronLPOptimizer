@@ -1,0 +1,39 @@
+NAME m947
+ROWS
+ N obj
+ G r0G
+ E r1E
+ E r2E
+COLUMNS
+ MK0A 'MARKER' 'INTORG'
+ x0 obj -3.0
+ x0 r0G 1.0
+ x0 r2E 4.0
+ MK0B 'MARKER' 'INTEND'
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ x1 r0G 1.0
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -2.0
+ x2 r0G -3e-10
+ x2 r1E -0.3
+ x2 r2E 1.0
+ MK2B 'MARKER' 'INTEND'
+ x3 obj -2.0
+ x3 r0G 1e-09
+ x3 r1E 1.0
+ x3 r2E -0.6666666666666666
+RHS
+ RHS r0G 2.3
+ RHS r1E 0.0
+ RHS r2E 12.0
+BOUNDS
+ LO BND x0 3.0
+ PL BND x0
+ LO BND x1 -5.0
+ UP BND x1 0.0
+ LO BND x2 0.0
+ PL BND x2
+ FR BND x3
+ENDATA

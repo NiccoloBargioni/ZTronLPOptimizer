@@ -1,0 +1,40 @@
+NAME m1441
+ROWS
+ N obj
+ L r0L
+ E r1E
+ G r2G
+ L r3L
+COLUMNS
+ x0 obj 1.0
+ x0 r0L 3.0
+ x0 r1E 2.0
+ x0 r2G -1.0
+ x0 r3L -2.0
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ x1 r2G -0.2
+ x1 r3L 1.0
+ MK1B 'MARKER' 'INTEND'
+ MK2A 'MARKER' 'INTORG'
+ x2 obj 2.0
+ x2 r0L -1.0
+ x2 r3L 0.1
+ MK2B 'MARKER' 'INTEND'
+ x3 obj 2.0
+ x3 r0L -3.0000000000000027
+ x3 r1E -2.0
+ x3 r2G 0.4
+RHS
+ RHS r0L -4.333333333333333
+ RHS r1E 0.0
+ RHS r2G -1.0
+ RHS r3L 5.4
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 5.0
+ FR BND x2
+ LO BND x3 0.0
+ PL BND x3
+ENDATA

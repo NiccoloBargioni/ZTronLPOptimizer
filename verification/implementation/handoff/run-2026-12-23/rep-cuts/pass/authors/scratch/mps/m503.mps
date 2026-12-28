@@ -1,0 +1,38 @@
+NAME m503
+ROWS
+ N obj
+ E r0E
+ E r1E
+ E r2E
+ L r3L
+COLUMNS
+ x0 obj 0.0
+ x0 r0E 1.0
+ x0 r2E 0.5
+ x0 r3L -1.5
+ x1 obj 0.0
+ x1 r0E -12.000000000012001
+ x1 r1E -4.0
+ x1 r2E -8.0
+ x1 r3L -0.30000000000000004
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -1.0
+ x2 r0E 2.0
+ x2 r3L -0.5
+ MK2B 'MARKER' 'INTEND'
+ x3 obj -1.0
+ x3 r0E 5.0
+ x3 r1E -4.0
+ x3 r2E 0.5
+RHS
+ RHS r0E -1.0000000000600053
+ RHS r1E 0.0
+ RHS r2E 0.0
+ RHS r3L -128.5
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 5.0
+ FR BND x2
+ FR BND x3
+ENDATA

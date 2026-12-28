@@ -1,0 +1,46 @@
+NAME m552
+ROWS
+ N obj
+ G r0G
+ L r0L
+ L r1L
+ G r2G
+COLUMNS
+ x0 obj -1.0
+ x0 r1L 0.2
+ x0 r2G -0.1
+ x1 obj -1.0
+ x1 r0G -700000000001.2
+ x1 r0L -700000000001.2
+ x1 r1L -1000000.0
+ x1 r2G -4.0
+ MK2A 'MARKER' 'INTORG'
+ x2 obj -1.0
+ x2 r0G 0.5
+ x2 r0L 0.5
+ MK2B 'MARKER' 'INTEND'
+ MK3A 'MARKER' 'INTORG'
+ x3 obj 2.0
+ x3 r0G 0.3
+ x3 r0L 0.3
+ x3 r2G 1.0
+ MK3B 'MARKER' 'INTEND'
+ x4 obj 1.0
+ x4 r0G 700000.0
+ x4 r0L 700000.0
+ x4 r1L 1.0
+RHS
+ RHS r0G -385000.7675
+ RHS r0L -384999.7675
+ RHS r1L 0.0
+ RHS r2G 0.0
+BOUNDS
+ LO BND x0 0.75
+ UP BND x0 2.75
+ LO BND x1 0.0
+ PL BND x1
+ LO BND x2 -5.0
+ UP BND x2 5.0
+ FR BND x3
+ FR BND x4
+ENDATA

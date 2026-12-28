@@ -1,0 +1,47 @@
+NAME m147
+ROWS
+ N obj
+ E r0E
+ E r1E
+ G r2G
+ L r2L
+ L r3L
+COLUMNS
+ x0 obj 0.0
+ x0 r0E 0.7
+ x0 r1E 0.5
+ x0 r3L -1.0
+ x1 obj -3.0
+ x1 r0E 5.0
+ x1 r2G -0.25
+ x1 r2L -0.25
+ x2 obj 1.0
+ x2 r0E 0.7
+ x2 r2G -1.0
+ x2 r2L -1.0
+ x2 r3L 0.5
+ x3 obj -1.0
+ x3 r0E 699988.8000007
+ x3 r1E -8.0
+ x3 r2G -1000000.0
+ x3 r2L -1000000.0
+ MK4A 'MARKER' 'INTORG'
+ x4 obj -1.0
+ x4 r0E 1.0
+ MK4B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 10.106247899588197
+ RHS r1E 0.0
+ RHS r2G -1.0
+ RHS r2L 0.0
+ RHS r3L 1500047.71875
+BOUNDS
+ FR BND x0
+ MI BND x1
+ UP BND x1 2.25
+ FR BND x2
+ LO BND x3 -3.0
+ PL BND x3
+ LO BND x4 -2.0
+ UP BND x4 2.0
+ENDATA

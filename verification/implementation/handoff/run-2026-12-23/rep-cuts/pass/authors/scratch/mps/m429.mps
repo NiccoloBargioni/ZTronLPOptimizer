@@ -1,0 +1,33 @@
+NAME m429
+ROWS
+ N obj
+ G r1G
+ L r2L
+COLUMNS
+ x0 obj -1.0
+ x0 r1G 3.0
+ x0 r2L -0.125
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 0.0
+ x1 r1G 0.1
+ x1 r2L -2.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj -2.0
+ x2 r1G 1.0
+ x2 r2L -1.0
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -1.0
+ x3 r1G -0.0625
+ x3 r2L 1.0
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r1G 1.7125000000000004
+ RHS r2L 5.64375
+BOUNDS
+ FR BND x0
+ FR BND x1
+ LO BND x2 -7.55
+ UP BND x2 -1.55
+ LO BND x3 2.0
+ PL BND x3
+ENDATA

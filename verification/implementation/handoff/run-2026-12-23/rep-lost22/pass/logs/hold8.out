@@ -1,0 +1,21 @@
+LOCK taken by lost22 at 08:11:15 UTC
+BUILD 6: Build complete! (29,52 s)
+kit-tests-6: � Test run with 19 tests in 4 suites failed after 30.717 seconds with 6 issues.; | red names 4 [08:12:20; 5.54 5.80 6.55]
+✘ Test anAnswerOfTheRunWithoutScalingIsNotOffByMoreThanTheCheckAllows() recorded an issue at LostAnswersFindingTests.swift:48:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+✘ Test aHealthyProgramIsNotLostToAnUnboundedClaimThatNoRayProves(s:method:) recorded an issue with 2 arguments s → 21045, method → .primal at LostAnswersFindingTests.swift:25:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+✘ Test aHealthyProgramIsNotLostToAnUnboundedClaimThatNoRayProves(s:method:) recorded an issue with 2 arguments s → 24997, method → .primal at LostAnswersFindingTests.swift:25:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+✘ Test aHealthyProgramIsNotCalledInfeasible(s:method:presolve:) recorded an issue with 3 arguments s → 24773, method → .dual, presolve → false at LostAnswersFindingTests.swift:39:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+✘ Test theRunWithoutScalingDoesNotGoInACircleToItsLimit() recorded an issue at LostAnswersFindingTests.swift:57:9: Expectation failed: answer.iterations <= 5_000
+✘ Test aHealthyProgramIsNotCalledInfeasible(s:method:presolve:) recorded an issue with 3 arguments s → 5748, method → .primal, presolve → true at LostAnswersFindingTests.swift:39:9: Expectation failed: answer.status == .optimal && off <= 1e-6
+BASELINE FINAL: � Test run with 1 test in 1 suite passed after 153.507 seconds. [08:14:57]
+FAMILIES: � Test run with 2 tests in 1 suite passed after 1.500 seconds. [08:15:02]
+filter-final: � Test run with 208 tests in 48 suites failed after 47.323 seconds with 347 issues (including 24 known issues).; | red names 25 [08:15:52; 7.11 6.82 6.86]
+  gone: aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) 
+  new: aHealthyProgramIsNotLostToAnUnboundedClaimThatNoRayProves(s:method:) 
+whole-Simplex-final: � Test run with 1089 tests in 187 suites failed after 364.125 seconds with 535 issues (including 37 known issues).; | red names 102 [08:21:58; 4.96 7.90 7.59]
+  gone: aHealthyAnswerIsNotLostToTheSecondSolveOnTwoMorePrograms(s:method:) 
+  new: aHealthyProgramIsNotCalledInfeasible(s:method:presolve:) aHealthyProgramIsNotLostToAnUnboundedClaimThatNoRayProves(s:method:) anAnswerOfTheRunWithoutScalingIsNotOffByMoreThanTheCheckAllows() theRunWithoutScalingDoesNotGoInACircleToItsLimit() 
+whole-InteriorPoint-final: � Test run with 194 tests in 70 suites failed after 27.395 seconds with 73 issues.; | red names 17 [08:22:28; 6.50 8.00 7.64]
+  gone: 
+  new: 
+LOCK released by lost22 after 673 s

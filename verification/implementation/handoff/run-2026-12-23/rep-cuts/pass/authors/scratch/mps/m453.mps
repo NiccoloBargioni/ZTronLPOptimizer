@@ -1,0 +1,50 @@
+NAME m453
+ROWS
+ N obj
+ E r0E
+ G r1G
+ L r1L
+ E r2E
+ G r3G
+COLUMNS
+ x0 obj 1.0
+ x0 r0E -3.5
+ MK1A 'MARKER' 'INTORG'
+ x1 obj 3.0
+ x1 r1G -1.0
+ x1 r1L -1.0
+ x1 r2E 2.0
+ x1 r3G 6.0
+ MK1B 'MARKER' 'INTEND'
+ x2 obj 2.0
+ x2 r0E 2.25
+ x2 r1G 0.1
+ x2 r1L 0.1
+ x3 obj -4.0
+ x3 r1G 2.0
+ x3 r1L 2.0
+ x3 r2E 0.125
+ x4 obj -4.0
+ x4 r2E 0.3333333333333333
+ x4 r3G 2.5
+ MK5A 'MARKER' 'INTORG'
+ x5 obj -2.0
+ x5 r2E 3.0
+ x5 r3G 3.0
+ MK5B 'MARKER' 'INTEND'
+RHS
+ RHS r0E 8.7
+ RHS r1G -21.83
+ RHS r1L -14.329999999999998
+ RHS r2E 30.175
+ RHS r3G 61.5
+BOUNDS
+ FR BND x0
+ LO BND x1 7.0
+ PL BND x1
+ FR BND x2
+ FR BND x3
+ MI BND x4
+ UP BND x4 1.4
+ FR BND x5
+ENDATA

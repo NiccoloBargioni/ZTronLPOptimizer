@@ -1,0 +1,35 @@
+NAME m1010
+ROWS
+ N obj
+ G r0G
+ E r1E
+ G r2G
+COLUMNS
+ x0 obj 2.0
+ x0 r0G 1e-09
+ x0 r1E -1.0
+ x1 obj 0.0
+ x1 r0G 1e-09
+ x1 r1E -1.0
+ x1 r2G 2.0
+ x2 obj -3.0
+ x2 r1E 1.25
+ x2 r2G 0.1
+ MK3A 'MARKER' 'INTORG'
+ x3 obj -2.0
+ x3 r0G 1.0
+ x3 r2G -1.0
+ MK3B 'MARKER' 'INTEND'
+RHS
+ RHS r0G 1.3000000034375
+ RHS r1E 0.0
+ RHS r2G 6.15
+BOUNDS
+ LO BND x0 0.0
+ UP BND x0 1000000000.0
+ FR BND x1
+ LO BND x2 0.75
+ UP BND x2 4.75
+ LO BND x3 0.0
+ UP BND x3 6.0
+ENDATA
